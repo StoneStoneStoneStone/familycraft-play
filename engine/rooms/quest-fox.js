@@ -49,7 +49,7 @@ export class FoxQuest {
   have(){ const p = this.part(); return p ? this.g.inv.count(p.item) : 0; }
   // kart looks: fitted parts solid, the next one glowing, later ones faint
   paint(){ PARTS.forEach((p, i) => this.kart.userData.parts[p.id].traverse(o => { if (!o.isMesh) return; const solid = i < this.s.stage; o.material = solid ? o.userData.solid : i === this.s.stage && this.s.accepted ? this.glow : this.ghost; o.castShadow = solid && o.userData.shadow; })); }
-  goal(){ const s = this.s; if (s.stage >= 3) return this.w(s.won ? 'g_won' : 'g_open'); if (!s.accepted) return this.w('g_offer'); const p = this.part(); return this.w('g_' + p.id, { a: Math.min(this.have(), p.n()), b: p.n() }); }
+  goal(){ const s = this.s; if (s.stage >= 3 || !s.accepted) return '';   /* open world (owner 2026-12-03): the sign shows only a quest the player took, never 'go talk to...' */ const p = this.part(); return this.w('g_' + p.id, { a: Math.min(this.have(), p.n()), b: p.n() }); }
   refresh(){ if (this.g.hud) this.g.hud.say(this.goal()); this.btnKey = ''; }
   card(id, extra){ return Object.assign({ face: FACE[id], text: this.w(id) }, extra); }
   // what is still missing decides the hint: no logs and no planks -> chop; logs in the bag -> craft; stone -> dig

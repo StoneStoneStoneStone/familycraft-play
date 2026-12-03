@@ -44,7 +44,7 @@ export default {
     this.stars.forEach(([x, z], k) => { const m = new THREE.Mesh(geo, clay('#ffc94d', { emissive: '#ff9d00', emissiveIntensity: .25, roughness: .5 }));
       m.position.set(W.wx(x), Math.max(W.top(x, z), 1) + 1.1, W.wx(z)); m.castShadow = true; m.userData.k = k; m.visible = !this.got.has(k); game.scene.add(m); this.meshes.push(m); });
     this.total = this.meshes.length; game.hud.goal(this.total ? this.got.size + '/' + this.total : '');
-    game.hud.say(game.t('home_hint'));   // the fox quest takes the sign over as soon as it loads
+    /* no opening 'find Zoomy Fox' sign (owner 2026-12-03: open world, nobody is sent anywhere) */
   },
   update(game, dt, t){
     const P = game.player.body; this.fox && this.fox.update(dt, t);

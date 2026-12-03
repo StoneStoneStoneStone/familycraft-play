@@ -119,6 +119,7 @@ export class Hud {
     const t0 = performance.now(), dur = Math.min(1200, 300 + Math.abs(to - from) * 40);
     const step = now => { const k = Math.min(1, (now - t0) / dur), v = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); nEl.textContent = v; if (k < 1) this.coinRaf = requestAnimationFrame(step); };
     this.coinRaf = requestAnimationFrame(step); }
-  say(text, ms = 0){ const h = $('hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => h.style.opacity = 0, ms); }
+  say(text, ms = 0){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
+    const h = $('hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => h.style.opacity = 0, ms); }
   hideHint(ms = 0){ clearTimeout(this.sayT); this.sayT = setTimeout(() => $('hint').style.opacity = 0, ms); }
 }

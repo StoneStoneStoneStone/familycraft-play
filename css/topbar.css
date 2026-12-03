@@ -1,0 +1,11 @@
+/* coin counter as one clean wood pill (owner picked option A, 2026-12-03). Loaded after wood.css; `html body` beats its !important rules.
+   Sits left of the clock so the two never touch. */
+html body.skin-c #coins{border:0!important;border-image:none!important;background:var(--fc-wood)!important;border-radius:999px!important;
+  box-shadow:0 0 0 3px var(--fc-ink),inset 0 2px 0 rgba(255,225,170,.5),inset 0 -3px 0 rgba(60,30,5,.3),0 4px 0 var(--fc-ink)!important;
+  display:flex!important;align-items:center!important;gap:6px!important;color:#FFF8EC!important;text-shadow:0 2px 0 #3A1F08!important;
+  font:700 22px var(--fc-font-head)!important;height:44px!important;padding:0 16px 0 6px!important;right:calc(146px + env(safe-area-inset-right))!important}
+html body.skin-c #coins svg.i.coin{width:32px!important;height:32px!important;margin:0!important}
+@media (max-height:500px){
+  html body.skin-c #coins{height:36px!important;font-size:17px!important;padding:0 12px 0 4px!important;right:calc(120px + env(safe-area-inset-right))!important}
+  html body.skin-c #coins svg.i.coin{width:26px!important;height:26px!important}
+}
