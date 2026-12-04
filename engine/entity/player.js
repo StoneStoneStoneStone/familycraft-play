@@ -253,7 +253,7 @@ export class Player {
   }
 }
 
-function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34' }[id] || '#fff3df'; }
+function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34', packed_trail: '#d9a466', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e' }[id] || '#fff3df'; }
 // glow colour of the cracks just before a block breaks: ores glow in their own colour, everything else warm cream
 const GLOW = { iron_ore: '#ffc58a', copper_ore: '#ff9b5c', silver_ore: '#e4f6ff', diamond_ore: '#7ff3ff', gold: '#ffd84a' };
 function cracks(glow){   // glow: the same dark cracks, with the three main lines lit in the glow colour (a pixel core inside each crack)

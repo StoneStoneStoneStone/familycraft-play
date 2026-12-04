@@ -13,6 +13,8 @@ export const ITEMS = {
   soil:    { place: BLOCK.soil,   stack: 64 }, grass: { place: BLOCK.grass, stack: 64 }, stone: { place: BLOCK.stone, stack: 64 },
   log:     { place: BLOCK.log,    stack: 64 }, planks: { place: BLOCK.planks, stack: 64 }, leaves: { place: BLOCK.leaves, stack: 64 },
   sand:    { place: BLOCK.sand,   stack: 64 }, brick: { place: BLOCK.brick, stack: 64 }, gold: { place: BLOCK.gold, stack: 64 },
+  packed_trail: { place: BLOCK.packed_trail, stack: 64 }, ochre_clay: { place: BLOCK.ochre_clay, stack: 64 }, moss_turf: { place: BLOCK.moss_turf, stack: 64 }, pebble_bed: { place: BLOCK.pebble_bed, stack: 64 },
+  basalt:  { place: BLOCK.basalt, stack: 64 }, shell_limestone: { place: BLOCK.shell_limestone, stack: 64 }, chalk_sand: { place: BLOCK.chalk_sand, stack: 64 }, ripple_sand: { place: BLOCK.ripple_sand, stack: 64 },
   apple:   { icon: 'apple', food: { heal: 2 }, stack: 16 },
   shovel:  { icon: 'shovel',  tool: 'shovel',  melee: { dmg: 1, reach: 1.5 }, stack: 1, dur: 120 },
   axe:     { icon: 'axe',     tool: 'axe',     melee: { dmg: 2, reach: 1.5 }, stack: 1, dur: 120 },
