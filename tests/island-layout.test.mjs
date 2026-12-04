@@ -74,17 +74,28 @@ test('longWayStaysLow', () => {
 });
 
 test('coastIsFeathered', () => {
+  // every 8-touching pair of dry cells (beach or land) that are both within 3 cells of a beach differs by at most 1
+  const dry = (x, z) => inB(x, z) && !isWater(x, z);
+  const inB = (x, z) => x >= 0 && z >= 0 && x < SIZE && z < SIZE;
+  const nearBeach = (x, z) => { for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) if (inB(x + dx, z + dz) && cellKind(x + dx, z + dz) === 'beach') return true; return false; };
   let pairs = 0;
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
-    if (cellKind(x, z) !== 'beach') continue;
-    assert.ok([3, 4].includes(topAt(x, z)), `beach top ${x},${z} = ${topAt(x, z)}`);
+    if (cellKind(x, z) === 'beach') assert.ok([3, 4].includes(topAt(x, z)), `beach top ${x},${z} = ${topAt(x, z)}`);
+    if (!dry(x, z) || !nearBeach(x, z)) continue;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-      const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= SIZE || nz >= SIZE) continue;
-      const k = cellKind(nx, nz); if (k === 'beach' || k === 'sea' || k === 'creek' || k === 'pond') continue;
+      const nx = x + dx, nz = z + dz; if ((!dx && !dz) || !dry(nx, nz) || !nearBeach(nx, nz)) continue;
       pairs++; assert.ok(Math.abs(topAt(x, z) - topAt(nx, nz)) <= 1, `coast ${x},${z} (${topAt(x, z)}) vs ${nx},${nz} (${topAt(nx, nz)})`);
     }
   }
-  assert.ok(pairs > 200);
+  assert.ok(pairs > 1000);
+});
+
+test('hostFloorsAreFlatLand', () => {
+  for (const [name, h] of Object.entries(LAYOUT.hosts)) {
+    const tops = new Set();
+    for (let z = h.floor[2]; z <= h.floor[3]; z++) for (let x = h.floor[0]; x <= h.floor[1]; x++) { assert.ok(!isWater(x, z), `${name} floor water ${x},${z}`); tops.add(topAt(x, z)); }
+    assert.equal(tops.size, 1, `${name} floor tops ${[...tops]}`);
+  }
 });
 
 test('protectedCells', () => {

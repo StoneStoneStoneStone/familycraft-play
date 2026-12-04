@@ -40,7 +40,7 @@ export const LAYOUT = {
   bridge: { span: [36, 39, 58, 59], approaches: [[34, 35, 58, 59], [40, 41, 58, 59]] },
   hosts: {
     sing:   { plot: [18, 26, 62, 70], at: [22, 66], face: Math.PI / 2, kart: [24, 66], floor: [21, 23, 67, 69] },
-    beaver: { plot: [30, 35, 55, 60], at: [33, 57], face: Math.PI / 2, floor: [33, 35, 58, 60] }
+    beaver: { plot: [30, 35, 55, 59], at: [33, 57], face: Math.PI / 2, floor: [33, 35, 57, 59] }
   },
   sites: { mole: [32, 35, 32, 35], pangolin: [74, 77, 52, 55], frog: [72, 75, 44, 47] },
   rabbitTurtle: { plot: [23, 29, 36, 41], arch: [26, 42] },
@@ -71,7 +71,6 @@ const idx = (x, z) => z * SIZE + x;
 const inB = (x, z) => x >= 0 && z >= 0 && x < SIZE && z < SIZE;
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-const BLOCK_ROW = 24;   // tiles per row of the map
 
 // tile letter -> kind
 const KIND_OF = {
@@ -112,7 +111,7 @@ Object.values(LAYOUT.routes).forEach(pts => {
 
 // ---- protected cells: no digging, no placing ----
 const wetRects = [];
-for (let tz = 0; tz < 24; tz++) for (let tx = 0; tx < 24; tx++) { const k = KIND_OF[MAP[tz][tx]]; if (k === 'creek' || k === 'pond') wetRects.push([tx * 4, tx * 4 + 3, tz * 4, tz * 4 + 3]); }
+for (let tz = 0; tz < MAP.length; tz++) for (let tx = 0; tx < MAP[0].length; tx++) { const k = KIND_OF[MAP[tz][tx]]; if (k === 'creek' || k === 'pond') wetRects.push([tx * 4, tx * 4 + 3, tz * 4, tz * 4 + 3]); }
 const padRect = ([x, z]) => [x - 1, x + 1, z - 1, z + 1];
 export const PROTECTED = [
   LAYOUT.pier, LAYOUT.berth, ...LAYOUT.boardwalk,
@@ -154,11 +153,36 @@ const KIND = new Array(N);
   const touches = (x, z, pred) => { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && pred(kind(x + dx, z + dz))) return true; return false; };
   const isBeach = k => k === 'beach';
   const beachNearMeadow = (x, z) => KIND[idx(x, z)] === 'beach' && touches(x, z, k => k === 'meadow');
+  // land climbs at most 1 per cell away from a beach: top <= 3 + d, d = Chebyshev distance to the nearest beach (shores go 3 -> 4 -> 5 -> ...)
+  const dist = new Int16Array(N).fill(-1), queue = [];
+  for (let i = 0; i < N; i++) if (KIND[i] === 'beach') { dist[i] = 0; queue.push(i); }
+  for (let q = 0; q < queue.length; q++) {
+    const i = queue[q], x = i % SIZE, z = (i / SIZE) | 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, nz = z + dz; if (inB(nx, nz) && dist[idx(nx, nz)] < 0) { dist[idx(nx, nz)] = dist[i] + 1; queue.push(idx(nx, nz)); } }
+  }
+  // The cap is applied to the whole shore band (d <= 3) so the summit keeps its height; inside the band the slope is then relaxed to at most 1 per cell.
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
     const i = idx(x, z);
-    if (dryHigh(KIND[i]) && touches(x, z, isBeach)) TOP[i] = Math.min(TOP[i], 4);
+    if (dryHigh(KIND[i]) && dist[i] > 0 && dist[i] <= 3) TOP[i] = Math.min(TOP[i], 3 + dist[i]);
     else if (beachNearMeadow(x, z)) TOP[i] = 4;
   }
+  const dryBand = (x, z) => inB(x, z) && dist[idx(x, z)] <= 3 && KIND[idx(x, z)] !== 'sea' && KIND[idx(x, z)] !== 'creek' && KIND[idx(x, z)] !== 'pond';
+  const relaxBand = () => {
+  for (let changed = true; changed;) {
+    changed = false;
+    for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
+      const i = idx(x, z);
+      if (!dryBand(x, z) || !dryHigh(KIND[i]) || PATH[i]) continue;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        if ((!dx && !dz) || !dryBand(x + dx, z + dz)) continue;
+        const lim = TOP[idx(x + dx, z + dz)] + 1;
+        if (TOP[i] > lim) { TOP[i] = lim; changed = true; }
+      }
+    }
+  }
+
+  };
+  relaxBand();
 
   // 4. path grading: along each route p_i = min_j(h_j + floor(|i - j| / 3)) on the feathered heights, a cut profile that never rises faster
   // than 1 per 3 cells. Where routes share a cell the lowest p wins. The span cells are skipped (they stay water); indexes keep counting over them.
@@ -202,8 +226,12 @@ const KIND = new Array(N);
     if (low < 99 && TOP[i] > low + 2) next[i] = low + 2;
   }
   TOP.set(next);
-  // a path may cut a beach down, but a beach touching the meadow stays at 4 so it never makes a 2-block wall against the meadow
-  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (beachNearMeadow(x, z)) TOP[idx(x, z)] = Math.max(TOP[idx(x, z)], 4);
+  relaxBand();   // path cuts and path-side drops must not leave a step of 2 inside the shore band either
+  // the meadow stays exactly 5, so a beach or a path side cell touching it never sits more than 1 below it (centre-line cells keep their cut profile)
+  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
+    const i = idx(x, z), k = KIND[i];
+    if ((k === 'beach' || PATH[i]) && !hp.has(i) && touches(x, z, kk => kk === 'meadow')) TOP[i] = Math.max(TOP[i], 4);
+  }
 
   // ripple sand: map tiles 4, and beach within 6 cells of the creek mouth (a creek cell that touches the sea)
   const mouth = [];
