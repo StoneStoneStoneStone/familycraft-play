@@ -151,3 +151,11 @@ test('columnBlocks', () => {
   assert.equal(columnAt(54, 83).surface, 'packed_trail');
   const c = columnAt(55, 68); assert.equal(c.top, 5); assert.equal(c.under, 'soil');
 });
+
+test('sitesAreLevel', () => {
+  for (const [id, r] of [...Object.entries(LAYOUT.sites), ['rabbitTurtle', LAYOUT.rabbitTurtle.plot]]) {
+    const tops = new Set();
+    for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) { assert.ok(!isWater(x, z), `${id} has water at ${x},${z}`); tops.add(topAt(x, z)); }
+    assert.equal(tops.size, 1, `${id} tops ${[...tops]}`);
+  }
+});

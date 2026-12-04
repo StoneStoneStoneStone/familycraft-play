@@ -6,12 +6,13 @@ import * as THREE from 'three';
 import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
 import { rng } from '../core/core.js';
+import { SEA } from '../physics/body.js';
 import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, treeCells } from './island-layout.js';
 export { PROTECTED, locked };
 
 // the keys other files read (size, height, save version, pier, berth, spawn, hosts, spawners, stars) come straight from the layout
 export const ISLAND = { size: LAYOUT.size, height: LAYOUT.height, ver: LAYOUT.ver, pier: LAYOUT.pier, berth: LAYOUT.berth, spawn: LAYOUT.spawn,
-  hosts: LAYOUT.hosts, spawners: LAYOUT.spawners, stars: [] };   // stars: collectible stars are out for now (owner, 2026-11-26)
+  bridge: LAYOUT.bridge, hosts: LAYOUT.hosts, spawners: LAYOUT.spawners, stars: [] };   // stars: collectible stars are out for now (owner, 2026-11-26)
 
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
 // surfaces a block tree may root in (grass, the forest's moss turf and the clay by the creek)
@@ -28,7 +29,7 @@ export const islandTrees = () => treeCells(7).filter(([x, z]) => !CLEAR.some(r =
 export function foxSpots(){
   const [fx, fz] = LAYOUT.hosts.sing.at, trees = islandTrees(), taken = new Set(trees.map(t => t[0] + ',' + t[1]));
   const d = (x, z) => Math.hypot(x - fx, z - fz);
-  let tree = null; for (const [x, z] of trees) if (['grass', 'moss_turf', 'ochre_clay'].includes(columnAt(x, z).surface) && (!tree || d(x, z) < d(...tree))) tree = [x, z];
+  let tree = null; for (const [x, z] of trees) if (TREE_GROUND.includes(BLOCK[columnAt(x, z).surface]) && (!tree || d(x, z) < d(...tree))) tree = [x, z];
   let rock = null;
   for (let z = fz - 9; z <= fz + 9; z++) for (let x = fx - 9; x <= fx + 9; x++) {
     if (cellKind(x, z) !== 'land' || locked(x, z) || isPath(x, z) || columnAt(x, z).surface !== 'grass' || columnAt(x, z).top < 4) continue;
@@ -100,7 +101,7 @@ function rope(g, a, b, sag = .11, c = C.cream, r = .025){
 // a rod between two points (fence rails, spars)
 function bar(g, a, b, r, c){ const d = b.clone().sub(a), e = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), mat(c)); e.position.copy(a).add(b).multiplyScalar(.5); e.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); e.castShadow = true; g.add(e); return e; }
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-const wcol = (game, x, z) => V3(game.world.wx(x), game.world.top(x, z), game.world.wx(z));   // the top of one cell's surface
+const wcol = (game, x, z) => V3(game.world.wx(x), game.world.top(x, z), game.world.wx(z));   // the top of one cell's surface (the arch posts use it: one post is on the levelled plot, one on the path side)
 
 export function buildPier(game){
   const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), V = V3, [x0, x1, z0, z1] = LAYOUT.pier, [bx0, bx1, bz0, bz1] = LAYOUT.berth;
@@ -116,7 +117,7 @@ export function buildPier(game){
   const well = new THREE.Mesh(new THREE.CapsuleGeometry(.4, 1.15, 6, 14), mat(C.oakL)); well.rotation.x = Math.PI / 2; well.scale.set(1.1, 1, .3); well.position.y = .18; b.add(well);
   box(b, .82, .06, .22, C.oakL, 0, .24, -.35); box(b, .82, .06, .22, C.oakL, 0, .24, .35); box(b, .05, .07, 1.5, C.teal, -.5, .27, 0); box(b, .05, .07, 1.5, C.teal, .5, .27, 0); cyl(b, .05, .12, C.cream, 0, .3, -.95, 8);
   const bcx = bx0 + 1, bcz = (bz0 + bz1) / 2;   // beside the deck, at the middle of the berth
-  b.position.set(wx(bcx), .8, wx(bcz)); g.add(b); g.userData.boat = b;
+  b.position.set(wx(bcx), SEA + .18, wx(bcz));   // floats just above the sea plane g.add(b); g.userData.boat = b;
   rope(g, V(wx(x1) + .3, 3.32, wx(bcz + 1)), V(wx(bcx) - .5, 1.05, wx(bcz) + .3), .1, C.cream, .02);
   game.scene.add(g); return g;
 }
@@ -140,18 +141,17 @@ export function buildRacePlot(game){
 }
 
 // Construction sites for the islanders who are not on the island yet (mole, pangolin, frog): a low fence along the plot's border cells, two cones,
-// a plank stack and a "?" board. Footing: every post and prop stands on the top of its own cell (the cells are flat, so nothing floats or sinks
-// even on the sloped mole plot, where the fence simply climbs the hill and the rails follow it).
+// a plank stack and a "?" board. Footing: island-layout.js levels each site rect to one top, so everything stands on that single height and the rails are level.
 export function buildSites(game){
   const W = game.world, wx = i => W.wx(i), out = [];
   for (const [id, [x0, x1, z0, z1]] of Object.entries(LAYOUT.sites)) {
     const g = new THREE.Group(); g.name = 'site-' + id;
     const ring = []; for (let x = x0; x <= x1; x++) ring.push([x, z0]); for (let z = z0 + 1; z <= z1; z++) ring.push([x1, z]);
     for (let x = x1 - 1; x >= x0; x--) ring.push([x, z1]); for (let z = z1 - 1; z > z0; z--) ring.push([x0, z]);
-    const tops = ring.map(([x, z]) => wcol(game, x, z));
+    const gy = W.top(x0, z0), tops = ring.map(([x, z]) => V3(W.wx(x), gy, W.wx(z)));   // the rect is levelled by the layout: one footing height
     tops.forEach(p => cyl(g, .05, .5, C.oak, p.x, p.y + .25, p.z, 8));
     tops.forEach((p, i) => { const q = tops[(i + 1) % tops.length]; [.18, .38].forEach(h => bar(g, V3(p.x, p.y + h, p.z), V3(q.x, q.y + h, q.z), .022, C.oakL)); });
-    const at = (x, z) => wcol(game, x, z), s = sign(['?'], .8, .56, .4), sp = at(x0 + 1, z0 + 1); s.position.copy(sp); g.add(s);
+    const at = (x, z) => V3(W.wx(x), gy, W.wx(z)), s = sign(['?'], .8, .56, .4), sp = at(x0 + 1, z0 + 1); s.position.copy(sp); g.add(s);
     const st = new THREE.Group(); [0, 1, 2].forEach(i => box(st, .62, .09, .3, i % 2 ? C.oak : C.oakL, 0, .045 + i * .09, (i - 1) * .02)); st.position.copy(at(x1 - 1, z0 + 1)); g.add(st);
     [[x0 + 1, z1 - 1], [x1 - 1, z1 - 1]].forEach(([cx, cz]) => { const c = new THREE.Group(); box(c, .25, .04, .25, C.bark, 0, .02, 0); cyl(c, .11, .33, C.berry, 0, .2, 0, 12, .02); cyl(c, .085, .06, C.cream, 0, .17, 0, 12, .068); c.position.copy(at(cx, cz)); g.add(c); });
     game.scene.add(g); out.push(g);

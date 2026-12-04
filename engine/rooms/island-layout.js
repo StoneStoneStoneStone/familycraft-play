@@ -233,6 +233,13 @@ const KIND = new Array(N);
     if ((k === 'beach' || PATH[i]) && !hp.has(i) && touches(x, z, kk => kk === 'meadow')) TOP[i] = Math.max(TOP[i], 4);
   }
 
+  // construction sites and the rabbit/turtle plot are level: every dry cell of the rect takes the rect's rounded mean top (cut above, raise below)
+  for (const r of [...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot]) {
+    const ids = []; let sum = 0;
+    for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) { const k = KIND[idx(x, z)]; if (k === 'sea' || k === 'creek' || k === 'pond') continue; ids.push(idx(x, z)); sum += TOP[idx(x, z)]; }
+    const t = Math.round(sum / ids.length); for (const i of ids) TOP[i] = t;
+  }
+
   // ripple sand: map tiles 4, and beach within 6 cells of the creek mouth (a creek cell that touches the sea)
   const mouth = [];
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (KIND[idx(x, z)] === 'creek' && touches(x, z, k => k === 'sea')) mouth.push([x, z]);
