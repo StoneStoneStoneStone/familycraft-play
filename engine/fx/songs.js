@@ -5,6 +5,20 @@
 // Keep songs calm: no constant fast arpeggio (that was what made the old one dizzy), plenty of rests in the tune.
 
 export const SONGS = {
+  /* the night song (owner 2026-12-04): plays by itself while it is night on the island, never in the song chooser. Slow, low and minor,
+     with crickets, wind and an owl made by the synth (amb). A little spooky, never frightening.
+     Like every song, a recorded audio/bgm-night.mp3 replaces the synth version as soon as that file exists. */
+  night: {
+    th: 'คืนบนเกาะ', en: 'Island Night', mood: 'กลางคืน ลึกลับนิด ๆ', hidden: true, amb: true, bpm: 60, beats: 4, swing: 0,
+    lead: 'kalimba', bass: 'soft', pad: true, drums: 'none',
+    chords: ['Am', 'F', 'Dm', 'E7', 'Am', 'F', 'Dm', 'E'],
+    melody: [
+      'A4:2 C5:1 E5:1', 'F4:3 -:1', 'D5:1.5 C5:.5 A4:2', 'G#4:3 -:1',
+      'A4:1 E5:2 D5:1', 'C5:2 A4:1 -:1', 'D5:1 F5:1 E5:1 D5:1', 'E5:2 B4:2',
+      '-:1 E5:1 A5:2', 'A5:1 G5:1 F5:2', 'F5:1 E5:1 D5:2', 'B4:2 -:2',
+      'A4:1 C5:1 E5:1 C5:1', 'F4:2 A4:2', 'D5:1 C5:1 B4:1 A4:1', 'E4:3 -:1'
+    ]
+  },
   // ---- recorded tracks (owner chose these on 2026-11-27); the file is audio/bgm-<id>.mp3, both CC0 from OpenGameArt (see audio/CREDITS.md)
   cider:  { th: 'แอปเปิลไซเดอร์', en: 'Apple Cider', mood: 'อบอุ่นแบบเกมฟาร์ม กีตาร์ ผิวปาก ฟลุต', file: true, by: 'Zane Little Music' },
   garden: { th: 'ป่วนในสวน', en: 'Trouble in the Garden', mood: 'กวน ๆ ซน ๆ แบบแอบย่อง', file: true, by: 'Augmentality (Brandon Morris)' },

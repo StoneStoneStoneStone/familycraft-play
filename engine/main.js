@@ -10,6 +10,8 @@ import obby from './rooms/obby.js';
 import code from './rooms/code.js';
 import { mountTogether } from './ui/together.js';
 import { loadData } from './data/tuning.js';
+import { boot } from './core/boot.js';
+boot.progress(.35, 'island');
 
 const ROOMS = { home, tower, blueprint, dig, escape, code, obby };
 const id = (location.search.match(/room=(\w+)/) || [])[1] || 'home';
@@ -25,7 +27,7 @@ if (backOk){ const a = document.getElementById('backFJ'); a.href = back; a.hidde
 const game = new Game(document.getElementById('c'));
 if (/[?&]debug/.test(location.search)) window.__g = game;
 if (/[?&]fresh/.test(location.search)) localStorage.removeItem('fc-save-' + id);
-loadData().then(() => game.enter(ROOMS[id] || home)).then(() => {
+loadData().then(() => { boot.progress(.45, 'island'); return game.enter(ROOMS[id] || home); }).then(() => {
   const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 700);
   mountTogether(game); i18n.apply();
   const join = (location.search.match(/join=([A-Za-z]{4})/) || [])[1]; if (join) game.net.join(join);

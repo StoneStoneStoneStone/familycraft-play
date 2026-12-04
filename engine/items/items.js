@@ -23,6 +23,7 @@ export const ITEMS = {
   seeds:   { icon: 'seeds',   stack: 64, farm: 'plant', crop: 'carrot' },
   carrot:  { icon: 'carrot',  food: { heal: 3 }, stack: 32 },
   gel:     { icon: 'gel', stack: 64 },
+  rope:    { icon: 'rope', stack: 64 },   // for Uncle Beaver's workshop roof; twisted from leaves
   plan_beaver: { icon: 'plan', stack: 1, quest: true }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
 };
 // Crafting: what you put in -> what you get. Shown in the craft panel in this order.
@@ -34,7 +35,8 @@ export const RECIPES = [
   { out: 'shovel',  n: 1, need: { planks: 2, stone: 1 } },
   { out: 'brick',   n: 4, need: { stone: 2, sand: 2 } },
   { out: 'hoe',     n: 1, need: { planks: 2, stone: 1 } },
-  { out: 'can',     n: 1, need: { stone: 3 } }
+  { out: 'can',     n: 1, need: { stone: 3 } },
+  { out: 'rope',    n: 2, need: { leaves: 3 } }
 ];
 // Swords by material (owner 2026-11-27): one chunky short-sword shape, recoloured per material; better material = harder hit, lasts longer.
 // The first sword is wood (id 'sword', so old saves keep it). Iron, copper, silver and diamond are set up here but are not found in the world yet,
@@ -59,6 +61,16 @@ export const SWORDS = [   // [material, item id, damage, uses, recipe]
 ];
 for (const m of ['iron', 'copper', 'silver', 'diamond']) ITEMS[m] = { icon: 'ore', mat: m, stack: 64, rare: true, look: BLOCK[m + '_ore'] };   // dug from ore blocks; shown as a small ore block
 SWORDS.forEach(([mat, id, dmg, dur, need], i) => { ITEMS[id] = { icon: id, kind: 'sword', mat, melee: { dmg, reach: 1.5 }, stack: 1, dur }; RECIPES.splice(4 + i, 0, { out: id, n: 1, need }); });
+// Tools by material (charge swing, 2026-12-03): the bare ids pickaxe/axe/shovel/hoe are the stone tier, so old saves keep them; the rest are '<tool>_<mat>'.
+// Better material digs faster and lasts longer (uses scale like SWORDS: x of the stone tool); its charge swing reaches higher levels (TUNING.charge.tierMax).
+export const TOOLS = { pickaxe: 3, axe: 2, shovel: 1, hoe: 2 };   // tool -> pieces of material in its recipe (plus 2 planks); wood tools take 3 planks
+export const TOOL_TIERS = { wood: [3, .6], stone: [4, 1], iron: [5, 1.6], copper: [5.5, 2], silver: [6, 2.6], gold: [6.5, 3.2], diamond: [8, 5] };   // [dig speed, uses x stone tool]
+for (const [t, k] of Object.entries(TOOLS)){ const base = ITEMS[t]; let at = RECIPES.findIndex(r => r.out === t);
+  for (const [mat, [dig, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.keys(MATS).indexOf(mat);
+    if (mat === 'stone'){ Object.assign(base, { mat, tier, dig }); at++; continue; }
+    const id = t + '_' + mat; ITEMS[id] = { ...base, melee: { ...base.melee }, icon: id, mat, tier, dig, dur: Math.round(base.dur * uses) };
+    RECIPES.splice(at++, 0, { out: id, n: 1, need: mat === 'wood' ? { planks: 3 } : { planks: 2, [mat]: k } }); } }   /* wood sits before the stone recipe, the rest after it; rare materials stay hidden until held (hud.js) */
+export const toolTier = it => (it && (it.tool || it.kind === 'sword') && it.mat) || 'wood';   // material of a held tool or sword; anything else counts as wood
 for (const [id, it] of Object.entries(ITEMS)){ it.id = id; if (it.place !== undefined) it.icon = 'block'; }
 export const HOTBAR = 8, BAG = 22;   // 8 shortcut slots (owner 2026-11-27); 30 slots in all, so older saves still fit
 

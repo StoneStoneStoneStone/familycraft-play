@@ -2,7 +2,7 @@
 // Run: node tests/quest-rooms.test.mjs [blueprint-shot.jpg] [dig-shot.jpg] [escape-shot.jpg] [code-shot.jpg] [obby-shot.jpg]  (escape, code and obby also write -a and -phone variants; obby also -short)
 import puppeteer from '/Users/familyjourney/.claude/skills/style-atlas/scripts/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
 const BASE = process.env.BASE || 'http://localhost:8787/', SHOT = process.argv[2], DIGSHOT = process.argv[3], ESCSHOT = process.argv[4], CODESHOT = process.argv[5], OBBYSHOT = process.argv[6];
-const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] });
+const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio'] });
 const errs = []; const C = {};
 const W = ms => new Promise(r => setTimeout(r, ms));
 async function open(url, vp = { width: 1180, height: 620, deviceScaleFactor: 1.5 }){

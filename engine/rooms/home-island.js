@@ -8,9 +8,13 @@ import { clay } from '../fx/materials.js';
 import { rng } from '../core/core.js';
 
 export const ISLAND = {
-  size: 64, height: 16, ver: 2,
+  size: 64, height: 22, ver: 3,   // v3 (owner 2026-11-27): a tall mountain in the north-west and a creek by Uncle Beaver's plot
   ellipses: [[31, 31, 28, 23, 3], [31, 31, 25, 20, 4], [16, 18, 9, 9, 5], [16, 18, 6, 6, 6], [16, 18, 4, 4, 7], [16, 18, 2, 2, 8], [37, 29, 4, 4, 3]],   // cx, cz, rx, rz, top height (applied in order)
-  rects: [[14, 18, 24, 28, 5], [20, 29, 28, 43, 4], [30, 32, 53, 54, 3]],                                                                               // x0, x1, z0, z1, top height
+  rects: [[14, 18, 24, 28, 5], [20, 29, 28, 43, 4], [30, 32, 53, 54, 3]],
+  // the mountain: layered rings rising to 15 blocks, steeper on the sea side (cx, cz, rx, rz, top), applied after the island so it stands on it
+  mountain: [[18, 15, 10, 7, 7], [18, 14, 8, 6, 9], [17, 13, 6, 5, 11], [17, 12, 4.5, 3.5, 13], [16, 12, 3, 2.4, 14], [16, 11, 1.6, 1.6, 15]],
+  creek: [19, 22, 30, 44],   // water down to the sea floor: Uncle Beaver's real bridge crosses it
+                                                                               // x0, x1, z0, z1, top height
   pier: [30, 32, 55, 63], berth: [33, 34, 60, 62], landing: [30, 32, 53, 54], green: [28, 34, 43, 47], spawn: [31, 62],
   boardwalk: [[31, 31, 47, 54]],
   trails: [[16, 41, 45, 45], [41, 41, 36, 45], [33, 41, 36, 36], [33, 33, 24, 36], [16, 33, 24, 24], [16, 16, 17, 24], [16, 16, 24, 45], [41, 44, 39, 39],
@@ -38,6 +42,8 @@ export function heightAt(x, z){
   let k = 0;
   for (const [cx, cz, rx, rz, h] of ISLAND.ellipses) if (((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1) k = h;
   for (const r of ISLAND.rects) if (inRect(r, x, z)) k = r[4];
+  if (k) for (const [cx, cz, rx, rz, h] of ISLAND.mountain) if (((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1) k = Math.max(k, h);
+  if (k && inRect(ISLAND.creek, x, z)) k = 1;   // the creek bed sits below sea level, so the sea shows in it as water
   return k;
 }
 
@@ -46,6 +52,7 @@ export function buildTerrain(game, tree){
   const W = game.world, N = W.N, r = rng(7);
   for (let x = 0; x < N; x++) for (let z = 0; z < N; z++){ const k = heightAt(x, z); if (!k) continue;
     for (let y = 0; y < k; y++){ let b = BLOCK.stone; if (y === 0) b = BLOCK.bedrock; else if (k === 3) b = y >= 1 ? BLOCK.sand : BLOCK.stone; else if (y === k - 1) b = BLOCK.grass; else if (y >= k - 3) b = BLOCK.soil;
+      if (k >= 12 && y >= k - 3) b = BLOCK.stone;   // the mountain's peak is bare rock
       if (b === BLOCK.stone && r() < .06) b = BLOCK.gold; W.set(x, y, z, b); } }
   addOres(W, r);
   const top = (rects, b) => rects.forEach(([x0, x1, z0, z1]) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++){ const y = W.top(x, z); if (y) W.set(x, y - 1, z, b); } });

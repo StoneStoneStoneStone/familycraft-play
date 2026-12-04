@@ -9,7 +9,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const ROOMS = ['blueprint', 'dig', 'escape', 'code', 'obby'], BANDS = ['a', 'b', 'c'];
 const SIZES = [{ n: 'desktop', width: 1180, height: 620 }, { n: 'phone', width: 812, height: 375 }];
 const W = ms => new Promise(r => setTimeout(r, ms));
-const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] });
+const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio'] });
 const errs = [];
 for (const s of SIZES) for (const room of ROOMS) for (const band of BANDS){
   const p = await b.newPage(); await p.setViewport({ width: s.width, height: s.height, deviceScaleFactor: 1, isMobile: s.n === 'phone', hasTouch: s.n === 'phone' });

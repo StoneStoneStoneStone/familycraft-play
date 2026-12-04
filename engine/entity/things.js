@@ -6,19 +6,19 @@ import * as THREE from 'three';
 import { clay, shadowAll } from '../fx/materials.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { heldMesh } from './character.js';
-import { Body } from '../physics/body.js';
+import { Body, SEA } from '../physics/body.js';
 import { ITEMS } from '../items/items.js';
 import { BLOCK } from '../world/voxel.js';
 
 import { TUNING } from '../data/tuning.js';
 export class Drops {
   constructor(game){ this.g = game; this.list = []; }
-  spawn(id, x, y, z, { pop = true, n = 1, uid, remote = false } = {}){
+  spawn(id, x, y, z, { pop = true, n = 1, uid, remote = false, hop = 1 } = {}){   // hop: rare loot jumps higher (TUNING.juice.rareHop)
     if (!ITEMS[id]) return null; const net = this.g.net; uid = uid || (net ? net.id : 'L') + (this.c = (this.c || 0) + 1);
     if (this.list.some(d => d.uid === uid)) return null;
     const m = heldMesh(id); m.scale.setScalar(ITEMS[id].place !== undefined ? 1.1 : ITEMS[id].look !== undefined ? .8 : 1); m.position.set(x, y, z); this.g.scene.add(m);
     const d = { uid, id, n, m, body: new Body({ x, y, z, r: .15, h: .3 }), age: 0, bob: Math.random() * 6 };
-    if (pop && !remote){ d.body.vy = 4; d.body.kx = (Math.random() - .5) * 2; d.body.kz = (Math.random() - .5) * 2; }
+    if (pop && !remote){ d.body.vy = 4 * hop; d.body.kx = (Math.random() - .5) * 2; d.body.kz = (Math.random() - .5) * 2; }
     this.list.push(d); if (!remote && net && net.on) net.send({ k: 'drop', uid, id, n, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2) }); return d;
   }
   remove(uid){ const k = this.list.findIndex(d => d.uid === uid); if (k >= 0){ this.g.scene.remove(this.list[k].m); this.list.splice(k, 1); } }
@@ -135,22 +135,39 @@ export class Mobs {
   place(m){ const W = this.g.world, [x, z] = m.spawn; m.body = new Body({ x: W.wx(x), y: W.top(x, z) + .01, z: W.wx(z), r: m.K.r, h: m.K.h }); m.hopT = Math.random(); m.hp = m.maxHp; m.hits = 0; m.dead = false; if (!m.g.parent) this.g.scene.add(m.g); }
   kill(m){ m.dead = true; m.wait = m.respawn; this.g.scene.remove(m.g); }
   revive(m){ this.place(m); this.g.particles.burst(new THREE.Vector3(m.body.x, m.body.y + .3, m.body.z), { color: '#fff3df', n: 10, speed: 2 }); }
-  follow(l){ l.forEach((s, i) => { const m = this.list[i]; if (!m) return; if (s[4] && !m.dead){ this.g.particles.burst(m.g.position, { color: mobColor(m), n: 14, speed: 4 }); this.kill(m); } else if (!s[4] && m.dead) this.revive(m); m.net = s; }); }
+  follow(l){ const W = this.g.world, cell = s => [Math.round(s[0] + W.H0), Math.round(s[2] + W.H0)]; l.forEach((s, i) => { let m = this.list[i];
+    if (!m && s[5] && KINDS[s[5]] && i === this.list.length){ m = this.add(...cell(s), { kind: s[5] }) || (this.list[0] && this.add(...this.list[0].spawn, { kind: s[5] })); if (m){ m.raider = true; if (s[4]) this.kill(m); } }   /* a night raider the host made: the 6th field is its kind */
+    if (!m) return; if (m.raider && m.dead && !s[4]) m.spawn = cell(s); if (s[4] && !m.dead){ this.g.particles.burst(m.g.position, { color: mobColor(m), n: 14, speed: 4 }); this.kill(m); } else if (!s[4] && m.dead) this.revive(m); m.net = s; }); }
+  /* Night raiders (owner 2026-12-04, half-survival night): extra critters pop up in a puff around the player at night and run at them.
+     At most TUNING.mob.nightMax at once, a new one every nightEvery seconds, on dry land, never near the pier or an islander. At dawn they puff away.
+     A raider keeps its place in the list for good (it is reused the next time one is needed), so list positions stay the same for friends playing along. */
+  raid(dt, night, P){ const g = this.g, T = TUNING.mob, R = this.list.filter(m => m.raider);
+    if (night < .5 || !(T.nightMax > 0)){ for (const m of R) if (!m.dead){ g.particles.burst(m.g.position, { color: '#cfe0ff', n: 12, speed: 3 }); this.kill(m); } this.raidT = 4; return; }
+    if (g.talking) return; this.raidT = (this.raidT ?? 4) - dt; if (this.raidT > 0) return; this.raidT = Math.max(2, T.nightEvery);
+    if (R.filter(m => !m.dead).length >= T.nightMax) return;
+    const W = g.world, S = g.room.spawn || [0, 0], kinds = [...new Set(this.list.filter(o => !o.raider).map(o => o.kind))];
+    for (let k = 0; k < 10; k++){ const a = Math.random() * Math.PI * 2, r = T.nightNear + Math.random() * Math.max(0, T.nightFar - T.nightNear), wx = P.x + Math.cos(a) * r, wz = P.z + Math.sin(a) * r, x = Math.round(wx + W.H0), z = Math.round(wz + W.H0);
+      if (x < 1 || z < 1 || x > W.N - 2 || z > W.N - 2) continue; const top = W.top(x, z);
+      if (top <= SEA + .4 || Math.abs(top - P.y) > 4 || Math.hypot(wx - S[0], wz - S[1]) < T.nightSafe || g.npcs.list.some(n => n.p && Math.hypot(wx - n.p.x, wz - n.p.z) < 4)) continue;
+      let m = R.find(o => o.dead); if (m){ m.spawn = [x, z]; this.place(m); } else { m = this.add(x, z, { kind: kinds[Math.random() * kinds.length | 0] || 'spiky' }); if (!m) return; m.raider = true; }
+      m.home = [P.x, P.z]; m.angry = 0; m.chasing = false; g.particles.burst(new THREE.Vector3(m.body.x, m.body.y + .3, m.body.z), { color: '#cfe0ff', n: 12, speed: 2.5 }); return; } }
   update(dt){
     const P = this.g.player.body, guest = this.g.net && this.g.net.guest, T = TUNING.mob, night = this.g.day && this.g.day.on ? this.g.day.night : 0;
+    if (!guest && this.g.day && this.g.day.on) this.raid(dt, night, P);
     for (const m of this.list){
-      if (m.dead){ if (!guest && (m.wait -= dt) <= 0) this.revive(m); continue; }
-      if (guest){ if (m.net){ m.body.x += (m.net[0] - m.body.x) * Math.min(1, dt * 10); m.body.y += (m.net[1] - m.body.y) * Math.min(1, dt * 10); m.body.z += (m.net[2] - m.body.z) * Math.min(1, dt * 10); m.g.rotation.y = m.net[3]; } }
+      if (m.dead){ if (!guest && !m.raider && (m.wait -= dt) <= 0) this.revive(m); continue; }
+      if (guest){ eyes(m, night > .5); if (m.net){ m.body.x += (m.net[0] - m.body.x) * Math.min(1, dt * 10); m.body.y += (m.net[1] - m.body.y) * Math.min(1, dt * 10); m.body.z += (m.net[2] - m.body.z) * Math.min(1, dt * 10); m.g.rotation.y = m.net[3]; } }
       else {
+        if (m.raider){ m.home[0] = P.x; m.home[1] = P.z; }   /* a raider's home is wherever the player is: it never gives up */
         const dx = P.x - m.body.x, dz = P.z - m.body.z, d = Math.hypot(dx, dz), home = Math.hypot(m.body.x - m.home[0], m.body.z - m.home[1]);
         let vx = 0, vz = 0, sp = m.K.speed;
         // owner 2026-11-27: by day critters leave you alone unless you hit one (then its own kind nearby joins in);
         // at night every critter turns hostile: glowing red eyes, sees further, runs a little faster and comes for you
         m.angry = Math.max(0, (m.angry || 0) - dt); const hostile = night > .5 || m.angry > 0; eyes(m, hostile);
-        const sight = (m.K.sight || 5) * (night > .5 ? T.nightSight : 1); if (night > .5) sp *= T.nightSpeed;
-        const sees = hostile && (d < sight || (m.chasing && d < sight + 2));   // notices you inside its sight, loses you a bit further out
+        const sight = (m.K.sight || 5) * (night > .5 ? T.nightSight : 1); if (night > .5) sp *= T.nightSpeed * (m.raider ? T.raidSpeed : 1);
+        const sees = hostile && (m.raider || d < sight || (m.chasing && d < sight + 2));   // notices you inside its sight, loses you a bit further out
         if (sees && !m.chasing && this.g.floaters) this.g.floaters.add(m.g.position.clone().add(new THREE.Vector3(0, m.K.h + .4, 0)), '!', 'dmg'); m.chasing = sees;
-        if (sees && d > .5 && !m.body.kx && home < m.roam * (night > .5 ? 1.6 : 1)){ vx = dx / d * sp; vz = dz / d * sp; m.g.rotation.y = Math.atan2(dx, dz); }
+        if (sees && d > .5 && !m.body.kx && (m.raider || home < m.roam * (night > .5 ? 1.6 : 1))){ vx = dx / d * sp; vz = dz / d * sp; m.g.rotation.y = Math.atan2(dx, dz); }
         else if (home > 3){ vx = -(m.body.x - m.home[0]) / home * sp * .7; vz = -(m.body.z - m.home[1]) / home * sp * .7; m.g.rotation.y = Math.atan2(vx, vz); }
         else {   // calm: potter about near home
           m.wT = (m.wT || 0) - dt; if (m.wT <= 0){ m.wT = 2 + Math.random() * 3; m.goal = Math.random() < .45 ? null : [m.home[0] + (Math.random() - .5) * 5, m.home[1] + (Math.random() - .5) * 5]; }

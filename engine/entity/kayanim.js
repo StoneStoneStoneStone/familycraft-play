@@ -4,22 +4,29 @@
 // to KayKit's rest direction (R0), then given KayKit's motion. Animations: assets/free/anim (KayKit Character Animations, CC0).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { boot } from '../core/boot.js';
 
 // our bone -> [KayKit bone, KayKit child used to measure its direction]
 export const KAY_MAP = {
   hips: ['hips', 'spine'], chest: ['chest', 'head'], head: ['head', null],
-  armL: ['upperarm.l', 'lowerarm.l'], foreL: ['lowerarm.l', 'wrist.l'], handL: ['hand.l', 'handslot.l'],
-  armR: ['upperarm.r', 'lowerarm.r'], foreR: ['lowerarm.r', 'wrist.r'], handR: ['hand.r', 'handslot.r'],
+  armL: ['upperarm.l', 'lowerarm.l'], foreL: ['lowerarm.l', 'wrist.l'],   // the fist follows the forearm (KayKit's wrist turn sent our fist off the arm)
+  armR: ['upperarm.r', 'lowerarm.r'], foreR: ['lowerarm.r', 'wrist.r'],
   legL: ['upperleg.l', 'lowerleg.l'], shinL: ['lowerleg.l', 'foot.l'],
   legR: ['upperleg.r', 'lowerleg.r'], shinR: ['lowerleg.r', 'foot.r']
 };
 const OUR_CHILD = { hips: 'chest', chest: 'head', armL: 'foreL', foreL: 'handL', armR: 'foreR', foreR: 'handR', legL: 'shinL', legR: 'shinR' };
-const FILES = ['General', 'MovementBasic', 'MovementAdvanced', 'Tools', 'Simulation', 'CombatMelee'];
+const FILES = ['General', 'MovementBasic', 'Tools'];                 // stand, walk, run, jump, dig and chop: needed from the first second
+const LATER = ['CombatMelee', 'Simulation', 'MovementAdvanced'];     // punch, sword, sit, wave, crouch: fetched once the island is playing (start-up speed, 2026-12-02)
 const loader = new GLTFLoader(); let LIB = null;
-// loads the KayKit skeleton and every clip once; resolves { rig, clips: {name: AnimationClip} }
+// loads the KayKit skeleton and the first clips; resolves { rig, clips: {name: AnimationClip} }. The LATER clips join the same
+// clips object when they arrive, and KayRetarget.play starts a clip it was asked for before it had arrived.
 export function kayLibrary(base = new URL('../../assets/free/anim/', import.meta.url).href){
-  return LIB || (LIB = Promise.all(FILES.map(f => new Promise(res => loader.load(`${base}Rig_Medium_${f}.glb`, res, undefined, () => res(null))))).then(gls => {
-    const ok = gls.filter(Boolean), clips = {}; ok.forEach(gl => gl.animations.forEach(c => { clips[c.name] = c; }));
+  const get = f => new Promise(res => loader.load(`${base}Rig_Medium_${f}.glb`, res, undefined, () => res(null)));
+  return LIB || (LIB = Promise.all(FILES.map(get)).then(gls => {
+    const ok = gls.filter(Boolean), clips = {}, add = gl => gl && gl.animations.forEach(c => { clips[c.name] = clips[c.name] || c; }); ok.forEach(add);
+    boot.later().then(() => LATER.forEach(f => get(f).then(add)));
+    /* our own charge-swing clips (tools/fc_charge_anim.py), made on the same skeleton: rotations only, plus the hips' height */
+    loader.load(new URL('../../assets/anim/FC_Charge.glb', import.meta.url).href, gl => gl.animations.forEach(c => { c.tracks = c.tracks.filter(t => t.name.endsWith('.quaternion') || /^hips\.position$/.test(t.name)); clips[c.name] = c; }), undefined, () => {});
     return { scene: ok[0].scene, clips }; })); }
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4();
@@ -30,8 +37,8 @@ export class KayRetarget {
   // model: our character group from loadCharacter (userData.bones = { name: { b: Bone } }); lib: kayLibrary() result
   constructor(model, lib, { swapSides = false } = {}){
     this.model = model; this.kay = lib.scene.clone(true); this.clips = lib.clips; this.mixer = new THREE.AnimationMixer(this.kay); this.cur = null;
-    const K = {}; this.kay.traverse(o => { if (o.isBone) K[o.name] = o; }); this.K = K;
-    const B = model.userData.bones, side = n => swapSides ? n.replace(/\.l$/, '.X').replace(/\.r$/, '.l').replace(/\.X$/, '.r') : n;
+    const K = {}; this.kay.traverse(o => { if (o.isBone) K[o.name] = K[o.name.replace(/[^a-z0-9_]/gi, '')] = o; }); this.K = K;   // three.js drops the dots: 'upperarm.r' loads as 'upperarmr'
+    const B = model.userData.bones, side = n => (swapSides ? n.replace(/\.l$/, '.X').replace(/\.r$/, '.l').replace(/\.X$/, '.r') : n).replace(/\./g, '');
     this.kay.updateMatrixWorld(true); model.updateMatrixWorld(true);
     this.list = [];
     for (const [ours, [kn, kc]] of Object.entries(KAY_MAP)){ const ob = B[ours] && B[ours].b, kb = K[side(kn)]; if (!ob || !kb) continue;
@@ -44,10 +51,12 @@ export class KayRetarget {
     // hips height: KayKit's hip bounce and sit drop, scaled to our hip height
     const kh = K.hips, oh = B.hips && B.hips.b; if (kh && oh){ this.hip = { ob: oh, kRest: rootP(kh, this.kay), oRest: oh.position.clone(), k: rootP(oh, model).y / Math.max(.01, rootP(kh, this.kay).y) }; }
   }
-  play(name, { loop = true, fade = .2, speed = 1 } = {}){ const c = this.clips[name]; if (!c) return null; if (this.cur && this.cur.getClip() === c) return this.cur;
+  play(name, { loop = true, fade = .2, speed = 1 } = {}){ const c = this.clips[name]; if (!c){ this.want = [name, { loop, fade, speed }, performance.now()]; return null; } this.want = null; if (this.cur && this.cur.getClip() === c) return this.cur;
     const a = this.mixer.clipAction(c); a.reset(); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = !loop; a.timeScale = speed;
     if (this.cur) a.crossFadeFrom(this.cur, fade, false); a.play(); this.cur = a; return a; }
-  update(dt){ this.mixer.update(dt); this.kay.updateMatrixWorld(true); const M = this.model;
+  update(dt){ const W = this.want; if (W && !W[1].loop && performance.now() - W[2] > 1000) this.want = null;   /* a one-shot that arrives late is skipped */
+    else if (W && this.clips[W[0]]) this.play(W[0], W[1]);   /* a LATER clip has just arrived */
+    this.mixer.update(dt); this.kay.updateMatrixWorld(true); const M = this.model;
     for (const e of this.list){   // parents come first in KAY_MAP order, so each parent is already posed
       const now = rootQ(e.kb, this.kay), target = now.multiply(e.kRestInv).multiply(e.base);    // our rest, turned onto KayKit's rest, then given its motion
       const par = e.ob.parent, pq = rootQ(par, M); e.ob.quaternion.copy(pq.invert().multiply(target)); e.ob.updateMatrixWorld(true); }

@@ -25,6 +25,7 @@ import { Net } from './net/net.js';
 
 import { Coins } from './core/coins.js';
 import { Clock } from './world/clock.js';
+import { boot } from './core/boot.js';
 const SAVE = 'fc-save2-';
 
 export class Game {
@@ -57,7 +58,7 @@ export class Game {
     this.inv = new Inventory(this.bus, saved ? saved.inv : room.start);
     this.coins = this.coins || new Coins(this); this.day = this.day || new Clock(this); this.day.show(room.id === 'home'); this.net = new Net(this); this.player = new Player(this); this.hud = new Hud(this);
     this.telemetry = new Telemetry({ profile: store.get('fc-profile', 'child'), room: room.id });
-    room.build(this, saved); if (saved) this.farm.load(saved.farm); this.world.rebuild(); this.minimap = new Minimap(this);
+    boot.progress(.5, 'island'); room.build(this, saved); if (saved) this.farm.load(saved.farm); this.world.rebuild(); this.minimap = new Minimap(this); boot.progress(.62, 'hero');
     if (saved && saved.player){ this.player.spawn(saved.player.x, saved.player.z); this.player.hp = saved.player.hp; this.player.sp = saved.player.sp ?? 100; this.player.face = saved.player.face || 0; }
     else { this.player.spawn(...room.spawn); if (room.spawnFace !== undefined) this.player.face = room.spawnFace; }
     this.hud.hearts(this.player.hp, this.player.maxHp);
@@ -71,7 +72,7 @@ export class Game {
     addEventListener('pagehide', () => this.save());
     await this.setAvatar(this.avatarIdx, false);
     this.track('room_enter', { room: room.id, mode: 'solo' }); this.roomTime = 0; i18n.apply();
-    this.loop();
+    this.loop(); boot.play();
   }
   async setAvatar(i, track = true){
     this.avatarIdx = (i + CHARACTERS.length) % CHARACTERS.length; const def = CHARACTERS[this.avatarIdx];
@@ -79,10 +80,12 @@ export class Game {
     this.player.setModel(m, def); this.cam && this.cam.sleeve(def.sleeve); if (m) wear(m, m.userData.bones, store.get('fc-wear', null)); this.hud.who(); store.set('fc-avatar', def.id); if (track) this.track('avatar_change', { avatar: def.id });
   }
   nextAvatar(){ return this.setAvatar(this.avatarIdx + 1); }
+  hitStop(ms){ if (ms > 0) this.stopT = Math.max(this.stopT || 0, Math.min(ms, 200) / 1000); }   // mining juice: the world holds still for a blink so a hit lands with weight (camera shake keeps going)
   pickup(id, n, pos){ this.bus.emit('inv', { id, gained: n, slot: this.inv.slots.findIndex(s => s && s.id === id) }); const now = performance.now(); this.streak = now - (this.streakT || 0) < TUNING.pickup.streakWindow * 1000 ? (this.streak || 0) + 1 : 0; this.streakT = now;
-    const step = [0, 2, 4, 7, 9, 12, 14, 16, 19][Math.min(this.streak, 8)], f = 880 * Math.pow(2, step / 12);
-    this.sound.play('pickup'); if (this.streak) this.sound.tone(f, f * 1.5, .14, 'triangle', .35);
+    const step = [0, 2, 4, 7, 9, 12][Math.min(this.streak, 5)];   // up a pentatonic scale, at most one octave (recorded sounds turn squeaky above that)
+    this.sound.pickup(id, ITEMS[id], step);   // sounds like the item, a little higher for each pickup in a row
     this.particles.burst(pos, { color: '#fff6c8', shape: 'star', n: 5 + Math.min(this.streak, 6) * 2, speed: 1.8, up: 2.2 });
+    this.floaters.add(pos.clone().add(new THREE.Vector3(0, .6, 0)), '+' + n, 'gain');   // loot label (mining juice step 5)
     this.hud.fly(id, pos, this.inv.slots.findIndex(s => s && s.id === id)); this.track('item_pickup', { item: id, n }); }
   toggleView(){ return;   // first-person view is off for now (owner, 2026-11-26)
     const m = this.cam.toggle(); if (m === 'first') this.cam.yaw = this.player.face; this.hud.view(m); this.track('setting_change', { key: 'view', value: m }); }
@@ -92,7 +95,7 @@ export class Game {
   save(){ if (!this.room.persist || this.guest) return;
     const P = this.player; store.set(SAVE + this.room.id, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(), player: { x: P.body.x, z: P.body.z, hp: P.hp, sp: P.sp, face: P.face }, farm: this.farm.save(), ...this.room.save(this) }); }
   loop(){
-    const dt = Math.min(this.clock.getDelta(), .05), t = this.clock.elapsedTime; this.roomTime += dt;
+    let dt = Math.min(this.clock.getDelta(), .05); const t = this.clock.elapsedTime; if (this.stopT > 0){ this.stopT -= dt; dt *= .03; } this.roomTime += dt;   // stopT: a freeze frame when a hit lands (hitStop)
     this.input.update(); const look = this.input.takeLook(); if (this.talking){ this.input.move.x = this.input.move.y = 0; look.dx = look.dy = look.zoom = 0; }
     this.player.update(dt, t); this.net.update(dt, t); this.drops.update(dt, t); this.mobs.update(dt); this.farm.update(dt, t);
     this.room.update && this.room.update(this, dt, t); this.npcs.update(dt, t);

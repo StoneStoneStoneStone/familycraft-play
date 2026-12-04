@@ -65,13 +65,22 @@ const T = {
   bed_top:    tile(g => { g.fillStyle = '#e8574a'; g.fillRect(0, 0, 16, 16); noise(g, '#e8574a', .08, 37, .6); g.fillStyle = '#fff6e8'; g.fillRect(1, 1, 14, 5); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 6, 16, 1); g.fillStyle = 'rgba(255,255,255,.25)'; for (let x = 2; x < 16; x += 4) g.fillRect(x, 9, 2, 5); }),
   bed_side:   tile(g => { noise(g, '#d29a5c', .1, 41); g.fillStyle = '#e8574a'; g.fillRect(0, 2, 16, 6); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, 8, 16, 1); g.fillStyle = '#8a5530'; g.fillRect(0, 12, 2, 4); g.fillRect(14, 12, 2, 4); })
 };
+// KayKit look (owner 2026-11-27: "make it look like theirs"): KayKit Block Bits blocks baked into top/side pictures (img/kayblocks,
+// design/island-v3/bake.html) dressed on our fast blocks. On by default; ?look=ours or localStorage fc-look="ours" shows our own tiles.
+export const KAYLOOK = (() => { try{ const q = new URLSearchParams(location.search).get('look'); if (q) return q !== 'ours'; return JSON.parse(localStorage.getItem('fc-look') || '"kay"') !== 'ours'; }catch(e){ return true; } })();
+if (KAYLOOK && typeof document !== 'undefined'){
+  const L = new THREE.TextureLoader(), img = n => { const u = new URL(`../../img/kayblocks/${n}.png`, import.meta.url).href, t = L.load(u); t.userData.url = u; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
+  const K = { grass_top: 'dirt_with_grass_top', grass_side: 'dirt_with_grass_side', soil: 'dirt_side', stone: 'stone_side', sand: 'sand_A_side', log_side: 'wood_side', log_top: 'wood_top',
+    brick: 'bricks_B_side', gold: 'stone_with_gold_side', copper_ore: 'stone_with_copper_side', silver_ore: 'stone_with_silver_side', bedrock: 'stone_dark_side' };
+  for (const [k, n] of Object.entries(K)) if (T[k]) T[k] = img(n);
+}
 const tex = (k, v = 0) => Array.isArray(T[k]) ? T[k][v % VARIANTS] : T[k];
 const faces = b => Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex);
 export const blockMaterials = BLOCKS.map(b => { if (!b.tex) return null; const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k), roughness: .92, metalness: 0 }))); });
 // world materials: vertex colours carry the top-to-bottom shading of look E; leaves stay matte
 const variantsOf = b => faces(b).some(k => Array.isArray(T[k])) ? VARIANTS : 1;
 const worldMaterials = (b, v) => { const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k, v), vertexColors: true, roughness: b.id === 'leaves' ? 1 : .88, metalness: 0 }))); };
-export function blockIcon(id){ const b = BLOCKS[BLOCK[id]]; if (!b || !b.tex) return ''; const f = Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex); return [tex(f[2]), tex(f[0])].map(t => t.image.toDataURL()); }
+export function blockIcon(id){ const b = BLOCKS[BLOCK[id]]; if (!b || !b.tex) return ''; const f = Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex); return [tex(f[2]), tex(f[0])].map(t => t.image && t.image.toDataURL ? t.image.toDataURL() : t.userData && t.userData.url || ''); }   // KayKit-look tiles are pictures: hand back their URL
 
 const LOCKED = new THREE.Color(.80, .77, .72), FREE = new THREE.Color(1, 1, 1), TINT = new THREE.Color();
 // grey light factor per vertex: top faces 1, sides from .98 at the top edge down to .74 at the foot (flat = no gradient, for leaves)
@@ -84,9 +93,9 @@ export class VoxelWorld {
     this.N = size; this.H = height; this.H0 = (size - 1) / 2; this.cells = new Uint8Array(size * size * height);
     this.scene = scene; this.dirty = true; this.meshes = {};
     // look E: softly rounded clay blocks, lighter on top and darker toward the foot (vertex colours). Phones get a lighter bevel.
-    const seg = matchMedia('(pointer:coarse)').matches ? 1 : 2, round = shadeGeo(new RoundedBoxGeometry(1, 1, 1, seg, .045), true), square = shadeGeo(new THREE.BoxGeometry(1, 1, 1), false);
-    this.nv = {};
-    this.core = new THREE.InstancedMesh(new THREE.BoxGeometry(.97, .97, .97), new THREE.MeshStandardMaterial({ color: '#3B2A1E', roughness: 1 }), size * size * 3); this.core.count = 0; this.core.frustumCulled = false; this.core.receiveShadow = true; scene.add(this.core);
+    const seg = matchMedia('(pointer:coarse)').matches ? 1 : 2, round = KAYLOOK ? shadeGeo(new THREE.BoxGeometry(1, 1, 1), true) : shadeGeo(new RoundedBoxGeometry(1, 1, 1, seg, .045), true), square = shadeGeo(new THREE.BoxGeometry(1, 1, 1), false);
+    this.nv = {}; this.geos = { round, square }; this.hiddenIdx = -1; this.proxyMats = {};
+    this.core = new THREE.InstancedMesh(new THREE.BoxGeometry(.97, .97, .97), new THREE.MeshStandardMaterial({ color: KAYLOOK ? '#5f6b3a' : '#3B2A1E', roughness: 1 }), size * size * 3); this.core.count = 0; this.core.frustumCulled = false; this.core.receiveShadow = true; scene.add(this.core);
     BLOCKS.forEach((b, i) => { if (!b.tex) return; const nv = this.nv[i] = variantsOf(b), big = i === BLOCK.soil || i === BLOCK.stone || i === BLOCK.grass || i === BLOCK.sand;
       for (let v = 0; v < nv; v++){ const im = new THREE.InstancedMesh(i === BLOCK.leaves ? square : round, worldMaterials(b, v), big ? size * size * 2 : 6000);   // leaves stay square so a crown reads as one painted shape
         im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); this.meshes[i + '_' + v] = im; } });
@@ -98,6 +107,12 @@ export class VoxelWorld {
   set(x, y, z, b){ if (!this.inside(x, y, z) || (this.lock && this.lock(x, z))) return false; this.cells[this.idx(x, y, z)] = b; this.dirty = true;
     if (b && this.get(x, y - 1, z) === BLOCK.grass) this.cells[this.idx(x, y - 1, z)] = BLOCK.soil;      // grass under a block turns to soil
     return true; }
+  // digging juice: the block being dug is hidden and drawn by a stand-in copy that can wobble and flash (player.js dig)
+  hide(x, y, z){ const i = x === undefined ? -1 : this.idx(x, y, z); if (i !== this.hiddenIdx){ this.hiddenIdx = i; this.dirty = true; } }
+  proxy(x, y, z){ const b = this.get(x, y, z); if (!b || !this.nv[b] || BLOCKS[b].short) return null;
+    const key = b + '_' + (this.nv[b] > 1 ? hash(x, y, z) & 3 : 0), src = this.meshes[key]; if (!src) return null;
+    const mats = this.proxyMats[key] || (this.proxyMats[key] = src.material.map(m => { const c = m.clone(); c.emissive = new THREE.Color('#fff2d6'); c.emissiveIntensity = 0; return c; }));
+    const m = new THREE.Mesh(b === BLOCK.leaves ? this.geos.square : this.geos.round, mats); m.castShadow = m.receiveShadow = true; m.position.copy(this.center(x, y, z)); return m; }
   solid(x, y, z){ return !!(BLOCKS[this.get(x, y, z)] || {}).solid; }
   cellOf(px, py, pz){ return [Math.round(px + this.H0), Math.floor(py), Math.round(pz + this.H0)]; }
   wx(i){ return i - this.H0; }
@@ -134,7 +149,7 @@ export class VoxelWorld {
     if (!this.dirty) return; this.dirty = false; const M = new THREE.Matrix4(), n = {}; let nc = 0; for (const k in this.meshes) n[k] = 0;
     const N = this.N, H = this.H;
     for (let y = 0; y < H; y++) for (let z = 0; z < N; z++) for (let x = 0; x < N; x++){
-      const b = this.get(x, y, z); if (!b || !this.nv[b]) continue;
+      const b = this.get(x, y, z); if (!b || !this.nv[b] || this.idx(x, y, z) === this.hiddenIdx) continue;
       const leafy = b2 => !b2 || b2 === BLOCK.leaves;
       const open = leafy(this.get(x + 1, y, z)) || leafy(this.get(x - 1, y, z)) || leafy(this.get(x, y + 1, z)) || leafy(this.get(x, y, z + 1)) || leafy(this.get(x, y, z - 1)) || (y > 0 && leafy(this.get(x, y - 1, z)));
       if (!open) continue;

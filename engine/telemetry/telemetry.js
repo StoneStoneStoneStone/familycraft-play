@@ -9,6 +9,7 @@ export const EVENTS = {
   session_end:    'game closed or hidden (d: activeSec, totalSec)',
   heartbeat:      'every 30 s of active play (d: activeSec since last)',
   room_enter:     'entered a room (d: room, mode)',
+  bridge_test:    'ran a bridge test with the lever (d: job, passed, broken_parts, ball)',
   coins_earned:   'got coins (d: n, reason, total)',
   coins_spent:    'spent coins (d: n, reason, total)',
   room_exit:      'left a room (d: room, sec)',

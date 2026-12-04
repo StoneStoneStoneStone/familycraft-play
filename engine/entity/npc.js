@@ -8,13 +8,14 @@ import { clay } from '../fx/materials.js';
 import { i18n } from '../core/i18n.js';
 import { TUNING } from '../data/tuning.js';
 import { TALK_SONGS } from '../fx/songs.js';
+import { boot } from '../core/boot.js';
 
 // Where the mini-games live. In dev serve.mjs mounts ../familycraft-home at /home/; in production deploy it at the same path.
 const GAMES = 'home/';
 
 export const NPCS = {
   sing: {
-    id: 'sing', file: 'models/npc-sing.gltf.json', size: 1.5, th: 'จิ้งจอกซิ่ง', en: 'Zoomy Fox',
+    id: 'sing', file: 'models/npc-sing.glb', size: 1.5, th: 'จิ้งจอกซิ่ง', en: 'Zoomy Fox',
     bust: 'img/npc/sing/', ext: '.webp', voice: 'music/voice/jingjok-sing/', game: GAMES + 'race.html', prop: 'kart',
     subjects: [{ id: 'math', th: 'เลข', en: 'Maths' }, { id: 'en', th: 'อังกฤษ', en: 'English' }, { id: 'th', th: 'ไทย', en: 'Thai' }],
     levels: [{ th: 'ง่าย', en: 'Easy' }, { th: 'กลาง', en: 'Medium' }, { th: 'ยาก', en: 'Hard' }],
@@ -29,6 +30,19 @@ export const NPCS = {
     },
     words: { th: { talk: 'คุยกับ', pick: 'เลือกโจทย์ที่จะแข่ง', subject: 'หมวด', level: 'ระดับ', next: 'ต่อไป', go: 'รับคำท้า!', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้จิ้งจอกซิ่งอีกนิดนะ', won: 'ชนะจิ้งจอกซิ่งแล้ว เก่งมาก!', lost: 'เกือบแล้ว ลองท้าใหม่ได้เสมอ', right: 'ตอบถูก {a}/{b} ข้อ' },
              en: { talk: 'Talk to', pick: 'Pick what to race on', subject: 'Subject', level: 'Level', next: 'Next', go: 'Challenge accepted!', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Zoomy Fox', won: 'You beat Zoomy Fox. Great job!', lost: 'So close. Challenge him again any time', right: '{a}/{b} correct' } }
+  },
+  // Uncle Beaver (bridge-game session request, familycraft-home/bridge/ISLAND-REQUEST.md): his bridge game opens after his workshop is fixed.
+  // Voice is on hold, so the greeting is text only. Talk -> pick the age band -> the page picks the next job itself.
+  beaver: {
+    id: 'beaver', file: 'models/npc-beaver.glb', size: 1.4, th: 'ลุงบีเวอร์', en: 'Uncle Beaver', bust: 'img/npc/beaver/', ext: '.webp', game: GAMES + 'bridge.html', prop: 'workshop',
+    subjects: [{ id: 'a', th: 'ง่าย (4–6 ขวบ)', en: 'Easy (age 4–6)' }, { id: 'b', th: 'ท้าทาย (7–9 ขวบ)', en: 'Harder (age 7–9)' }], levels: [],
+    url: (n, band) => { const back = new URL('back.html', location.href).href; return n.def.game + '?band=' + band + '&lang=' + i18n.lang + '&back=' + encodeURIComponent(back); },
+    lines: {
+      th: () => [['smug', null, 'สวัสดีจ้ะ ลุงบีเวอร์เอง ช่างสร้างสะพานประจำเกาะ'], ['point', null, 'ช่วยลุงสร้างสะพานให้แข็งแรงหน่อยไหม แต่ละงานลุงมีค่าแรงให้นะ'], ['laugh', null, 'วางชิ้นส่วน แล้วดึงคันโยกทดสอบ ถ้าลูกบอลข้ามได้ ผ่าน!']],
+      en: () => [['smug', null, "Hello there! I'm Uncle Beaver, the island's bridge builder."], ['point', null, 'Will you help me build strong bridges? Every job pays a wage.'], ['laugh', null, 'Place the parts, pull the lever to test. If the ball gets across, you pass!']]
+    },
+    words: { th: { talk: 'คุยกับ', pick: 'เลือกระดับงาน', subject: 'ระดับ', level: '', next: 'ต่อไป', go: 'ไปสร้างสะพาน!', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้ลุงบีเวอร์อีกนิด', wage: 'ลุงบีเวอร์จ่ายค่าแรง {n} เหรียญ', broken: 'เพิงช่างยังพังอยู่' },
+             en: { talk: 'Talk to', pick: 'Pick a level', subject: 'Level', level: '', next: 'Next', go: "Let's build!", later: 'Not now', close: 'Close', closer: 'Walk a little closer to Uncle Beaver', wage: 'Uncle Beaver paid you {n} coins', broken: 'The workshop is still broken' } }
   }
 };
 
@@ -73,7 +87,25 @@ export function crateKart(){
   [-.34, .34].forEach(x => { cyl(.13, .5, steel, x, .36, 1.52, 'z'); cyl(.16, .1, rim, x, .36, 1.76, 'z'); });   // exhaust pipes
   g.scale.setScalar(.6); return g;
 }
-const PROPS = { kart: crateKart };
+// Uncle Beaver's workshop: a small wooden hut on a stone base with a rope-tied roof, built as three assemblies (floor, walls, roof) so his quest
+// can show them as a ghost and fit them one by one (like the fox's kart)
+export function workshop(){
+  const g = new THREE.Group(), parts = { floor: new THREE.Group(), walls: new THREE.Group(), roof: new THREE.Group() }; g.add(parts.floor, parts.walls, parts.roof); g.userData.parts = parts; let cur = parts.floor;
+  const oak = clay('#C98B5A'), oakD = clay('#8A5A34'), stone = clay('#A9B0B8'), stoneD = clay('#7E8792'), rope = clay('#D9B27A'), roofC = clay('#E5484D'), sun = clay('#FFC94D');
+  const box = (w, h, d, m, x, y, z, ry = 0) => { const e = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); e.position.set(x, y, z); e.rotation.y = ry; e.castShadow = e.receiveShadow = true; cur.add(e); return e; };
+  for (let i = 0; i < 5; i++) box(2.2, .14, .4, i % 2 ? oak : oakD, 0, .07, -.84 + i * .42);                      // plank floor
+  cur = parts.walls;
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => box(.42, .5, .42, b < 0 ? stone : stoneD, a * .9, .39, b * .8));   // stone corner footings
+  [[-1, 1], [1, 1]].forEach(([a]) => box(.16, 1.5, .16, oakD, a * .9, 1.35, -.8)); [[-1], [1]].forEach(([a]) => box(.16, 1.5, .16, oakD, a * .9, 1.35, .8));   // posts
+  box(1.96, .9, .1, oak, 0, 1.05, -.86); box(.1, .9, 1.6, oak, -.92, 1.05, 0); box(.1, .9, 1.6, oak, .92, 1.05, 0);     // back and side walls
+  box(1.6, .24, .5, oakD, 0, .86, .5);                                                                                 // workbench
+  cur = parts.roof;
+  [-1, 1].forEach(sd => { const r = box(2.4, .12, 1.15, roofC, 0, 2.22, sd * .5); r.rotation.x = sd * .5; });       // red gable roof
+  [-.7, 0, .7].forEach(x => { const t = new THREE.Mesh(new THREE.TorusGeometry(.13, .04, 6, 14), rope); t.position.set(x, 2.5, 0); t.rotation.y = Math.PI / 2; t.castShadow = true; cur.add(t); });   // rope ties on the ridge
+  const sign = box(1, .36, .06, sun, 0, 1.9, .92); sign.rotation.x = -.1;                                              // sign board
+  g.scale.setScalar(.75); return g;
+}
+const PROPS = { kart: crateKart, workshop };
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
 export class Npcs {
@@ -83,11 +115,14 @@ export class Npcs {
     // a tap or click on an islander's body talks to them; it is checked before the world gets the press
     game.canvas.addEventListener('pointerdown', e => { const n = this.hit(e.clientX, e.clientY); if (!n || this.talking) return; e.stopImmediatePropagation(); e.preventDefault(); this.tryTalk(n); }, true);
     addEventListener('keydown', e => { if (e.code === 'KeyE' && this.near && !this.talking && !(e.target.closest && e.target.closest('input,textarea'))) this.talk(this.near); if (e.code === 'Escape' && this.talking && !this.frameEl) this.end(); });
-    addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return; if (e.data.type === 'fc-race-result') this.result = e.data; if (e.data.type === 'fc-game-back') this.closeGame(); });
+    addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return; if (e.data.type === 'fc-race-result') this.result = e.data; if (e.data.type === 'fc-game-back') this.closeGame();
+      if (e.data.type === 'fc-bridge-result' && this.onBridge) this.onBridge(e.data);   // paid by the island's beaver quest, never from msg.coins, and kept apart from the fox's race result
+      if (e.data.type === 'fc-track' && typeof e.data.e === 'string') this.g.track(e.data.e, e.data.d || {}); });
   }
   // x, z are cells; face is the yaw the host looks along when nobody is near; the prop stands to the host's left
   async add(id, x, z, { face = 0, prop = null, propFace } = {}){
     const def = NPCS[id], W = this.g.world; if (!def) return null;
+    await boot.later();   /* helpers load after the island is playing, one at a time (start-up speed, 2026-12-02) */
     const m = await loadCharacter(def); if (!m) return null;
     const p = new THREE.Vector3(W.wx(x), Math.max(W.top(x, z), 1), W.wx(z)); m.position.copy(p); m.rotation.y = face; this.g.scene.add(m);
     const n = { def, m, p, home: face, face, anim: new Animator(this.g.scene), tag: el('button', 'npc-tag'), t: 0 }; n.tag.onclick = () => this.talking || this.tryTalk(n);
@@ -145,7 +180,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     const p = d.querySelector('.line'), box = d.querySelector('.pick'); clearInterval(this.tw); this.tw = null; box.innerHTML = '';
     if (picking){ this.voice(null); p.style.minHeight = '0'; p.textContent = this.w(n, 'pick');
       const row = (label, list, key) => { const r = el('div', 'opts', `<small>${label}</small>`); list.forEach((o, i) => { const b = el('button', 'opt' + (this.pick[key] === i ? ' on' : '')); b.textContent = o[i18n.lang]; b.onclick = () => { this.pick[key] = i; this.g.sound.play('pop'); this.show(); }; r.appendChild(b); }); box.appendChild(r); };
-      row(this.w(n, 'subject'), n.def.subjects, 's'); row(this.w(n, 'level'), n.def.levels, 'l'); return; }
+      row(this.w(n, 'subject'), n.def.subjects, 's'); if (n.def.levels.length) row(this.w(n, 'level'), n.def.levels, 'l'); return; }
     this.voice(line[1]); const txt = line[2]; let k = 0; this.fitLine(p, txt); this.full = txt;
     this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; } }, 28);
   }
@@ -164,16 +199,18 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     if (this.cards){ this.g.sound.play('pop'); const c = this.cards[this.ci]; if (this.ci < this.cards.length - 1){ this.ci++; return this.showCard(); }
       const more = c.onOk && c.onOk(); if (more && more.length){ this.cards = more; this.ci = 0; return this.showCard(); } return this.end(); }
     this.g.sound.play('pop'); if (this.step < 3){ this.step++; this.show(); return; }
-    const n = this.talking, s = n.def.subjects[this.pick.s]; this.g.track('npc_challenge', { npc: n.def.id, theme: s.id, level: this.pick.l }); if (n.def.id === 'sing') this.g.track('fox_race_started', { subject: s.id, difficulty: this.pick.l, party_size: 1 }); this.openGame(n, s.id, this.pick.l);
+    const n = this.talking, s = n.def.subjects[this.pick.s]; this.g.track('npc_challenge', { npc: n.def.id, theme: s.id, level: this.pick.l }); if (n.def.id === 'beaver') try{ localStorage.setItem('fc-band', s.id); }catch(e){} if (n.def.id === 'sing') this.g.track('fox_race_started', { subject: s.id, difficulty: this.pick.l, party_size: 1 }); this.openGame(n, s.id, this.pick.l);
   }
   // the host's game opens in a frame over the island; it starts at its own 3-2-1 (auto=1) and tells us the result
   openGame(n, theme, lv){
     this.voice(null); this.dlg.remove(); this.dlg = null; this.result = null; this.g.music && this.g.music.stop();
     const back = new URL('back.html', location.href).href, f = this.frameEl = el('iframe', 'npc-game'); f.allow = 'autoplay; fullscreen';
-    f.src = n.def.game + '?auto=1&theme=' + theme + '&lv=' + lv + '&back=' + encodeURIComponent(back); document.body.appendChild(f); f.focus();
+    f.src = n.def.url ? n.def.url(n, theme) : n.def.game + '?auto=1&theme=' + theme + '&lv=' + lv + '&back=' + encodeURIComponent(back); document.body.appendChild(f); f.focus();
+    // a close button on the overlay itself, outside the frame: the child can always leave, even if the game page never loads
+    const x = this.closeEl = el('button', 'npc-game-x', '<svg viewBox="0 0 32 32"><path d="M9 9l14 14M23 9 9 23" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'); x.setAttribute('aria-label', this.w(n, 'close')); x.onclick = () => this.closeGame(); document.body.appendChild(x);
   }
   closeGame(){
-    if (!this.frameEl) return; this.frameEl.remove(); this.frameEl = null; const n = this.talking, r = this.result, g = this.g; this.end(); if (g.music && g.music.on && g.music.started) g.music.start();
+    if (!this.frameEl) return; this.frameEl.remove(); this.frameEl = null; if (this.closeEl){ this.closeEl.remove(); this.closeEl = null; } const n = this.talking, r = this.result, g = this.g; this.end(); if (g.music && g.music.on && g.music.started) g.music.start();
     if (!r) return; const won = r.place === 1, more = n.quest && n.quest.result(r); if (more) setTimeout(() => this.say(n, more), 1200); g.track('npc_result', { npc: n.def.id, place: r.place, right: r.right, total: r.total, seconds: r.seconds, theme: r.theme, level: r.level });
     g.hud.say(this.w(n, won ? 'won' : 'lost') + ' · ' + this.w(n, 'right', { a: r.right, b: r.total }), 5000); g.sound.play(won ? 'star' : 'pop');
     if (won) g.particles.burst(new THREE.Vector3(n.p.x, n.p.y + 1.6, n.p.z), { color: '#ffc94d', shape: 'star', n: 16, speed: 3 });

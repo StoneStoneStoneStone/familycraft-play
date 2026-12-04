@@ -35,56 +35,143 @@ input.changed{border-color:var(--fc-sun);background:#fff7dc}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--fc-ink);color:#fff;padding:10px 18px;border-radius:999px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none}
 .toast.on{opacity:1}
 .note{font-size:13px;color:var(--muted);margin-top:12px}
+.btn.sm{font-size:13px;padding:5px 12px;border-width:2px;box-shadow:0 3px 0 var(--fc-ink)}
+.btn[hidden]{display:none}
+.acct{max-width:1100px;margin:0 auto;padding:0 16px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--muted)}
+.acct b{color:var(--fc-ink)}
+.acct input[type=email]{width:min(260px,100%);font:600 15px var(--fc-font-body);padding:7px 10px;border:2px solid #E2D6C4;border-radius:10px;background:#fffdf8;color:var(--fc-ink)}
+.acct .warn{color:#B4471F}
 </style>
+<script src="fc-config.js"></script>
 </head>
 <body>
 <header>
  <div class="bar">
   <h1>หลังบ้านเกม · Game Data<small id="src">กำลังโหลด…</small></h1>
   <button class="btn teal" id="try">ลองในเกม</button>
-  <button class="btn pri" id="save">บันทึก</button>
+  <button class="btn" id="draft" hidden>บันทึกร่าง</button>
+  <button class="btn pri" id="publish" hidden>เผยแพร่</button>
+  <button class="btn" id="save" hidden>บันทึกลงไฟล์</button>
   <button class="btn" id="reset">คืนค่าเดิม</button>
  </div>
+ <div class="acct" id="acct"></div>
  <nav id="tabs"></nav>
 </header>
 <main id="main"></main>
 <div class="toast" id="toast"></div>
 <script type="module">
-import { snapshot, apply, TUNING } from './engine/data/tuning.js';
+import { snapshot, apply, TUNING, fetchPublished } from './engine/data/tuning.js';
 import { BLOCKS } from './engine/world/voxel.js';
-import { ITEMS } from './engine/items/items.js';
+import { ITEMS, MATS } from './engine/items/items.js';
 
 const TH = { hand:'มือเปล่า', sword:'ดาบไม้', sword_stone:'ดาบหิน', sword_iron:'ดาบเหล็ก', sword_copper:'ดาบทองแดง', sword_silver:'ดาบเงิน', sword_gold:'ดาบทอง', sword_diamond:'ดาบเพชร', iron_ore:'แร่เหล็ก', copper_ore:'แร่ทองแดง', silver_ore:'แร่เงิน', diamond_ore:'แร่เพชร', iron:'เหล็ก', copper:'ทองแดง', silver:'เงิน', diamond:'เพชร', axe:'ขวาน', pickaxe:'อีเต้อ', shovel:'พลั่ว', hoe:'จอบ', can:'บัวรดน้ำ', apple:'แอปเปิ้ล', carrot:'แครอท', seeds:'เมล็ด', gel:'เยลลี่', bed:'เตียง',
   soil:'ดิน', grass:'หญ้า', stone:'หิน', log:'ท่อนไม้', planks:'ไม้แผ่น', leaves:'ใบไม้', sand:'ทราย', brick:'อิฐ', gold:'ทอง', farmland:'แปลงผัก', farmwet:'แปลงรดน้ำ',
   jelly:'ผึ้งน้ำผึ้ง', beetle:'ด้วงจุด', spiky:'ดอกหนาม', frost:'เจลลี่หิมะ (แผนที่หิมะ)' };
 const TUNE_TH = { minimap:'แผนที่มุมจอ', radius:'แผนที่: เห็นกี่ช่องรอบตัว', phoneSize:'แผนที่: ขนาดบนมือถือ (px)', deskSize:'แผนที่: ขนาดบนคอม (px)', fps:'แผนที่: วาดใหม่ครั้งต่อวินาที', repaintSec:'แผนที่: วาดพื้นใหม่ทุกกี่วินาที', critters:'แผนที่: โชว์มอนสเตอร์ (1 โชว์ / 0 ซ่อน)', player:'ตัวละคร', stamina:'พลังงาน', dig:'การขุด', hp:'หัวใจ (2 = 1 ดวง)', walk:'เดินเร็ว', tiredWalk:'เดินตอนหมดแรง', jump:'แรงกระโดด', tiredJump:'กระโดดตอนหมดแรง',
   jumpS:'', hit:'ตี 1 ที ใช้', airSwing:'ฟันลม 1 ที ใช้', digPerSec:'ขุด ต่อวินาที ใช้', runPerSec:'วิ่ง ต่อวินาที ใช้', till:'พรวนดิน ใช้', restSit:'นั่งพัก ฟื้น/วินาที', restIdle:'ยืนนิ่ง ฟื้น/วินาที',
-  clock:'นาฬิกาบนเกาะ', dayMinutes:'1 วันบนเกาะ ยาวกี่นาทีของการเล่น', startHour:'เกาะใหม่เริ่มตอนกี่โมง', nightLight:'ความสว่างต่ำสุดตอนกลางคืน (0–1)', nightFogNear:'กลางคืน หมอกเริ่ม (ช่อง)', nightFogFar:'กลางคืน มองเห็นไกลสุด (ช่อง)', playerGlow:'แสงจาง ๆ รอบตัวผู้เล่นตอนกลางคืน', mob:'มอนสเตอร์ กลางวัน/กลางคืน', nightSight:'กลางคืน มองเห็นไกลขึ้น (เท่า)', nightSpeed:'กลางคืน วิ่งเร็วขึ้น (เท่า)', angryTime:'กลางวัน โดนตีแล้วโกรธนาน (วินาที)', callRange:'เรียกพวกสีเดียวกันมาช่วยในระยะ (ช่อง)',
+  clock:'นาฬิกาบนเกาะ', dayMinutes:'1 วันบนเกาะ ยาวกี่นาทีของการเล่น', startHour:'เกาะใหม่เริ่มตอนกี่โมง', nightLight:'ความสว่างต่ำสุดตอนกลางคืน (0–1)', nightFogNear:'กลางคืน หมอกเริ่ม (ช่อง)', nightFogFar:'กลางคืน มองเห็นไกลสุด (ช่อง)', playerGlow:'แสงจาง ๆ รอบตัวผู้เล่นตอนกลางคืน', moonLight:'แสงจันทร์ตอนกลางคืน (0 = ไม่มีเงา, 1 = สว่าง)', nightMax:'กลางคืน มอนสเตอร์บุกเพิ่มได้สูงสุดกี่ตัว (0 = ปิด)', nightEvery:'กลางคืน ตัวใหม่โผล่ทุกกี่วินาที', nightNear:'กลางคืน โผล่ห่างผู้เล่นอย่างน้อย (ช่อง)', nightFar:'กลางคืน โผล่ห่างผู้เล่นไม่เกิน (ช่อง)', nightSafe:'กลางคืน เขตปลอดภัยรอบท่าเรือ (ช่อง)', raidSpeed:'ตัวที่บุกกลางคืน วิ่งเร็วขึ้นกี่เท่า', mob:'มอนสเตอร์ กลางวัน/กลางคืน', nightSight:'กลางคืน มองเห็นไกลขึ้น (เท่า)', nightSpeed:'กลางคืน วิ่งเร็วขึ้น (เท่า)', angryTime:'กลางวัน โดนตีแล้วโกรธนาน (วินาที)', callRange:'เรียกพวกสีเดียวกันมาช่วยในระยะ (ช่อง)',
   shop:'ร้านแต่งตัว (ราคาเป็นเหรียญ)', hatSand:'หมวกนักสำรวจ สีทราย', hatFern:'หมวกนักสำรวจ สีใบไม้', hatSky:'หมวกนักสำรวจ สีฟ้า',
+  bridge:'เกมสร้างสะพานลุงบีเวอร์ (เปลี่ยนแล้วรัน node familycraft-home/bridge/tests/jobs.test.mjs)', cap:'ความแข็งแรง', ball:'ลูกบอล', price:'ราคาชิ้นส่วน', w:'น้ำหนัก', d:'ขนาด', straw:'ฟาง', wood:'ไม้', rope:'เชือก', iron:'เหล็ก', beach:'บอลชายหาด', marble:'ลูกแก้ว', spanStep:'ความเหนื่อยต่อช่อง', ropeStep:'ความเหนื่อยของเชือก',
+  beaverQuest:'ภารกิจซ่อมเพิงช่างลุงบีเวอร์', floorPlanks:'พื้นเพิง ใช้ไม้แผ่น', wallStone:'ฐานเพิง ใช้หิน', roofRope:'หลังคา ใช้เชือก',
   coins:'เหรียญ', start:'ผู้เล่นใหม่เริ่มด้วยเหรียญ', bridgeJob:'ค่าแรงงานสร้างสะพาน (ลุงบีเวอร์จ่าย, เหรียญ)',
   ore:'แร่ใต้ดิน (เกาะใหม่ หรือเกาะเก่าที่ยังไม่มีแร่)', ironChance:'โอกาสหินใต้ดินเป็นแร่เหล็ก (0–1)', copperChance:'โอกาสเป็นแร่ทองแดง (0–1)', silverChance:'โอกาสเป็นแร่เงิน (0–1)', diamondChance:'โอกาสเป็นแร่เพชร (0–1)', silverDepth:'แร่เงินอยู่ลึกถึงชั้นไหน (0 = ล่างสุด)', diamondDepth:'แร่เพชรอยู่ลึกถึงชั้นไหน (0 = ล่างสุด)',
-  npc:'ตัวละครเจ้าของเกม', talkRange:'ปุ่มคุยขึ้นเมื่อเข้าใกล้ (ช่อง)', noticeRange:'หันมาโบกมือเมื่อเข้าใกล้ (ช่อง)', fox:'ภารกิจต่อรถจิ้งจอกซิ่ง', framePlanks:'ฐานรถ ใช้ไม้แผ่น', wheelStone:'ชุดล้อ ใช้หิน', rearPlanks:'ท้ายรถ ใช้ไม้แผ่น', deliveryRange:'ปุ่มใส่ชิ้นส่วนขึ้นเมื่อใกล้รถ (ช่อง)', rewardApples:'ต่อรถเสร็จ ได้แอปเปิล (ลูก)', pickup:'การเก็บของ', magnet:'ของลอยเข้าหาตัวจากระยะ (ช่อง)', streakWindow:'เก็บต่อเนื่อง เสียงไล่ขึ้น ถ้าเก็บห่างกันไม่เกิน (วินาที)', quest:'มินิเกมภารกิจ', levels:'จำนวนด่านต่อเกม', stars:'ดาวสูงสุดต่อด่าน', hintRungs:'จำนวนขั้นคำใบ้', sinkDelay:'บล็อกจมหลังเหยียบ (วินาที)', codeStepMs:'เกมโค้ด: เวลาต่อคำสั่ง (มิลลิวินาที)', codeMaxSteps:'เกมโค้ด: คำสั่งสูงสุด', digLayers:'เกมขุด: จำนวนชั้นดิน', peekMs:'เวลาแอบดูแบบ (มิลลิวินาที)', codeMaxLoop:'เกมโค้ด: วนซ้ำได้สูงสุด (รอบ)', codeFreeA:'เกมโค้ด: ด่านอิสระ 4-6 ปี (ก้อน)', codeFreeB:'เกมโค้ด: ด่านอิสระ 7-9 ปี (ก้อน)', codeFreeC:'เกมโค้ด: ด่านอิสระ 10-12 ปี (ก้อน)', blueprintFree:'เกมแบบแปลน: ด่านอิสระ (ก้อน)', digMaxPerEra:'เกมขุด: ของสูงสุดต่อยุค', digFree:'เกมขุด: ด่านอิสระ (ชิ้น)', escapeFree:'เกมหนีห้อง: ด่านอิสระ (แผ่น)', escapeHit:'เกมหนีห้อง: ระยะเหยียบแผ่น (ช่อง)', wrongTool:'เครื่องมือผิด ขุดเร็ว ×', swingEvery:'ขุด 1 ที ทุกกี่วินาที', tiredSlow:'หมดแรง ขุดช้าลง ×' };
+  npc:'ตัวละครเจ้าของเกม', talkRange:'ปุ่มคุยขึ้นเมื่อเข้าใกล้ (ช่อง)', noticeRange:'หันมาโบกมือเมื่อเข้าใกล้ (ช่อง)', fox:'ภารกิจต่อรถจิ้งจอกซิ่ง', framePlanks:'ฐานรถ ใช้ไม้แผ่น', wheelStone:'ชุดล้อ ใช้หิน', rearPlanks:'ท้ายรถ ใช้ไม้แผ่น', deliveryRange:'ปุ่มใส่ชิ้นส่วนขึ้นเมื่อใกล้รถ (ช่อง)', rewardApples:'ต่อรถเสร็จ ได้แอปเปิล (ลูก)', pickup:'การเก็บของ', magnet:'ของลอยเข้าหาตัวจากระยะ (ช่อง)', streakWindow:'เก็บต่อเนื่อง เสียงไล่ขึ้น ถ้าเก็บห่างกันไม่เกิน (วินาที)', quest:'มินิเกมภารกิจ', levels:'จำนวนด่านต่อเกม', stars:'ดาวสูงสุดต่อด่าน', hintRungs:'จำนวนขั้นคำใบ้', sinkDelay:'บล็อกจมหลังเหยียบ (วินาที)', robotStepMs:'เกมหุ่นยนต์: เวลาต่อจังหวะ (มิลลิวินาที)', robotMaxBeats:'เกมหุ่นยนต์: จังหวะสูงสุดต่อการรัน', codeStepMs:'เกมโค้ด: เวลาต่อคำสั่ง (มิลลิวินาที)', codeMaxSteps:'เกมโค้ด: คำสั่งสูงสุด', digLayers:'เกมขุด: จำนวนชั้นดิน', peekMs:'เวลาแอบดูแบบ (มิลลิวินาที)', codeMaxLoop:'เกมโค้ด: วนซ้ำได้สูงสุด (รอบ)', codeFreeA:'เกมโค้ด: ด่านอิสระ 4-6 ปี (ก้อน)', codeFreeB:'เกมโค้ด: ด่านอิสระ 7-9 ปี (ก้อน)', codeFreeC:'เกมโค้ด: ด่านอิสระ 10-12 ปี (ก้อน)', blueprintFree:'เกมแบบแปลน: ด่านอิสระ (ก้อน)', digMaxPerEra:'เกมขุด: ของสูงสุดต่อยุค', digFree:'เกมขุด: ด่านอิสระ (ชิ้น)', escapeFree:'เกมหนีห้อง: ด่านอิสระ (แผ่น)', escapeHit:'เกมหนีห้อง: ระยะเหยียบแผ่น (ช่อง)', wrongTool:'เครื่องมือผิด ขุดเร็ว ×', chopSec:'ขุด 1 ที ทุกกี่วินาที (ท่าฟันเร็ว/ช้าตาม)', tiredSlow:'หมดแรง ขุดช้าลง ×', juice:'ความสะใจตอนขุด', strikeStopMs:'ภาพค้างตอนจอบลง (มิลลิวินาที)', breakStopMs:'ภาพค้างตอนบล็อกแตก (มิลลิวินาที)', strikeShake:'กล้องสั่นตอนจอบลง', breakShake:'กล้องสั่นตอนบล็อกแตก', wobble:'บล็อกยุบ-เด้งตอนโดนตี (สัดส่วน)', flash:'บล็อกกระพริบขาวตอนโดนตี (0-1)', glowHits:'รอยร้าวเรืองแสงก่อนแตก (กี่ทีสุดท้าย)', chunks:'ก้อนใหญ่กระเด็นตอนแตก (ก้อน)', chunkSize:'ขนาดก้อนที่กระเด็น ×', ring:'วงแรงกระแทกตอนแตก (ช่อง)', pitchRise:'เสียงขุดไล่สูงขึ้นจนแตก (ครึ่งเสียง)', rareHop:'ของหายาก (แร่ ทอง) เด้งสูงกว่าปกติ ×' };
+for (const [id, it] of Object.entries(ITEMS)) if (it.tool && it.mat && it.mat !== 'stone' && !TH[id]) TH[id] = TH[it.tool] + MATS[it.mat].th;   /* tool tiers: อีเต้อเหล็ก, ขวานทอง ... (2026-12-03) */
 const name = id => TH[id] || id;
 const DEF = snapshot();                                          // code defaults, before any saved data
 let D = JSON.parse(JSON.stringify(DEF)), saved = null;
 try{ const r = await fetch('data/game-data.json', { cache: 'no-store' }); if (r.ok){ saved = await r.json(); merge(D, saved); } }catch(e){}
 let tryCopy = null; try{ tryCopy = JSON.parse(localStorage.getItem('fc-data-try') || 'null'); }catch(e){}
-if (tryCopy) merge(D, tryCopy);
-document.getElementById('src').textContent = tryCopy ? 'มีค่าที่กำลังลองอยู่ (ยังไม่บันทึก)' : saved ? 'ใช้ค่าจากไฟล์ data/game-data.json' : 'ใช้ค่าเริ่มต้นของเกม';
+
+// ---- online (Supabase, fc-config.js): magic-link sign-in, newest draft/published row, history ----
+// Every save is a new row in game_data (drafts and published); the game loads the newest published one.
+// Row-level security decides who may write (admins table); this page only shows the buttons that will work.
+const CFG = window.FC_CONFIG || {}, LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const LOGIN_OK = /^https?:\/\/play\.familyjourney\.io$/.test(location.origin) || location.origin === 'http://localhost:8787';   /* the redirect URLs allowed in Supabase Auth */
+let sb = null, user = null, isAdmin = false, base = null, authMsg = '';
+const clone = o => JSON.parse(JSON.stringify(o));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const when = t => new Date(t).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+const late = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]);
+const loadScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+{ const h = new URLSearchParams(location.hash.slice(1)); if (h.get('error')) authMsg = h.get('error_code') === 'otp_expired' ? 'ลิงก์เข้าสู่ระบบหมดอายุหรือใช้ไปแล้ว ขอลิงก์ใหม่ได้เลย' : 'เข้าสู่ระบบไม่สำเร็จ: ' + (h.get('error_description') || h.get('error')); }
+try{
+  if (CFG.supabaseUrl && CFG.supabaseAnonKey){
+    if (!window.supabase) await late(loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'), 6000);
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { flowType: 'implicit', persistSession: true, detectSessionInUrl: true, autoRefreshToken: true, storageKey: 'fc-admin-auth' } });
+    user = (await late(sb.auth.getSession(), 6000)).data.session?.user || null;   /* also reads the magic-link tokens from the address */
+    if (user){ const r = await late(sb.rpc('is_admin'), 6000); isAdmin = r.data === true; }
+  }
+}catch(e){ console.warn('admin: offline or Supabase unreachable', e && e.message); if (!user) sb = null; }
+if (/access_token=|error=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+// newest row this person may read: admins see drafts too, everyone else the newest published one
+async function newestRow(){
+  if (sb){ try{ const r = await late(sb.from('game_data').select('id,status,data,note,created_at').order('id', { ascending: false }).limit(1), 6000); if (!r.error) return r.data[0] || null; }catch(e){} }
+  const p = await fetchPublished(4000); return p ? { ...p, status: 'published' } : null;
+}
+base = await newestRow();
+// copy only keys the game still has, so old saved names never show up as extra rows
+function fit(a, b){ for (const k in b){ if (!(k in a)) continue; const v = b[k]; if (v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k])) fit(a[k], v); else if (typeof v === typeof a[k] || Array.isArray(a[k])) a[k] = clone(v); } }
+function srcLabel(){
+  let s = base ? (base.status === 'published' ? `ฉบับที่เกมใช้อยู่ #${base.id} · ${when(base.created_at)}` : `ร่าง #${base.id} · ${when(base.created_at)} (ยังไม่เผยแพร่)`) : saved ? 'ใช้ค่าจากไฟล์ data/game-data.json' : 'ใช้ค่าเริ่มต้นของเกม';
+  if (tryCopy) s += ' · มีค่าที่กำลังลองอยู่ (ยังไม่บันทึก)'; document.getElementById('src').textContent = s; }
+function rebuild(){ D = clone(DEF); if (saved) fit(D, saved); if (base) fit(D, base.data); if (tryCopy) fit(D, tryCopy); srcLabel(); }
+rebuild();
+function acctUI(){
+  const a = document.getElementById('acct'), on = !!(sb && isAdmin);
+  document.getElementById('draft').hidden = document.getElementById('publish').hidden = !on;
+  document.getElementById('save').hidden = !LOCAL;
+  const msg = authMsg ? `<span class="warn">${esc(authMsg)}</span>` : '';
+  if (!sb) a.innerHTML = `<span>ต่อระบบออนไลน์ไม่ได้ (ออฟไลน์?) แก้และ "ลองในเกม" ได้ แต่ยังเผยแพร่ไม่ได้</span>`;
+  else if (!user) a.innerHTML = LOGIN_OK
+    ? `${msg}<span>เข้าสู่ระบบเพื่อบันทึกและเผยแพร่:</span><input type="email" id="em" placeholder="อีเมลผู้ดูแล" autocomplete="email"><button class="btn sm teal" id="login">ส่งลิงก์เข้าสู่ระบบ</button>`
+    : `${msg}<span class="warn">เข้าสู่ระบบได้จาก play.familyjourney.io/admin.html หรือ localhost:8787/admin.html เท่านั้น</span>`;
+  else a.innerHTML = `${msg}<span>${isAdmin ? 'ผู้ดูแล' : 'เข้าสู่ระบบเป็น'} <b>${esc(user.email)}</b></span>${isAdmin ? '' : '<span class="warn">อีเมลนี้ยังไม่อยู่ในรายชื่อผู้ดูแล จึงบันทึกหรือเผยแพร่ไม่ได้</span>'}<button class="btn sm" id="logout">ออกจากระบบ</button>`;
+  const lo = document.getElementById('logout'); if (lo) lo.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  const li = document.getElementById('login'); if (li) li.onclick = async () => {
+    const email = document.getElementById('em').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast('ใส่อีเมลให้ถูกก่อน');
+    li.disabled = true; const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } }); li.disabled = false;
+    if (error) toast('ส่งไม่ได้: ' + (/rate|seconds/i.test(error.message) ? 'ขอถี่เกินไป รอสักครู่แล้วลองใหม่' : error.message));
+    else { authMsg = ''; a.innerHTML = `<span>ส่งลิงก์ไปที่ <b>${esc(email)}</b> แล้ว เปิดอีเมลบนเครื่องนี้แล้วกดลิงก์ (ดูในจดหมายขยะด้วย)</span>`; } };
+}
+// every save is a new row; created_by stays empty because published rows are public (no emails in public data)
+async function insertRow(status, data, note){
+  if (!sb || !isAdmin){ toast('ต้องเข้าสู่ระบบเป็นผู้ดูแลก่อน'); return null; }
+  const { data: r, error } = await sb.from('game_data').insert({ status, data, note: note || null, created_by: null }).select('id,status,data,note,created_at').single();
+  if (error){ toast('บันทึกไม่ได้: ' + error.message); return null; }
+  base = r; tryCopy = null; try{ localStorage.removeItem('fc-data-try'); }catch(e){} srcLabel(); return r;
+}
+async function showHistory(card){
+  card.insertAdjacentHTML('beforeend', '<h2>ประวัติ · เผยแพร่</h2><p class="lead">ทุกครั้งที่กด "บันทึกร่าง" หรือ "เผยแพร่" จะเก็บไว้ที่นี่ ไม่มีอะไรถูกลบ เกมใช้ฉบับเผยแพร่ล่าสุดเสมอ อยากย้อนกลับ กด "ใช้ฉบับนี้ในเกม"</p><div id="hist">กำลังโหลด…</div>');
+  const box = card.querySelector('#hist');
+  if (!sb){ box.textContent = 'ออฟไลน์ ดูประวัติไม่ได้'; return; }
+  const { data, error } = await sb.from('game_data').select('id,status,note,created_at').order('id', { ascending: false }).limit(60);
+  if (error){ box.textContent = 'โหลดไม่ได้: ' + error.message; return; }
+  if (!data.length){ box.textContent = 'ยังไม่มีฉบับออนไลน์ กด "เผยแพร่" ครั้งแรกแล้วจะขึ้นที่นี่'; return; }
+  const live = data.find(r => r.status === 'published');
+  box.innerHTML = `<table><thead><tr><th>#</th><th>สถานะ</th><th>เมื่อ</th><th>หมายเหตุ</th><th></th></tr></thead><tbody>${data.map(r => `<tr><td>${r.id}</td><td>${r === live ? '<span class="chip good">เกมใช้อยู่ตอนนี้</span>' : r.status === 'published' ? '<span class="chip">เคยเผยแพร่</span>' : '<span class="chip slow">ร่าง</span>'}</td><td>${when(r.created_at)}</td><td>${esc(r.note || '')}</td>
+    <td style="white-space:nowrap"><button class="btn sm" data-open="${r.id}">เปิดมาแก้</button> ${isAdmin && r !== live ? `<button class="btn sm pri" data-pub="${r.id}">ใช้ฉบับนี้ในเกม</button>` : ''}</td></tr>`).join('')}</tbody></table>`;
+  box.onclick = async e => { const b = e.target.closest('button'); if (!b) return; const id = +(b.dataset.open || b.dataset.pub);
+    const { data: row, error } = await sb.from('game_data').select('id,status,data,note,created_at').eq('id', id).single(); if (error) return toast('เปิดไม่ได้: ' + error.message);
+    if (b.dataset.open){ base = row; tryCopy = null; try{ localStorage.removeItem('fc-data-try'); }catch(_){} rebuild(); tab = 'weapons'; location.hash = 'weapons'; render(); toast(`เปิดฉบับ #${id} มาแก้แล้ว (เกมยังไม่เปลี่ยน จนกว่าจะกดเผยแพร่)`); }
+    else { if (!confirm(`ให้เกมกลับไปใช้ค่าของฉบับ #${id}? (มีผลเมื่อผู้เล่นเปิดเกมใหม่)`)) return; const r = await insertRow('published', row.data, `ย้อนกลับเป็น #${id}`); if (r){ rebuild(); render(); toast(`เกมใช้ค่าของ #${id} แล้ว (บันทึกเป็น #${r.id})`); } } };
+}
 function merge(a, b){ for (const k in b){ if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object') merge(a[k], b[k]); else a[k] = b[k]; } }
 
 // ---- the maths the readouts use (same rules as the game) ----
-const swing = () => D.tuning.dig.swingEvery;
+const swing = () => D.tuning.dig.chopSec;   // the tool lands at 54% of each chop, then once every chop; the block breaks on the first landing after its dig time (engine/entity/player.js dig)
 const blockOf = id => BLOCKS.find(b => b.id === id);
 function digHits(toolId, blockId){ const b = blockOf(blockId), hard = D.blocks[blockId]?.hard ?? b.hard, it = ITEMS[toolId];
   const right = it && it.tool && it.tool === b.tool, sp = right ? (D.items[toolId]?.dig ?? 4) : D.tuning.dig.wrongTool;
-  if (b.needs && !right) return { n: Math.ceil(hard / sp / swing()), drop: false };
-  return { n: Math.max(1, Math.ceil(hard / sp / swing())), drop: true, sec: hard / sp }; }
+  const sec = hard / sp, S = swing(), n = Math.max(0, Math.ceil((sec - S * .54) / S - 1e-9)) + 1;
+  if (b.needs && !right) return { n, drop: false };
+  return { n, drop: true, sec }; }
 const hitsToKill = (dmg, hp) => Math.ceil(hp / Math.max(.01, dmg));
 const KIND_IDS = Object.keys(D.critters).filter(k => k !== 'frost');
 
 const TABS = [['weapons','อาวุธและเครื่องมือ'],['blocks','บล็อก'],['critters','มอนสเตอร์'],['player','ตัวละคร พลังงาน มินิเกม'],['recipes','สูตรประดิษฐ์']];
-let tab = (location.hash || '#weapons').slice(1);
+TABS.push(['history', 'ประวัติ · เผยแพร่']);
+let tab = (location.hash || '#weapons').slice(1); if (!TABS.some(t => t[0] === tab)) tab = 'weapons';
 const tabsEl = document.getElementById('tabs');
 TABS.forEach(([k, t]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { tab = k; location.hash = k; render(); }; b.dataset.k = k; tabsEl.appendChild(b); });
 
@@ -112,6 +199,15 @@ function render(){
           if (it.tool){ const tgt = { axe: 'log', pickaxe: 'stone', shovel: 'soil' }[it.tool]; if (tgt){ const r = digHits(id, tgt); h += chip(name(tgt), r.n + ' ที', 'good'); } }
           else h += chip('ขุด', 'ไม่ได้', 'no'); return h; });
     }
+    /* charge swing numbers (TUNING.charge), one number field each; tierMax shows one row per material */
+    card.insertAdjacentHTML('beforeend', '<h2 style="margin-top:22px">ชาร์จ (กดค้าง)</h2><p class="lead">กดค้างเพื่อง้างอาวุธ แล้วปล่อยเพื่อฟาดแรง · เวลา (วินาที) ที่ต้องกดค้างถึงระดับ 1 2 3 · ตัวคูณพลังโจมตี · ระยะหมุนตัว (ช่อง) · พลังงานที่ใช้ตอนปล่อย · ระดับสูงสุดที่วัสดุแต่ละชนิดชาร์จได้</p>');
+    const CH_TH = { dead:'เวลาก่อนนับว่ากดค้าง (วิ)', l1:'กดค้างถึงระดับ 1 (วิ)', l2:'กดค้างถึงระดับ 2 (วิ)', l3:'กดค้างถึงระดับ 3 (วิ)', strikesL1:'จำนวนที่ฟาดโดนได้ ระดับ 1', dmgL1:'ตัวคูณพลังโจมตี ระดับ 1', dmgL2:'ตัวคูณพลังโจมตี ระดับ 2', dmgL3:'ตัวคูณพลังโจมตี ระดับ 3', spinReach:'ระยะหมุนตัว ระดับ 2 (ช่อง)', spinReachL3:'ระยะหมุนตัว ระดับ 3 (ช่อง)', knock:'แรงกระเด็น', crackHold:'รอยร้าวตอนกดค้างขุด (ที)', walk:'เดินเร็วตอนง้าง (×)', staminaL1:'พลังงานที่ใช้ ระดับ 1', staminaL2:'พลังงานที่ใช้ ระดับ 2', staminaL3:'พลังงานที่ใช้ ระดับ 3' };
+    const MAT_TH = { wood:'ไม้', stone:'หิน', copper:'ทองแดง', iron:'เหล็ก', silver:'เงิน', gold:'ทอง', diamond:'เพชร' };
+    const tc = tbl(['ค่า', 'ตัวเลข', 'ผลลัพธ์']);
+    for (const [k, v] of Object.entries(D.tuning.charge)){
+      if (k === 'tierMax'){ for (const [m, t] of Object.entries(v)) row(tc, [`<div class="name"><b>ระดับสูงสุดของ${MAT_TH[m] || m} (1-3)</b><small>charge.tierMax.${m}</small></div>`, inp(['tuning', 'charge', 'tierMax', m], t, 1)], () => ''); continue; }
+      row(tc, [`<div class="name"><b>${CH_TH[k] || k}</b><small>charge.${k}</small></div>`, inp(['tuning', 'charge', k], v, k.startsWith('stamina') || k === 'strikesL1' || k === 'knock' || k === 'crackHold' ? 1 : .05)], () => k.startsWith('stamina') ? chip('ชาร์จได้ก่อนหมดแรง', Math.floor(D.tuning.player.stamina / Math.max(.01, D.tuning.charge[k])) + ' ครั้ง') : '');
+    }
   }
   if (tab === 'blocks'){
     card.insertAdjacentHTML('beforeend', '<h2>บล็อก</h2><p class="lead">ความแข็งของบล็อก ยิ่งมากยิ่งต้องตีหลายที ดูผลได้ทั้งตอนใช้เครื่องมือที่ถูกและตอนใช้มือเปล่า</p>');
@@ -132,8 +228,9 @@ function render(){
   if (tab === 'player'){
     card.insertAdjacentHTML('beforeend', '<h2>ตัวละครและพลังงาน</h2><p class="lead">พลังงานเต็ม = ' + D.tuning.player.stamina + ' หน่วย ค่าที่ "ใช้" คือพลังงานที่หายไปต่อครั้งหรือต่อวินาที</p>');
     const tb = tbl(['ค่า', 'ตัวเลข', 'ผลลัพธ์']);
-    for (const [g, fs] of Object.entries(D.tuning)) for (const [f, v] of Object.entries(fs)){
-      row(tb, [`<div class="name"><b>${TUNE_TH[f] || f}</b><small>${TUNE_TH[g] || g} · ${f}</small></div>`, inp(['tuning', g, f], v, .1)], () => {
+    const flat = (o, path) => Object.entries(o).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, [...path, k]) : [[[...path, k], v]]);   // nested groups (bridge.cap.wood) show as one row each
+    for (const [path, v] of flat(D.tuning, [])){ const g = path[0], f = path.at(-1), label = path.length > 2 ? path.slice(1).map(k => TUNE_TH[k] || k).join(' · ') : (TUNE_TH[f] || f);
+      row(tb, [`<div class="name"><b>${label}</b><small>${TUNE_TH[g] || g} · ${path.slice(1).join('.')}</small></div>`, inp(['tuning', ...path], v, .1)], () => {
         const T = D.tuning; if (g === 'player' && f === 'hp') return chip('หัวใจ', (T.player.hp / 2) + ' ดวง');
         if (g === 'stamina' && f === 'hit') return chip('ตีได้ก่อนหมดแรง', Math.floor(T.player.stamina / Math.max(.01, v)) + ' ที');
         if (g === 'stamina' && f === 'runPerSec') return chip('วิ่งได้นาน', Math.round(T.player.stamina / Math.max(.01, v)) + ' วิ');
@@ -148,18 +245,22 @@ function render(){
       t.oninput = () => { const need = {}; let ok = true; t.value.split(',').forEach(p => { const [k, n] = p.split(':').map(x => x.trim()); if (ITEMS[k] && +n >= 1) need[k] = +n; else if (p.trim()) ok = false; }); t.style.borderColor = ok ? '' : '#E5484D'; if (ok && Object.keys(need).length){ r.need = need; outs(); } };
       row(tb, [`<div class="name"><b>${name(r.out)}</b><small>${r.out}</small></div>`, inp(['recipes', i, 'n'], r.n, 1, '64px'), t], () => Object.entries(D.recipes[i].need).map(([k, n]) => chip(name(k), '×' + n)).join('')); });
   }
+  if (tab === 'history'){ outs = () => {}; showHistory(card); return; }
   outs = () => rows.forEach(f => f()); outs();
-  card.insertAdjacentHTML('beforeend', '<p class="note">ช่องที่ขอบสีทองคือค่าที่ต่างจากค่าเริ่มต้นของเกม · "ลองในเกม" เปิดเกมด้วยค่าใหม่โดยยังไม่บันทึก · "บันทึก" เขียนลงไฟล์ data/game-data.json (ทำได้จากเครื่องนี้เท่านั้น)</p>');
+  card.insertAdjacentHTML('beforeend', '<p class="note">ช่องที่ขอบสีทองคือค่าที่ต่างจากค่าเริ่มต้นของเกม · "ลองในเกม" เปิดเกมในเครื่องนี้ด้วยค่าใหม่ ยังไม่บันทึก · "บันทึกร่าง" เก็บไว้ทำต่อ ผู้เล่นยังไม่เห็น · "เผยแพร่" ผู้เล่นทุกคนได้ค่านี้เมื่อเปิดเกมใหม่ · "บันทึกลงไฟล์" (เฉพาะเครื่องนี้) เขียน data/game-data.json ที่เกมใช้ตอนออฟไลน์</p>');
 }
 render();
 
 const toast = t => { const e = document.getElementById('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(e.t); e.t = setTimeout(() => e.classList.remove('on'), 2600); };
-document.getElementById('try').onclick = () => { localStorage.setItem('fc-data-try', JSON.stringify(D)); window.open('game.html?room=home', '_blank'); toast('เปิดเกมด้วยค่าที่กำลังลองแล้ว'); document.getElementById('src').textContent = 'มีค่าที่กำลังลองอยู่ (ยังไม่บันทึก)'; };
+document.getElementById('try').onclick = () => { localStorage.setItem('fc-data-try', JSON.stringify(D)); tryCopy = clone(D); window.open('game.html?room=home', '_blank'); toast('เปิดเกมด้วยค่าที่กำลังลองแล้ว (เฉพาะเครื่องนี้)'); srcLabel(); };
+document.getElementById('draft').onclick = async () => { const note = prompt('บันทึกร่าง (ผู้เล่นยังไม่เห็น)\nหมายเหตุสั้น ๆ ไม่ใส่ก็ได้:', ''); if (note === null) return; const r = await insertRow('draft', clone(D), note.trim()); if (r) toast(`บันทึกร่าง #${r.id} แล้ว`); };
+document.getElementById('publish').onclick = async () => { const note = prompt('เผยแพร่ให้ผู้เล่นทุกคน (มีผลเมื่อเปิดเกมใหม่)\nเปลี่ยนอะไรบ้าง? (ทุกคนอ่านหมายเหตุนี้ได้)', ''); if (note === null) return; const r = await insertRow('published', clone(D), note.trim()); if (r){ toast(`เผยแพร่ #${r.id} แล้ว เปิดเกมใหม่เพื่อดูผล`); if (tab === 'history') render(); } };
 document.getElementById('save').onclick = async () => {
   try{ const r = await fetch('fc/data', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(D) });
     if (r.status === 204){ localStorage.removeItem('fc-data-try'); toast('บันทึกแล้ว เกมจะใช้ค่านี้ทุกครั้ง'); document.getElementById('src').textContent = 'ใช้ค่าจากไฟล์ data/game-data.json'; }
     else toast('บันทึกไม่ได้: ' + (await r.text() || r.status)); }catch(e){ toast('บันทึกไม่ได้: เซิร์ฟเวอร์ไม่ตอบ'); } };
 document.getElementById('reset').onclick = () => { if (!confirm('คืนค่าทั้งหมดเป็นค่าเริ่มต้นของเกม? (ยังไม่บันทึกจนกว่าจะกดบันทึก)')) return; localStorage.removeItem('fc-data-try'); D = JSON.parse(JSON.stringify(DEF)); render(); toast('คืนค่าเริ่มต้นแล้ว กดบันทึกถ้าจะใช้ถาวร'); };
+acctUI();
 </script>
 </body>
 </html>

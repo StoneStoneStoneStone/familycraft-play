@@ -24,8 +24,21 @@ export class Particles {
     for (let i = 0; i < 3; i++){ const m = this.pool.pop() || new THREE.Mesh(this.geo, clay(color)); m.geometry = this.geo; m.material = new THREE.MeshStandardMaterial({ color: sh[0].clone().lerp(new THREE.Color('#ffffff'), .45), roughness: 1, transparent: true, opacity: .55, depthWrite: false });
       m.position.copy(pos).add(new THREE.Vector3((Math.random() - .5) * .25, .05, (Math.random() - .5) * .25)); m.userData = { vx: (Math.random() - .5) * .6 + n.x * .5, vy: .5 + Math.random() * .4, vz: (Math.random() - .5) * .6 + n.z * .5, t: .5, life: .5, size: 1.8 + Math.random(), g: 0, puff: true };
       this.scene.add(m); this.live.push(m); } }
+  // a block breaking: big clay chunks in the block's shades tumble out and bounce once on the ground (mining juice step 4)
+  bigChunks(pos, color, n = 7, size = 1){ const c = new THREE.Color(color), hsl = c.getHSL({}), dark = c.clone().setHSL(hsl.h, hsl.s * .96, Math.max(.3, hsl.l - .1)), sh = [c.clone().offsetHSL(0, 0, .1), c, dark];   // the dark shade never goes below 30% lightness (dark wood came out black, 2026-12-03)
+    if (!this.chunk) this.chunk = new THREE.BoxGeometry(.2, .2, .2);
+    for (let i = 0; i < n; i++){ const m = this.pool.pop() || new THREE.Mesh(this.geo, clay(color)); m.geometry = this.chunk; m.material = clay('#' + sh[i % 3].getHexString(), { roughness: .8 });
+      m.position.copy(pos).add(new THREE.Vector3((Math.random() - .5) * .5, (Math.random() - .3) * .5, (Math.random() - .5) * .5)); const a = i / n * 6.283 + Math.random() * .6, s = 1.6 + Math.random() * 1.8;
+      m.userData = { vx: Math.cos(a) * s, vy: 3.2 + Math.random() * 2.6, vz: Math.sin(a) * s, t: .75 + Math.random() * .35, life: 1, size: size * (.75 + Math.random() * .6), g: 16, spin: (Math.random() - .5) * 12, floor: pos.y - .5, bounce: 1 };
+      m.rotation.set(Math.random() * 3, Math.random() * 3, 0); m.castShadow = false; this.scene.add(m); this.live.push(m); } }
+  // a soft flat ring that rushes out along the ground and fades (mining juice step 5: the break "boom")
+  ring(pos, color = '#fff6dc', size = 1.4){ if (!this.ringGeo){ this.ringGeo = new THREE.RingGeometry(.42, .5, 40); this.ringGeo.rotateX(-Math.PI / 2); }
+    const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.copy(pos); m.position.y -= .45; m.userData = { vx: 0, vy: 0, vz: 0, t: .38, life: .38, size, g: 0, ring: true }; this.scene.add(m); this.live.push(m); }
   update(dt){
     for (let i = this.live.length - 1; i >= 0; i--){ const m = this.live[i], u = m.userData; u.t -= dt; u.vy -= u.g * dt;
+      if (u.bounce && u.vy < 0 && m.position.y + u.vy * dt < u.floor){ u.vy = -u.vy * .35; u.vx *= .5; u.vz *= .5; u.bounce = 0; }
+      if (u.ring){ const k = 1 - u.t / u.life; m.scale.setScalar(.3 + u.size * (1 - (1 - k) * (1 - k)) * 2); m.material.opacity = .85 * Math.max(0, 1 - k); if (u.t <= 0){ this.scene.remove(m); m.material.dispose(); this.live.splice(i, 1); } continue; }
       m.position.x += u.vx * dt; m.position.y += u.vy * dt; m.position.z += u.vz * dt; m.rotation.y += dt * 6; if (u.spin){ m.rotation.x += dt * u.spin; } m.scale.setScalar(Math.max(.01, u.puff ? u.size * (1.4 - u.t / u.life * .6) : u.size * Math.min(1, u.t / u.life * 2))); if (u.puff) m.material.opacity = .55 * Math.max(0, u.t / u.life);
       if (u.t <= 0){ this.scene.remove(m); this.live.splice(i, 1); this.pool.push(m); } }
   }
@@ -47,7 +60,27 @@ export class Floaters {      // "+1" style labels that rise and fade over a 3D p
 
 export class Sound {
   constructor(){ this.on = store.get('fc-sound', true); this.ctx = null; const unlock = () => { this.ensure(); removeEventListener('pointerdown', unlock); }; addEventListener('pointerdown', unlock); }
-  ensure(){ if (!this.ctx){ try{ this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = .35; this.master.connect(this.ctx.destination); }catch(e){} } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+  ensure(){ if (!this.ctx){ try{ this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = .35; this.master.connect(this.ctx.destination); this.loadSfx(); }catch(e){} } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+  // recorded sound effects (Kenney Impact Sounds, CC0; audio/sfx/LICENSE-kenney-impact-sounds-CC0.txt), 5 takes each so repeats never sound identical
+  loadSfx(){ if (this.sfxLoading || !this.ctx) return this.sfxLoading; const base = new URL('../../audio/sfx/', import.meta.url), names = ['dig-stone', 'dig-wood', 'dig-soft', 'dig-leaves', 'break-wood', 'break-soft', 'rare', 'pickup-stone', 'pickup-wood', 'pickup-metal', 'pickup-cloth'];
+    this.sfx = {}; this.sfxLast = {};
+    return this.sfxLoading = Promise.all(names.flatMap(n => [0, 1, 2, 3, 4].map(i => fetch(new URL(`${n}-${i}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+      .then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))).then(buf => { (this.sfx[n] = this.sfx[n] || [])[i] = buf; }).catch(() => {})))); }
+  has(n){ return !!(this.sfx && this.sfx[n] && this.sfx[n].filter(Boolean).length); }
+  sample(n, { rate = 1, vol = 1, delay = 0 } = {}){ if (!this.on || !this.ctx || !this.has(n)) return false; const takes = this.sfx[n].map((b, i) => b && i).filter(i => i !== false && i !== this.sfxLast[n]);
+    const i = takes[Math.random() * takes.length | 0] ?? 0; this.sfxLast[n] = i; const c = this.ctx, src = c.createBufferSource(), g = c.createGain();
+    src.buffer = this.sfx[n][i]; src.playbackRate.value = rate; g.gain.value = vol; src.connect(g); g.connect(this.master); src.start(c.currentTime + delay); return true; }
+  // picking something up sounds like what it is made of (owner 2026-12-03); step = semitones up, so a run of pickups climbs like coins
+  pickupKind(id, it = {}){ const m = it.mat || id;
+    if (m === 'diamond') return 'gem'; if (/iron|copper|silver|gold/.test(m) || it.farm === 'water') return 'metal';
+    if (/stone|brick/.test(m)) return 'stone'; if (/wood|log|planks|bed/.test(m) || it.tool || it.melee || it.farm === 'till') return 'wood';
+    if (id === 'leaves') return 'leaves'; if (id === 'apple' || id === 'carrot') return 'food'; if (id === 'gel') return 'gel'; if (id === 'rope' || /^plan_/.test(id)) return 'cloth';
+    return 'soft'; }   // soil, grass, sand, seeds
+  pickup(id, it, step = 0){ if (!this.on || !this.ctx) return; const p = Math.pow(2, step / 12), k = this.pickupKind(id, it);
+    const S = { stone: ['pickup-stone', 1.25, .8], wood: ['pickup-wood', 1.1, .85], metal: ['pickup-metal', 1.15, .55], gem: ['rare', 1.35, .5], leaves: ['dig-leaves', 1.15, .7],
+      food: ['dig-soft', 1.45, .9], gel: ['break-soft', 1.9, .55], cloth: ['pickup-cloth', 1.1, .6], soft: ['dig-soft', 1.2, .75] }[k];
+    if (this.sample(S[0], { rate: S[1] * p, vol: S[2] })) return;
+    this.tone(660 * p, 990 * p, .07, 'sine', .3); this.tone(990 * p, 1320 * p, .08, 'sine', .25, .06); }   // fallback: the old chime
   set(on){ this.on = on; store.set('fc-sound', on); }
   tone(f0, f1, dur, type = 'sine', vol = .5, delay = 0){
     if (!this.on || !this.ctx) return; const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
@@ -69,6 +102,30 @@ export class Sound {
     if (kind === 'stone' || kind === 'brick' || kind === 'gold'){ this.tone(420 + r * 60, 300, .03, 'square', .05); return this.noise(.035, 2200, .07); }
     if (kind === 'sand'){ return this.noise(.09, 1500 + r * 500, .07); }
     return this.noise(.06, 260 + r * 120, .14); }   // grass and soil: a soft low thump
+  // digging (mining juice step 2): each strike sounds like the material, and climbs in pitch as the block gets closer to breaking
+  // (k = 0..1 progress, rise = semitones at the last strike). Kinds: soft (soil, grass, sand), wood, stone (stone, brick, ores), leaves.
+  matOf(id){ return /log|planks|bed/.test(id) ? 'wood' : /stone|brick|gold|_ore/.test(id) ? 'stone' : id === 'leaves' ? 'leaves' : 'soft'; }
+  dig(id, k = 0, rise = 4){ if (!this.on || !this.ctx) return; const p = Math.pow(2, k * rise / 12), m = this.matOf(id), r = 1 + (Math.random() - .5) * .06;
+    if (this.sample('dig-' + m, { rate: p * r, vol: { stone: .75, wood: .85, leaves: .7, soft: 1 }[m] })) return;   // recorded take; the generated sound below is the fallback
+    if (m === 'wood'){ this.tone(190 * p * r, 120 * p, .09, 'triangle', .32); return this.noise(.05, 900 * p, .18); }
+    if (m === 'stone'){ this.tone(720 * p * r, 560 * p, .05, 'square', .07); this.tone(1100 * p * r, 900 * p, .08, 'triangle', .12); return this.noise(.06, 2600 * p, .2); }
+    if (m === 'leaves') return this.noise(.1, 3200 * p * r, .18);
+    this.tone(120 * p * r, 70, .1, 'sine', .35); return this.noise(.12, 420 * p * r, .32); }
+  // the break: a bigger version of the material sound plus a happy little lift; rare blocks add a sparkle
+  crumble(id, rare){ if (!this.on || !this.ctx) return; const m = this.matOf(id);
+    if (this.has('break-soft')){   // recorded: a heavier, lower version of the material plus a thud; rare blocks add two glassy sparkles
+      if (m === 'stone'){ this.sample('dig-stone', { rate: .8, vol: 1 }); this.sample('break-soft', { rate: .9, vol: .55 }); }
+      else if (m === 'wood'){ this.sample('break-wood', { vol: 1 }); this.sample('dig-wood', { rate: .8, vol: .45, delay: .02 }); }
+      else if (m === 'leaves'){ this.sample('dig-leaves', { rate: .85, vol: .8 }); this.sample('dig-leaves', { rate: .7, vol: .6, delay: .06 }); }
+      else this.sample('break-soft', { vol: 1 });
+      if (rare){ this.sample('rare', { rate: 1.3, vol: .4, delay: .05 }); this.sample('rare', { rate: 1.65, vol: .3, delay: .14 }); }
+      return; }
+    if (m === 'wood'){ this.tone(240, 90, .2, 'triangle', .35); this.noise(.16, 700, .3); }
+    else if (m === 'stone'){ this.tone(300, 140, .18, 'square', .1); this.noise(.22, 1800, .35); this.noise(.12, 3800, .15); }
+    else if (m === 'leaves'){ this.noise(.2, 3000, .25); }
+    else { this.tone(160, 60, .18, 'sine', .4); this.noise(.2, 500, .35); }
+    this.tone(520, 880, .1, 'sine', .16, .04);
+    if (rare) [1320, 1660, 1980, 2640].forEach((f, i) => this.tone(f, f, .1, 'triangle', .16, .08 + i * .06)); }
   play(name){
     switch (name){
       case 'step':   return this.noise(.05, 500 + Math.random() * 300, .12);
@@ -85,6 +142,7 @@ export class Sound {
       case 'star':   [880, 1110, 1320, 1760].forEach((f, i) => this.tone(f, f, .12, 'triangle', .22, i * .07)); return;
       case 'no':     return this.tone(200, 150, .12, 'square', .12);
       case 'pop':    return this.tone(500, 900, .1, 'sine', .2);
+      case 'water':  for (let i = 0; i < 9; i++){ setTimeout(() => this.noise(.09, 2200 + Math.random() * 1800, .1), i * 80); this.tone(700 + Math.random() * 500, 1100 + Math.random() * 500, .05, 'sine', .07, i * .08 + .03); } return;   /* a trickle: soft hiss bursts with little drips */
     }
   }
 }

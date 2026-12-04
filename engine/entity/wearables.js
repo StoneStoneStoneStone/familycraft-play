@@ -2,6 +2,8 @@
 // (drafted by Codex). Coordinates are "kid head units": origin = head centre, +Y up, +Z forward, head width 0.62.
 // fitHead() measures each character's real head from its skinned vertices and scales the set to it.
 import * as THREE from 'three';
+// skin weights may come plain or packed (interleaved, after a model-shrink pass): getX..getW reads both, getComponent only the plain kind
+const AXIS = ['getX', 'getY', 'getZ', 'getW'].map(k => function(i){ return this[k](i); });
 import { clay } from '../fx/materials.js';
 
 const V2 = (r, y) => new THREE.Vector2(r, y);
@@ -33,7 +35,7 @@ function measure(model, B){
   if (!sm.geometry.userData.own){ sm.geometry = sm.geometry.clone(); sm.geometry.userData.own = true; }      // this model may reshape its hair
   const g = sm.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, v = new THREE.Vector3(), idx = [], pts = [];
   const bm = sm.bindMatrix, bmi = sm.bindMatrix.clone().invert();
-  for (let i = 0; i < si.count; i++){ let best = 0, bi = -1; for (let j = 0; j < 4; j++){ const w = sw.getComponent(i, j); if (w > best){ best = w; bi = si.getComponent(i, j); } }
+  for (let i = 0; i < si.count; i++){ let best = 0, bi = -1; for (let j = 0; j < 4; j++){ const w = AXIS[j].call(sw, i); if (w > best){ best = w; bi = AXIS[j].call(si, i); } }
     if (bi === hi){ v.fromBufferAttribute(pos, i).applyMatrix4(bm); idx.push(i); pts.push(v.x, v.y, v.z); } }
   if (!idx.length) return null;
   let y0 = Infinity, y1 = -Infinity; for (let i = 1; i < pts.length; i += 3){ y0 = Math.min(y0, pts[i]); y1 = Math.max(y1, pts[i]); } const H = y1 - y0;

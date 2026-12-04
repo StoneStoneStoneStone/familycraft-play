@@ -14,12 +14,25 @@ export const TUNING = {
   pickup: { magnet: 1.8, streakWindow: 1.2 },
   coins: { start: 0, bridgeJob: 10 },
   shop: { hatSand: 0, hatFern: 15, hatSky: 20 },   // dress-up shop prices in coins (0 = free starter item)
-  clock: { dayMinutes: 20, startHour: 6, nightLight: .22, nightFogNear: 8, nightFogFar: 26, playerGlow: .6 },   // nightLight: lowest light at night (0-1); fog in cells; playerGlow: faint light round the player so small children are never lost
-  mob: { nightSight: 1.7, nightSpeed: 1.15, angryTime: 12, callRange: 8 },   // critters: at night they see this many times further and run a bit faster; by day a hit one stays angry this many seconds and calls its kind within this many cells   // island day: real minutes of play per day, hour a new island starts at, lowest soft light at night (0-1)   // coins: what a new player starts with; Uncle Beaver's wage for a won bridge job (owner 2026-11-27)
+  // Uncle Beaver's bridge game (familycraft-home/bridge, spec docs/superpowers/specs/2026-11-26-bridge-guild-design.md); nested like bridge/rules.js DEFAULTS.
+  // After changing cap, ball, price, spanStep or ropeStep run node familycraft-home/bridge/tests/jobs.test.mjs (a change can make a story job unsolvable).
+  bridge: { cap: { straw: 1, wood: 4, stone: 8, rope: 6, iron: 12 }, ball: { beach: { w: 1, d: 2 }, marble: { w: .5, d: .5 }, wood: { w: 3, d: 1 }, stone: { w: 6, d: 1 }, iron: { w: 10, d: 1 } },
+    price: { straw: 0, wood: 2, stone: 4, rope: 1, iron: 6 }, spanStep: .5, ropeStep: .25 },
+  beaverQuest: { floorPlanks: 6, wallStone: 3, roofRope: 4, deliveryRange: 2.6 },   // fix Uncle Beaver's workshop (mirrors the fox's kart quest)
+  clock: { dayMinutes: 20, startHour: 6, nightLight: .32, nightFogNear: 9, nightFogFar: 26, playerGlow: .2, moonLight: 1.1 },   /* moonLight: strength of the blue moonlight that casts shadows at night */   // nightLight: lowest light at night (0-1); fog in cells; playerGlow: faint light round the player so small children are never lost
+  mob: { nightSight: 1.7, nightSpeed: 1.15, angryTime: 12, callRange: 8, nightMax: 5, nightEvery: 12, nightNear: 9, nightFar: 13, nightSafe: 7, raidSpeed: 1.25 },   /* night raiders: at most nightMax extra critters, a new one every nightEvery seconds, appearing nightNear-nightFar cells from the player, never within nightSafe cells of the pier; raidSpeed = how much faster they run */   // critters: at night they see this many times further and run a bit faster; by day a hit one stays angry this many seconds and calls its kind within this many cells   // island day: real minutes of play per day, hour a new island starts at, lowest soft light at night (0-1)   // coins: what a new player starts with; Uncle Beaver's wage for a won bridge job (owner 2026-11-27)
   ore: { ironChance: .05, copperChance: .04, silverChance: .025, diamondChance: .012, silverDepth: 3, diamondDepth: 2 },   // chance a buried stone block is that ore; silver/diamond only at or below that layer (bedrock = 0)
-  dig: { wrongTool: 1, swingEvery: .28, tiredSlow: 2 },
+  // chopSec: one chop takes this long (the dig animation speeds up or slows down to match); the tool lands at 54% of it
+  dig: { wrongTool: 1, chopSec: .5, tiredSlow: 2 },
+  // how digging feels (mining juice study 2026-12-02): freeze frames, block wobble/flash, glowing cracks, break chunks, rising sounds, loot pop
+  juice: { strikeStopMs: 25, breakStopMs: 70, strikeShake: .1, breakShake: .3, wobble: .1, flash: .12, glowHits: 1, chunks: 7, chunkSize: 1, ring: 1.4, pitchRise: 4, rareHop: 1.6 },
+  /* charge swing: hold to wind up, release to strike. dead = seconds before it counts as a hold; l1/l2/l3 = seconds held for each level; strikesL1 = blocks one L1 swing may hit;
+     dmgL* = damage multiplier; spinReach* = cells of the L2/L3 spin sweep; knock = knockback; crackHold = hits worth of crack an L3 pickaxe/axe hold-dig gives; walk = walk speed while charging;
+     staminaL* = stamina a release costs; tierMax = highest level each material can reach */
+  charge: { dead: .18, l1: .6, l2: 1.2, l3: 1.8, strikesL1: 3, dmgL1: 2, dmgL2: 2.5, dmgL3: 3, spinReach: 2.2, spinReachL3: 3, knock: 4, crackHold: 3, walk: .5, staminaL1: 8, staminaL2: 12, staminaL3: 16,
+    tierMax: { wood: 1, stone: 1, copper: 2, iron: 2, silver: 3, gold: 3, diamond: 3 } },
   minimap: { radius: 14, phoneSize: 112, deskSize: 176, fps: 10, repaintSec: 4, critters: 1 },   // corner map (engine/ui/minimap.js): cells shown each side, width in px, redraws a second, safety repaint, critters 1 show / 0 hide
-  quest: { levels: 4, stars: 3, hintRungs: 3, sinkDelay: .6, codeStepMs: 450, codeMaxSteps: 200, digLayers: 5, peekMs: 3000,
+  quest: { robotStepMs: 500, robotMaxBeats: 200, levels: 4, stars: 3, hintRungs: 3, sinkDelay: .6, codeStepMs: 450, codeMaxSteps: 200, digLayers: 5, peekMs: 3000,
     codeMaxLoop: 9, codeFreeA: 4, codeFreeB: 5, codeFreeC: 6, blueprintFree: 6, digMaxPerEra: 2, digFree: 3, escapeFree: 3, escapeHit: .55 }   // quest mini-game rooms
 };
 
@@ -52,11 +65,36 @@ export function apply(d){
   for (const [id, o] of Object.entries(d.critters || {})){ const k = KINDS[id]; if (!k || !o) continue; for (const f of FIELDS.critter) if (num(o[f])) k[f] = o[f]; }
   if (Array.isArray(d.recipes) && d.recipes.length){ const ok = d.recipes.filter(r => r && ITEMS[r.out] && num(r.n) && r.n >= 1 && r.need && Object.keys(r.need).length && Object.entries(r.need).every(([i, n]) => ITEMS[i] && num(n) && n >= 1));
     if (ok.length) RECIPES.splice(0, RECIPES.length, ...ok.map(r => ({ out: r.out, n: Math.round(r.n), need: Object.fromEntries(Object.entries(r.need).map(([i, n]) => [i, Math.round(n)])) }))); }
-  for (const [g, fs] of Object.entries(FIELDS.tuning)) for (const f of fs){ const v = d.tuning && d.tuning[g] && d.tuning[g][f]; if (num(v)) TUNING[g][f] = v; }
+  // numbers copy over at any depth (TUNING.bridge.cap.wood ...); only keys TUNING already has, only finite non-negative numbers
+  const deep = (dst, src) => { for (const k of Object.keys(dst)){ const v = src && src[k]; if (dst[k] && typeof dst[k] === 'object') deep(dst[k], v); else if (num(v)) dst[k] = v; } };
+  if (d.tuning) deep(TUNING, d.tuning);
 }
 
-// start-up: saved file first, then a "try it" copy from the editor if there is one
+// the newest numbers published from the back office (Supabase table game_data, readable by anyone).
+// Gives up after `ms` so a slow or missing connection never holds the game back; null when there is nothing.
+export async function fetchPublished(ms = 1500){
+  try{
+    if (!window.FC_CONFIG) await import(new URL('../../fc-config.js', import.meta.url).href);   /* pages that did not load fc-config.js themselves */
+    const c = window.FC_CONFIG || {}; if (!c.supabaseUrl || !c.supabaseAnonKey) return null;
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), ms);
+    try{
+      const r = await fetch(c.supabaseUrl.replace(/\/$/, '') + '/rest/v1/game_data?select=id,data&status=eq.published&order=id.desc&limit=1',
+        { headers: { apikey: c.supabaseAnonKey }, cache: 'no-store', signal: ctl.signal });
+      if (!r.ok) return null; const rows = await r.json();
+      return rows && rows[0] && rows[0].data && typeof rows[0].data === 'object' ? rows[0] : null;
+    } finally { clearTimeout(to); }
+  }catch(e){ return null; }
+}
+
+// where the numbers in play came from: 'online #12', 'file' or 'defaults' (shown in the back office, handy when testing)
+export let dataSource = 'defaults';
+
+// start-up: the file and the online copy are fetched side by side; the file is applied first, the newest published
+// online numbers on top (offline or empty online = the file alone), then a "try it" copy from the editor if there is one
 export async function loadData(){
-  try{ const r = await fetch('data/game-data.json', { cache: 'no-store' }); if (r.ok) apply(await r.json()); }catch(e){}
+  const online = fetchPublished(); dataSource = 'defaults';
+  // absolute URL, so pages under /home/ load it too
+  try{ const r = await fetch(new URL('../../data/game-data.json', import.meta.url), { cache: 'no-store' }); if (r.ok){ apply(await r.json()); dataSource = 'file'; } }catch(e){}
+  const row = await online; if (row){ apply(row.data); dataSource = 'online #' + row.id; }
   const t = store.get('fc-data-try', null); if (t) apply(t);
 }

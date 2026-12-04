@@ -14,11 +14,11 @@ function chord(name){   // 'Am', 'E7', 'Fmaj7', 'Dm7', 'C' -> midi notes around 
   const iv = { '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10] }[q];
   return { root: r, notes: iv.map(i => r + i) };
 }
-export const songList = () => Object.entries(SONGS).map(([id, s]) => ({ id, th: s.th, en: s.en, mood: s.mood }));
+export const songList = () => Object.entries(SONGS).filter(([, s]) => !s.hidden).map(([id, s]) => ({ id, th: s.th, en: s.en, mood: s.mood }));
 
 export class Music {
   constructor(sound){
-    this.s = sound; this.on = store.get('fc-music', true); this.room = 'home'; this.song = store.get('fc-bgm', 'cider'); if (!SONGS[this.song]) this.song = 'cider'; this.talk = null; this.started = false;
+    this.s = sound; this.on = store.get('fc-music', true); this.room = 'home'; this.song = store.get('fc-bgm', 'cider'); if (!SONGS[this.song]) this.song = 'cider'; this.talk = null; this.started = false; this.dark = false;
     const go = () => { removeEventListener('pointerdown', go); removeEventListener('keydown', go); this.started = true; if (this.on) this.start(); };
     addEventListener('pointerdown', go); addEventListener('keydown', go);
   }
@@ -26,10 +26,13 @@ export class Music {
   choose(id){ if (!SONGS[id]) return; this.song = id; store.set('fc-bgm', id); if (!this.talk && this.playing){ this.stop(); this.start(); } }
   // an islander's song while talking (null = back to the island song)
   theme(id){ const want = id && SONGS[id] ? id : null; if (want === this.talk) return; this.talk = want; if (this.playing){ this.stop(true); this.start(); } }
-  current(){ return this.talk || this.song; }
+  /* night on the island: the night song takes over from the island song (an islander's song still wins while you talk) */
+  night(on){ on = !!on; if (on === this.dark) return; this.dark = on; if (!this.talk && this.playing){ this.stop(); this.start(); } }
+  current(){ return this.talk || (this.dark ? 'night' : this.song); }
   async start(){
-    if (this.playing) return; this.playing = true; const id = this.current();
+    if (this.playing) return; this.playing = true; const id = this.current(), tok = this.tok = (this.tok || 0) + 1;
     try{ const url = 'audio/bgm-' + id + '.mp3', r = await fetch(url, { method: 'HEAD' });
+      if (tok !== this.tok) return;   /* stopped or switched to another song while we were looking for the file: the newer start() owns the music */
       if (r.ok && this.playing){ this.file = Object.assign(new Audio(url), { loop: true, volume: 0 }); await this.file.play(); const f = this.file, t0 = performance.now(); const up = () => { if (this.file !== f) return; f.volume = Math.min(.5, (performance.now() - t0) / 1600 * .5); if (f.volume < .5) requestAnimationFrame(up); }; up(); return; } }catch(e){}
     if (SONGS[id].file || !SONGS[id].melody){ return; }   // a recorded song whose file is missing: stay quiet rather than play notes it does not have
     this.s.ensure(); const c = this.s.ctx; if (!c || !this.playing) return;
@@ -40,7 +43,7 @@ export class Music {
     this.mel = S.melody.map(parseBar); this.chs = S.chords.map(chord);
     this.timer = setInterval(() => this.tick(), 60);
   }
-  stop(quick){ this.playing = false; clearInterval(this.timer); this.timer = null; if (this.file){ this.file.pause(); this.file = null; }
+  stop(quick){ this.playing = false; this.tok = (this.tok || 0) + 1; clearInterval(this.timer); this.timer = null; if (this.file){ this.file.pause(); this.file = null; }
     if (this.out){ const c = this.s.ctx, o = this.out; o.gain.cancelScheduledValues(c.currentTime); o.gain.setTargetAtTime(0, c.currentTime, quick ? .12 : .3); setTimeout(() => o.disconnect(), 1500); this.out = null; } }
   tick(){ const c = this.s.ctx; while (this.out && this.next < c.currentTime + .5){ this.playBar(this.bar, this.next); this.next += this.beat * this.S.beats; this.bar++; } }
   // swing pushes every off-beat eighth later
@@ -91,6 +94,10 @@ export class Music {
       else if (S.drums === 'pop'){ if (k % 2 === 0) this.osc('sine', 85, at, .22, .17, { decay: .12, glide: 150 }); else this.noise(at, .1, 2200, .08); this.noise(at + b * .5, .03, 8000, .02, 'highpass'); }
       else if (S.drums === 'claps'){ if (k % 2){ this.noise(at, .05, 1500, .09); this.noise(at + .012, .07, 1300, .07); } if (k === 0) this.osc('sine', 75, at, .22, .15, { decay: .12, glide: 140 }); this.noise(at + b * .5 + this.sw(.5), .03, 7500, .02, 'highpass'); }
     }
+    if (S.amb){   /* night sounds: a gust of wind each bar, crickets in little bursts, now and then an owl */
+      this.noise(t, b * N, 260 + Math.random() * 120, .05, 'lowpass');
+      for (const k of [.5, 2.5]) if (Math.random() < .8) for (let j = 0; j < 4; j++) this.osc('sine', 4300 + Math.random() * 150, t + k * b + j * .075, .035, .009, { attack: .004, decay: .03 });
+      if (i % 4 === 2 && Math.random() < .7) [0, .42].forEach((d, j) => this.osc('sine', j ? 340 : 370, t + 3 * b + d, j ? .5 : .22, .05, { attack: .04, decay: j ? .5 : .2, glide: 400 })); }
     if (last && S.drums === 'claps') this.osc('sine', 330, t + b * (N - .5), .25, .06, { glide: 900, decay: .2 });   // a cheeky "boing" at the end of the phrase
   }
 }

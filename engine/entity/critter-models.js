@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { clay } from '../fx/materials.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { boot } from '../core/boot.js';
 
 const rnd = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const tex = (draw, n = 128) => { const c = document.createElement('canvas'); c.width = c.height = n; draw(c.getContext('2d'), n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
@@ -95,7 +96,8 @@ export function critterModel(kind){ const look = MODEL_KIND[kind]; if (!look) re
 // sculpt (model space, height normalised to 1) where the glowing night eyes and fangs go.
 const loader = new GLTFLoader(), SCULPT = {};
 export const NIGHT_EYES = { moss: null, corn: null, lava: null, drop: null };
-function sculpt(look){ return SCULPT[look] || (SCULPT[look] = new Promise(res => loader.load(new URL(`../../models/mon-${look}.glb`, import.meta.url).href, gl => res(gl.scene), undefined, () => res(null)))); }
+const SCULPTED = new Set(['moss', 'corn', 'lava']);   // the water drop is being redone
+function sculpt(look){ if (!SCULPTED.has(look)) return Promise.resolve(null); return SCULPT[look] || (SCULPT[look] = boot.later().then(() => new Promise(res => loader.load(new URL(`../../models/mon-${look}.glb`, import.meta.url).href, gl => res(gl.scene), undefined, () => res(null))))); }   /* sculpts wait until the island is playing */
 export function upgrade(g, kind, height){ const look = MODEL_KIND[kind]; if (!look) return;
   sculpt(look).then(src => { if (!src) return; const inner = g.userData.inner, m = src.clone(true);
     const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), k = height / size.y;

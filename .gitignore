@@ -5,3 +5,4 @@ models/old*/
 tests/out*/
 *.blend
 *.blend1
+.superpowers/

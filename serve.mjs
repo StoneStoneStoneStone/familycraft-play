@@ -15,7 +15,7 @@ const PORT = +(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml',
-  '.mp4': 'video/mp4', '.ico': 'image/x-icon' };
+  '.mp4': 'video/mp4', '.ico': 'image/x-icon', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
 
 function lanIp() {
   for (const list of Object.values(os.networkInterfaces()))
@@ -69,7 +69,9 @@ const server = http.createServer((req, res) => {
   // back office (admin.html): save game numbers to data/game-data.json. Only from this computer, JSON only, small.
   if (u.pathname === '/fc/data' && req.method === 'POST') {
     const ip = req.socket.remoteAddress || '';
-    if (!/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ip)) { res.writeHead(403); return res.end('only from this computer'); }
+    // a request through the public tunnel also arrives from 127.0.0.1, so refuse anything that carries proxy headers
+    const viaProxy = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.headers['cf-ray'];
+    if (viaProxy || !/^(127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/.test(ip)) { res.writeHead(403); return res.end('only from this computer'); }
     let body = '', size = 0;
     req.on('data', d => { size += d.length; if (size > 262144) req.destroy(); else body += d; });
     req.on('end', () => {

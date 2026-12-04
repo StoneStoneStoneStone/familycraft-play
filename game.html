@@ -14,11 +14,91 @@
 <link rel="stylesheet" href="css/minimap.css">
 <link rel="stylesheet" href="css/topbar.css">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+<script>/* Start-up speed (2026-12-02): fetch the player's own character right away, in parallel with the scripts,
+   instead of after the island is built. Same address and request type as the game's loader, so the browser reuses it. */
+(function(){ try{ var q = new URLSearchParams(location.search), W = { strong: 'boy', stark: 'stark', dad: 'man', mom: 'woman' };
+  var p = (q.get('player') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16), id = p ? (W[p] || p) : JSON.parse(localStorage.getItem('fc-avatar') || '"boy"');
+  if (['boy','stark','girl','boy2','girl2','boy3','girl3','girl4','man','woman'].indexOf(id) < 0) id = 'boy';
+  var l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.setAttribute('fetchpriority', 'high');
+  l.href = q.get('fam') === 'A' && id === 'boy' ? 'design/family-v4/fam-boy-A.glb' : 'models/std-' + id + '.glb'; document.head.appendChild(l); }catch(e){} })();
+</script>
+<!-- speed hint: every script the game needs, asked for at once instead of one layer at a time (list = imports of engine/main.js; a missing line only makes that file a little later) -->
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="engine/main.js">
+<link rel="modulepreload" href="engine/game.js">
+<link rel="modulepreload" href="engine/entity/wearables.js">
+<link rel="modulepreload" href="engine/fx/materials.js">
+<link rel="modulepreload" href="engine/core/core.js">
+<link rel="modulepreload" href="engine/core/i18n.js">
+<link rel="modulepreload" href="engine/core/input.js">
+<link rel="modulepreload" href="engine/core/boot.js">
+<link rel="modulepreload" href="engine/world/voxel.js">
+<link rel="modulepreload" href="engine/physics/body.js">
+<link rel="modulepreload" href="engine/camera/follow.js">
+<link rel="modulepreload" href="engine/entity/character.js">
+<link rel="modulepreload" href="engine/data/tuning.js">
+<link rel="modulepreload" href="engine/items/items.js">
+<link rel="modulepreload" href="engine/entity/things.js">
+<link rel="modulepreload" href="engine/entity/critter-looks.js">
+<link rel="modulepreload" href="engine/entity/critter-models.js">
+<link rel="modulepreload" href="engine/entity/kayanim.js">
+<link rel="modulepreload" href="engine/fx/fx.js">
+<link rel="modulepreload" href="engine/entity/npc.js">
+<link rel="modulepreload" href="engine/fx/songs.js">
+<link rel="modulepreload" href="engine/fx/music.js">
+<link rel="modulepreload" href="engine/entity/player.js">
+<link rel="modulepreload" href="engine/world/farm.js">
+<link rel="modulepreload" href="engine/ui/hud.js">
+<link rel="modulepreload" href="engine/telemetry/telemetry.js">
+<link rel="modulepreload" href="engine/net/net.js">
+<link rel="modulepreload" href="engine/core/coins.js">
+<link rel="modulepreload" href="engine/world/clock.js">
+<link rel="modulepreload" href="engine/rooms/home.js">
+<link rel="modulepreload" href="engine/rooms/quest-fox.js">
+<link rel="modulepreload" href="engine/rooms/quest-beaver.js">
+<link rel="modulepreload" href="engine/rooms/home-island.js">
+<link rel="modulepreload" href="engine/rooms/tower.js">
+<link rel="modulepreload" href="engine/rooms/blueprint.js">
+<link rel="modulepreload" href="engine/rooms/quest/common.js">
+<link rel="modulepreload" href="engine/rooms/quest/label.js">
+<link rel="modulepreload" href="engine/rooms/quest/frame.js">
+<link rel="modulepreload" href="engine/rooms/quest/band-chip.js">
+<link rel="modulepreload" href="engine/rooms/quest/screen-boxes.js">
+<link rel="modulepreload" href="engine/rooms/quest/use-shell.js">
+<link rel="modulepreload" href="engine/rooms/quest/vendor/shell.js">
+<link rel="modulepreload" href="engine/rooms/quest/camera-rule.js">
+<link rel="modulepreload" href="engine/rooms/quest/blueprint-logic.js">
+<link rel="modulepreload" href="engine/rooms/dig.js">
+<link rel="modulepreload" href="engine/rooms/quest/banks.js">
+<link rel="modulepreload" href="engine/rooms/quest/speech.js">
+<link rel="modulepreload" href="engine/rooms/quest/dig-logic.js">
+<link rel="modulepreload" href="engine/rooms/escape.js">
+<link rel="modulepreload" href="engine/rooms/quest/escape-logic.js">
+<link rel="modulepreload" href="engine/rooms/obby.js">
+<link rel="modulepreload" href="engine/rooms/quest/obby-logic.js">
+<link rel="modulepreload" href="engine/rooms/code.js">
+<link rel="modulepreload" href="engine/rooms/quest/code-logic.js">
+<link rel="modulepreload" href="engine/rooms/quest/code-panel.js">
+<link rel="modulepreload" href="engine/ui/together.js">
 </head>
 <body class="skin-c">
 
 <canvas id="c"></canvas>
-<div id="load"><div class="clay" style="padding:18px 28px" data-t="load">กำลังปั้นเกาะ…</div></div>
+<div id="load"><div class="clay ld" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><b id="ldTxt">กำลังโหลดเกม…</b><div class="pbar"><i></i></div><small id="ldPct">0%</small></div></div>
+<script>/* loading bar (Thai/English). engine/core/boot.js calls FC_LOAD.set(0..1, step); between steps the bar creeps on slowly so it never looks stuck. */
+(function(){ var L; try{ L = JSON.parse(localStorage.getItem('fc-lang') || '"th"'); }catch(e){} if (L !== 'en') L = 'th';
+  var W = { files: ['กำลังโหลดเกม…', 'Loading the game…'], island: ['กำลังปั้นเกาะ…', 'Shaping the island…'], hero: ['กำลังเรียกตัวละคร…', 'Calling your character…'], ready: ['พร้อมแล้ว!', 'Ready!'] };
+  var box = document.querySelector('#load .ld'), fill = box.querySelector('.pbar i'), txt = document.getElementById('ldTxt'), pct = document.getElementById('ldPct');
+  var shown = 0, goal = .06, cap = .3, step = 'files', t0 = Date.now();
+  function draw(){ if (!box.isConnected) return; goal = Math.min(cap, goal + .0012); shown += (goal - shown) * .12; var n = Math.round(shown * 100);
+    fill.style.width = n + '%'; pct.textContent = n + '%'; box.setAttribute('aria-valuenow', n); txt.textContent = W[step][L === 'en' ? 1 : 0]; requestAnimationFrame(draw); }
+  window.FC_LOAD = { set: function(p, s){ if (p >= goal) goal = p; if (s && W[s]) step = s; cap = p >= 1 ? 1 : Math.min(.97, p + (s === 'hero' ? .33 : .12)); } };
+  draw(); })();
+</script>
 <div id="pcard" class="hud clay"><div id="who" title="swap"><div class="face"><img id="faceImg" alt="" draggable="false"></div><i class="swap"></i></div><div class="col"><b id="whoName">ต้นกล้า</b><div id="hearts"></div><div id="stam"></div></div></div>
 <div id="rotate" aria-live="polite"><div class="ph"><i></i></div><b data-th="หมุนจอเป็นแนวนอน" data-en="Turn your phone sideways">หมุนจอเป็นแนวนอน</b><small data-th="เกมนี้เล่นแนวนอน จะเห็นเกาะได้กว้างกว่า" data-en="This game plays in landscape so you can see more of the island">เกมนี้เล่นแนวนอน จะเห็นเกาะได้กว้างกว่า</small></div>
 <div id="fade"></div><div id="hurt"></div>
