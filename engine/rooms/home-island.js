@@ -117,7 +117,7 @@ export function buildPier(game){
   const well = new THREE.Mesh(new THREE.CapsuleGeometry(.4, 1.15, 6, 14), mat(C.oakL)); well.rotation.x = Math.PI / 2; well.scale.set(1.1, 1, .3); well.position.y = .18; b.add(well);
   box(b, .82, .06, .22, C.oakL, 0, .24, -.35); box(b, .82, .06, .22, C.oakL, 0, .24, .35); box(b, .05, .07, 1.5, C.teal, -.5, .27, 0); box(b, .05, .07, 1.5, C.teal, .5, .27, 0); cyl(b, .05, .12, C.cream, 0, .3, -.95, 8);
   const bcx = bx0 + 1, bcz = (bz0 + bz1) / 2;   // beside the deck, at the middle of the berth
-  b.position.set(wx(bcx), SEA + .18, wx(bcz));   // floats just above the sea plane g.add(b); g.userData.boat = b;
+  b.position.set(wx(bcx), SEA + .18, wx(bcz)); g.add(b); g.userData.boat = b;   // floats just above the sea plane
   rope(g, V(wx(x1) + .3, 3.32, wx(bcz + 1)), V(wx(bcx) - .5, 1.05, wx(bcz) + .3), .1, C.cream, .02);
   game.scene.add(g); return g;
 }

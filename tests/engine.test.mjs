@@ -20,6 +20,7 @@ C.v5NoHostsForSites = await run('return !g.npcs.list.some(n => ["mole","pangolin
 C.v5FoxAtWest = await run('const n = g.npcs.list.find(n => n.def.id === "sing"); return !!n && Math.abs(W.cellOf(n.p.x, 0, n.p.z)[0] - 22) <= 1');
 C.creekHasWater = await run('return !!g.room.water && g.room.water.count > 0');
 C.v5PierDeck = await run('return W.get(53,2,92) === BL.planks && W.get(54,2,88) === BL.planks && W.top(54,94) === 3');
+C.v5BoatMoored = await run('const b = g.room.pier && g.room.pier.userData.boat; if (!b || !b.parent) return false; const [cx,,cz] = W.cellOf(b.position.x, 0, b.position.z); return cx >= 56 && cx <= 59 && cz >= 89 && cz <= 93');
 C.v5CreekBed = await run('return W.top(37,61) === 1 && W.topBlock(37,61)?.b === BL.pebble_bed');
 C.hotbarSix = await run(`return document.querySelectorAll('#bar .slot:not(.bagbtn)').length===8`);   // 8 shortcut slots since 2026-11-27
 C.startKit = await run(`return ['pickaxe','axe','shovel','sword','hoe','can','seeds'].every(id=>I.count(id)>0)`);
