@@ -7,10 +7,20 @@ const errs = []; const p = await b.newPage(); await p.setViewport({ width: 1180,
 p.on('pageerror', e => errs.push(String(e))); p.on('response', r => { if (r.status() >= 400 && !/favicon|audio\/bgm/.test(r.url())) errs.push(r.status() + ' ' + r.url()); });
 await p.goto(URL, { waitUntil: 'networkidle0', timeout: 90000 }); await new Promise(r => setTimeout(r, 4000));
 const W = ms => new Promise(r => setTimeout(r, ms));
+const wait4 = () => W(6000);   // the islanders load after the island is playing, one at a time
 const C = {};
 const run = async code => p.evaluate(new Function('return (async()=>{const g=window.__g, P=g.player, B=P.body, W=g.world, I=g.inv, BL=Object.fromEntries((await import("./engine/world/voxel.js")).BLOCKS.map((b,i)=>[b.id,i])); const wait=ms=>new Promise(r=>setTimeout(r,ms)); const put=(id,n)=>{ const s=I.slots.findIndex(s=>s&&s.id===id); if(s>=0){ I.slots[s].n=n; } else I.add(id,n,true); }; const hold=id=>{ let s=I.slots.findIndex(s=>s&&s.id===id); if(s<0){ I.add(id,1,true); s=I.slots.findIndex(s=>s&&s.id===id); } if(s>=6){ I.swap(s,0); s=0; } I.select(s); }; const flat=()=>{ /* a clear flat test pad near the middle */ for(let x=12;x<=18;x++) for(let z=12;z<=18;z++){ for(let y=1;y<W.H;y++) W.set(x,y,z,0); W.set(x,1,z,BL.soil); W.set(x,2,z,BL.grass); } B.x=W.wx(15); B.z=W.wx(15); B.y=3.01; B.vy=0; P.face=0; g.cam.yaw=0; P.tapped=null; }; ' + code + '})()'));
 await run(`g.mobs.list.forEach(m=>{ g.mobs.kill(m); m.wait=1e9; })`);
-C.loaded = await run(`return !!(P.model && W.top(15,15) > 0)`);
+C.loaded = await run(`return !!(P.model && W.top(54,83) > 0 && W.N === 96)`);
+// island v5 (96 x 96): terrain, hosts and water come from the layout
+await wait4();
+C.v5Lookout = await run('return W.top(30,22) >= 13');
+C.v5MeadowGrass = await run('return W.topBlock(55,68)?.b === BL.grass');
+C.v5NoHostsForSites = await run('return !g.npcs.list.some(n => ["mole","pangolin","frog"].includes(n.def.id))');
+C.v5FoxAtWest = await run('const n = g.npcs.list.find(n => n.def.id === "sing"); return !!n && Math.abs(W.cellOf(n.p.x, 0, n.p.z)[0] - 22) <= 1');
+C.creekHasWater = await run('return !!g.room.water && g.room.water.count > 0');
+C.v5PierDeck = await run('return W.get(53,2,92) === BL.planks && W.get(54,2,88) === BL.planks && W.top(54,94) === 3');
+C.v5CreekBed = await run('return W.top(37,61) === 1 && W.topBlock(37,61)?.b === BL.pebble_bed');
 C.hotbarSix = await run(`return document.querySelectorAll('#bar .slot:not(.bagbtn)').length===8`);   // 8 shortcut slots since 2026-11-27
 C.startKit = await run(`return ['pickaxe','axe','shovel','sword','hoe','can','seeds'].every(id=>I.count(id)>0)`);
 // movement

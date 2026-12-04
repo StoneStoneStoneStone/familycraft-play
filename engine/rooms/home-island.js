@@ -1,71 +1,78 @@
 import { TUNING } from '../data/tuning.js';
-// The home island, version 2 (64 x 64 cells). Layout designed in design/island/layout-spec-v2.md (map: map-v2.txt,
-// generator: gen_map_v2.py). The numbers below are that spec; change the spec and these together.
-// Cells are (x, z); north is -z. Rectangles are inclusive [x0, x1, z0, z1].
+// The home island, version 5 (96 x 96 cells, Layout A "Spoon-Tail Cove"). All numbers live in island-layout.js (pure data and terrain maths,
+// tested without a browser); this file lays them into the voxel world and builds the props. Cells are (x, z); north is -z.
+// Yaw: 0 = +z (south), PI = north, PI / 2 = east.
 import * as THREE from 'three';
 import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
 import { rng } from '../core/core.js';
+import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, treeCells } from './island-layout.js';
+export { PROTECTED, locked };
 
-export const ISLAND = {
-  size: 64, height: 22, ver: 3,   // v3 (owner 2026-11-27): a tall mountain in the north-west and a creek by Uncle Beaver's plot
-  ellipses: [[31, 31, 28, 23, 3], [31, 31, 25, 20, 4], [16, 18, 9, 9, 5], [16, 18, 6, 6, 6], [16, 18, 4, 4, 7], [16, 18, 2, 2, 8], [37, 29, 4, 4, 3]],   // cx, cz, rx, rz, top height (applied in order)
-  rects: [[14, 18, 24, 28, 5], [20, 29, 28, 43, 4], [30, 32, 53, 54, 3]],
-  // the mountain: layered rings rising to 15 blocks, steeper on the sea side (cx, cz, rx, rz, top), applied after the island so it stands on it
-  mountain: [[18, 15, 10, 7, 7], [18, 14, 8, 6, 9], [17, 13, 6, 5, 11], [17, 12, 4.5, 3.5, 13], [16, 12, 3, 2.4, 14], [16, 11, 1.6, 1.6, 15]],
-  creek: [19, 22, 30, 44],   // water down to the sea floor: Uncle Beaver's real bridge crosses it
-                                                                               // x0, x1, z0, z1, top height
-  pier: [30, 32, 55, 63], berth: [33, 34, 60, 62], landing: [30, 32, 53, 54], green: [28, 34, 43, 47], spawn: [31, 62],
-  boardwalk: [[31, 31, 47, 54]],
-  trails: [[16, 41, 45, 45], [41, 41, 36, 45], [33, 41, 36, 36], [33, 33, 24, 36], [16, 33, 24, 24], [16, 16, 17, 24], [16, 16, 24, 45], [41, 44, 39, 39],
-           [17, 17, 24, 28], [16, 17, 28, 28], [31, 31, 45, 47], [18, 18, 45, 49], [18, 31, 49, 49], [31, 31, 36, 45], [31, 33, 36, 36]],
-  track: [[40, 40, 41, 44]],
-  trees: [[9, 22], [11, 27], [10, 32], [13, 33], [13, 18], [20, 16], [23, 17], [23, 21], [26, 18], [28, 16], [25, 46], [23, 47], [41, 48], [45, 45], [49, 32], [51, 35]],
-  rocks: [[12, 30], [18, 18], [28, 21], [38, 28], [43, 33], [47, 28], [10, 40], [24, 50], [36, 49]],
-  stars: [[31, 57], [31, 50], [31, 45], [35, 45], [41, 38], [41, 36], [36, 36], [36, 30], [33, 28], [26, 24], [16, 17], [16, 32], [20, 42], [21, 49], [28, 49]],
-  spawners: [{ x: 49, z: 18, kind: 'jelly' }, { x: 50, z: 19, kind: 'beetle' }, { x: 53, z: 22, kind: 'spiky' }, { x: 47, z: 21, kind: 'moss' }, { x: 51, z: 16, kind: 'jelly' }],
-  // islanders' plots: protected rectangle, standing cell, facing (yaw: 0 = south/+z, PI = north), 3 x 3 talk floor
-  hosts: {
-    sing:     { plot: [35, 41, 40, 45], at: [38, 42], face: 0,            floor: [37, 39, 43, 45], kart: [40, 42] },
-    beaver:   { plot: [13, 18, 37, 41], at: [15, 39], face: Math.PI / 2,  floor: [16, 18, 38, 40] },
-    mole:     { plot: [30, 35, 21, 27], at: [33, 23], face: 0,            floor: [32, 34, 24, 26] },
-    pangolin: { plot: [42, 48, 37, 41], at: [45, 39], face: -Math.PI / 2, floor: [42, 44, 38, 40] },
-    frog:     { plot: [14, 18, 24, 28], at: [16, 25], face: 0,            floor: [15, 17, 26, 28] }
-  }
-};
-// no digging, no placing: the pier and its berth and landing, the arrival boardwalk, the village green and every islander's plot
-export const PROTECTED = [ISLAND.pier, ISLAND.berth, ISLAND.landing, [31, 31, 47, 54], ISLAND.green, ...Object.values(ISLAND.hosts).map(h => h.plot)];
+// the keys other files read (size, height, save version, pier, berth, spawn, hosts, spawners, stars) come straight from the layout
+export const ISLAND = { size: LAYOUT.size, height: LAYOUT.height, ver: LAYOUT.ver, pier: LAYOUT.pier, berth: LAYOUT.berth, spawn: LAYOUT.spawn,
+  hosts: LAYOUT.hosts, spawners: LAYOUT.spawners, stars: [] };   // stars: collectible stars are out for now (owner, 2026-11-26)
+
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
-export const locked = (x, z) => PROTECTED.some(r => inRect(r, x, z));
+// surfaces a block tree may root in (grass, the forest's moss turf and the clay by the creek)
+export const TREE_GROUND = [BLOCK.grass, BLOCK.moss_turf, BLOCK.ochre_clay];
+// what lies under a surface when it is not soil: bare rock and the creek bed sit on stone, beaches on sand
+const UNDER = { basalt: 'stone', shell_limestone: 'stone', pebble_bed: 'stone', chalk_sand: 'sand', ripple_sand: 'sand' };
 
-export function heightAt(x, z){
-  let k = 0;
-  for (const [cx, cz, rx, rz, h] of ISLAND.ellipses) if (((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1) k = h;
-  for (const r of ISLAND.rects) if (inRect(r, x, z)) k = r[4];
-  if (k) for (const [cx, cz, rx, rz, h] of ISLAND.mountain) if (((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1) k = Math.max(k, h);
-  if (k && inRect(ISLAND.creek, x, z)) k = 1;   // the creek bed sits below sea level, so the sea shows in it as water
-  return k;
+// the trees of the island: the layout's scatter minus any whose canopy (radius 2) would swallow the Trail Arch
+// (and the construction sites, whose fences and boards would otherwise sit under leaves)
+const CLEAR = [(([x, z]) => [x - 4, x + 4, z - 4, z + 5])(LAYOUT.rabbitTurtle.arch), ...Object.values(LAYOUT.sites).map(([x0, x1, z0, z1]) => [x0 - 3, x1 + 3, z0 - 3, z1 + 3])];
+export const islandTrees = () => treeCells(7).filter(([x, z]) => !CLEAR.some(r => inRect(r, x, z)));
+
+// Fox's quest hints: the nearest tree that really grows near his plot, and a stone block set on the nearest bare grass cell
+export function foxSpots(){
+  const [fx, fz] = LAYOUT.hosts.sing.at, trees = islandTrees(), taken = new Set(trees.map(t => t[0] + ',' + t[1]));
+  const d = (x, z) => Math.hypot(x - fx, z - fz);
+  let tree = null; for (const [x, z] of trees) if (['grass', 'moss_turf', 'ochre_clay'].includes(columnAt(x, z).surface) && (!tree || d(x, z) < d(...tree))) tree = [x, z];
+  let rock = null;
+  for (let z = fz - 9; z <= fz + 9; z++) for (let x = fx - 9; x <= fx + 9; x++) {
+    if (cellKind(x, z) !== 'land' || locked(x, z) || isPath(x, z) || columnAt(x, z).surface !== 'grass' || columnAt(x, z).top < 4) continue;
+    let clear = true; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (taken.has((x + dx) + ',' + (z + dz))) clear = false;
+    if (clear && d(x, z) >= 4 && (!rock || d(x, z) < d(...rock))) rock = [x, z];
+  }
+  return { tree, rock };
 }
 
-// lays the whole island into the voxel world (a fresh world; saved worlds are loaded instead)
+// lays the whole island into the voxel world (a fresh world; saved worlds are loaded instead): bedrock, stone, soil, then the layout's surface
 export function buildTerrain(game, tree){
   const W = game.world, N = W.N, r = rng(7);
-  for (let x = 0; x < N; x++) for (let z = 0; z < N; z++){ const k = heightAt(x, z); if (!k) continue;
-    for (let y = 0; y < k; y++){ let b = BLOCK.stone; if (y === 0) b = BLOCK.bedrock; else if (k === 3) b = y >= 1 ? BLOCK.sand : BLOCK.stone; else if (y === k - 1) b = BLOCK.grass; else if (y >= k - 3) b = BLOCK.soil;
-      if (k >= 12 && y >= k - 3) b = BLOCK.stone;   // the mountain's peak is bare rock
-      if (b === BLOCK.stone && r() < .06) b = BLOCK.gold; W.set(x, y, z, b); } }
+  for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) {
+    const c = columnAt(x, z), top = c.top; if (!top) continue;
+    const surf = BLOCK[c.surface], under = BLOCK[UNDER[c.surface] || c.under], deep = BLOCK[c.deep];
+    for (let y = 0; y < top; y++) {
+      let b = deep;
+      if (y === top - 1) b = surf; else if (y === 0) b = BLOCK.bedrock; else if (y >= top - 1 - c.soilDepth) b = under;
+      if (b === BLOCK.stone && r() < .06) b = BLOCK.gold;
+      W.set(x, y, z, b);
+    }
+  }
   addOres(W, r);
-  const top = (rects, b) => rects.forEach(([x0, x1, z0, z1]) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++){ const y = W.top(x, z); if (y) W.set(x, y - 1, z, b); } });
-  top(ISLAND.trails, BLOCK.soil); top(ISLAND.track, BLOCK.stone); top(ISLAND.boardwalk, BLOCK.planks);
-  const [px0, px1, pz0, pz1] = ISLAND.pier; for (let x = px0; x <= px1; x++) for (let z = pz0; z <= pz1; z++) W.set(x, 2, z, BLOCK.planks);   // the deck, over open water
-  ISLAND.rocks.forEach(([x, z]) => { const y = W.top(x, z); if (y) W.set(x, y, z, BLOCK.stone); });
-  // trees: trunks go in even where a neighbour's leaves already hang over the cell
-  ISLAND.trees.forEach(([x, z]) => { let y = W.H - 1; while (y > 0 && (!W.get(x, y, z) || W.get(x, y, z) === BLOCK.leaves)) y--; if (W.get(x, y, z) !== BLOCK.grass) return; const y0 = y + 1, h = x % 2 ? 4 : 5;
-    for (let k = 0; k < h; k++) W.set(x, y0 + k, z, BLOCK.log);
-    for (let dy = -2; dy <= 1; dy++){ const rad = dy === 1 ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++){ if (Math.abs(dx) === rad && Math.abs(dz) === rad && (dy === 1 || r() < .6)) continue; const yy = y0 + h + dy; if (!W.get(x + dx, yy, z + dz)) W.set(x + dx, yy, z + dz, BLOCK.leaves); } } });
+  const plank = (x, z) => { const y = W.top(x, z); if (y) W.set(x, y - 1, z, BLOCK.planks); };
+  LAYOUT.boardwalk.forEach(([x0, x1, z0, z1]) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) plank(x, z); });
+  // the pier deck and the yard slip are planks at y2 over open water (the deck top is 3, level with the beach)
+  const [px0, px1, pz0, pz1] = LAYOUT.pier; for (let x = px0; x <= px1; x++) for (let z = pz0; z <= pz1; z++) W.set(x, 2, z, BLOCK.planks);
+  const [dx, dz] = LAYOUT.yard.dockEnd; for (let x = LAYOUT.yard.slip[0]; x <= dx + 1; x++) for (let z = dz; z <= dz + 1; z++) if (!W.top(x, z)) W.set(x, 2, z, BLOCK.planks);
+  const rock = foxSpots().rock; if (rock) { const y = W.top(rock[0], rock[1]); if (y) W.set(rock[0], y, rock[1], BLOCK.stone); }
+  islandTrees().forEach(([x, z, h]) => tree(W, x, z, h, r));
 }
-// flowers and grass tufts, away from paths (they only grow on grass) and out of the protected plots
-export function scatter(game, seed = 9, n = 420){ const r = rng(seed), N = game.world.N; for (let i = 0; i < n; i++){ const x = 4 + (r() * (N - 8) | 0), z = 4 + (r() * (N - 8) | 0); if (!locked(x, z)) game.deco.add(x, z); } }
+// flowers and grass tufts, only on grass: never on a path, a beach or a protected cell (Deco itself skips anything that is not a grass top)
+export function scatter(game, seed = 9, n = 700){ const r = rng(seed), N = game.world.N; for (let i = 0; i < n; i++){ const x = 4 + (r() * (N - 8) | 0), z = 4 + (r() * (N - 8) | 0);
+  if (!locked(x, z) && !isPath(x, z) && cellKind(x, z) !== 'beach') game.deco.add(x, z); } }
+
+// the creek and the pond: one flat water quad per cell, just above its bed (creek bed top 1 -> water 1.6, pond bed top 2 -> water 2.6)
+export function buildWater(game){
+  const W = game.world, cells = [];
+  for (let x = 0; x < W.N; x++) for (let z = 0; z < W.N; z++) { const k = cellKind(x, z); if (k === 'creek') cells.push([x, z, 1.6]); else if (k === 'pond') cells.push([x, z, 2.6]); }
+  const geo = new THREE.PlaneGeometry(1.02, 1.02); geo.rotateX(-Math.PI / 2);
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#2ec4ec', roughness: .2, transparent: true, opacity: .85 }), Math.max(1, cells.length));
+  const M = new THREE.Matrix4(); cells.forEach(([x, z, y], i) => { M.makeTranslation(W.wx(x), y, W.wx(z)); m.setMatrixAt(i, M); });
+  m.count = cells.length; m.frustumCulled = false; m.receiveShadow = true; m.name = 'water'; game.scene.add(m); return m;
+}
 
 // ---------- props: simple clay shapes, palette from css/brand.css ----------
 const C = { leaf: '#6BAF5D', oak: '#B57A4E', oakL: '#E0A86C', bark: '#5A3414', cream: '#F5E6D3', paper: '#FFF8EC', ink: '#3A1F08', sun: '#FFC94D', berry: '#E5484D', teal: '#2FB39E', steel: '#8E99A4' };
@@ -76,7 +83,7 @@ const cyl = (g, r, h, c, x, y, z, seg = 12, r2 = r) => { const e = new THREE.Mes
 function board(lines, w, h, { bg = C.paper, fg = C.ink } = {}){
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * h / w); const x = cv.getContext('2d');
   x.fillStyle = bg; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
-  lines.forEach((t, i) => { const s = cv.height * (i ? .26 : .36); x.font = `700 ${s}px Mitr, Fredoka, Prompt, sans-serif`; x.fillText(t, cv.width / 2, cv.height * (lines.length === 1 ? .52 : i ? .74 : .34), cv.width * .92); });
+  lines.forEach((t, i) => { const s = cv.height * (lines.length === 1 ? .8 : i ? .26 : .36); x.font = `700 ${s}px Mitr, Fredoka, Prompt, sans-serif`; x.fillText(t, cv.width / 2, cv.height * (lines.length === 1 ? .52 : i ? .74 : .34), cv.width * .92); });
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: .8 }));
 }
@@ -89,30 +96,37 @@ function rope(g, a, b, sag = .11, c = C.cream, r = .025){
   const mid = a.clone().add(b).multiplyScalar(.5); mid.y -= sag;
   [[a, mid], [mid, b]].forEach(([p, q]) => { const d = q.clone().sub(p), e = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), mat(c)); e.position.copy(p).add(q).multiplyScalar(.5); e.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(e); });
 }
+
+// a rod between two points (fence rails, spars)
+function bar(g, a, b, r, c){ const d = b.clone().sub(a), e = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), mat(c)); e.position.copy(a).add(b).multiplyScalar(.5); e.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); e.castShadow = true; g.add(e); return e; }
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+const wcol = (game, x, z) => V3(game.world.wx(x), game.world.top(x, z), game.world.wx(z));   // the top of one cell's surface
+
 export function buildPier(game){
-  const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const posts = [];
-  [55, 57, 59, 61, 63].forEach(z => [[30, -.3], [32, .3]].forEach(([x, dx]) => { const pile = z % 4 === 3, X = wx(x) + dx, Z = wx(z);
+  const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), V = V3, [x0, x1, z0, z1] = LAYOUT.pier, [bx0, bx1, bz0, bz1] = LAYOUT.berth;
+  const posts = [], zs = []; for (let z = z0; z <= z1; z += 2) zs.push(z);
+  zs.forEach(z => [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { const pile = (z - z0) % 4 === 0, X = wx(x) + dx, Z = wx(z);
     if (pile){ cyl(g, .12, 2.05, C.bark, X, 2.375, Z); cyl(g, .14, .08, C.oakL, X, 3.44, Z); } else cyl(g, .06, .5, C.oak, X, 3.25, Z, 8);
     posts.push([x, X, Z]); }));
-  [30, 32].forEach(x => { const col = posts.filter(p => p[0] === x); for (let i = 0; i < col.length - 1; i++) rope(g, V(col[i][1], 3.32, col[i][2]), V(col[i + 1][1], 3.32, col[i + 1][2])); });
-  [[30, -.3], [32, .3]].forEach(([x, dx]) => { const l = new THREE.Group(); box(l, .2, .22, .2, C.sun, 0, .16, 0).material = new THREE.MeshStandardMaterial({ color: C.sun, emissive: '#ffb300', emissiveIntensity: .6, roughness: .5 });
-    box(l, .24, .04, .24, C.bark, 0, .03, 0); box(l, .24, .04, .24, C.bark, 0, .29, 0); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => box(l, .03, .24, .03, C.bark, a * .1, .16, b * .1)); l.position.set(wx(x) + dx, 3.48, wx(55)); g.add(l); if (game.day) game.day.lamp(new THREE.Vector3(wx(x) + dx, 3.7, wx(55)), l.children[0].material); });
-  // the welcome sign and the race signs are out for now (owner, 2026-11-26)
-  // the boat we arrived in: rounded oak hull, two seats, teal rails, moored in the berth with its bow to the north
+  [x0, x1].forEach(x => { const col = posts.filter(p => p[0] === x); for (let i = 0; i < col.length - 1; i++) rope(g, V(col[i][1], 3.32, col[i][2]), V(col[i + 1][1], 3.32, col[i + 1][2])); });
+  [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { const l = new THREE.Group(); box(l, .2, .22, .2, C.sun, 0, .16, 0).material = new THREE.MeshStandardMaterial({ color: C.sun, emissive: '#ffb300', emissiveIntensity: .6, roughness: .5 });
+    box(l, .24, .04, .24, C.bark, 0, .03, 0); box(l, .24, .04, .24, C.bark, 0, .29, 0); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => box(l, .03, .24, .03, C.bark, a * .1, .16, b * .1)); l.position.set(wx(x) + dx, 3.48, wx(z0)); g.add(l); if (game.day) game.day.lamp(new THREE.Vector3(wx(x) + dx, 3.7, wx(z0)), l.children[0].material); });
+  // the boat we arrived in: rounded oak hull, two seats, teal rails, floating in the berth east of the deck with its bow to the north
   const b = new THREE.Group(), hull = new THREE.Mesh(new THREE.CapsuleGeometry(.5, 1.3, 6, 14), mat(C.oak)); hull.rotation.x = Math.PI / 2; hull.scale.set(1.1, 1, .55); hull.castShadow = true; b.add(hull);
   const well = new THREE.Mesh(new THREE.CapsuleGeometry(.4, 1.15, 6, 14), mat(C.oakL)); well.rotation.x = Math.PI / 2; well.scale.set(1.1, 1, .3); well.position.y = .18; b.add(well);
   box(b, .82, .06, .22, C.oakL, 0, .24, -.35); box(b, .82, .06, .22, C.oakL, 0, .24, .35); box(b, .05, .07, 1.5, C.teal, -.5, .27, 0); box(b, .05, .07, 1.5, C.teal, .5, .27, 0); cyl(b, .05, .12, C.cream, 0, .3, -.95, 8);
-  b.position.set(wx(33) + .16, 2.93, wx(61)); g.add(b); g.userData.boat = b;
-  rope(g, V(wx(32) + .3, 3.32, wx(61)), V(wx(33) + .16, 3.2, wx(60) + .1), .1, C.cream, .02);
+  const bcx = bx0 + 1, bcz = (bz0 + bz1) / 2;   // beside the deck, at the middle of the berth
+  b.position.set(wx(bcx), .8, wx(bcz)); g.add(b); g.userData.boat = b;
+  rope(g, V(wx(x1) + .3, 3.32, wx(bcz + 1)), V(wx(bcx) - .5, 1.05, wx(bcz) + .3), .1, C.cream, .02);
   game.scene.add(g); return g;
 }
-// Zoomy Fox's plot: the stone strip gets a checkered start line, cones, a tyre stack and a sign now; the banner rises when his kart is built
+// Zoomy Fox's plot: a checkered start line, cones, a tyre stack, and the banner that rises when his kart is built. Laid out from his kart cell
+// (kart (kx, kz): line 2 south, cones 4 west and 1 south, tyres 1.2 east, banner 2 west and 2 north), all on the kart cell's top.
 export function buildRacePlot(game){
-  const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), y0 = 4;
-  const line = new THREE.Group(); for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) box(line, .24, .02, .19, (r + i) % 2 ? C.paper : C.ink, -.36 + i * .24, 0, r * .19); line.position.set(wx(40), y0 + .012, wx(44) + .04); g.add(line);
-  [-.24, .24].forEach(dz => { const c = new THREE.Group(); box(c, .25, .04, .25, C.bark, 0, .02, 0); cyl(c, .11, .33, C.berry, 0, .2, 0, 12, .02); cyl(c, .085, .06, C.cream, 0, .17, 0, 12, .068); c.position.set(wx(36) + .02, y0, wx(43) + dz); g.add(c); });
-  const t = new THREE.Group(); [0, 1, 2].forEach(i => cyl(t, .22, .15, C.ink, 0, .08 + i * .16, 0, 16)); cyl(t, .1, .02, C.bark, 0, .48, 0, 12); t.position.set(wx(41) + .22, y0, wx(42)); g.add(t);
+  const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), [kx, kz] = LAYOUT.hosts.sing.kart, y0 = W.top(kx, kz);
+  const line = new THREE.Group(); for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) box(line, .24, .02, .19, (r + i) % 2 ? C.paper : C.ink, -.36 + i * .24, 0, r * .19); line.position.set(wx(kx), y0 + .012, wx(kz + 2) + .04); g.add(line);
+  [-.24, .24].forEach(dz => { const c = new THREE.Group(); box(c, .25, .04, .25, C.bark, 0, .02, 0); cyl(c, .11, .33, C.berry, 0, .2, 0, 12, .02); cyl(c, .085, .06, C.cream, 0, .17, 0, 12, .068); c.position.set(wx(kx - 4) + .02, y0, wx(kz + 1) + dz); g.add(c); });
+  const t = new THREE.Group(); [0, 1, 2].forEach(i => cyl(t, .22, .15, C.ink, 0, .08 + i * .16, 0, 16)); cyl(t, .1, .02, C.bark, 0, .48, 0, 12); t.position.set(wx(kx + 1) + .22, y0, wx(kz)); g.add(t);
 
   // start banner: two bark posts, a sun panel with checks at each end and a kart mark, bunting above
   const b = new THREE.Group(), bw = 2.84; [-1.48, 1.48].forEach(x => cyl(b, .09, 3.15, C.bark, x, 1.575, 0));
@@ -121,7 +135,79 @@ export function buildRacePlot(game){
   box(face, .62, .2, .02, C.ink, 0, .02, 0); box(face, .3, .16, .02, C.ink, -.06, .2, 0); [-.2, .2].forEach(x => { const w = cyl(face, .11, .03, C.ink, x, -.13, 0, 14); w.rotation.x = Math.PI / 2; const h = cyl(face, .045, .035, C.sun, x, -.13, 0, 10); h.rotation.x = Math.PI / 2; });
   const V = (x, y) => new THREE.Vector3(x, y, 0); rope(b, V(-1.48, 3.1), V(1.48, 3.1), .16, C.cream, .018);
   [-1, -.5, 0, .5, 1].forEach((x, i) => { const f = new THREE.Mesh(new THREE.ConeGeometry(.12, .22, 3), mat([C.teal, C.berry, C.cream][i % 3])); f.rotation.x = Math.PI; f.scale.z = .2; f.position.set(x, 2.96 - (1 - Math.abs(x)) * .13, 0); b.add(f); });
-  b.position.set(wx(38), y0, wx(40)); g.userData.banner = b;   // the big banner is not shown for now; the quest still drives it harmlessly
+  b.position.set(wx(kx - 2), y0, wx(kz - 2)); g.userData.banner = b;   // the big banner is not shown for now; the quest still drives it harmlessly
+  game.scene.add(g); return g;
+}
+
+// Construction sites for the islanders who are not on the island yet (mole, pangolin, frog): a low fence along the plot's border cells, two cones,
+// a plank stack and a "?" board. Footing: every post and prop stands on the top of its own cell (the cells are flat, so nothing floats or sinks
+// even on the sloped mole plot, where the fence simply climbs the hill and the rails follow it).
+export function buildSites(game){
+  const W = game.world, wx = i => W.wx(i), out = [];
+  for (const [id, [x0, x1, z0, z1]] of Object.entries(LAYOUT.sites)) {
+    const g = new THREE.Group(); g.name = 'site-' + id;
+    const ring = []; for (let x = x0; x <= x1; x++) ring.push([x, z0]); for (let z = z0 + 1; z <= z1; z++) ring.push([x1, z]);
+    for (let x = x1 - 1; x >= x0; x--) ring.push([x, z1]); for (let z = z1 - 1; z > z0; z--) ring.push([x0, z]);
+    const tops = ring.map(([x, z]) => wcol(game, x, z));
+    tops.forEach(p => cyl(g, .05, .5, C.oak, p.x, p.y + .25, p.z, 8));
+    tops.forEach((p, i) => { const q = tops[(i + 1) % tops.length]; [.18, .38].forEach(h => bar(g, V3(p.x, p.y + h, p.z), V3(q.x, q.y + h, q.z), .022, C.oakL)); });
+    const at = (x, z) => wcol(game, x, z), s = sign(['?'], .8, .56, .4), sp = at(x0 + 1, z0 + 1); s.position.copy(sp); g.add(s);
+    const st = new THREE.Group(); [0, 1, 2].forEach(i => box(st, .62, .09, .3, i % 2 ? C.oak : C.oakL, 0, .045 + i * .09, (i - 1) * .02)); st.position.copy(at(x1 - 1, z0 + 1)); g.add(st);
+    [[x0 + 1, z1 - 1], [x1 - 1, z1 - 1]].forEach(([cx, cz]) => { const c = new THREE.Group(); box(c, .25, .04, .25, C.bark, 0, .02, 0); cyl(c, .11, .33, C.berry, 0, .2, 0, 12, .02); cyl(c, .085, .06, C.cream, 0, .17, 0, 12, .068); c.position.copy(at(cx, cz)); g.add(c); });
+    game.scene.add(g); out.push(g);
+  }
+  return out;
+}
+
+// the Trail Arch where the forest path begins: two Oak posts and a Sun-yellow crossbar over the path, hung with a two-sided hare-and-shell sign.
+// Each post stands on its own cell top and its height is made up to a common bar height, so the bar is level on the sloped ground.
+function hareShell(x, w, h){
+  x.fillStyle = '#E9F4E4'; x.fillRect(0, 0, w, h); const hare = (cx, cy, s) => { x.save(); x.translate(cx, cy); x.scale(s, s); x.fillStyle = C.oak;
+    [[-.2, -1.05], [.12, -1.1]].forEach(([ex, ey]) => { x.beginPath(); x.ellipse(ex, ey, .12, .44, ex < 0 ? -.15 : .18, 0, 7); x.fill(); x.fillStyle = '#F2B8B0'; x.beginPath(); x.ellipse(ex, ey + .03, .05, .3, ex < 0 ? -.15 : .18, 0, 7); x.fill(); x.fillStyle = C.oak; });
+    x.beginPath(); x.ellipse(0, .2, .62, .5, 0, 0, 7); x.fill(); x.beginPath(); x.arc(.45, -.35, .34, 0, 7); x.fill(); x.fillStyle = C.paper; x.beginPath(); x.arc(-.62, .2, .16, 0, 7); x.fill();
+    x.fillStyle = C.ink; x.beginPath(); x.arc(.56, -.42, .045, 0, 7); x.fill(); x.restore(); };
+  const shell = (cx, cy, s) => { x.save(); x.translate(cx, cy); x.scale(s, s); x.fillStyle = C.teal; x.beginPath(); x.ellipse(0, 0, .95, .7, 0, Math.PI, 0); x.fill();
+    x.fillStyle = '#1E8A79'; x.beginPath(); x.ellipse(0, 0, .95, .12, 0, 0, 7); x.fill(); x.strokeStyle = '#1E8A79'; x.lineWidth = .07; x.lineCap = 'round'; for (let i = -2; i <= 2; i++){ x.beginPath(); x.moveTo(i * .3, -.04); x.lineTo(i * .22, -.62 + Math.abs(i) * .1); x.stroke(); }
+    x.beginPath(); x.moveTo(-.7, -.34); x.lineTo(.7, -.34); x.stroke(); x.fillStyle = C.teal; x.beginPath(); x.arc(1.05, -.12, .22, 0, 7); x.fill(); x.restore(); };
+  hare(w * .29, h * .6, h * .3); shell(w * .72, h * .66, h * .3);
+}
+export function buildTrailArch(game){
+  const W = game.world, wx = i => W.wx(i), [ax, az] = LAYOUT.rabbitTurtle.arch, g = new THREE.Group();
+  const a = wcol(game, ax, az - 1), b = wcol(game, ax, az + 2), barY = Math.max(a.y, b.y) + 2.7;
+  [a, b].forEach(p => { const h = barY - p.y; cyl(g, .14, h, C.oak, p.x, p.y + h / 2, p.z, 10); cyl(g, .17, .08, C.oakL, p.x, p.y + .04, p.z, 10); });
+  const len = Math.abs(b.z - a.z) + .8; box(g, .24, .26, len, C.sun, a.x, barY, (a.z + b.z) / 2);
+  const sw = .95, sh = .6, sy = barY - .26 - .12 - sh / 2, sz = (a.z + b.z) / 2;
+  [-.3, .3].forEach(dz => bar(g, V3(a.x, barY - .1, sz + dz), V3(a.x, sy + sh / 2, sz + dz), .015, C.cream));
+  box(g, .07, sh + .08, sw + .08, C.bark, a.x, sy, sz);
+  [1, -1].forEach(sd => { const m = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), (() => { const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * sh / sw); hareShell(cv.getContext('2d'), cv.width, cv.height);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return new THREE.MeshStandardMaterial({ map: tex, roughness: .8 }); })());
+    m.rotation.y = sd * Math.PI / 2; m.position.set(a.x + sd * .045, sy, sz); g.add(m); });
+  game.scene.add(g); return g;
+}
+
+// the boatyard: a boat's rib frame on its keel at yard.frame, a plank slip running over the water to dockEnd, two mooring piles and Teal flags
+export function buildYard(game){
+  const W = game.world, wx = i => W.wx(i), g = new THREE.Group(), [fx, fz] = LAYOUT.yard.frame, [ex, ez] = LAYOUT.yard.dockEnd, base = wcol(game, fx, fz);
+  const f = new THREE.Group(); f.position.set(base.x, base.y, wx(fz) + .5);   // the frame straddles the two-cell leg (z fz .. fz+1), bow towards the sea (+x)
+  [-.55, .55].forEach(z => box(f, 3.4, .1, .1, C.bark, 0, .2, z * .3)); box(f, 3.4, .12, .16, C.oak, 0, .12, 0);
+  [-1.25, -.75, -.25, .25, .75, 1.2].forEach((x, i) => { const r = [.35, .52, .6, .6, .5, .3][i], rib = new THREE.Mesh(new THREE.TorusGeometry(r, .045, 6, 16, Math.PI), mat(C.oakL)); rib.rotation.y = Math.PI / 2; rib.position.set(x, .2, 0); rib.castShadow = true; f.add(rib); });
+  bar(f, V3(1.7, .15, 0), V3(2.15, .9, 0), .06, C.oak); bar(f, V3(-1.7, .15, 0), V3(-2.0, .7, 0), .06, C.oak);
+  [-1.25, 1.2].forEach(x => box(f, .12, .1, .8, C.bark, x, .05, 0)); g.add(f);
+  // flags: bunting over the leg between two poles, and a flag on each mooring pile at the slip's end
+  const flagRun = (a, b, n) => { rope(g, a, b, .22, C.cream, .016); for (let i = 1; i < n; i++){ const t = i / n, p = a.clone().lerp(b, t); p.y -= .22 * 4 * t * (1 - t); const m = new THREE.Mesh(new THREE.ConeGeometry(.11, .24, 3), mat(C.teal)); m.rotation.x = Math.PI; m.scale.z = .2; m.rotation.y = Math.PI / 2; m.position.set(p.x, p.y - .12, p.z); g.add(m); } };
+  const p1 = wcol(game, fx + 1, fz - 1), p2 = wcol(game, fx + 1, fz + 2); [p1, p2].forEach(p => cyl(g, .06, 2, C.bark, p.x, p.y + 1, p.z, 8)); flagRun(V3(p1.x, p1.y + 1.95, p1.z), V3(p2.x, p2.y + 1.95, p2.z), 6);
+  [ez, ez + 1].forEach(z => { const x = ex + 1; cyl(g, .11, 1.5, C.bark, wx(x), 2.75, wx(z), 10); cyl(g, .13, .06, C.oakL, wx(x), 3.53, wx(z), 10); });
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(.5, .32), new THREE.MeshStandardMaterial({ color: C.teal, side: THREE.DoubleSide, roughness: .8 })); fl.position.set(wx(ex + 1) - .25, 3.4, wx(ez)); g.add(fl); cyl(g, .02, .5, C.cream, wx(ex + 1), 3.65, wx(ez), 6);
+  game.scene.add(g); return g;
+}
+
+// five pale casting shelves (no cat yet): a thin cream tile on each cell of the pad, each at its own cell's top
+export function buildCatPads(game){
+  const W = game.world, g = new THREE.Group(), geo = new THREE.BoxGeometry(.94, .05, .94), m = clay('#F3E9D2'), edge = clay('#E4D3AE');
+  for (const [cx, cz] of LAYOUT.catPads) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const x = cx + dx, z = cz + dz, y = W.top(x, z); if (!y) continue;
+    const t = new THREE.Mesh(geo, dx || dz ? m : edge); t.position.set(W.wx(x), y + .027, W.wx(z)); t.receiveShadow = true; g.add(t);
+  }
   game.scene.add(g); return g;
 }
 
