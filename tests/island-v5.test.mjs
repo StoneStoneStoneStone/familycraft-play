@@ -58,6 +58,19 @@ info.rebuildMsThrottled4x = slow.map(v => +v.toFixed(2)); info.rebuildMsUnthrott
 console.log('rebuild median ms  throttled x4:', mSlow.toFixed(2), ' unthrottled:', mFast.toFixed(2));
 C.rebuildCost = mSlow < 8;
 
+// 4. carryInventoryOnRebuild: an old-island save (rv 3) is kept aside, the world starts fresh, the inventory and Fox progress carry over.
+// The old save is planted before any script runs (a reload would overwrite it on pagehide).
+{
+  const ctx = await b.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport({ width: 900, height: 560, deviceScaleFactor: 1 });
+  p.on('pageerror', e => errs.push(String(e)));
+  const old = { v: 2, rv: 3, world: 'AAAA', inv: [{ id: 'planks', n: 7 }, { id: 'sword_iron', n: 1, d: 40 }], fox: { stage: 3, won: true } };
+  await p.evaluateOnNewDocument(o => { if (!localStorage.getItem('fc-test-planted')){ localStorage.setItem('fc-test-planted', '1'); localStorage.setItem('fc-save2-home', JSON.stringify(o)); } }, old);
+  await p.goto(base + 'game.html?debug&skin=c', { waitUntil: 'networkidle0', timeout: 90000 }); await W(8000);
+  const r = await run(p, `return { planks: g.inv.count('planks'), sword: g.inv.count('sword_iron'), N: W.N, top: W.top(30,22), won: g.room.fox && g.room.fox.s.won, old3: !!localStorage.getItem('fc-save2-home-old3'), oldHasWorld: (JSON.parse(localStorage.getItem('fc-save2-home-old3') || '{}')).world === 'AAAA', x: P.body.x, z: P.body.z }`);
+  info.carry = r;
+  C.carryInventoryOnRebuild = r.planks === 7 && r.sword === 1 && r.N === 96 && r.top >= 13 && r.won === true && r.old3 && r.oldHasWorld;
+  await p.close();
+}
 const failed = Object.keys(C).filter(k => !C[k]);
 console.log(JSON.stringify(C, null, 1)); console.log(JSON.stringify(info)); console.log('passed', Object.keys(C).length - failed.length, 'of', Object.keys(C).length, failed.length ? 'FAILED: ' + failed.join(', ') : ''); console.log('errors', errs);
 await b.close(); process.exit(failed.length || errs.length ? 1 : 0);

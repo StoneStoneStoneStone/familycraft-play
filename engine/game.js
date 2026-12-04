@@ -54,7 +54,7 @@ export class Game {
     this.mobs = new Mobs(this); this.drops = new Drops(this); this.deco = new Deco(this); this.farm = new Farm(this);
     this.cam = new FollowCamera(this.camera, this.world, this.scene);
     let saved = room.persist ? store.get(SAVE + room.id) : null;
-    if (saved && (saved.rv || 1) !== (room.saveVer || 1)){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); saved = null; }   // the room was rebuilt bigger: keep the old save aside and start the new one
+    if (saved && (saved.rv || 1) !== (room.saveVer || 1)){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); const kept = { inv: saved.inv }; for (const k of room.carry || []) if (saved[k] !== undefined) kept[k] = saved[k]; saved = kept; }   // the room was rebuilt bigger: keep the old save aside, start a fresh world, but carry the inventory and the room's carry keys (no world, player, drops, farm or clock, so the player spawns on the pier)
     this.inv = new Inventory(this.bus, saved ? saved.inv : room.start);
     this.coins = this.coins || new Coins(this); this.day = this.day || new Clock(this); this.day.show(room.id === 'home'); this.net = new Net(this); this.player = new Player(this); this.hud = new Hud(this);
     this.telemetry = new Telemetry({ profile: store.get('fc-profile', 'child'), room: room.id });
