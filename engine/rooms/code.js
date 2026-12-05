@@ -8,14 +8,11 @@ import { DUO_LEVELS, makeDuoLevel } from './quest/duo-levels.js';
 import { predictedRight, runDuoCases, starsForCases, validateDuo } from './quest/duo-logic.js';
 import { countCmds, duoFrames } from './quest/code-logic.js';
 import { createCodePanel } from './quest/code-panel.js';
+import { animateWorkshopWater, workshopBoard, workshopColors, workshopCrossings, workshopIsland } from './quest/code-scene.js';
 
 const OWNERS = ['rabbit','turtle'];
 const notReady = () => ({rabbit:false,turtle:false});
 
-const panels = {
-  '.':'#d9b580', '#':'#886958', '~':'#5fa9c3', b:'#b58862', S:'#ac9b82',
-  R:'#ed9b47', T:'#7ba85a', P:'#dba341', D:'#766289', B:'#e2b64c', X:'#b0664c'
-};
 const modelName = {rabbit:'robobit',turtle:'turbot'};
 const seconds = () => TUNING.quest.robotStepMs / 1000;
 const portrait = () => innerHeight > innerWidth;
@@ -112,6 +109,7 @@ export default {
       onReady:(owner,on) => { this.ready[owner] = on; this.syncControls(); },
       onPredict:on => { this.predicting = on; this.panel.showDialogue(on ? dialogue.predict : null); this.syncControls(); },
       onNext:() => this.nextLevel(),
+      onLayout:() => this.frameBoard(),
       onDemo:() => this.showDemo()
     });
     this.setupScene();
@@ -151,6 +149,13 @@ export default {
     this.lv = this.quest.start(index).level;
     this.state = {index,running:false,result:null};
     this.selected = OWNERS.find(owner => !this.lv.lockedRails?.[owner]) ?? OWNERS[0];
+    if (this.island){
+      this.island.removeFromParent();
+      dispose(this.island);
+    }
+    this.island = new THREE.Group();
+    this.grp.add(this.island);
+    workshopIsland(this.island,this.colors,this.lv.grid[0].length,this.lv.grid.length);
     this.reset(false);
   },
   reset(keepPrograms = true){
@@ -204,6 +209,12 @@ export default {
     const {game} = this, q = TUNING.quest;
     this.waterVisible = game.water.visible;
     game.water.visible = false;
+    this.bedVisible = game.seabed.visible;
+    game.seabed.visible = false;
+    this.colors = workshopColors();
+    this.reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.skyColor = game.scene.background.clone();
+    game.scene.background.set(this.colors.sky);
     this.grp = new THREE.Group();
     this.board = new THREE.Group();
     this.guessLayer = new THREE.Group();
@@ -247,41 +258,13 @@ export default {
     actor.mixer.update(0);
   },
   drawBoard(grid,plateHeld,fault){
-    const q = TUNING.quest, width = grid[0].length, depth = grid.length;
-    const old = this.board;
-    this.board = new THREE.Group(); this.grp.add(this.board); old.removeFromParent(); dispose(old);
-    const box = (w,h,d,color,x,y,z) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:1}));
-      mesh.position.set(x,y,z); mesh.receiveShadow = true; mesh.castShadow = true;
-      this.board.add(mesh); return mesh;
-    };
-    const marker = (geo,color,x,y,z) => {
-      const mesh = new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:1}));
-      mesh.position.set(x,y,z); mesh.castShadow = true; this.board.add(mesh); return mesh;
-    };
-    const inset = 1-q.robotTileGap, base = q.robotBoardDepth, size = q.robotPropSize;
-    box(width+q.robotBoardPadding,base,depth+q.robotBoardPadding,'#815237',(width-1)/2,-base-base/2,(depth-1)/2);
-    grid.forEach((row,z) => [...row].forEach((cell,x) => {
-      const color = panels[cell] ?? panels['.'];
-      const surface = fault?.cell?.[0] === x && fault.cell[1] === z ? '#ed7662' :
-        cell === 'P' && plateHeld ? '#80bd56' : color;
-      box(inset,base,inset,surface,x,-base/2,z);
-      if (cell === '#' || cell === 'X' || cell === 'D' && !plateHeld){
-        box(inset,q.robotWallHeight,inset,color,x,q.robotWallHeight/2,z);
-        if (cell === 'X') box(size,base,size,'#e8c3a0',x,q.robotWallHeight,z);
-      }
-      if (cell === 'b' || cell === 'S') box(size,q.robotBlockHeight,size,color,x,q.robotBlockHeight/2,z);
-      if (cell === 'T'){
-        box(q.robotTileGap,size,q.robotTileGap,'#635338',x,size/2,z);
-        box(q.robotMarkerSize,base,q.robotTileGap,'#e8e770',x+q.robotMarkerSize/2,size,z);
-      }
-      if (cell === 'R'){
-        marker(new THREE.ConeGeometry(q.robotMarkerSize/2,size), '#e96b28',x,size/2,z).rotation.z = Math.PI;
-        marker(new THREE.ConeGeometry(q.robotMarkerSize/2,base), '#539850',x,size,z);
-      }
-      if (cell === 'P') box(size,base/2,size,plateHeld ? '#659d46' : '#bc5b3d',x,base/4,z);
-      if (cell === 'B') marker(new THREE.ConeGeometry(size/2,q.robotBlockHeight), '#f4cb61',x,q.robotBlockHeight/2,z);
-    }));
+    this.board.removeFromParent();
+    dispose(this.board);
+    this.board = new THREE.Group();
+    this.grp.add(this.board);
+    this.ripples = workshopBoard(this.board,this.colors,grid,plateHeld,fault);
+    const original = this.initialFrame(this.frameState.caseIndex).grid;
+    workshopCrossings(this.board,this.colors,grid,original);
   },
   paintGuesses(){
     const layer = this.guessLayer, q = TUNING.quest;
@@ -291,7 +274,7 @@ export default {
       if (!cell || this.frameState?.caseIndex !== 0) continue;
       const size = q.robotMarkerSize;
       const geo = owner === 'rabbit' ? new THREE.RingGeometry(size/2,size) : new THREE.PlaneGeometry(size,size);
-      const mesh = new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:owner === 'rabbit' ? '#347bcc' : '#236b42',
+      const mesh = new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:owner === 'rabbit' ? this.colors['sky-dark'] : this.colors.teal,
         side:THREE.DoubleSide,transparent:true,opacity:q.robotGuessOpacity,depthWrite:false}));
       mesh.rotation.x = -quarterTurn;
       if (owner === 'turtle') mesh.rotation.z = quarterTurn/2;
@@ -301,14 +284,15 @@ export default {
   frameBoard(){
     if (!this.lv) return;
     const q = TUNING.quest, width = this.lv.grid[0].length, rows = this.lv.grid.length;
-    const cssWidth = Math.max(width*q.robotMinCellPx, innerWidth/2);
+    const art = TUNING.robotArt;
+    const cssWidth = innerWidth*art.boardWidth;
     const {controls,status} = this.panel.layout(cssWidth);
-    const top = status.height ? status.bottom : 0;
+    const top = status.bottom;
     const bottom = controls.top;
-    const padding = q.robotBoardPadding;
+    const padding = q.robotBoardPadding*art.frameClearance;
     const available = Math.max(q.robotMinCellPx,bottom-top);
     const height = (rows+padding)*Math.sin(q.robotCameraPitch)+padding;
-    const cellPx = Math.max(q.robotMinCellPx/Math.sin(q.robotCameraPitch),Math.min(cssWidth/(width+padding),available/height));
+    const cellPx = Math.min(cssWidth/(width+padding),available/height);
     this.view = {cellPx,x:(width-1)/2,z:(rows-1)/2,center:(top+bottom)/2};
     this.placeCamera();
   },
@@ -483,6 +467,7 @@ export default {
     if (game.player.shadow) game.player.shadow.visible = false;
     if (portrait() || this.destroyed) return;
     this.stepRun(dt);
+    if (!this.reduceMotion) animateWorkshopWater(this.ripples,game.roomTime);
     for (const owner of OWNERS){
       const actor = this.robots[owner], motion = actor.motion;
       actor.mixer?.update(dt);
@@ -506,6 +491,9 @@ export default {
     removeEventListener('resize',this.onResize);
     this.game.canvas.removeEventListener('click',this.onBoardClick);
     this.game.water.visible = this.waterVisible;
+    this.game.seabed.visible = this.bedVisible;
+    this.game.scene.background.copy(this.skyColor);
+    this.game.camera.updateProjectionMatrix();
     this.game.cam.update = this.cameraUpdate;
     for (const actor of Object.values(this.robots)){
       actor.mixer?.stopAllAction();
