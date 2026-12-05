@@ -18,7 +18,7 @@ import { clay } from './fx/materials.js';
 import { SoftLook } from './fx/softlook.js';
 import { SoftGrass } from './fx/softgrass.js';
 import { Inventory, ITEMS, HOTBAR } from './items/items.js';
-import { CHARACTERS, loadCharacter, Animator } from './entity/character.js';
+import { CHARACTERS, OLD_AVATAR, loadCharacter, Animator } from './entity/character.js';
 import { Player } from './entity/player.js';
 import { Drops, Mobs, Deco } from './entity/things.js';
 import { Farm } from './world/farm.js';
@@ -48,7 +48,7 @@ export class Game {
     this.input = new Input({ joy: $('joy'), knob: $('knob'), canvas, buttons: { jump: $('bJump'), bag: $('bUse'), sit: $('bSit') }, holds: { main: $('bMine') }, onAny: () => this.telemetry && this.telemetry.input() });
     addEventListener('resize', () => this.fit()); this.fit(); this.look = new SoftLook(this);   /* graphics style + quality from Settings (Classic = the plain render below) */
     this.clock = new THREE.Clock(); this.saveT = 0;
-    this.avatarIdx = Math.max(0, CHARACTERS.findIndex(c => c.id === store.get('fc-avatar', 'boy')));
+    this.avatarIdx = Math.max(0, CHARACTERS.findIndex(c => { const a = store.get('fc-avatar', 'boy'); return c.id === (OLD_AVATAR[a] || a); }));
   }
   fit(){ const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 56 : 42; this.camera.updateProjectionMatrix(); if (this.look) this.look.resize(); }
   track(type, data){ this.telemetry.track(type, data); }

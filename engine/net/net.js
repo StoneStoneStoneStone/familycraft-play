@@ -29,7 +29,7 @@ import { receiveReward } from '../ui/reward.js';
 //   sail  {}                    the host's boat set sail (guests on the deck ride along)
 import * as THREE from 'three';
 import { leadTravel, travel } from '../rooms/dungeon/travel.js';
-import { CHARACTERS, loadCharacter, Animator } from '../entity/character.js';
+import { CHARACTERS, OLD_AVATAR, loadCharacter, Animator } from '../entity/character.js';
 import { i18n } from '../core/i18n.js';
 import { ITEMS } from '../items/items.js';
 import { BLOCKS } from '../world/voxel.js';
@@ -85,7 +85,7 @@ export async function openTransport(code, id, onMsg){
 class Remote {        // another player as seen on this device
   constructor(net, id){ this.net = net; this.id = id; this.root = new THREE.Group(); net.g.scene.add(this.root); this.anim = new Animator(net.g.scene); this.s = null; this.seen = performance.now(); this.t = 0; this.model = null; this.av = '';
     this.tag = document.createElement('div'); this.tag.className = 'nametag'; document.body.appendChild(this.tag); this.pos = new THREE.Vector3(); this.face = 0; }
-  async avatar(av){ if (av === this.av) return; this.av = av; const def = CHARACTERS.find(c => c.id === av) || CHARACTERS[0], m = await loadCharacter(def);
+  async avatar(av){ if (av === this.av) return; this.av = av; const def = CHARACTERS.find(c => c.id === (OLD_AVATAR[av] || av)) || CHARACTERS[0], m = await loadCharacter(def);
     if (this.av !== av || !m) return; if (this.model) this.root.remove(this.model); this.model = m; this.root.add(m); this.def = def; }
   set(s){ if (!this.s) this.pos.set(s.x, s.y, s.z), this.face = s.fa; this.s = s; this.seen = performance.now(); this.avatar(s.av); this.tag.textContent = s.nm || ''; }
   update(dt, t){

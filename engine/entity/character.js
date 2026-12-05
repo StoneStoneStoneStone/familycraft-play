@@ -15,23 +15,18 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { swayWear } from './wearables.js';
 import { clay, roundBox, shadowAll } from '../fx/materials.js';
 
-export const CHARACTERS = [
+export const CHARACTERS = [   /* only the four family members for now (owner 2026-12-05: take the other characters out of the game) */
   { id: 'boy',   size: 1.45, sleeve: '#f2b62c', th: 'ลูกชาย', en: 'Son' },
-  { id: 'stark', size: 1.45, sleeve: '#2f7fe0', th: 'ต้นข้าว', en: 'Tonkhao' },
-  { id: 'girl',  size: 1.45, th: 'ใบข้าว',  en: 'Baikhao' },
-  { id: 'boy2',  size: 1.45, th: 'ภูผา',    en: 'Phupha' },
-  { id: 'girl2', size: 1.45, th: 'น้ำใส',   en: 'Namsai' },
-  { id: 'boy3',  size: 1.45, th: 'ตะวัน',   en: 'Tawan' },
-  { id: 'girl3', size: 1.45, th: 'มะลิ',    en: 'Mali' },
   { id: 'girl4', size: 1.45, th: 'ลูกสาว', en: 'Daughter' },
   { id: 'man',   size: 1.85, sleeve: '#3a78c9', th: 'พ่อ',     en: 'Dad' },
   { id: 'woman', size: 1.8,  sleeve: '#d26f78', th: 'แม่',     en: 'Mum' }
 ];
+export const OLD_AVATAR = { girl: 'girl4', stark: 'boy', boy2: 'boy', boy3: 'boy', girl2: 'girl4', girl3: 'girl4' };   /* saves and links that still name a character who left */
 const loader = new GLTFLoader(), cache = new Map();
 // Each call returns a fresh copy (SkeletonUtils.clone), so two players can wear the same character.
 function template(def){
   const famA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') !== 'old';   /* the new KayKit-style family (design/family-v4) is the default since 2026-12-05 (owner: kids on the website still saw the old arms); ?fam=old brings back the old models */
-  const FAM_A = { boy: 'fam-boy-A', man: 'fam-man-A3', woman: 'fam-woman-A3', girl: 'fam-girl-A3' };   /* the family on the new rig */
+  const FAM_A = new URLSearchParams(location.search).has('faceA') ? { boy: 'fam-boy-A', man: 'fam-man-A3', woman: 'fam-woman-A3', girl4: 'fam-girl-A3' } : { boy: 'fam-boy-F', man: 'fam-man-F', woman: 'fam-woman-F', girl4: 'fam-girl-F' };   /* F = faces cleaned by tools/face_clean.py (owner 2026-12-05: smudges under the eyes, smeared mouth); ?faceA shows the earlier ones */   /* the family on the new rig */
   const file = def.file || (famA && FAM_A[def.id] ? 'design/family-v4/' + FAM_A[def.id] + '.glb' : 'models/std-' + def.id + '.glb');
   if (!cache.has(def.id)) cache.set(def.id, new Promise(res => loader.load(file, gl => res(gl.scene), undefined, () => res(null))));
   return cache.get(def.id);
@@ -42,7 +37,7 @@ export async function loadCharacter(def){
   const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3());
   m.position.set(-c.x, -box.min.y, -c.z); w.scale.setScalar(def.size / (box.max.y - box.min.y));
   m.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; if (/Head/.test(o.name + ' ' + (o.parent ? o.parent.name : ''))) o.receiveShadow = false; /* the hair's own shadow smeared dark blotches over the face (owner 2026-12-05) */ o.material = o.material.clone(); o.material.roughness = .8; o.material.metalness = 0; if (o.isSkinnedMesh) o.frustumCulled = false;
-    if (/^FC_Eye/.test(o.material.name)){ /* flat painted eye patches (tools/fc_build.py _eye_make): glossy, drawn just above the face, no shadow of their own; depth push kept small (factor 0) or the far eye showed through the cheek from the side, owner 2026-12-05 */ o.castShadow = false; o.receiveShadow = false; o.material.roughness = .5; o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = 0; o.material.polygonOffsetUnits = -1; o.renderOrder = 2; o.userData.fcEyes = true; } } });
+    if (/^FC_(Eye|Mouth)/.test(o.material.name)){ /* flat painted eye and mouth patches (mouth: tools/face_clean.py) (tools/fc_build.py _eye_make): glossy, drawn just above the face, no shadow of their own; depth push kept small (factor 0) or the far eye showed through the cheek from the side, owner 2026-12-05 */ o.castShadow = false; o.receiveShadow = false; o.material.roughness = .5; o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = 0; o.material.polygonOffsetUnits = -1; o.renderOrder = 2; o.userData.fcEyes = true; } } });
   let rig = null; m.traverse(o => { if (o.userData && o.userData.fc_down !== undefined) rig = o.userData; });
   m.updateMatrixWorld(true); const bones = {};
   m.traverse(o => { if (o.isBone) bones[o.name] = { b: o, rest: o.quaternion.clone(), pw: o.parent.getWorldQuaternion(new THREE.Quaternion()) }; });

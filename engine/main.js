@@ -20,7 +20,7 @@ const id = (location.search.match(/room=(\w+)/) || [])[1] || 'home';
 i18n.apply();
 // links from the Family Journey app: ?player=strong|stark|dad|mom (or a character id) picks who plays,
 // ?back=<url> adds a "back to Family Journey" button (only familyjourney.io or this computer)
-const QS = new URLSearchParams(location.search), WHO = { strong: 'boy', stark: 'stark', dad: 'man', mom: 'woman' };
+const QS = new URLSearchParams(location.search), WHO = { strong: 'boy', stark: 'boy', dad: 'man', mom: 'woman', girl: 'girl4', daughter: 'girl4', son: 'boy' };
 const pl = (QS.get('player') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
 const wr = (QS.get('wear') || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 16); if (QS.has('wear')){ try{ localStorage.setItem('fc-wear', JSON.stringify(wr || null)); }catch(e){} }
 if (pl){ try{ localStorage.setItem('fc-avatar', JSON.stringify(WHO[pl] || pl)); localStorage.setItem('fc-profile', JSON.stringify(pl)); }catch(e){} }
