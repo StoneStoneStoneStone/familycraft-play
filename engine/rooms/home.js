@@ -61,8 +61,9 @@ export default {
     this.boatBuilt = !!(saved && saved.boat); this.skull = skullProxy(game); this.buildBoard(game);
     if (this.boatBuilt) this.placeBoat(game);
     const arrive = sessionStorage.getItem('fc-arrive'); sessionStorage.removeItem('fc-arrive');
-    if (arrive === 'skull'){   /* back from the skull island: step off onto the jetty beside the boat */
-      const [ex, ez] = LAYOUT.yard.dockEnd, x = W.wx(ex - 1), z = W.wx(ez) + .5; this.spawn = [x, z];
+    const sp = saved && saved.player, off = sp && (Math.abs(sp.x) > W.H0 - 1 || Math.abs(sp.z) > W.H0 - 1 || this.deckCell(Math.round(sp.x + W.H0), Math.round(sp.z + W.H0)));
+    if (arrive === 'skull' || off){   /* back from the skull island, or a save left out at sea or on the deck: step off onto the jetty beside the boat */   /* back from the skull island: step off onto the jetty beside the boat */
+      const { x, z } = this.jetty(game); this.spawn = [x, z];
       if (saved && saved.player) Object.assign(saved.player, { x, z, face: -Math.PI / 2 });
       game.cam.yaw = -Math.PI / 2; game.player.face = -Math.PI / 2;
     }
@@ -106,8 +107,10 @@ export default {
     I.remove('planks', T.planks); I.remove('rope', T.rope); game.bus.emit('inv', { gained: -1, slot: -1 });
     this.boatBuilt = true; this.placeBoat(game); const f = this.yard.getObjectByName('boat frame'); if (f) f.visible = false; this.drawBoard(game);
     game.particles.burst(this.boat.position.clone().add(new THREE.Vector3(0, 1, 0)), { color: '#fff6c8', shape: 'star', n: 18, speed: 3 }); game.sound.play('star');
+    if (game.net.on && game.net.host) game.net.send({ k: 'boat' });
     game.hud.say('ต่อเรือเสร็จแล้ว! ยืนบนเรือเพื่อออกเดินทาง / The boat is ready! Stand on it to sail', 3500); game.track('boat_build', {}); game.saveSoon(); return true;
   },
+  showBoat(game){ if (this.boatBuilt && this.boatRing) return; this.boatBuilt = true; if (this.boat) this.boat.visible = true; this.placeBoat(game); const f = this.yard.getObjectByName('boat frame'); if (f) f.visible = false; this.drawBoard(game); },
   placeBoat(game){
     const W = game.world, [cx, cz] = this.dock, y = this.deckY(game), lk = W.lock; W.lock = null;
     for (const [x, z] of boatCells(cx, cz)) for (let h = 0; h < y; h++) W.set(x, h, z, BLOCK.planks);
@@ -118,7 +121,7 @@ export default {
   },
   /* the trip: the boat and everyone on it glide east-southeast; the host (or a lone player) then leads everyone into the skull island room */
   setSail(game, lead){
-    if (this.sail || !this.boat) return; const W = game.world, [cx, cz] = this.dock, P = game.player.body, net = game.net;
+    if (this.sail || !this.boatBuilt || !this.boat || !this.boatRing) return; const W = game.world, [cx, cz] = this.dock, P = game.player.body, net = game.net;
     if (lead && net.on && net.host) net.send({ k: 'sail' });
     const rider = this.boatRing.inside(P);
     this.sail = { t: 0, d: 0, lead, rider, ox: P.x - this.boat.position.x, oz: P.z - this.boat.position.z, dir: new THREE.Vector2(1, .4).normalize() };
@@ -128,9 +131,18 @@ export default {
   },
   updateSail(game, dt){
     const s = this.sail; if (!s) return; const T = TUNING.boat, m = this.boat, P = game.player.body, step = T.speed * dt;
-    s.t += dt; s.d += step; m.position.x += s.dir.x * step; m.position.z += s.dir.y * step; m.rotation.z = Math.sin(s.t * 2.2) * .03;
+    const far = Math.min(T.sail, T.offshore), mv = Math.max(0, Math.min(step, far - s.d));   /* the boat stops at its far point if the trip has not started yet */
+    s.t += dt; s.d += mv; m.position.x += s.dir.x * mv; m.position.z += s.dir.y * mv; m.rotation.z = Math.sin(s.t * 2.2) * .03;
     if (s.rider){ P.x = m.position.x + s.ox; P.z = m.position.z + s.oz; P.y = this.boatY + .01; P.vy = 0; }
-    if (s.lead && !s.gone && (s.d >= Math.min(T.sail, T.offshore) || s.t >= 6)){ s.gone = true; leadTravel(game, 'skull'); }
+    const net = game.net; if (net.traveling) return;
+    if (s.lead && !s.gone && (s.d >= far || s.t >= 6)){ s.gone = true; leadTravel(game, 'skull').then(() => { if (!net.traveling) setTimeout(() => { s.gone = false; }, 1500); }); }   /* a failed hand-off is tried again */
+    if (s.t >= T.giveUp) this.dockBoat(game);
+  },
+  dockBoat(game){   /* the trip never started: bring the boat and its riders back to the jetty and give back control */
+    const s = this.sail; if (!s) return; this.sail = null; const W = game.world, [cx, cz] = this.dock;
+    if (s.rider){ const P = game.player.body, j = this.jetty(game); P.x = j.x; P.z = j.z; P.y = W.top(Math.round(j.x + W.H0), Math.round(j.z + W.H0)) + .01; P.vy = 0; game.talking = false; }
+    this.boat.rotation.z = 0; this.placeBoat(game); this.boatRing.first.hidden = true; if (this.boatRing.mesh) this.boatRing.mesh.visible = true;
+    game.hud.say('ออกเรือไม่ได้ ลองอีกครั้งนะ / Could not sail, try again', 3000);
   },
   update(game, dt, t){
     if (this.boatRing && !this.sail) this.boatRing.update(dt); this.updateSail(game, dt);
@@ -158,9 +170,11 @@ export default {
     game.drops.clear(); for (const [uid, id, n, x, y, z] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false });
     for (const c of [...game.farm.crops.values()]) game.farm.remove(c); game.farm.wet.clear(); game.farm.load(m.farm);
     /* a guest sees the host's boat, built or not (the deck blocks came with the host's world) */
-    if (m.boat && !this.boatBuilt){ this.boatBuilt = true; if (this.boat) this.boat.visible = true; this.placeBoat(game); const f = this.yard.getObjectByName('boat frame'); if (f) f.visible = false; this.drawBoard(game); }
+    if (m.boat) this.showBoat(game);
     else if (!m.boat && this.boatBuilt){ this.boatBuilt = false; if (this.boat) this.boat.visible = false; if (this.boatRing){ this.boatRing.dispose(); this.boatRing = null; } const f = this.yard.getObjectByName('boat frame'); if (f) f.visible = true; this.drawBoard(game); }
   },
-  save(game){ return { boat: !!this.boatBuilt, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
+  jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 1), z: W.wx(ez) + .5 }; },
+  save(game){ const P = game.player;
+    return { ...(this.sail && { player: { ...this.jetty(game), hp: P.hp, sp: P.sp, face: -Math.PI / 2 } }), boat: !!this.boatBuilt, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
     dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, ores: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver) }; }
 };

@@ -21,8 +21,8 @@ export default {
   id: 'skull', persist: false, size: SKULL.size, height: 12,
   rules: { build: false, harvest: false, damage: true },
   words: {
-    th: { skull_hint: 'เดินขึ้นไปที่ประตูหินบนหัวกะโหลก', skull_coin: 'ได้เหรียญ', skull_shell: 'เจอเปลือกหอยนำโชค' },
-    en: { skull_hint: 'Climb up to the stone arch on the skull', skull_coin: 'Found a coin', skull_shell: 'Found a lucky shell' }
+    th: { skull_back: 'ออกมาจากดันเจี้ยนแล้ว เรืออยู่ที่ท่าด้านล่าง', skull_hint: 'เดินขึ้นไปที่ประตูหินบนหัวกะโหลก', skull_coin: 'ได้เหรียญ', skull_shell: 'เจอเปลือกหอยนำโชค' },
+    en: { skull_back: 'Out of the dungeon. The boat waits at the landing below', skull_hint: 'Climb up to the stone arch on the skull', skull_coin: 'Found a coin', skull_shell: 'Found a lucky shell' }
   },
   get start(){ const inv = store.get(HOME_SAVE)?.inv; return Array.isArray(inv) && inv.some(s => s && s.n > 0) ? inv : { sword: 1, pickaxe: 1 }; },   /* the family brings what they carry at home */
   spawn: [0, 0], spawnFace: Math.PI,
@@ -56,7 +56,7 @@ export default {
     const at = arrive === 'dungeon' ? SKULL.forecourt : SKULL.landing;
     this.spawn = [wx(at[0]), wx(at[1])]; this.spawnFace = arrive === 'dungeon' ? 0 : Math.PI;
     Object.assign(game.cam, { yaw: this.spawnFace, pitch: .38 });
-    game.hud.say(game.t(arrive === 'dungeon' ? 'together_in' : 'skull_hint'), 3500);
+    game.hud.say(game.t(arrive === 'dungeon' ? 'skull_back' : 'skull_hint'), 3500);
   },
   lagoons(game){   /* a clear blue sheet in each eye and the nose, at sea height, so they read as lagoons and not as dark holes */
     const W = game.world, geo = new THREE.PlaneGeometry(1, 1), m = new THREE.MeshStandardMaterial({ color: '#4CC9E6', roughness: .2, transparent: true, opacity: .78 });

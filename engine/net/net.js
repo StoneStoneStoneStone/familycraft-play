@@ -25,6 +25,7 @@ import { receiveReward } from '../ui/reward.js';
 //   dbest {sec}                 host's recorded best time
 //   reward {id,items}          items received by a family member
 //   dexit {}                    guest asked the host to lead the party out of the dungeon (to the skull island)
+//   boat  {}                    the host built the family boat (guests show it too)
 //   sail  {}                    the host's boat set sail (guests on the deck ride along)
 import * as THREE from 'three';
 import { leadTravel, travel } from '../rooms/dungeon/travel.js';
@@ -168,6 +169,9 @@ export class Net {
       case 'go':
         if (!this.host && m.f === this.hostId && SHARED.includes(g.room.id) && SHARED.includes(m.room) && m.room !== g.room.id)
           g.room.id === 'dungeon' ? this.followHome('join', m.room) : travel(g, m.room, 'join');
+        break;
+      case 'boat':
+        if (!this.host && m.f === this.hostId) g.room.showBoat?.(g);
         break;
       case 'sail':
         if (!this.host && m.f === this.hostId) g.room.setSail?.(g, false);
