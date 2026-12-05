@@ -209,7 +209,7 @@ export class Player {
   }
   // holding the button with nothing to hit still swings (sword slashes the air, tools chop, hands punch)
   airSwing(){ if (this.action && (this.action.air || this.action.type !== 'mine')) return; const it = this.g.inv.item, sword = it.melee && !it.tool;
-    this.action = { type: sword ? 'slash' : it.tool ? 'mine' : 'punch', t: 0, dur: sword ? .42 : it.tool ? .4 : .3, at: 99, air: true };
+    this.action = { type: sword ? 'slash' : it.tool ? 'mine' : 'punch', t: 0, jump: !this.body.ground, dur: sword ? .42 : it.tool ? .4 : .3, at: 99, air: true };
     if (!it.tool) this.g.sound.play(sword ? 'slash' : 'punch'); this.tire(TUNING.stamina.airSwing); }
   strike(a){
     const g = this.g;

@@ -393,8 +393,9 @@ export class Animator {
     const it0 = ITEMS[s.hold] || {}, moving = s.speed > .1 && s.ground, sitting = A && A.type === 'sit';
     const scoop = it0.tool === 'shovel';   /* only the shovel scoops; the hoe is swung overhead like a pickaxe, so its head stays clear of the face (checked in game 2026-12-04) */
     let clip = 'Idle_A', loop = true, speed = 1;
-    const swingAir = A && /^(slash|punch|tap|strike)$/.test(A.type);   /* a swing in the air plays the swing, not the jump pose (jump attack, owner 2026-12-05) */
-    if (!s.ground && !swingAir) clip = 'Jump_Idle';
+    const jumpChop = A && (A.jump || !s.ground) && !/^(charge|eat|hurt|wave|raise|cheer)$/.test(A.type);   /* anything used in a jump plays the sword's straight chop down the middle, whatever is in the hand (owner 2026-12-05) */
+    if (jumpChop){ clip = 'FC_TapSlash'; loop = false; speed = 1.4; }
+    else if (!s.ground) clip = 'Jump_Idle';
     else if (sitting) clip = 'Sit_Floor_Idle';
     else if (A && A.type === 'mine'){ clip = it0.tool === 'pickaxe' ? 'Pickaxing' : it0.tool === 'axe' ? 'Pickaxing' : it0.tool === 'shovel' || it0.tool === 'hoe' ? 'Digging' : 'Working_A'; speed = 1.4; }
     else if (A && A.type === 'slash'){ if (A.cut === undefined) A.cut = (this.cutN = ((this.cutN || 0) + 1) % 3);   /* KayKit 1H cuts in turn: diagonal, sideways (the straight chop went off to the side while the head rocked, owner 2026-12-04) */
@@ -429,7 +430,7 @@ export class Animator {
     const low = tool && moving && !A && U.carryQ ? (TUNING.charge.carryLow ?? .85) : 0; this.carryW = (this.carryW || 0) + (low - (this.carryW || 0)) * Math.min(1, dt * 10);
     if (this.carryW > .01 && U.carryQ){ B.armR.b.quaternion.slerp(U.carryQ[0], this.carryW); B.foreR.b.quaternion.slerp(U.carryQ[1], this.carryW); }
     /* swings and digs: the right arm opens out to the side so the tool or sword never crosses the big chibi face (owner 2026-12-02); eased in and out */
-    const stab = A && A.type === 'slash' && A.cut === 2, chop = A && A.type === 'slash' && A.cut === 0, swingOut = A && !stab && !chop && (A.type === 'slash' || A.type === 'mine') ? 1 : 0;
+    const stab = A && A.type === 'slash' && A.cut === 2, chop = jumpChop || (A && A.type === 'slash' && A.cut === 0), swingOut = A && !stab && !chop && (A.type === 'slash' || A.type === 'mine') ? 1 : 0;
     this.armOut = (this.armOut || 0) + (swingOut - (this.armOut || 0)) * Math.min(1, dt * 14); if (this.armOut > .01) B.armR.b.rotateZ(ARM_OUT * this.armOut);
     /* big hair (Mum's side locks, Daughter's bob): while swinging, winding up or striking, the fist is kept a set distance out from the side of the head; if the clip brings it closer, the upper arm turns outward just enough (owner 2026-12-05: the tool brushed the hair) */
     const clr = A && tool && /^(tap|charge|strike|slash|mine|till)$/.test(A.type) ? 1 : 0; this.clearW = (this.clearW || 0) + (clr - (this.clearW || 0)) * Math.min(1, dt * 14);
