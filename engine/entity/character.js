@@ -41,7 +41,7 @@ export async function loadCharacter(def){
   const m = cloneSkinned(src), w = new THREE.Group(); w.add(m); w.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3());
   m.position.set(-c.x, -box.min.y, -c.z); w.scale.setScalar(def.size / (box.max.y - box.min.y));
-  m.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; o.material = o.material.clone(); o.material.roughness = .8; o.material.metalness = 0; if (o.isSkinnedMesh) o.frustumCulled = false;
+  m.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; if (/Head/.test(o.name + ' ' + (o.parent ? o.parent.name : ''))) o.receiveShadow = false; /* the hair's own shadow smeared dark blotches over the face (owner 2026-12-05) */ o.material = o.material.clone(); o.material.roughness = .8; o.material.metalness = 0; if (o.isSkinnedMesh) o.frustumCulled = false;
     if (/^FC_Eye/.test(o.material.name)){ /* flat painted eye patches (tools/fc_build.py _eye_make): glossy, drawn just above the face, no shadow of their own; depth push kept small (factor 0) or the far eye showed through the cheek from the side, owner 2026-12-05 */ o.castShadow = false; o.receiveShadow = false; o.material.roughness = .5; o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = 0; o.material.polygonOffsetUnits = -1; o.renderOrder = 2; o.userData.fcEyes = true; } } });
   let rig = null; m.traverse(o => { if (o.userData && o.userData.fc_down !== undefined) rig = o.userData; });
   m.updateMatrixWorld(true); const bones = {};
