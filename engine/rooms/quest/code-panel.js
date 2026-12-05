@@ -8,8 +8,8 @@ const arrowTurn = flip => `<g${flip ? ' transform="translate(48 0) scale(-1 1)"'
 export const ICONS = {
   F: svg(`<path d="M24 4 42 25H30v19H18V25H6Z" fill="currentColor" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/><path d="M24 11 33 22" stroke="var(--fc-paper)" stroke-width="3" stroke-linecap="round" fill="none"/>`),
   L: svg(arrowTurn(false)), R: svg(arrowTurn(true)),
-  LOOP: svg(`<path d="M38 26A14 14 0 1 1 28 12" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round"/><path d="M38 26A14 14 0 1 1 28 12" fill="none" stroke="var(--fc-sun)" stroke-width="6" stroke-linecap="round"/><path d="M25 1 40 12 25 23Z" fill="var(--fc-sun)" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>`),
-  IF: svg(`<rect x="8" y="26" width="32" height="19" rx="3" fill="var(--fc-oak)" stroke="${INK}" stroke-width="3.4"/><path d="M8 35.5h32M20 26v9.5M30 35.5V45" stroke="${INK}" stroke-width="2.6" fill="none"/><text x="24" y="21" text-anchor="middle" font-family="Baloo 2,Prompt,sans-serif" font-weight="800" font-size="25" fill="var(--fc-leaf-dark)" stroke="${INK}" stroke-width="1.6" paint-order="stroke">?</text>`),
+  LOOP: svg(`<path d="M38 26A14 14 0 1 1 28 12" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round"/><path d="M38 26A14 14 0 1 1 28 12" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M25 1 40 12 25 23Z" fill="currentColor" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>`),
+  IF: svg(`<rect x="8" y="26" width="32" height="19" rx="3" fill="currentColor" stroke="${INK}" stroke-width="3.4"/><path d="M8 35.5h32M20 26v9.5M30 35.5V45" stroke="${INK}" stroke-width="2.6" fill="none"/><text x="24" y="21" text-anchor="middle" font-family="Baloo 2,Prompt,sans-serif" font-weight="800" font-size="25" fill="currentColor" stroke="${INK}" stroke-width="1.6" paint-order="stroke">?</text>`),
   RUN: svg(`<path d="M13 6 42 24 13 42Z" fill="var(--fc-cream)" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M17 14 30 22" stroke="var(--fc-paper)" stroke-width="3" stroke-linecap="round" fill="none"/>`),
   RESET: svg(`<path d="M12 24A13 13 0 1 0 17 13" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M12 24A13 13 0 1 0 17 13" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round"/><path d="M3 4 17 3 14 19Z" fill="currentColor" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`)
 };
@@ -49,6 +49,11 @@ const local = pair => pair[i18n.lang === 'en' ? 1 : 0];
 const label = key => labels[key].join(' / ');
 const keyFor = (owner,at) => owner+JSON.stringify(at);
 const kind = tile => typeof tile === 'string' ? tile : tile.loop !== undefined ? 'loop' : tile.ifElse ? 'ifElse' : 'if';
+const commandColor = {
+  F:'move', L:'turn', R:'turn',
+  HOP:'action', PUSH:'action', PLACE:'action', DIG:'action', PLATE:'action',
+  WAIT:'control', loop:'control', if:'control', ifElse:'control', S:'control', E:'control'
+};
 const shape = {loop:'LOOP',if:'IF',ifElse:'IF'};
 const newTile = (offer,n) => ({loop:{loop:n,body:[]},if:{if:'block',body:[]},
   ifElse:{ifElse:'block',then:[],else:[]}}[offer] ?? offer);
@@ -73,6 +78,7 @@ export function createCodePanel(options){
   const icon = (cmd,action) => {
     const b = button('',label(cmd),action);
     b.className = 'cdIcon';
+    if (commandColor[cmd]) b.dataset.color = commandColor[cmd];
     b.innerHTML = ICONS[shape[cmd] ?? cmd];
     b.title = local(labels[cmd]);
     return b;

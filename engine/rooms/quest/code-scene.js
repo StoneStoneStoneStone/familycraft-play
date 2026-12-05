@@ -16,16 +16,16 @@ function random(seed){
 }
 
 // A small stippled clay finish shared by every piece on a layer.
-function clayGrain(){
+function surfaceGrain(fibre){
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d'), rand = random(27);
   ctx.fillStyle = 'white';
   ctx.fillRect(0,0,128,128);
-  for (let i = 0; i < 440; i++){
-    ctx.fillStyle = 'rgba(85,62,36,.16)';
+  for (let i = 0; i < (fibre ? 1050 : 440); i++){
+    ctx.fillStyle = fibre ? 'rgba(113,79,47,.11)' : 'rgba(85,62,36,.16)';
     ctx.beginPath();
-    ctx.ellipse(rand()*128,rand()*128,1+rand()*2,.5+rand(),rand()*Math.PI,0,2*Math.PI);
+    ctx.ellipse(rand()*128,rand()*128,1+rand()*2,fibre ? .28 : .5+rand(),rand()*Math.PI,0,2*Math.PI);
     ctx.fill();
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -35,7 +35,7 @@ function clayGrain(){
 
 function sculpt(group){
   const geometry = new Map(), material = new Map();
-  const grain = clayGrain();
+  const grain = new Map();
   const shape = (key,create) => {
     if (!geometry.has(key)) geometry.set(key,create());
     return geometry.get(key);
@@ -43,14 +43,14 @@ function sculpt(group){
   const mesh = (geo,color,x,y,z,finish = 'clay') => {
     const key = finish+(color.isColor ? color.getHexString() : color);
     if (!material.has(key)){
+      if (finish !== 'glow' && !grain.has(finish)) grain.set(finish,surfaceGrain(finish === 'fibre'));
       const surface = finish === 'glow' ? new THREE.MeshBasicMaterial({color}) :
-        new THREE.MeshStandardMaterial({color,roughness:finish === 'water' ? .32 : .87,
-          map:finish === 'clay' ? grain : null});
+        new THREE.MeshStandardMaterial({color,roughness:.87,map:grain.get(finish)});
       material.set(key,surface);
     }
     const object = new THREE.Mesh(geo,material.get(key));
     object.position.set(x,y,z);
-    object.castShadow = finish === 'clay';
+    object.castShadow = finish !== 'glow';
     object.receiveShadow = finish !== 'glow';
     group.add(object);
     return object;
@@ -59,7 +59,7 @@ function sculpt(group){
   return {
     box(w,h,d,color,x,y,z,finish){
       const bevel = Math.min(q.bevel,w/2,h/2,d/2);
-      const geo = shape([w,h,d,finish].join(),() => finish === 'water' || finish === 'glow' ?
+      const geo = shape([w,h,d,finish].join(),() => finish === 'glow' ?
         new THREE.BoxGeometry(w,h,d) : new RoundedBoxGeometry(w,h,d,2,bevel));
       return mesh(geo,color,x,y,z,finish);
     },
@@ -69,121 +69,134 @@ function sculpt(group){
       return o;
     },
     cylinder(x,y,z,top,bottom,h,color,finish){
-      return mesh(shape([top,bottom,h,'cylinder'].join(),() => new THREE.CylinderGeometry(top,bottom,h,12)),color,x,y,z,finish);
-    },
-    ripple(x,y,z,color){
-      const geo = shape('ripple',() => new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(-.17,0,0),new THREE.Vector3(.02,0,-.09),new THREE.Vector3(.17,0,0)),9,.011,5,false));
-      return mesh(geo,color,x,y,z,'glow');
-    },
-    ring(x,y,z,r,t,color){
-      const o = mesh(shape([r,t,'ring'].join(),() => new THREE.TorusGeometry(r,t,6,24)),color,x,y,z);
-      o.rotation.x = -Math.PI/2;
-      return o;
+      return mesh(shape([top,bottom,h,'cylinder'].join(),() => new THREE.CylinderGeometry(top,bottom,h,20)),color,x,y,z,finish);
     }
   };
 }
 
-function sprout({oval},c,x,y,z,scale,flower){
-  const leaf = (dx,tilt) => oval(x+dx*scale,y+.075*scale,z,.055*scale,.1*scale,.033*scale,c['leaf-dark']).rotation.z = tilt;
-  leaf(-.045,.7);
-  leaf(.045,-.7);
-  if (!flower) return;
-  for (let i = 0; i < 5; i++){
-    const a = i*Math.PI*2/5;
-    oval(x+Math.cos(a)*.055*scale,y+.15*scale,z+Math.sin(a)*.055*scale,.043*scale,.04*scale,.043*scale,c.paper);
-  }
-  oval(x,y+.18*scale,z,.046*scale,.035*scale,.046*scale,c.sun);
+function sprout({oval},c,x,y,z){
+  oval(x-.081,y+.103,z,.068,.168,.045,'#6cae31').rotation.z = .65;
+  oval(x+.079,y+.113,z,.066,.176,.046,'#93c84c').rotation.z = -.61;
 }
 
-export function workshopSky(c){
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  const gradient = ctx.createLinearGradient(0,0,0,canvas.height);
-  gradient.addColorStop(0,c.sky);
-  gradient.addColorStop(.7,'#daf5ff');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0,0,canvas.width,canvas.height);
-  for (const [x,y,scale] of [[105,107,1],[309,63,.7],[715,83,1],[913,118,.84]]){
-    ctx.save();
-    ctx.translate(x,y);
-    ctx.scale(scale,scale*.42);
-    for (const [dx,dy,radius] of [[-56,18,38],[-27,-2,46],[13,-21,57],[49,9,40],[73,20,30]]){
-      const puff = ctx.createRadialGradient(dx,dy,radius*.63,dx,dy,radius);
-      puff.addColorStop(0,'rgba(255,253,246,.92)');
-      puff.addColorStop(1,'rgba(255,253,246,0)');
-      ctx.fillStyle = puff;
-      ctx.fillRect(dx-radius,dy-radius,radius*2,radius*2);
-    }
-    ctx.restore();
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
+const matY = -.48;
+
+export function workshopMat(group,width,depth){
+  const art = TUNING.robotArt;
+  const material = new THREE.ShaderMaterial({
+    uniforms:{
+      matTop:{value:new THREE.Color(art.matTop)},
+      matBottom:{value:new THREE.Color(art.matBottom)},
+      matGrid:{value:new THREE.Color(art.matGrid)},
+      gridSize:{value:Math.max(.05,art.matGridSize)},
+      halfBoard:{value:new THREE.Vector2(width/2,depth/2)}
+    },
+    vertexShader:`
+      varying vec2 point;
+      void main(){
+        point = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 point;
+      uniform vec3 matTop, matBottom, matGrid;
+      uniform float gridSize;
+      uniform vec2 halfBoard;
+      float grid(float spacing){
+        vec2 pos = point / spacing;
+        vec2 distanceToLine = abs(fract(pos + .5) - .5) / max(fwidth(pos), vec2(.0001));
+        return 1. - smoothstep(.05,.95,min(distanceToLine.x,distanceToLine.y));
+      }
+      void main(){
+        vec3 color = mix(matBottom,matTop,smoothstep(-7.,7.,point.y));
+        color = mix(color,matGrid,.075 * grid(gridSize) + .13 * grid(gridSize*5.));
+        float grain = fract(sin(dot(mod(gl_FragCoord.xy, 1024.),vec2(12.9898,78.233))) * 43758.5453);
+        vec2 edge = abs(point + vec2(-.06,.09)) - halfBoard - .23;
+        float outside = length(max(edge,0.));
+        float shadow = (1. - smoothstep(0.,.46,outside)) * .47;
+        // Open cells expose the mat and receive only a little ambient shade.
+        shadow *= mix(.33,1.,smoothstep(-.56,-.25,max(edge.x,edge.y)));
+        gl_FragColor = vec4(color * (1. + .045*(grain-.5) - shadow),1.);
+        #include <colorspace_fragment>
+      }`
+  });
+  const mat = new THREE.Mesh(new THREE.PlaneGeometry(200,200),material);
+  mat.rotation.x = -Math.PI/2;
+  mat.position.set((width-1)/2,matY,(depth-1)/2);
+  group.add(mat);
 }
 
-export function workshopIsland(group,c,width,depth){
-  const tools = sculpt(group), {box,oval,cylinder} = tools, q = TUNING.robotArt;
-  const mx = (width-1)/2, mz = (depth-1)/2;
-  const span = Math.max(width,depth), rand = random(12);
-
-  // The slate sits above a toy island. Offset the hills on either side to
-  // leave the board silhouette and the water lane visible from the camera.
-  const lagoon = new THREE.Color(c['sky-dark']).lerp(new THREE.Color(c.sky),.32);
-  const azimuth = TUNING.quest.robotCameraAzimuth;
-  const sin = Math.sin(azimuth), cos = Math.cos(azimuth);
-  const seaOffset = span*.94;
-  const sea = box(span*q.islandSpan,.12,span*3,lagoon,mx+seaOffset*sin,-q.islandDrop*2,mz+seaOffset*cos,'glow');
-  sea.rotation.y = azimuth;
-  for (let i = 0; i < q.lagoonRipples; i++){
-    const across = (rand()-.5)*span*q.islandSpan, ahead = span*(rand()*1.8-.47);
-    if (Math.hypot(across,ahead) < span*1.09) continue;
-    const x = mx+across*cos+ahead*sin, z = mz-across*sin+ahead*cos;
-    const ripple = tools.ripple(x,-q.islandDrop*2+.067,z,c.sky);
-    ripple.scale.set(1.3+rand()*2,1,1+rand());
-  }
-  oval(mx,-q.islandDrop,mz,span*.93,.73,span*.90,c.oak);
-  oval(mx,-q.islandDrop+.38,mz,span*.95,.44,span*.93,c.leaf);
-  for (const [side,along,back,size] of [[-1,.66,-.51,1],[1,.69,-.42,1.1],[-1,.8,.17,.76],[1,.79,.24,.82]]){
-    const x = mx+side*span*along, z = mz+span*back;
-    const y = -q.islandDrop+.51, scale = q.treeScale*size;
-    cylinder(x,y+.29*scale,z,.12*scale,.17*scale,.72*scale,c['oak-dark']);
-    oval(x,y+.86*scale,z,.54*scale,.59*scale,.49*scale,c.leaf);
-    oval(x-side*.31*scale,y+.72*scale,z+.08*scale,.31*scale,.33*scale,.3*scale,c['leaf-light']);
-    sprout(tools,c,x-side*.36*scale,y,z+.27*scale,1.3,true);
+function stitchedRect(box,x,z,y,w,d,color,dash,thickness){
+  for (const side of [-1,1]){
+    for (let i = -w/2+dash; i < w/2; i += dash*1.5)
+      box(dash,.009,thickness,color,x+i,y,z+side*d/2,'glow');
+    for (let i = -d/2+dash; i < d/2; i += dash*1.5)
+      box(thickness,.009,dash,color,x+side*w/2,y,z+i,'glow');
   }
 }
 
-export function workshopBoard(group,c,grid,plateHeld,fault){
+function planMarks({box},c,mx,mz,w,d){
+  const y = matY+.011;
+  stitchedRect(box,mx,mz,y,w,d,c.sun,.14,.014);
+  for (const side of [-1,1]) for (const end of [-1,1]){
+    const x = mx+side*(w/2+.09), z = mz+end*(d/2+.09);
+    box(.32,.012,.026,c.teal,x-side*.16,y,z,'glow');
+    box(.026,.012,.32,c.teal,x,y,z-end*.16,'glow');
+    box(.24,.012,.017,c.sun,x+side*.24,y,mz,'glow');
+    box(.017,.012,.24,c.sun,x+side*.24,y,mz,'glow');
+  }
+}
+
+export function workshopPuff(group,x,z){
+  const puff = new THREE.Group();
+  puff.position.set(x,matY+.06,z);
+  const paper = new THREE.MeshBasicMaterial({color:'#fff1d6',transparent:true,depthWrite:false,side:THREE.DoubleSide});
+  const fleck = new THREE.PlaneGeometry(.12,.09);
+  for (let i = 0; i < 7; i++){
+    const piece = new THREE.Mesh(fleck,paper);
+    piece.rotation.set(-Math.PI/3,i*.4,i);
+    puff.add(piece);
+  }
+  group.add(puff);
+  updateWorkshopPuff(puff,0);
+  return puff;
+}
+
+export function updateWorkshopPuff(puff,progress){
+  const t = Math.max(0,(progress-.17)/.83);
+  puff.children.forEach((piece,i) => {
+    const a = i*Math.PI*2/puff.children.length;
+    const spread = t*(.24 + (i%3)*.07);
+    piece.position.set(Math.cos(a)*spread,.54*t-.29*t*t,Math.sin(a)*spread);
+  });
+  puff.children[0].material.opacity = t > 0 ? Math.sin(Math.PI*t)*.85 : 0;
+}
+
+export function workshopBoard(group,c,grid,original,plateHeld,fault){
   const q = TUNING.quest, art = TUNING.robotArt;
-  const tools = sculpt(group), {box,oval,cylinder,ring} = tools;
+  const tools = sculpt(group), {box,oval,cylinder} = tools;
   const width = grid[0].length, depth = grid.length;
   const mx = (width-1)/2, mz = (depth-1)/2;
   const base = q.robotBoardDepth, inset = 1-q.robotTileGap, size = q.robotPropSize;
   const rail = q.robotBoardPadding/2, rim = base+rail, yFrame = -base/2;
-  const rand = random(38), ripples = [];
-  const stone = '#8b9399';
-  const wallStone = ['#90999f','#818b95','#969da1'];
-  const sand = new THREE.Color(c.cream).lerp(new THREE.Color(c['oak-light']),.55);
-  const carrot = new THREE.Color(c['oak-light']).lerp(new THREE.Color(c.berry),.28);
-  const water = new THREE.Color(c['sky-dark']).lerp(new THREE.Color(c.teal),.19);
-  box(width+rail,base,depth+rail,c['oak-dark'],mx,-base-base/2,mz);
+  const stone = '#99958f';
+  const wallStone = ['#afa49a','#a59b93','#b3a99f'];
+  const floor = '#f4dfbb';
+  const gapLine = new THREE.Color('#36dfcb').lerp(new THREE.Color('#e2fff7'),Math.min(1,art.gapGlow));
+  planMarks(tools,c,mx,mz,width+.92,depth+.92);
   const frameX = mx+(width+rail)/2, frameZ = mz+(depth+rail)/2;
   for (const side of [-1,1]){
     const x = mx+side*(frameX-mx), z = mz+side*(frameZ-mz);
     box(width+q.robotBoardPadding,rim,rail,c.oak,mx,yFrame,z);
     box(rail,rim,depth+q.robotBoardPadding,c.oak,x,yFrame,mz);
-    // Raised wood grain and brass nails follow the long edges.
-    box(width,rail*.09,rail*.12,c['oak-light'],mx,yFrame+rim/2,z+rail*.18);
-    box(rail*.12,rail*.09,depth,c['oak-light'],x-rail*.18,yFrame+rim/2,mz);
+    const seam = yFrame+rim/2+.009;
+    for (let i = -.5; i < width-.5; i += .21) box(.13,.013,.025,c.cream,i,seam,z,'glow');
+    for (let i = -.5; i < depth-.5; i += .21) box(.025,.013,.13,c.cream,x,seam,i,'glow');
     for (const end of [-1,1]){
       const corner = mx+end*(frameX-mx);
       cylinder(corner,0,z,rail*.63,rail*.68,rim*1.55,c['oak-dark']);
       cylinder(corner,rim*.77,z,rail*.56,rail*.56,rail*.09,c['oak-light']);
-      for (let wrap = 0; wrap < 3; wrap++) ring(corner,rail*(wrap*.16-.12),z,rail*.65,rail*.08,c.cream);
-      oval(mx+end*width*.26,yFrame+rim/2,z,.038,.037,.038,c.sun);
+
     }
   }
   const flag = (x,z,color) => {
@@ -200,20 +213,18 @@ export function workshopBoard(group,c,grid,plateHeld,fault){
   };
   grid.forEach((row,z) => [...row].forEach((cell,x) => {
     const blocked = cell === '#' || cell === 'X' || cell === 'D' && !plateHeld;
-    const wet = cell === '~';
     const faulted = fault?.cell?.[0] === x && fault.cell[1] === z;
-    const grass = cell === 'T' || (cell === '.' && (x+z)%3 === 0);
-    const color = faulted ? c.berry : wet ? water : blocked ? stone : grass ? c.leaf : sand;
-    box(wet ? 1 : inset,base,wet ? 1 : inset,color,x,-base/2-(wet ? art.waterDrop : 0),z,wet ? 'water' : 'clay');
-    if (wet){
-      for (let i = 0; i < art.rippleCount; i++){
-        const rx = x+(rand()-.5)*.65, rz = z+(rand()-.5)*.68;
-        const ripple = tools.ripple(rx,-art.waterDrop+.012,rz,i%2 ? c.sky : c.paper);
-        ripple.scale.set(.45+rand()*.55,1,.45+rand()*.55);
-        ripples.push({ripple,x:rx,z:rz,phase:rand()*Math.PI*2});
+    if (cell === '~'){
+      if (art.gapGlow > 0){
+        const halo = new THREE.Color(art.matTop).lerp(new THREE.Color('#36dfcb'),Math.min(.42,art.gapGlow*.44));
+        stitchedRect(box,x,z,matY+.013,.76,.76,halo,.154,.071);
       }
+      stitchedRect(box,x,z,matY+.022,.76,.76,faulted ? c.berry : gapLine,.14,.029);
       return;
     }
+    const filled = original[z]?.[x] === '~';
+    const color = faulted ? c.berry : filled || blocked ? stone : floor;
+    box(inset,base,inset,color,x,-base/2,z,filled || blocked ? 'clay' : 'fibre');
     if (blocked){
       if (cell === 'D'){
         for (let plank = -2; plank <= 2; plank++){
@@ -226,7 +237,6 @@ export function workshopBoard(group,c,grid,plateHeld,fault){
       }
       return;
     }
-    if (grass && cell === '.') sprout(tools,c,x+.31,0,z-.27,1,(x+z)%2===0);
     if (cell === 'S' || cell === 'b'){
       const height = q.robotBlockHeight;
       box(height,height,height,stone,x,height/2,z);
@@ -236,10 +246,13 @@ export function workshopBoard(group,c,grid,plateHeld,fault){
       flag(x-.18,z-.17,c.teal);
     }
     if (cell === 'R'){
-      box(inset*.78,base*.35,inset*.78,c['oak-dark'],x,base*.12,z);
-      cylinder(x,size*.34,z,size*.24,size*.06,size*.57,carrot);
-      sprout(tools,c,x,size*.62,z,1.35,false);
-      flag(x+.22,z-.25,c.sun);
+      stitchedRect(box,x,z,.014,.78,.78,c.sun,.14,.038);
+      oval(x,.045,z,.30,.087,.26,'#86512e');
+      oval(x-.17,.051,z+.115,.11,.06,.095,'#a36b3b');
+      oval(x+.16,.047,z-.09,.11,.067,.09,'#96582e');
+      oval(x,.18,z,.145,.16,.13,'#fa8427');
+      oval(x,.232,z,.15,.071,.133,'#ff9a32');
+      sprout(tools,c,x,.256,z);
     }
     if (cell === 'P'){
       box(size*1.16,base*.36,size*1.16,stone,x,base*.18,z);
@@ -253,31 +266,4 @@ export function workshopBoard(group,c,grid,plateHeld,fault){
       oval(x,size*.52,z,.085,.073,.085,c['oak-dark']);
     }
   }));
-  return ripples;
-}
-
-// A pushed stone can fill a water square. Dress that existing crossing
-// with a plank deck without adding a walkable tile or changing the grid.
-export function workshopCrossings(group,c,grid,original){
-  let tools;
-  for (let z = 0; z < grid.length; z++) for (let x = 0; x < grid[z].length; x++){
-    if (original[z]?.[x] !== '~' || grid[z][x] === '~') continue;
-    const {box,oval} = tools ??= sculpt(group);
-    const n = TUNING.robotArt.bridgePlanks;
-    for (let i = 0; i < n; i++){
-      const plankZ = z+(i+.5)/n-.5;
-      box(.88,.07,.92/n,i%2 ? c['oak-light'] : c.oak,x,.024,plankZ);
-      for (const edge of [-1,1]) oval(x+edge*.35,.06,plankZ,.025,.015,.025,c['oak-dark']);
-    }
-  }
-}
-
-export function animateWorkshopWater(ripples,t){
-  const {rippleSpeed,rippleDrift} = TUNING.robotArt;
-  for (const {ripple,x,z,phase} of ripples){
-    const wave = t*rippleSpeed+phase;
-    ripple.position.x = x+Math.sin(wave)*rippleDrift;
-    ripple.position.z = z+Math.cos(wave)*rippleDrift;
-    ripple.rotation.y = Math.sin(wave)*rippleDrift;
-  }
 }

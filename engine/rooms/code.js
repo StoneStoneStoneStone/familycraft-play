@@ -8,7 +8,7 @@ import { DUO_LEVELS, makeDuoLevel } from './quest/duo-levels.js';
 import { predictedRight, runDuoCases, starsForCases, validateDuo } from './quest/duo-logic.js';
 import { countCmds, duoFrames } from './quest/code-logic.js';
 import { createCodePanel } from './quest/code-panel.js';
-import { animateWorkshopWater, workshopBoard, workshopColors, workshopCrossings, workshopIsland, workshopSky } from './quest/code-scene.js';
+import { updateWorkshopPuff, workshopBoard, workshopColors, workshopMat, workshopPuff } from './quest/code-scene.js';
 
 const OWNERS = ['rabbit','turtle'];
 const notReady = () => ({rabbit:false,turtle:false});
@@ -34,10 +34,10 @@ const dialogue = {
   pass:line('turtle',3,3,'ถึงทั้งคู่! พอช่วยกัน ทางก็เปิดเอง','We both made it! Look what we can do together.'),
   retry:line('rabbit',7,8,'ลองขยับคำสั่งสักอัน แล้วไปกันใหม่!','Let’s change one move and give it another go!'),
   bump:line('turtle',4,4,'อืม กำแพงอยู่ที่เดิมเป๊ะ','Hmm. The wall is exactly where it was.'),
-  splash:line('rabbit',4,2,'จ๋อม! เท้าเปียกก่อนถึงเส้นชัยซะอีก','Splash! My feet got a head start on bath time.'),
+  splash:line('rabbit',4,2,'อุ๊บ! ฉันตกช่องว่างเข้าแล้ว','Oops! I fell into the gap.'),
   crash:line('rabbit',4,4,'ปุ๊ก! เราจองช่องเดียวกันซะงั้น','Bop! We picked the same square!'),
   guessed:line('turtle',7,3,'ตรงช่องที่ทายเป๊ะ! ดาวมาแล้ว','Right on your guess! Here comes a star.'),
-  hop:line('rabbit',8,1,'กดกระโดด ฉันข้ามบล็อกเตี้ยหรือน้ำได้หนึ่งช่อง!','Use Hop and I’ll jump over one low block or one water square!'),
+  hop:line('rabbit',8,1,'กดกระโดด ฉันข้ามบล็อกเตี้ยหรือช่องว่างได้หนึ่งช่อง!','Use Hop and I’ll jump over one low block or one gap!'),
   push:line('turtle',6,3,'ใช้ดัน ฉันเลื่อนบล็อกไปข้างหน้าหนึ่งช่อง','Use Push and I’ll move the block one square forward.')
 };
 
@@ -149,13 +149,13 @@ export default {
     this.lv = this.quest.start(index).level;
     this.state = {index,running:false,result:null};
     this.selected = OWNERS.find(owner => !this.lv.lockedRails?.[owner]) ?? OWNERS[0];
-    if (this.island){
-      this.island.removeFromParent();
-      dispose(this.island);
+    if (this.mat){
+      this.mat.removeFromParent();
+      dispose(this.mat);
     }
-    this.island = new THREE.Group();
-    this.grp.add(this.island);
-    workshopIsland(this.island,this.colors,this.lv.grid[0].length,this.lv.grid.length);
+    this.mat = new THREE.Group();
+    this.grp.add(this.mat);
+    workshopMat(this.mat,this.lv.grid[0].length,this.lv.grid.length);
     this.reset(false);
   },
   reset(keepPrograms = true){
@@ -214,8 +214,7 @@ export default {
     this.colors = workshopColors();
     this.reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.previousBackground = game.scene.background;
-    this.skyTexture = workshopSky(this.colors);
-    game.scene.background = this.skyTexture;
+    game.scene.background = new THREE.Color(TUNING.robotArt.matBottom);
     this.grp = new THREE.Group();
     this.board = new THREE.Group();
     this.guessLayer = new THREE.Group();
@@ -264,9 +263,9 @@ export default {
     dispose(this.board);
     this.board = new THREE.Group();
     this.grp.add(this.board);
-    this.ripples = workshopBoard(this.board,this.colors,grid,plateHeld,fault);
     const original = this.initialFrame(this.frameState.caseIndex).grid;
-    workshopCrossings(this.board,this.colors,grid,original);
+    workshopBoard(this.board,this.colors,grid,original,plateHeld,fault);
+    this.puff = fault?.error === 'splash' && fault.cell ? workshopPuff(this.board,...fault.cell) : null;
   },
   paintGuesses(){
     const layer = this.guessLayer, q = TUNING.quest;
@@ -289,8 +288,8 @@ export default {
     const art = TUNING.robotArt;
     const cssWidth = innerWidth*art.boardWidth;
     const {controls,status} = this.panel.layout(cssWidth);
-    const top = status.bottom;
-    const bottom = controls.top;
+    const top = status.bottom + 10;
+    const bottom = controls.top - 8;
     const padding = q.robotBoardPadding*art.frameClearance;
     const pitch = q.robotCameraPitch, azimuth = q.robotCameraAzimuth;
     const w = width+padding, d = rows+padding;
@@ -430,7 +429,7 @@ export default {
     if (frame.fault?.robot) this.panel.mark(frame.fault.robot,frame.fault.at,'bad');
     const extra = t.frames.length > 1 ? language('กระดาน ','Board ')+(t.caseIndex+1)+'/'+t.frames.length+' · ' : '';
     const cue = frame.fault ? this.lv.hint[i18n.lang] : frame.signal ? language('ส่งสัญญาณแล้ว','Signal sent') :
-      frame.plateHeld ? language('ประตูเปิด','Gate open') : frame.push?.filled ? language('หินถมน้ำแล้ว','Stone filled the water') : this.lv.goalText[i18n.lang];
+      frame.plateHeld ? language('ประตูเปิด','Gate open') : frame.push?.filled ? language('หินเติมช่องว่างแล้ว','Stone filled the gap') : this.lv.goalText[i18n.lang];
     this.panel.setStatus(extra+cue);
     t.ending = !!frame.fault || t.caseIndex === t.frames.length-1 && t.cursor >= frames.length;
   },
@@ -476,7 +475,6 @@ export default {
     if (game.player.shadow) game.player.shadow.visible = false;
     if (portrait() || this.destroyed) return;
     this.stepRun(dt);
-    if (!this.reduceMotion) animateWorkshopWater(this.ripples,game.roomTime);
     for (const owner of OWNERS){
       const actor = this.robots[owner], motion = actor.motion;
       actor.mixer?.update(dt);
@@ -484,6 +482,9 @@ export default {
       motion.time = Math.min(seconds(),motion.time+dt);
       const ratio = motion.time/seconds(), {from,to} = motion;
       actor.root.position.set(THREE.MathUtils.lerp(from.x,to.x,ratio),0,THREE.MathUtils.lerp(from.z,to.z,ratio));
+      if (this.puff && this.frameState.fault?.robot === owner){
+        updateWorkshopPuff(this.puff,this.reduceMotion ? 1 : ratio);
+      }
       const angle = to.cmd === 'L' && from.dir !== to.dir ? quarterTurn : to.cmd === 'R' && from.dir !== to.dir ? -quarterTurn : 0;
       actor.root.rotation.y = yaw(from.dir)+angle*ratio;
     }
@@ -502,7 +503,6 @@ export default {
     this.game.water.visible = this.waterVisible;
     this.game.seabed.visible = this.bedVisible;
     this.game.scene.background = this.previousBackground;
-    this.skyTexture.dispose();
     this.game.camera.updateProjectionMatrix();
     this.game.cam.update = this.cameraUpdate;
     for (const actor of Object.values(this.robots)){

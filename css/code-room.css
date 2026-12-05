@@ -30,7 +30,9 @@
 }
 
 .cdRail {
-  --rivet: radial-gradient(circle, var(--fc-paper), var(--fc-oak-light) 43%, var(--fc-oak-dark) 59%, transparent 72%);
+  --rivet: radial-gradient(circle at 40% 35%, #fff2c9, #e5aa5e 40%, #946137 61%, transparent 72%);
+  --felt: repeating-linear-gradient(129deg, #fff1 0 .4px, #3326170d .8px 1px, transparent 1px 3px);
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--gap);
@@ -41,25 +43,34 @@
   border: 2px solid var(--rim);
   border-radius: var(--fc-r-lg);
   background:
-    var(--rivet) left 4px top 4px / 12px 12px no-repeat,
-    var(--rivet) right 4px top 4px / 12px 12px no-repeat,
-    var(--rivet) left 4px bottom 4px / 12px 12px no-repeat,
-    var(--rivet) right 4px bottom 4px / 12px 12px no-repeat,
-    repeating-linear-gradient(116deg, transparent 0 23px, rgb(255 255 255 / .07) 25px, transparent 29px),
-    linear-gradient(135deg, var(--shine), var(--face) 52%, var(--rim));
+    var(--rivet) left 3px top 3px / 15px 15px no-repeat,
+    var(--rivet) right 3px top 3px / 15px 15px no-repeat,
+    var(--rivet) left 3px bottom 3px / 15px 15px no-repeat,
+    var(--rivet) right 3px bottom 3px / 15px 15px no-repeat,
+    var(--felt), linear-gradient(145deg, var(--shine), var(--face) 38%, var(--rim) 130%);
   box-shadow: inset 0 0 0 3px rgb(255 255 255 / .23), 0 4px 0 var(--rim), 0 8px 13px rgb(58 31 8 / .3);
   pointer-events: auto;
 }
+.cdRail::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1.5px dashed #ffe6abcc;
+  border-radius: calc(var(--fc-r-lg) - 5px);
+  pointer-events: none;
+  mask: linear-gradient(90deg, transparent 8px, black 8px calc(100% - 8px), transparent calc(100% - 8px)),
+        linear-gradient(transparent 8px, black 8px calc(100% - 8px), transparent calc(100% - 8px));
+}
 .cdRail[data-owner=rabbit] {
   grid-area: 1 / 1;
-  --shine: var(--fc-sky);
-  --face: var(--fc-sky-dark);
+  --shine: #4a9ad1;
+  --face: #2870a9;
   --rim: color-mix(in srgb, var(--fc-sky-dark), var(--fc-ink) 49%);
 }
 .cdRail[data-owner=turtle] {
   grid-area: 1 / 3;
-  --shine: var(--fc-leaf-light);
-  --face: var(--fc-leaf);
+  --shine: #83ab4e;
+  --face: #538331;
   --rim: var(--fc-leaf-dark);
 }
 .cdRail header { position: relative; display: grid; gap: var(--gap); justify-items: center; }
@@ -85,7 +96,7 @@
   padding: 4px;
   border: 2px solid var(--fc-oak-dark);
   border-radius: var(--fc-r-md);
-  background: radial-gradient(ellipse at top, var(--fc-paper), var(--fc-cream));
+  background: var(--felt), radial-gradient(ellipse at top, var(--fc-paper), var(--fc-cream));
   font: 600 clamp(14px, 3.5vh, 23px)/1.15 var(--fc-font-head);
   box-shadow: inset 0 2px var(--fc-paper), 0 3px var(--rim);
 }
@@ -115,8 +126,8 @@
   scrollbar-color: var(--shine) var(--rim);
   padding: var(--gap);
   border-radius: var(--fc-r-sm);
-  background: color-mix(in srgb, var(--face), var(--fc-ink) 27%);
-  box-shadow: inset 0 2px 5px rgb(58 31 8 / .45);
+  background: rgb(20 26 24 / .12);
+  box-shadow: inset 0 2px 4px rgb(20 26 24 / .17);
 }
 .cdItems, .cdOffers {
   display: flex;
@@ -178,9 +189,22 @@
 }
 #cdWrap .cdGap { border-style: dashed !important; height: var(--tile); width: var(--tile); }
 .cdEmpty {
-  background: linear-gradient(145deg, color-mix(in srgb, var(--fc-cream), gray 18%), color-mix(in srgb, var(--fc-cream), gray 42%));
+  background: var(--felt), linear-gradient(150deg, #ffecd0, #e5c49b);
+  height: calc(var(--tile) * .85);
+  pointer-events: none;
 }
-.cdEmpty { height: calc(var(--tile) * .78); opacity: .87; pointer-events: none; }
+#cdWrap .cdIcon[data-color=move] { --candy: #72cdf6; }
+#cdWrap .cdIcon[data-color=turn] { --candy: #ffd349; }
+#cdWrap .cdIcon[data-color=action] { --candy: #a7d953; }
+#cdWrap .cdIcon[data-color=control] { --candy: #ffac61; }
+#cdWrap .cdIcon[data-color] {
+  --candy-edge: color-mix(in srgb, var(--candy) 65%, var(--fc-ink));
+  background:
+    radial-gradient(ellipse at 19% 15%, #fff9 0 7%, transparent 11%),
+    linear-gradient(color-mix(in srgb, var(--candy), white 38%), var(--candy) 48% 80%, var(--candy-edge));
+  border-color: var(--candy-edge);
+  box-shadow: inset 0 1px 1px #fffa, inset 0 -3px #4c290e26, 0 2px var(--fc-oak-dark);
+}
 .cdTile { position: relative; }
 .cdTileLock { top: 0; right: 0; width: 14px; height: 14px; }
 .cdTileLock svg { width: 10px; height: 10px; }
@@ -202,9 +226,10 @@
 .cdStatus {
   padding: 2px 12px;
   max-width: 100%;
+  box-sizing: border-box;
   border: 2px solid var(--fc-oak-dark);
   border-radius: var(--fc-r-sm);
-  background: var(--fc-paper);
+  background: linear-gradient(var(--fc-paper), var(--fc-cream));
   box-shadow: 0 2px var(--fc-oak-dark);
   font: 600 clamp(15px, 3.6vh, 22px)/1.4 var(--fc-font-head);
   text-wrap: balance;
@@ -283,7 +308,28 @@
 #cdWrap #cdRun, #cdWrap #cdNext { --gem: url(../img/ui/btn-green.png); }
 #cdWrap #cdPredict { --gem: url(../img/ui/btn-teal.png); }
 #cdWrap #cdMode { --gem: url(../img/ui/btn-blue.png); }
-#cdWrap #cdReset { --gem: url(../img/ui/btn-yellow.png); }
+#cdWrap #cdRun:not(:disabled) {
+  filter: drop-shadow(0 0 7px #93ff62bb) drop-shadow(0 3px 0 var(--fc-bark));
+  animation: cdRunGlow 2.8s ease-in-out infinite alternate;
+}
+@keyframes cdRunGlow {
+  to { filter: drop-shadow(0 0 13px #b3ff86e0) drop-shadow(0 3px 0 var(--fc-bark)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #cdWrap #cdRun:not(:disabled) { animation: none; }
+}
+#cdWrap::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  opacity: .36;
+  background:
+    repeating-linear-gradient(90deg, #9cdbdf 0 1px, transparent 1px 10px) top / 100% 4px,
+    repeating-linear-gradient(90deg, #9cdbdf 0 1px, transparent 1px 10px) bottom / 100% 4px,
+    repeating-linear-gradient(#9cdbdf 0 1px, transparent 1px 10px) left / 4px 100%,
+    repeating-linear-gradient(#9cdbdf 0 1px, transparent 1px 10px) right / 4px 100%;
+  background-repeat: no-repeat;
+}
 #cdWrap #cdPredict[aria-pressed=true] { outline: 3px solid var(--fc-sun); }
 
 @media (orientation: portrait) {

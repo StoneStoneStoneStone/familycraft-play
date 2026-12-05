@@ -34,11 +34,11 @@ export const TUNING = {
   ambience: { volume: .6, seaRange: 7, forestRange: 6 },   /* sounds of the place (engine/fx/ambience.js): loudness 0-1 (0 = off), how many cells away you still hear the sea, and the trees */
   minimap: { radius: 14, phoneSize: 112, deskSize: 176, fps: 10, repaintSec: 4, critters: 1 },   // corner map (engine/ui/minimap.js): cells shown each side, width in px, redraws a second, safety repaint, critters 1 show / 0 hide
   robotArt: {
-    boardWidth: .51, frameClearance: 1.35, bevel: .075, waterDrop: .17, rippleCount: 4,
-    rippleSpeed: 2.1, rippleDrift: .055, islandDrop: 1.18, islandSpan: 7.5, treeScale: .77, lagoonRipples: 70, bridgePlanks: 4
+    boardWidth: .51, frameClearance: 1.55, bevel: .075,
+    matTop: '#1e4c86', matBottom: '#173e70', matGrid: '#78cbd7', matGridSize: .24, gapGlow: .75
   },
   quest: { robotStepMs: 500, robotMaxBeats: 200, robotMinCellPx: 40, robotCountdownBeats: 3,
-    robotCameraPitch: .98, robotCameraAzimuth: .17, robotCameraDistance: 12, robotBoardPadding: .65, robotBoardDepth: .24,
+    robotCameraPitch: .98, robotCameraAzimuth: .035, robotCameraDistance: 12, robotBoardPadding: .65, robotBoardDepth: .24,
     robotModelScale: .76, robotWallHeight: .69, robotBlockHeight: .54, robotMarkerSize: .34,
     robotTileGap: .04, robotPropSize: .58, robotGuessOpacity: .72, levels: 4, stars: 3, hintRungs: 3, sinkDelay: .6, codeStepMs: 450, codeMaxSteps: 200, digLayers: 5, peekMs: 3000,
     codeMaxLoop: 9, codeFreeA: 4, codeFreeB: 5, codeFreeC: 6, blueprintFree: 6, digMaxPerEra: 2, digFree: 3, escapeFree: 3, escapeHit: .55 },   // quest mini-game rooms
@@ -82,8 +82,14 @@ export function apply(d){
   for (const [id, o] of Object.entries(d.critters || {})){ const k = KINDS[id]; if (!k || !o) continue; for (const f of FIELDS.critter) if (num(o[f])) k[f] = o[f]; }
   if (Array.isArray(d.recipes) && d.recipes.length){ const ok = d.recipes.filter(r => r && ITEMS[r.out] && num(r.n) && r.n >= 1 && r.need && Object.keys(r.need).length && Object.entries(r.need).every(([i, n]) => ITEMS[i] && num(n) && n >= 1));
     if (ok.length) RECIPES.splice(0, RECIPES.length, ...ok.map(r => ({ out: r.out, n: Math.round(r.n), need: Object.fromEntries(Object.entries(r.need).map(([i, n]) => [i, Math.round(n)])) }))); }
-  // numbers copy over at any depth (TUNING.bridge.cap.wood ...); only keys TUNING already has, only finite non-negative numbers
-  const deep = (dst, src) => { for (const k of Object.keys(dst)){ const v = src && src[k]; if (dst[k] && typeof dst[k] === 'object') deep(dst[k], v); else if (num(v)) dst[k] = v; } };
+  const hexColor = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
+  const deep = (dst, src) => {
+    for (const key of Object.keys(dst)){
+      const current = dst[key], value = src?.[key];
+      if (current && typeof current === 'object') deep(current,value);
+      else if (hexColor(current) ? hexColor(value) : num(value)) dst[key] = value;
+    }
+  };
   if (d.tuning) deep(TUNING, d.tuning);
 }
 

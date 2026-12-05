@@ -20,7 +20,7 @@ const level = (id, grid, positions, offers, rabbit, turtle, teaches, goalText, h
 const bridge = ['..R..','~~~~~','~~~~~','..S..','....T'];
 const bridgeStarts = starts(robot(0,4,1),robot(2,4,0));
 const bridgeRabbit = 'F F L F F HOP', bridgeTurtle = 'PUSH R F F R F';
-const bridgeGoal = words('ดันหินลงน้ำ แล้วกระโดดข้ามน้ำ','Push the stone into the water, then hop across');
+const bridgeGoal = words('ดันหินลงช่อง แล้วกระโดดข้าม','Push the stone into the gap, then hop across');
 const bridgeHint = words('เทอร์บอทดันหินก่อน โรโบบิทค่อยข้าม','TurBot pushes first. Then Robobit can cross');
 const carrot = words('ไปหาแครอท','Reach the carrot');
 
