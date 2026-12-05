@@ -30,8 +30,8 @@ export const CHARACTERS = [
 const loader = new GLTFLoader(), cache = new Map();
 // Each call returns a fresh copy (SkeletonUtils.clone), so two players can wear the same character.
 function template(def){
-  const famA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') === 'A';   /* test switch: ?fam=A loads the new KayKit-style family (design/family-v4) */
-  const FAM_A = { boy: 'fam-boy-A', man: 'fam-man-A3', woman: 'fam-woman-A3', girl: 'fam-girl-A3' };   /* the family on the new rig; still behind ?fam=A until the owner approves */
+  const famA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') !== 'old';   /* the new KayKit-style family (design/family-v4) is the default since 2026-12-05 (owner: kids on the website still saw the old arms); ?fam=old brings back the old models */
+  const FAM_A = { boy: 'fam-boy-A', man: 'fam-man-A3', woman: 'fam-woman-A3', girl: 'fam-girl-A3' };   /* the family on the new rig */
   const file = def.file || (famA && FAM_A[def.id] ? 'design/family-v4/' + FAM_A[def.id] + '.glb' : 'models/std-' + def.id + '.glb');
   if (!cache.has(def.id)) cache.set(def.id, new Promise(res => loader.load(file, gl => res(gl.scene), undefined, () => res(null))));
   return cache.get(def.id);
