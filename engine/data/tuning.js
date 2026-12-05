@@ -33,7 +33,10 @@ export const TUNING = {
     tierMax: { wood: 1, stone: 1, copper: 2, iron: 2, silver: 3, gold: 3, diamond: 3 } },
   ambience: { volume: .6, seaRange: 7, forestRange: 6 },   /* sounds of the place (engine/fx/ambience.js): loudness 0-1 (0 = off), how many cells away you still hear the sea, and the trees */
   minimap: { radius: 14, phoneSize: 112, deskSize: 176, fps: 10, repaintSec: 4, critters: 1 },   // corner map (engine/ui/minimap.js): cells shown each side, width in px, redraws a second, safety repaint, critters 1 show / 0 hide
-  quest: { robotStepMs: 500, robotMaxBeats: 200, levels: 4, stars: 3, hintRungs: 3, sinkDelay: .6, codeStepMs: 450, codeMaxSteps: 200, digLayers: 5, peekMs: 3000,
+  quest: { robotStepMs: 500, robotMaxBeats: 200, robotMinCellPx: 40, robotCountdownBeats: 3,
+    robotCameraPitch: 1.18, robotCameraDistance: 12, robotBoardPadding: .65, robotBoardDepth: .24,
+    robotModelScale: .64, robotWallHeight: .58, robotBlockHeight: .25, robotMarkerSize: .34,
+    robotTileGap: .04, robotPropSize: .58, robotAnimationCell: 1.25, levels: 4, stars: 3, hintRungs: 3, sinkDelay: .6, codeStepMs: 450, codeMaxSteps: 200, digLayers: 5, peekMs: 3000,
     codeMaxLoop: 9, codeFreeA: 4, codeFreeB: 5, codeFreeC: 6, blueprintFree: 6, digMaxPerEra: 2, digFree: 3, escapeFree: 3, escapeHit: .55 },   // quest mini-game rooms
   dungeon: { ringSec: 10, goFirstSec: 20, repeatCoins: 15, chestCoins: 5, critters: 3 },   // dungeon entry, rewards and critter count
   dungeonRoom: { fillLight: 1.25, brazierLight: 24, reach: 1.35 },   // dungeon ambient light, brazier light and interaction radius

@@ -232,3 +232,18 @@ export function setLoopCount(st, path, n, max = CODE.maxLoop){
   const program = clone(st.program); let l = program; for (let i = 0; i < path.length - 1; i += 2) l = l[path[i]][path[i + 1]];
   l[path[path.length - 1]].loop = Math.max(1, Math.min(max, n | 0)); return { program, cursor: st.cursor.slice() };
 }
+
+// Derive display frames from the runner's snapshots, including a terminal
+// diagnostic when a sleeping receiver or the execution guard ends the run.
+export function duoFrames(level,run){
+  const frames = run.beats.map((beat,index) => ({...structuredClone(run.trace[index]),...structuredClone(beat)}));
+  if (!run.error) return frames;
+  const last = frames.at(-1);
+  const robot = run.who === 'both' ? ['turtle','rabbit'].find(r => last?.[r]?.bump) : run.who;
+  const cell = last?.[robot]?.bump ?? null;
+  const fault = {error:run.error,robot,at:run.at?.slice() ?? null,cell};
+  if (last) last.fault = fault;
+  else frames.push({grid:(run.grid ?? level.grid).slice(),plateHeld:run.plateHeld,signal:run.signal,
+    branches:{rabbit:[],turtle:[]},push:null,...structuredClone(run.end),fault});
+  return frames;
+}

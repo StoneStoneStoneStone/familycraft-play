@@ -355,5 +355,20 @@ await check('testFixtureMatrix and exhaustive tight par', async () => {
   assert.notEqual(c[3].variants[0].grid[0],'changed');
 });
 
+await check('duoFrames preserves per-beat board changes and fault ownership', async () => {
+  const {runDuoCases,runDuo} = await duo();
+  const {duoFrames} = await import('../engine/rooms/quest/code-logic.js');
+  const {DUO_LEVELS} = await import('../engine/rooms/quest/duo-levels.js');
+  const bridge=DUO_LEVELS.b[2], push=duoFrames(bridge,runDuoCases(bridge,bridge.solution)[0])[0];
+  assert.equal(push.grid[2][2],'.');
+  assert.deepEqual(push.push,{from:[2,3],to:[2,2],filled:true});
+  const c2=DUO_LEVELS.c[1];
+  const walkOff=runDuoCases(c2,{rabbit:[],turtle:['F','L','F','F']})[0];
+  assert.deepEqual(duoFrames(c2,walkOff).map(f=>f.plateHeld),[false,false,true,false]);
+  const crash=runDuo(['..#','...'],{rabbit:{x:1,z:0,dir:1},turtle:{x:0,z:1,dir:1}},
+    {rabbit:[{loop:1,body:['F']}],turtle:['F']});
+  assert.deepEqual(duoFrames({grid:['..#','...']},crash)[0].fault,{error:'bump',robot:'rabbit',at:[0,'body',0],cell:[2,0]});
+});
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

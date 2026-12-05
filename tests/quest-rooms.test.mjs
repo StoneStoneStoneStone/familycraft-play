@@ -55,6 +55,53 @@ async function workshopChecks(){
       R.startLevel(i); found.push(!!document.querySelector('[data-offer="'+cmd+'"]'));
     } const e=document.querySelector('[data-robot="turtle"][data-at="[0]"]');
     return found.every(Boolean) && e?.disabled && e.dataset.cmd==='E'`);
+  await boot('a');
+  C.workshopStepRunParity = await read(`R.startLevel(2);
+    const tile=document.querySelector('[data-robot="rabbit"][data-at="[1]"]'); tile.click();
+    document.querySelector('[data-offer="R"]').click();
+    document.querySelector('[data-offer="F"]').click();
+    const step=()=>document.querySelector('#cdStep').click();
+    const positions=[]; for(let i=0;i<3;i++){step(); positions.push(R.frameState?.rabbit);}
+    R.reset(); R.startRun();
+    const T=(await import('./engine/data/tuning.js')).TUNING.quest;
+    R.stepRun(T.robotCountdownBeats*T.robotStepMs/1000);
+    const timed=[]; for(let i=0;i<3;i++){R.stepRun(T.robotStepMs/1000);timed.push(R.frameState?.rabbit);}
+    return positions.every(Boolean) && JSON.stringify(positions)===JSON.stringify(timed) &&
+      timed.map(s=>[s.x,s.z,s.dir].join()).join(';')==='0,1,0;0,1,1;1,1,1'`);
+  await boot('b');
+  C.workshopResetTimeline = await read(`R.startLevel(2);
+    for(const cmd of R.lv.solution.turtle) document.querySelector('[data-offer="'+cmd+'"]').click();
+    R.startRun(); R.reset(); R.stepRun(50);
+    const reset=()=>!R.state.running && R.state.result===null && R.frameState.grid[3][2]==='S';
+    const cancelled=reset(); R.stepOnce(); const pushed=R.frameState.grid[2][2]==='.';
+    R.reset(); R.stepRun(50);
+    R.startLevel(3); R.stepOnce(); const fault=R.frameState.fault?.robot==='rabbit'; R.reset(); R.stepRun(50);
+    return cancelled && pushed && fault && !R.state.result && !document.querySelector('.cdTile.bad') && R.frameState.rabbit.z===4`);
+  await boot('c');
+  C.workshopCasesAndBell = await read(`R.startLevel(3);
+    const offer=cmd=>document.querySelector('[data-offer="'+cmd+'"]').click();
+    offer('loop'); offer('ifElse'); offer('HOP');
+    Array.from(document.querySelectorAll('[data-container]')).find(e=>e.dataset.container===JSON.stringify([0,'body',0,'else'])).click(); offer('F');
+    document.querySelector('[data-owner=rabbit] [data-container="[]"]').click(); offer('F');
+    const cases=[]; for(let i=0;i<6;i++){R.stepOnce();cases.push(R.frameState.caseIndex);}
+    R.startLevel(4); for(const cmd of R.lv.solution.rabbit) offer(cmd);
+    R.stepOnce(); R.stepOnce(); const sent=R.frameState.signal && R.frameState.turtle.x===0;
+    R.stepOnce();
+    return cases.join()==='0,0,0,1,1,1' && sent && R.frameState.turtle.x===1`);
+  C.workshopModels = await read(`await R.modelsReady; return Object.values(R.robots??{}).length===2 &&
+    Object.values(R.robots).every(robot=>robot.mixer && robot.clips.has('win')) &&
+    ['robobit','turbot'].every(name=>performance.getEntriesByType('resource').some(e=>e.name.endsWith(name+'-anim.glb')))`);
+  for (const [width,height] of [[812,375],[640,360]]){
+    await p.setViewport({width,height,deviceScaleFactor:1});
+    C['workshopFarRow'+width] = await read(`R.startLevel(3); await wait(150);
+      const cam=g.camera, V=cam.position.constructor, screen=(x,z)=>{const p=new V(x,0,z).project(cam);return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2];};
+      const center=screen(5,0), [x0,y0]=screen(4.5,-.5), [x1,y1]=screen(5.5,.5);
+      const hit=R.cellFromPointer(...center);
+      return hit?.join()==='5,0' && Math.min(Math.abs(x1-x0),Math.abs(y1-y0))>=39.99 &&
+        !!document.elementFromPoint(...center)?.matches('canvas')`);
+  }
+  await p.setViewport({width:360,height:640,isMobile:true,hasTouch:true});
+  C.workshopRotate = await read(`return getComputedStyle(document.querySelector('#rotate')).display==='flex' && R.cellFromPointer(180,320)===null`);
   if (CODESHOT) await p.screenshot({path:CODESHOT,type:'jpeg',quality:88});
   await p.close();
 }

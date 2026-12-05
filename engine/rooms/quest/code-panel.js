@@ -211,6 +211,13 @@ export function createCodePanel(options){
     });
     return el;
   }
+  function paintTrace(owner){
+    for (const tile of rails[owner].querySelectorAll('.cdTile')){
+      const key = owner+tile.dataset.at;
+      tile.classList.toggle('on',active[owner] === key);
+      for (const cls of ['bad','branch-yes','branch-no']) tile.classList.toggle(cls,marks.get(key) === cls);
+    }
+  }
   function render(){
     if (!level) return;
     for (const owner of owners){
@@ -283,12 +290,12 @@ export function createCodePanel(options){
       render();
     },
     getPrograms: () => structuredClone(programs),
-    setActive(owner,at){ active[owner] = at ? keyFor(owner,at) : null; render(); },
+    setActive(owner,at){ active[owner] = at ? keyFor(owner,at) : null; paintTrace(owner); },
     mark(owner,at,cls){
       if (!at){ for (const k of marks.keys()) if (k.startsWith(owner)) marks.delete(k); }
       else if (cls) marks.set(keyFor(owner,at),cls);
       else marks.delete(keyFor(owner,at));
-      render();
+      paintTrace(owner);
     },
     lock(on){ locked = on; render(); },
     setControls(value){ controls = {...controls,...value}; render(); },
