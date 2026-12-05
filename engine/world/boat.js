@@ -8,18 +8,20 @@ import { clay } from '../fx/materials.js';
 export const BOAT_DECK = { len: 5, wide: 2 };   /* deck cells along x and z */
 const C = { hull: '#B57A4E', dark: '#8A5532', cream: '#F5E6D3', teal: '#2FB39E', ink: '#3A1F08', sun: '#FFC94D' };
 
-export function buildBoat(){
+export function buildBoat({ depth = 1.2 } = {}){   /* depth: how far the hull reaches below the deck surface (deeper where the deck sits higher above the sea) */
   const g = new THREE.Group(), L = BOAT_DECK.len, Wd = BOAT_DECK.wide, m = {};
   const mat = c => m[c] || (m[c] = clay(c));
   const rb = (w, h, d, c, x, y, z, r = .06) => { const o = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2)), mat(c)); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   /* hull walls: two long sides, the stern, and a pointed bow, deep enough to hide the plank blocks under the deck */
-  const t = .18, H = 1.2, yc = -H / 2 + .14;
+  const t = .18, H = depth, yc = -H / 2 + .14;
   [-1, 1].forEach(s => { rb(L + .2, H, t, C.hull, 0, yc, s * (Wd / 2 + t / 2)); rb(L + .24, .16, t + .04, C.teal, 0, -.34, s * (Wd / 2 + t / 2 + .02), .05); });
   rb(t, H, Wd + 2 * t, C.hull, -L / 2 - t / 2, yc, 0);
   const bowLen = 1.1, side = Math.hypot(bowLen, Wd / 2 + t);
   [-1, 1].forEach(s => { const o = rb(side, H, t, C.hull, L / 2 + bowLen / 2, yc, s * (Wd / 4 + t / 2)); o.rotation.y = s * Math.atan2(Wd / 2 + t, bowLen); });
   const tri = new THREE.Shape(); tri.moveTo(0, -Wd / 2); tri.lineTo(bowLen, 0); tri.lineTo(0, Wd / 2); tri.closePath();
   const prow = new THREE.Mesh(new THREE.ExtrudeGeometry(tri, { depth: .08, bevelEnabled: false }), mat('#D9A06A')); prow.rotation.x = Math.PI / 2; prow.position.set(L / 2, -.02, 0); prow.receiveShadow = true; g.add(prow);
+  /* its own plank floor just under the deck surface: hidden by the deck blocks while moored, it carries the riders on the trip */
+  for (let i = 0; i < 5; i++){ const w = Wd / 5; rb(L, .1, w - .03, i % 2 ? '#C68A55' : '#D49A63', 0, -.07, -Wd / 2 + w / 2 + i * w, .02); }
   /* cream rim along the top, low enough to step over in the game's eyes */
   [-1, 1].forEach(s => rb(L + .3, .14, .26, C.cream, 0, .14, s * (Wd / 2 + t / 2)));
   rb(.26, .14, Wd + 2 * t + .1, C.cream, -L / 2 - t / 2, .14, 0);

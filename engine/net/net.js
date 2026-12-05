@@ -6,7 +6,7 @@ import { receiveReward } from '../ui/reward.js';
 //
 // Messages (all small JSON, `f` = sender id):
 //   hello {name, av}            a device arrived (host answers with snap)
-//   snap  {world, trees, stars, drops, room, hr}   the host's island and hour of day for a newcomer
+//   snap  {world, trees, stars, drops, room, hr, boat}   the host's island, hour of day and whether its family boat is built, for a newcomer
 //   st    {x,y,z,fa,sp,ph,g,vy,a,at,h,av,nm,hr}  player state, 10 per second (hr: host's hour of day)
 //   blk   {x,y,z,b}             a block changed (b = 0 dug)
 //   drop  {id,i,x,y,z}          an item fell     | took {id}  someone picked it up
@@ -24,7 +24,8 @@ import { receiveReward } from '../ui/reward.js';
 //   breset {x,z}                 host reset the encounter after a party wipe
 //   dbest {sec}                 host's recorded best time
 //   reward {id,items}          items received by a family member
-//   dexit {}                    guest asked the host to lead the party home
+//   dexit {}                    guest asked the host to lead the party out of the dungeon (to the skull island)
+//   sail  {}                    the host's boat set sail (guests on the deck ride along)
 import * as THREE from 'three';
 import { leadTravel, travel } from '../rooms/dungeon/travel.js';
 import { CHARACTERS, loadCharacter, Animator } from '../entity/character.js';
@@ -34,6 +35,7 @@ import { BLOCKS } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
 import { wifiQueue } from './wifi-queue.js';
 
+const SHARED = ['home', 'skull', 'dungeon'];   /* rooms a family plays in together; the host leads between them */
 const rid = n => { let s = ''; for (let i = 0; i < n; i++) s += 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]; return s; };
 function loadScript(src){ return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
 
@@ -122,11 +124,11 @@ export class Net {
   send(m){ if (!this.tx) return; m.f = this.id; try{ this.tx.send(m); }catch(e){} }
   peer(id){ let r = this.remotes.get(id); if (!r){ r = new Remote(this, id); this.remotes.set(id, r); if (!this.started) this.started = Date.now(); this.setStatus('together'); this.g.sound.play('pop'); } return r; }
 
-  followHome(role = 'join'){
+  followHome(role = 'join', room = 'home'){   /* a guest follows to another room; in the dungeon an open reward chest is finished first */
     const g = this.g;
     if (g.room.id === 'dungeon' && g.room.rewardChest && !g.room.rewardClosed && !g.player.balloon)
-      g.room.afterReward ??= () => travel(g, 'home', role || null);
-    else travel(g, 'home', role || null);
+      g.room.afterReward ??= () => travel(g, room, role || null);
+    else travel(g, room, role || null);
   }
 
   recv(m){
@@ -136,7 +138,7 @@ export class Net {
       case 'hello':
         if (this.leavingRoom) break;
         // The guest can finish loading before the host's new transport is ready.
-        if (!this.host && !this.hostId && !this.remotes.has(m.f) && ['home', 'dungeon'].includes(g.room.id))
+        if (!this.host && !this.hostId && !this.remotes.has(m.f) && SHARED.includes(g.room.id))
           this.send({ k: 'hello' });
         // Fall through to the existing greeting handler.
       case 'hello': if (this.host) this.send(this.snapshot()); this.peer(m.f); this.sendT = 0; break;
@@ -147,7 +149,7 @@ export class Net {
             this.dungeonSnapshotHost = m.f;
           }
           this.hostId = m.f;
-          if (m.room === 'dungeon' && g.room.id === 'home' && new URLSearchParams(location.search).get('from') !== 'dungeon') travel(g, 'dungeon', 'join');
+          if (SHARED.includes(m.room) && SHARED.includes(g.room.id) && m.room !== g.room.id && new URLSearchParams(location.search).get('from') !== m.room) travel(g, m.room, 'join');   /* joining a host who is on another island: go there */
         }
         // Fall through to the existing snapshot handler.
       case 'snap': if (!this.host && m.room === g.room.id){ clearTimeout(this.joinTimer); g.applySnapshot(m); this.peer(m.f); this.hour(m.hr); } break;
@@ -164,9 +166,11 @@ export class Net {
       case 'hit': if (this.host){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.min(5, num(m.dmg)), { x: num(m.x), z: num(m.z) });
         if (killed){ const p = mob.body; g.drops.spawn(mob.K.drop, p.x, p.y + .5, p.z); g.track('mob_defeat', { mob: mob.kind, weapon: 'partner', hits: mob.hits }); } } } break;
       case 'go':
-        if (!this.host && m.f === this.hostId &&
-          ((g.room.id === 'home' && m.room === 'dungeon') || (g.room.id === 'dungeon' && m.room === 'home')))
-          m.room === 'home' ? this.followHome() : travel(g, m.room, 'join');
+        if (!this.host && m.f === this.hostId && SHARED.includes(g.room.id) && SHARED.includes(m.room) && m.room !== g.room.id)
+          g.room.id === 'dungeon' ? this.followHome('join', m.room) : travel(g, m.room, 'join');
+        break;
+      case 'sail':
+        if (!this.host && m.f === this.hostId) g.room.setSail?.(g, false);
         break;
       case 'boss':
         if (!this.host && m.f === this.hostId) g.room.boss?.receivePose({
@@ -206,11 +210,11 @@ export class Net {
         if (m.id === m.f && this.remotes.has(m.f)) receiveReward(g, m.id, m.items);
         break;
       case 'dexit':
-        if (this.host && g.room.canExit?.(this.remotes.get(m.f)?.s)) leadTravel(g, 'home');
+        if (this.host && g.room.canExit?.(this.remotes.get(m.f)?.s)) leadTravel(g, 'skull');
         break;
       case 'bye':
         if (!this.traveling && this.host) g.room.dropKey?.(this.remotes.get(m.f));
-        if (!this.traveling && !this.host && ['home', 'dungeon'].includes(g.room.id) && m.f === this.hostId && this.remotes.has(m.f)){
+        if (!this.traveling && !this.host && SHARED.includes(g.room.id) && m.f === this.hostId && this.remotes.has(m.f)){
           g.hud.say(i18n.lang === 'th' ? 'เจ้าของเกมออกไปแล้ว' : 'The host left', 2300);
           setTimeout(() => {
             if (this.hostId !== m.f) return;
@@ -223,7 +227,7 @@ export class Net {
   }
   // the host's island clock is the shared one: guests take its hour from snap and from every host st message
   hour(h){ const d = this.g.day; h = Number(h); if (!d || !Number.isFinite(h)) return; d.h = ((h % 24) + 24) % 24; d.apply(); }
-  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, hr: g.day ? +g.day.h.toFixed(3) : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
+  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, hr: g.day ? +g.day.h.toFixed(3) : null, boat: g.room.boatBuilt ? 1 : 0, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if ((this.sendT -= dt) <= 0){ this.sendT = .1; const a = P.action;
