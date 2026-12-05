@@ -3,9 +3,11 @@ import { TUNING } from '../data/tuning.js';
 // generator: gen_map_v2.py). The numbers below are that spec; change the spec and these together.
 // Cells are (x, z); north is -z. Rectangles are inclusive [x0, x1, z0, z1].
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
 import { rng } from '../core/core.js';
+import { buildTradeBoat } from '../world/trade-boat.js';
 
 export const ISLAND = {
   size: 64, height: 22, ver: 3,   // v3 (owner 2026-11-27): a tall mountain in the north-west and a creek by Uncle Beaver's plot
@@ -65,7 +67,7 @@ export function buildTerrain(game, tree){
     for (let dy = -2; dy <= 1; dy++){ const rad = dy === 1 ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++){ if (Math.abs(dx) === rad && Math.abs(dz) === rad && (dy === 1 || r() < .6)) continue; const yy = y0 + h + dy; if (!W.get(x + dx, yy, z + dz)) W.set(x + dx, yy, z + dz, BLOCK.leaves); } } });
 }
 // flowers and grass tufts, away from paths (they only grow on grass) and out of the protected plots
-export function scatter(game, seed = 9, n = 420){ const r = rng(seed), N = game.world.N; for (let i = 0; i < n; i++){ const x = 4 + (r() * (N - 8) | 0), z = 4 + (r() * (N - 8) | 0); if (!locked(x, z)) game.deco.add(x, z); } }
+export function scatter(game, seed = 9, n = 420){ const r = rng(seed), N = game.world.N; for (let i = 0; i < n; i++){ const x = 4 + (r() * (N - 8) | 0), z = 4 + (r() * (N - 8) | 0); if (!locked(x, z)) game.deco.add(x, z); } if (game.softGrass) game.softGrass.build(seed, (x, z) => !locked(x, z)); }
 
 // ---------- props: simple clay shapes, palette from css/brand.css ----------
 const C = { leaf: '#6BAF5D', oak: '#B57A4E', oakL: '#E0A86C', bark: '#5A3414', cream: '#F5E6D3', paper: '#FFF8EC', ink: '#3A1F08', sun: '#FFC94D', berry: '#E5484D', teal: '#2FB39E', steel: '#8E99A4' };
@@ -105,6 +107,10 @@ export function buildPier(game){
   box(b, .82, .06, .22, C.oakL, 0, .24, -.35); box(b, .82, .06, .22, C.oakL, 0, .24, .35); box(b, .05, .07, 1.5, C.teal, -.5, .27, 0); box(b, .05, .07, 1.5, C.teal, .5, .27, 0); cyl(b, .05, .12, C.cream, 0, .3, -.95, 8);
   b.position.set(wx(33) + .16, 2.93, wx(61)); g.add(b); g.userData.boat = b;
   rope(g, V(wx(32) + .3, 3.32, wx(61)), V(wx(33) + .16, 3.2, wx(60) + .1), .1, C.cream, .02);
+  // the trading boat (owner, 2026-12-05): moored along the west side of the deck, its shop counter facing the pier; it bobs and smokes by itself
+  const trade = buildTradeBoat(); trade.position.set(wx(26) + .3, 2.72, wx(59.5)); g.add(trade); g.userData.trade = trade;
+  rope(g, V(wx(30) - .3, 3.32, wx(57)), V(wx(28) + .2, 3.45, wx(57) + .3), .12, C.cream, .025);
+  rope(g, V(wx(30) - .3, 3.32, wx(61)), V(wx(28) + .2, 3.45, wx(61) + .3), .12, C.cream, .025);
   game.scene.add(g); return g;
 }
 // Zoomy Fox's plot: the stone strip gets a checkered start line, cones, a tyre stack and a sign now; the banner rises when his kart is built
@@ -138,4 +144,54 @@ export function addOres(W, r = Math.random){
     else if (u < (c += O.ironChance)) b = BLOCK.iron_ore;
     if (b){ W.set(x, y, z, b); n++; } }
   return n;
+}
+
+
+export { sign as islandSign };
+
+export function dungeonMouth(game, onEnter){
+  const W = game.world, cx = 34, cz = 49;
+  const x = W.wx(cx), z = W.wx(cz), y = W.top(cx, cz);
+  const radius = TUNING.dungeonRoom.reach;
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  game.scene.add(group);
+
+  const ring = new THREE.Mesh(new THREE.RingGeometry(radius - .12, radius, 48),
+    new THREE.MeshBasicMaterial({ color: '#FFC94D', toneMapped: false }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = .025;
+  group.add(ring);
+  const cave = new URL('../../assets/free/dungeon/wall_archedwindow_gated.gltf', import.meta.url);
+  new GLTFLoader().loadAsync(cave.href).then(({ scene }) => {
+    scene.position.z = -2;
+    group.add(scene);
+  }).catch(error => console.warn('Dungeon cave mouth asset', error));
+
+  let bestSign;
+  const showBest = seconds => {
+    if (bestSign){
+      bestSign.removeFromParent();
+      bestSign.children.forEach(o => { o.geometry.dispose(); o.material.map?.dispose(); });
+    }
+    const s = Math.floor(seconds);
+    const time = seconds > 0 ? [Math.floor(s / 60), s % 60].map(n => String(n).padStart(2, '0')).join(':') : '—';
+    bestSign = sign(['สถิติดีที่สุด / Best time', time], 2.35, .8, .65);
+    bestSign.name = 'Cave best time';
+    bestSign.userData.time = time;
+    bestSign.position.set(-2, 0, -1.5);
+    group.add(bestSign);
+  };
+
+  const first = document.createElement('button');
+  first.className = 'hud clay wide';
+  first.type = 'button';
+  first.hidden = true;
+  first.textContent = 'เข้าก่อน / Go in first';
+  Object.assign(first.style, { position: 'fixed', left: '50%', bottom: '22%', transform: 'translateX(-50%)' });
+  first.onclick = onEnter;
+  document.body.append(first);
+  const query = new URLSearchParams(location.search);
+  const awaitParty = ['host', 'join'].some(role => /^[A-Za-z]{4}$/.test(query.get(role) || ''));
+  return { x, y, z, radius, first, showBest, elapsed: 0, awaitParty, returned: sessionStorage.getItem('dungeon-return') === '1' };
 }

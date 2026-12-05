@@ -7,13 +7,17 @@ const WORDS = {
   en: { load:'Shaping the island…', swap:'tap to switch', set:'Settings', langL:'Language', skinL:'Button style', skA:'Clay', skB:'Candy', skC:'Workshop',
         soundL:'Sound', wardrobe:'Dress-up shop', tool_broke:'Your tool broke. Make a new one with the craft button', on:'On', off:'Off', mission:'Go to the flood mission', goHome:'Home island', backFJ:'Back to Family Journey', goTower:'Tower challenge', parent:'Parents', close:'Back to play', rest:'Take a rest, then try again', saved:'Saved', bag:'Bag', tired:'Tired. Sit down for a rest', slept:'A good sleep. Full of energy', craft:'Craft', craftHint:'Tap a recipe when you have everything', music:'Music', bagHint:'Tap an item, then another slot to swap' }
 };
+Object.assign(WORDS.th, { bone_bud_bone: 'กระดูกโบนบัด', sword_bone: 'ดาบกระดูก' });
+Object.assign(WORDS.en, { bone_bud_bone: 'Bone Bud bone', sword_bone: 'Bone Sword' });
+Object.assign(WORDS.th, { apple: 'แอปเปิล', sword_stone: 'ดาบหิน' });
+Object.assign(WORDS.en, { apple: 'Apple', sword_stone: 'Stone sword' });
 let lang = store.get('fc-lang', 'th'); if (lang !== 'th' && lang !== 'en') lang = 'th';
 const listeners = [];
 
 export const i18n = {
   get lang(){ return lang; },
   add(dict){ for (const l of ['th', 'en']) Object.assign(WORDS[l], dict[l] || {}); },
-  t(key, vars){ let s = WORDS[lang][key] ?? WORDS.th[key] ?? key; if (vars) for (const k in vars) s = s.replace('{' + k + '}', vars[k]); return s; },
+  t(key, vars, language = lang){ let s = WORDS[language][key] ?? WORDS.th[key] ?? key; if (vars) for (const k in vars) s = s.replace('{' + k + '}', vars[k]); return s; },
   set(l){ lang = l; store.set('fc-lang', l); this.apply(); listeners.forEach(f => f(l)); },
   onChange(f){ listeners.push(f); },
   apply(root = document){ document.documentElement.lang = lang; root.querySelectorAll('[data-t]').forEach(e => { e.textContent = this.t(e.dataset.t); }); }

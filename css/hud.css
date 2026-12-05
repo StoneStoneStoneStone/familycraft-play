@@ -158,7 +158,7 @@ body:not(.skin-c) .slot b.n{border-color:var(--ink);color:var(--ink)}
 /* engine additions */
 .floaters{position:fixed;inset:0;pointer-events:none;z-index:7}
 .floater{position:absolute;left:0;top:0;font:700 22px Prompt,sans-serif;color:#fff;text-shadow:0 2px 0 #5a3414,0 0 6px rgba(60,30,8,.6);white-space:nowrap}
-.floater.gain{color:#fff3b0;font-size:28px}.floater.dmg{color:#ffe2b8}.floater.heal{color:#ff6b7a}.floater.star{color:#ffd21f;font-size:26px}
+.floater.gain{color:#fff3b0;font-size:28px}.floater.dmg{color:#ffe2b8}.floater.heal{color:#ff6b7a}.floater.crit{color:#ffd21f;font-weight:800;text-shadow:0 2px 0 #7a3a00,0 0 10px rgba(255,190,40,.8)}.floater.star{color:#ffd21f;font-size:26px}
 #stars{display:none}
 /* phone layouts */
 @media (max-width:720px) and (orientation:portrait){

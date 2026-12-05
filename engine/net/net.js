@@ -1,3 +1,4 @@
+import { receiveReward } from '../ui/reward.js';
 // Play together: two (or more) devices on one island through a 4-letter room code.
 // The device that makes the room is the host: its island is the shared world, and it runs the critters.
 // Carriers, first that works: the family's Supabase (fc-config.js), the home Wi-Fi server (serve.mjs),
@@ -13,7 +14,19 @@
 //   tree  {x,z}                 a tree was hit (shake)
 //   mobs  {l:[[x,y,z,ry,dead]]} critter positions from the host | hit {i,dmg,x,z}  a guest hit a critter
 //   bye   {}                    leaving
+//   go    {room}                host saves and leads the party to another room
+//   boss  {x,z,f,hp,st,mv}       host pose and fight state (face uses fa; f identifies the sender)
+//   ball  {id,on,x,z}            player's balloon state
+//   bhit  {dmg,x,z,b}            guest hit, with weapon back bonus
+//   key   {c,x,z}                host key position and carrier (null when on the ground)
+//   door  {id}                  host opened a door
+//   batt  {mv,x,z,fa,pass}       host attack, including the boomerang pass
+//   breset {x,z}                 host reset the encounter after a party wipe
+//   dbest {sec}                 host's recorded best time
+//   reward {id,items}          items received by a family member
+//   dexit {}                    guest asked the host to lead the party home
 import * as THREE from 'three';
+import { leadTravel, travel } from '../rooms/dungeon/travel.js';
 import { CHARACTERS, loadCharacter, Animator } from '../entity/character.js';
 import { i18n } from '../core/i18n.js';
 import { ITEMS } from '../items/items.js';
@@ -92,11 +105,34 @@ export class Net {
   send(m){ if (!this.tx) return; m.f = this.id; try{ this.tx.send(m); }catch(e){} }
   peer(id){ let r = this.remotes.get(id); if (!r){ r = new Remote(this, id); this.remotes.set(id, r); if (!this.started) this.started = Date.now(); this.setStatus('together'); this.g.sound.play('pop'); } return r; }
 
+  followHome(){
+    const g = this.g;
+    if (g.room.id === 'dungeon' && g.room.rewardChest && !g.room.rewardClosed)
+      g.room.afterReward = () => travel(g, 'home', 'join');
+    else travel(g, 'home', 'join');
+  }
+
   recv(m){
     if (!m || m.f === this.id || typeof m.k !== 'string') return; const g = this.g, W = g.world;
     const num = v => Number.isFinite(v) ? v : 0, int = v => Number.isInteger(v) ? v : -1;
     switch (m.k){
+      case 'hello':
+        if (this.leavingRoom) break;
+        // The guest can finish loading before the host's new transport is ready.
+        if (!this.host && !this.hostId && !this.remotes.has(m.f) && ['home', 'dungeon'].includes(g.room.id))
+          this.send({ k: 'hello' });
+        // Fall through to the existing greeting handler.
       case 'hello': if (this.host) this.send(this.snapshot()); this.peer(m.f); this.sendT = 0; break;
+      case 'snap':
+        if (!this.host){
+          if (g.room.id === 'dungeon' && m.room === 'dungeon'){
+            if (this.dungeonSnapshotHost === m.f) break;
+            this.dungeonSnapshotHost = m.f;
+          }
+          this.hostId = m.f;
+          if (m.room === 'dungeon' && g.room.id === 'home' && new URLSearchParams(location.search).get('from') !== 'dungeon') travel(g, 'dungeon', 'join');
+        }
+        // Fall through to the existing snapshot handler.
       case 'snap': if (!this.host && m.room === g.room.id){ clearTimeout(this.joinTimer); g.applySnapshot(m); this.peer(m.f); } break;
       case 'st': this.peer(m.f).set({ x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till'].includes(m.a) ? m.a : null, at: num(m.at), lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16) }); break;
       case 'blk': { const x = int(m.x), y = int(m.y), z = int(m.z), b = int(m.b); if (W.inside(x, y, z) && b >= 0 && b < BLOCKS.length && BLOCKS[b].id !== 'bedrock'){ W.set(x, y, z, b); g.deco.clear(x, z); g.bus.emit(b ? 'block_place' : 'block_break', { x, y, z, b, remote: true }); } break; }
@@ -109,6 +145,63 @@ export class Net {
       case 'mobs': if (!this.host && Array.isArray(m.l)) g.mobs.follow(m.l); break;
       case 'hit': if (this.host){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.min(5, num(m.dmg)), { x: num(m.x), z: num(m.z) });
         if (killed){ const p = mob.body; g.drops.spawn(mob.K.drop, p.x, p.y + .5, p.z); g.track('mob_defeat', { mob: mob.kind, weapon: 'partner', hits: mob.hits }); } } } break;
+      case 'go':
+        if (!this.host && m.f === this.hostId &&
+          ((g.room.id === 'home' && m.room === 'dungeon') || (g.room.id === 'dungeon' && m.room === 'home')))
+          m.room === 'home' ? this.followHome() : travel(g, m.room, 'join');
+        break;
+      case 'boss':
+        if (!this.host && m.f === this.hostId) g.room.boss?.receivePose({
+          x: num(m.x), z: num(m.z), fa: num(m.fa), hp: num(m.hp), max: num(m.max),
+          st: m.st, first: m.first === true, mv: m.mv, brain: m.brain, gate: !!m.gate, walk: !!m.walk,
+          tele: m.tele && { x: num(m.tele.x), z: num(m.tele.z), face: num(m.tele.face) },
+          minions: Array.isArray(m.minions) ? m.minions.filter(Array.isArray).map(p => [num(p[0]), num(p[1])]) : []
+        });
+        break;
+      case 'bhit':
+        if (this.host && !this.remotes.get(m.f)?.balloon && this.remotes.has(m.f)){
+          const boss = g.room.boss, from = { x: num(m.x), z: num(m.z) };
+          const bonus = ITEMS[this.remotes.get(m.f)?.s?.h]?.backBonus || 1;
+          if (boss?.inRoom(from)) boss.hitFrom(Math.min(5, num(m.dmg)), from, m.f, Math.max(1, Math.min(bonus, num(m.b))));
+        }
+        break;
+      case 'batt':
+        if (!this.host && m.f === this.hostId) g.room.boss?.receiveAttack(m.mv, num(m.x), num(m.z), num(m.fa), int(m.pass));
+        break;
+      case 'breset':
+        if (!this.host && m.f === this.hostId) g.room.resetBalloon?.(num(m.x), num(m.z));
+        break;
+      case 'ball':
+        if (m.id === m.f) g.room.receiveBalloon?.(this.remotes.get(m.f), m.on === true, num(m.x), num(m.z));
+        break;
+      case 'key':
+        if (!this.host && m.f === this.hostId && (m.c === null || typeof m.c === 'string'))
+          g.room.receiveKey?.(m.c, num(m.x), num(m.z));
+        break;
+      case 'door':
+        if (!this.host && m.f === this.hostId && typeof m.id === 'string') g.room.receiveDoor?.(m.id);
+        break;
+      case 'dbest':
+        if (!this.host && m.f === this.hostId) g.room.receiveBest?.(num(m.sec));
+        break;
+      case 'reward':
+        if (m.id === m.f && this.remotes.has(m.f)) receiveReward(g, m.id, m.items);
+        break;
+      case 'dexit':
+        if (this.host && g.room.canExit?.(this.remotes.get(m.f)?.s)) leadTravel(g, 'home');
+        break;
+      case 'bye':
+        if (!this.traveling && this.host) g.room.dropKey?.(this.remotes.get(m.f));
+        if (!this.traveling && !this.host && ['home', 'dungeon'].includes(g.room.id) && m.f === this.hostId){
+          g.hud.say(i18n.lang === 'th' ? 'เจ้าของเกมออกไปแล้ว' : 'The host left', 2300);
+          setTimeout(() => {
+            if (this.hostId !== m.f) return;
+            if (g.room.id === 'dungeon' && g.room.rewardChest && !g.room.rewardClosed)
+              g.room.afterReward ??= () => travel(g, 'home');
+            else travel(g, 'home');
+          }, 2300);
+        }
+        // Fall through to the existing peer cleanup.
       case 'bye': { const r = this.remotes.get(m.f); if (r){ r.remove(); this.remotes.delete(m.f); } if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); break; }
     }
   }

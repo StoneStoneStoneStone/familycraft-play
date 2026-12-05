@@ -6,24 +6,26 @@ import test from 'node:test';
 // Tuning imports browser rendering modules for snapshot and apply.
 const tuningUrl = new URL('../engine/data/tuning.js', import.meta.url).href;
 const browserModules = {
-  '../items/items.js': 'export const ITEMS = {}; export const RECIPES = [];',
   '../core/core.js': 'export const store = {};',
-  '../world/voxel.js': 'export const BLOCKS = [];',
   '../entity/things.js': 'export const KINDS = {};',
 };
+const itemsUrl = new URL('../engine/items/items.js', import.meta.url).href;
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
+    if ((context.parentURL === tuningUrl || context.parentURL === itemsUrl) && specifier === '../world/voxel.js') {
+      return { url: 'data:text/javascript,export const BLOCKS = []; export const BLOCK = {};', shortCircuit: true };
+    }
     if (context.parentURL === tuningUrl && Object.hasOwn(browserModules, specifier)) {
       return { url: 'data:text/javascript,' + encodeURIComponent(browserModules[specifier]), shortCircuit: true };
     }
     return nextResolve(specifier, context);
   },
 });
-const { TUNING } = await import(tuningUrl).finally(() => hooks.deregister());
+const { TUNING, apply } = await import(tuningUrl).finally(() => hooks.deregister());
 
 const expected = {
-  dungeon: { ringSec: 10, goFirstSec: 20, repeatCoins: 15, chestCoins: 5, critters: 3 },
-  boss: { hp: 40, hpPerExtra: .6, backMult: 2, backDeg: 200, telegraph: 1, dizzySec: 2, reviveSec: 2, soloReturnSec: 4, touchDmg: 1, boneDmg: 1, spinDmg: 2, minionHp: 1, minions: 3, speed: 1.6, boneRange: 7, boneWidth: 1, spinRange: 4, restSec: 1.2 },
+  dungeon: { ringSec: 10, goFirstSec: 20, repeatCoins: 15, chestCoins: 5, critters: 3, firstWinBones: 3, firstWinApples: 3, firstWinCoins: 20, repeatBonesMin: 1, repeatBonesMax: 2 },
+  boss: { scale: 2.2, hp: 40, hpPerExtra: .6, backMult: 2, backDeg: 200, telegraph: 1, dizzySec: 2, reviveSec: 2, soloReturnSec: 4, touchDmg: 1, boneDmg: 1, spinDmg: 2, minionHp: 1, minions: 3, speed: 1.6, boneRange: 7, boneWidth: 1, spinRange: 4, restSec: 1.2 },
 };
 
 test('dungeon and boss tuning match the defaults', () => {
@@ -34,12 +36,17 @@ test('dungeon and boss tuning match the defaults', () => {
 
 test('admin TUNE_TH labels every dungeon and boss setting', () => {
   const admin = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
-  const labels = admin.match(/^const TUNE_TH = \{[\s\S]*?\};(?:\r?\nObject\.assign\(TUNE_TH, \{[^\n]*\}\);)?/m)?.[0] ?? '';
+  const labels = admin.match(/^const TUNE_TH = \{[\s\S]*?\};(?:\r?\nObject\.assign\(TUNE_TH, \{[^\n]*\}\);)*/m)?.[0] ?? '';
   for (const [group, defaults] of Object.entries(expected)) {
-    for (const key of [group, ...Object.keys(defaults)]) {
+    for (const key of [group, ...Object.keys(defaults)].filter(key => key !== "scale")) {
       assert.match(labels, new RegExp(`\\b${key}:'`), `Missing Thai tuning label for ${group}.${key}`);
     }
   }
+});
+
+test('boss scale has a group-specific Thai tuning label', () => {
+  const admin = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  assert.match(admin, /TUNE_TH\.bossFields[^\n]*scale:'ขนาดบอส \(เท่า\)'/u);
 });
 
 const { BossBrain, bossHp, hitDamage, inArea, isBackHit, pickTarget } = await import('../engine/rooms/dungeon/boss-logic.js');
@@ -187,4 +194,63 @@ test('aggroTieUsesInjectedRandomness', () => {
   const ctx = context([player('north', 2), player('south', -2)]);
   brain.state = 'chase';
   assert.equal(brain.step(0, ctx)[0].face, Math.PI);
+});
+
+const { ITEMS, RECIPES, Inventory } = await import(itemsUrl);
+test('Bone Sword has the card-gated recipe and back-hit bonus', () => {
+  const sword = ITEMS.sword_bone;
+  assert.equal(sword?.melee.dmg, 3);
+  assert.equal(sword.dur, 140);
+  assert.deepEqual(RECIPES.find(r => r.out === 'sword_bone'), {
+    out: 'sword_bone', n: 1, need: { bone_bud_bone: 6, planks: 1 }, needsCard: 'bonebud',
+  });
+  assert.equal(hitDamage(TUNING.boss, sword.melee.dmg, true, sword.backBonus), 7.5);
+});
+
+
+test('legacy tuning data keeps the gated recipe and updates the back bonus', () => {
+  const oldRecipes = [...RECIPES];
+  const oldBonus = TUNING.items.swordBoneBackBonus;
+  try {
+    for (const recipes of [
+      [{ out: 'planks', n: 4, need: { log: 1 } }],
+      [{ out: 'sword_bone', n: 1, need: { bone_bud_bone: 6, planks: 1 } }],
+    ]) {
+      apply({ recipes, tuning: { items: { swordBoneBackBonus: 1.5 } } });
+      assert.equal(RECIPES.find(r => r.out === 'sword_bone')?.needsCard, 'bonebud');
+      assert.equal(ITEMS.sword_bone.backBonus, 1.5);
+    }
+  } finally {
+    RECIPES.splice(0, RECIPES.length, ...oldRecipes);
+    TUNING.items.swordBoneBackBonus = oldBonus;
+  }
+});
+
+test('owning Bone Bud persists once, tracks the unlock, and enables crafting', async () => {
+  const { cards, setCardTracker } = await import('../engine/data/cards.js');
+  const storage = new Map();
+  const events = [];
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
+  });
+  setCardTracker((type, data) => events.push([type, data]));
+  try {
+    const inv = new Inventory({ emit(){} }, { bone_bud_bone: 6, planks: 1 });
+    const recipe = RECIPES.find(r => r.out === 'sword_bone');
+    assert.equal(inv.craft(recipe), false);
+    assert.equal(inv.count('bone_bud_bone'), 6);
+    cards.own('bonebud');
+    cards.own('bonebud');
+    assert.deepEqual(cards.list(), ['bonebud']);
+    assert.equal(storage.get('fc-cards'), '["bonebud"]');
+    assert.deepEqual(events, [['card_get', { id: 'bonebud' }]]);
+    assert.equal(inv.craft(recipe), true);
+    assert.equal(inv.count('sword_bone'), 1);
+  } finally {
+    setCardTracker(undefined);
+    if (oldStorage) Object.defineProperty(globalThis, 'localStorage', oldStorage);
+    else delete globalThis.localStorage;
+  }
 });

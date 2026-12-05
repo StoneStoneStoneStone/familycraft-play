@@ -24,6 +24,14 @@ export class Particles {
     for (let i = 0; i < 3; i++){ const m = this.pool.pop() || new THREE.Mesh(this.geo, clay(color)); m.geometry = this.geo; m.material = new THREE.MeshStandardMaterial({ color: sh[0].clone().lerp(new THREE.Color('#ffffff'), .45), roughness: 1, transparent: true, opacity: .55, depthWrite: false });
       m.position.copy(pos).add(new THREE.Vector3((Math.random() - .5) * .25, .05, (Math.random() - .5) * .25)); m.userData = { vx: (Math.random() - .5) * .6 + n.x * .5, vy: .5 + Math.random() * .4, vz: (Math.random() - .5) * .6 + n.z * .5, t: .5, life: .5, size: 1.8 + Math.random(), g: 0, puff: true };
       this.scene.add(m); this.live.push(m); } }
+  // running dust (owner 2026-12-05, option B): small cubes in the ground's colour pop out behind the feet, drift back and up a little, then shrink away
+  runDust(pos, dx, dz, color, o){ if (!this.dustGeo) this.dustGeo = new THREE.BoxGeometry(.1, .1, .1); this.dustMat = this.dustMat || {};
+    const c = new THREE.Color(color).lerp(new THREE.Color('#ffffff'), o.light), key = c.getHexString() + o.opacity;
+    const mat = this.dustMat[key] || (this.dustMat[key] = new THREE.MeshStandardMaterial({ color: c, roughness: 1, transparent: true, opacity: o.opacity, depthWrite: false }));
+    for (let i = 0; i < o.n; i++){ const m = this.pool.pop() || new THREE.Mesh(this.geo, mat); m.geometry = this.dustGeo; m.material = mat;
+      m.position.set(pos.x - dx * .2 + (Math.random() - .5) * o.spread, pos.y + .04, pos.z - dz * .2 + (Math.random() - .5) * o.spread);
+      const s = o.back * (.6 + Math.random() * .6); m.userData = { vx: -dx * s + (Math.random() - .5) * .5, vy: o.up * (.5 + Math.random() * .7), vz: -dz * s + (Math.random() - .5) * .5, t: o.life * (.8 + Math.random() * .4), life: o.life, size: o.size * (.7 + Math.random() * .6), g: 0, spin: (Math.random() - .5) * 8 };
+      m.rotation.set(Math.random() * 3, Math.random() * 3, 0); m.castShadow = false; this.scene.add(m); this.live.push(m); } }
   // a block breaking: big clay chunks in the block's shades tumble out and bounce once on the ground (mining juice step 4)
   bigChunks(pos, color, n = 7, size = 1){ const c = new THREE.Color(color), hsl = c.getHSL({}), dark = c.clone().setHSL(hsl.h, hsl.s * .96, Math.max(.3, hsl.l - .1)), sh = [c.clone().offsetHSL(0, 0, .1), c, dark];   // the dark shade never goes below 30% lightness (dark wood came out black, 2026-12-03)
     if (!this.chunk) this.chunk = new THREE.BoxGeometry(.2, .2, .2);
@@ -103,8 +111,8 @@ export class Sound {
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
     s.buffer = buf; fl.type = 'highpass'; fl.frequency.value = freq; g.gain.value = vol; s.connect(fl); fl.connect(g); g.connect(dest || this.master); s.start(t);
   }
-  step(kind){ if (!this.on || !this.ctx) return; const r = Math.random();
-    if (this.one(kind === 'planks' || kind === 'log' ? 'step-wood' : /stone|brick|gold|_ore/.test(kind) ? 'step-stone' : kind === 'sand' ? 'step-sand' : 'step-grass', .7)) return;   /* recorded footsteps; the generated ones below are the fallback */
+  step(kind, loud = 1){ if (!this.on || !this.ctx) return; const r = Math.random();
+    if (this.one(kind === 'planks' || kind === 'log' ? 'step-wood' : /stone|brick|gold|_ore/.test(kind) ? 'step-stone' : kind === 'sand' ? 'step-sand' : 'step-grass', .7 * loud, loud > 1 ? 1.08 : 1)) return;   /* recorded footsteps; the generated ones below are the fallback */
     if (kind === 'planks' || kind === 'log'){ this.tone(150 + r * 30, 110, .07, 'triangle', .18); return this.noise(.04, 700, .06); }
     if (kind === 'stone' || kind === 'brick' || kind === 'gold'){ this.tone(420 + r * 60, 300, .03, 'square', .05); return this.noise(.035, 2200, .07); }
     if (kind === 'sand'){ return this.noise(.09, 1500 + r * 500, .07); }

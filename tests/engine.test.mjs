@@ -12,7 +12,7 @@ const run = async code => p.evaluate(new Function('return (async()=>{const g=win
 await run(`g.mobs.list.forEach(m=>{ g.mobs.kill(m); m.wait=1e9; })`);
 C.loaded = await run(`return !!(P.model && W.top(15,15) > 0)`);
 C.hotbarSix = await run(`return document.querySelectorAll('#bar .slot:not(.bagbtn)').length===8`);   // 8 shortcut slots since 2026-11-27
-C.startKit = await run(`return ['pickaxe','axe','shovel','sword','hoe','can','seeds'].every(id=>I.count(id)>0)`);
+C.startKit = await run(`return ['pickaxe','axe','shovel','sword','hoe','can_wood','seeds'].every(id=>I.count(id)>0)`);
 // movement
 C.stickUpWalksForward = await run(`flat(); await wait(200); const z0=B.z; g.input.stick={x:0,y:-1}; await wait(500); g.input.stick={x:0,y:0}; return B.z>z0+1`);
 C.noAutoJumpAtStep = await run(`flat(); W.set(15,3,16,BL.stone); await wait(200); const y0=B.y; let top=y0; g.input.stick={x:0,y:-1}; for(let i=0;i<8;i++){ await wait(70); top=Math.max(top,B.y); } g.input.stick={x:0,y:0}; return top<y0+.2`);
@@ -41,7 +41,7 @@ C.carrotHealsThree = await run(`flat(); await wait(200); P.safe=0; P.hp=5; g.hud
 // farming
 C.hoeTills = await run(`flat(); await wait(200); hold('hoe'); P.target={x:15,y:2,z:16,n:[0,1,0]}; P.aim=()=>{}; P.use(); return W.get(15,2,16)===BL.farmland`);
 C.plantSeeds = await run(`hold('seeds'); const n=I.count('seeds'); P.use(); return !!g.farm.at(15,2,16) && I.count('seeds')===n-1`);
-C.waterField = await run(`hold('can'); P.use(); return W.get(15,2,16)===BL.farmwet`);
+C.waterField = await run(`hold('can_wood'); P.use(); return W.get(15,2,16)===BL.farmwet`);
 C.cropGrowsWhenWet = await run(`g.farm.CROPS.carrot.grow=.2; await wait(1200); const c=g.farm.at(15,2,16); return !!c && g.farm.ripe(c)`);
 C.harvestGivesCarrots = await run(`const n=I.count('carrot'); hold('planks'); P.use(); await wait(1600); delete P.aim; return !g.farm.at(15,2,16) && I.count('carrot')>n`);
 // critters: three kinds; a sword cut on a jelly leaves gel; it respawns at its spawn point

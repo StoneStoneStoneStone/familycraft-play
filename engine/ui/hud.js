@@ -1,6 +1,7 @@
 // On-screen interface: profile chip with hearts, goal counter, hint sign, 6-slot hotbar + bag, action
 // buttons (jump, dig/hit held, use/place) and view switch, settings. It shows state and forwards taps.
 import { ITEMS, HOTBAR, RECIPES } from '../items/items.js';
+import { cards } from '../data/cards.js';
 import { BLOCKS, blockMaterials } from '../world/voxel.js';
 import { i18n } from '../core/i18n.js';
 import { store } from '../core/core.js';
@@ -38,8 +39,9 @@ function cube(blockId){
 }
 // painted item pictures (owner 2026-11-27: the drawn icons looked cheap); items without one keep their drawn icon or block cube
 const PAINTED = new Set(['apple', 'axe', 'bed', 'can', 'carrot', 'copper', 'diamond', 'gel', 'hoe', 'iron', 'log', 'pickaxe', 'plan_beaver', 'planks', 'rope', 'seeds', 'shovel', 'silver', 'sword', 'sword_copper', 'sword_diamond', 'sword_gold', 'sword_iron', 'sword_silver', 'sword_stone']);   /* every item icon drawn by GPT (owner 2026-11-27), cut by tools/iconcut.py */
-for (const [id, it] of Object.entries(ITEMS)) if (it.tool && it.mat && it.mat !== 'stone') PAINTED.add(id);   /* tool tiers (2026-12-03): recoloured from the stone tool icons by tools/tool_tier_icons.py */
-export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(`../../img/items/${id}.png`, import.meta.url).href}" alt="" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
+PAINTED.add('bone_bud_bone').add('sword_bone');
+for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat) PAINTED.add(id);   /* material tier icons, including the watering cans (owner 2026-12-05) */
+export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(`../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
 
 export class Hud {
   constructor(game){
@@ -96,6 +98,7 @@ export class Hud {
   drawCraft(){
     const inv = this.g.inv, el = $('craftList'); el.innerHTML = '';
     RECIPES.forEach(r => { if (Object.keys(r.need).some(i => ITEMS[i] && ITEMS[i].rare && !inv.count(i))) return;   // recipes needing a material not found yet stay hidden
+      if (r.needsCard && !cards.has(r.needsCard)) return;
       const ok = inv.canCraft(r), d = document.createElement('button'); d.className = 'recipe' + (ok ? ' ok' : '');
       d.innerHTML = `<span class="out">${iconOf(r.out)}${r.n > 1 ? `<b class="n">${r.n}</b>` : ''}</span><span class="eq">=</span>` + Object.entries(r.need).map(([id, n]) => `<span class="ing ${inv.count(id) >= n ? 'have' : 'miss'}">${iconOf(id)}<b class="n">${inv.count(id)}/${n}</b></span>`).join('');
       d.onclick = () => { if (inv.craft(r)){ this.g.sound.play('star'); this.g.track('craft', { item: r.out, n: r.n }); this.drawCraft(); } else { this.g.sound.play('no'); d.classList.remove('no'); void d.offsetWidth; d.classList.add('no'); } };

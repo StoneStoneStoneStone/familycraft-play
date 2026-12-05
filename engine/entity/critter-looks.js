@@ -2,6 +2,15 @@
 // big low-set eyes, a distinct top outline. Data only: each part is { n: name, s: shape, d: [x, y, z] size, c: [x, y, z] centre, r: corner radius, t: cone top diameter, col }.
 // Regenerate from the spec rather than editing numbers here.
 export const CRITTER_LOOKS = {
+ bonelet: {
+  en: 'Bonelet', th: 'กระดูกจิ๋ว',
+  parts: [
+   { n: 'Body', s: 'rbox', d: [.45, .4, .43], c: [0, .2, 0], r: .09, col: '#FFF8EC' },
+   { n: 'Left pupil', s: 'ell', d: [.09, .12, .04], c: [-.105, .23, .214], col: '#F48B36' },
+   { n: 'Right pupil', s: 'ell', d: [.09, .12, .04], c: [.105, .23, .214], col: '#F48B36' },
+   { n: 'Grin', s: 'ell', d: [.075, .036, .025], c: [0, .14, .218], col: '#3A1F08' }
+  ]
+ },
  "jelly": {
   "en": "Bobble Drop",
   "th": "หยดเด้ง",

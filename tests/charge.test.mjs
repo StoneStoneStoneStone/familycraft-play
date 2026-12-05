@@ -15,6 +15,22 @@ C.toolTiers = await run(`const M = await import("./engine/items/items.js"), X = 
 C.oldSaveKeepsTools = await run(`const M = await import("./engine/items/items.js"), inv = new M.Inventory({ emit(){} }, [{ id: 'axe', n: 1 }]); return inv.item.id === 'axe' && inv.item.mat === 'stone' && inv.slots[0].d === M.ITEMS.axe.dur`);
 C.woodRecipe = await run(`const M = await import("./engine/items/items.js"), inv = new M.Inventory({ emit(){} }, { planks: 3 }), r = M.RECIPES.find(r => r.out === 'pickaxe_wood'); return !!r && r.need.planks === 3 && Object.keys(r.need).length === 1 && inv.craft(r) && inv.count('pickaxe_wood') === 1 && inv.count('planks') === 0 && M.RECIPES.find(r => r.out === 'shovel_iron')?.need.iron === 1 && M.RECIPES.find(r => r.out === 'axe_silver')?.need.silver === 2`);
 C.toolIcons = await run(`const M = await import("./engine/items/items.js"), ids = Object.keys(M.ITEMS).filter(id => M.ITEMS[id].tool && M.ITEMS[id].mat !== 'stone'); const ok = await Promise.all(ids.map(id => fetch('img/items/' + id + '.png').then(r => r.ok))); return ids.length === 24 && ok.every(Boolean)`);
+C.canTiers = await run(`const { ITEMS: X, TOOL_TIERS } = await import('./engine/items/items.js'); return X.can.mat === 'stone' && X.can_wood?.dur === 90 && X.can_diamond?.dur === 750 &&
+  Object.keys(TOOL_TIERS).every(mat => { const it = X[mat === 'stone' ? 'can' : 'can_' + mat]; return it?.mat === mat && it.line === 'can' && it.farm === 'water' && !('tool' in it); })`);
+C.canRecipes = await run(`const { RECIPES: R } = await import('./engine/items/items.js'), wood = R.findIndex(r => r.out === 'can_wood'), stone = R.findIndex(r => r.out === 'can');
+  return wood >= 0 && stone === wood + 1 && R[wood].need.planks === 3 && Object.keys(R[wood].need).length === 1 &&
+    R[stone].need.planks === 2 && R[stone].need.stone === 2 && Object.keys(R[stone].need).length === 2`);
+C.canCharge = await run(`const { ITEMS: X } = await import('./engine/items/items.js'), { maxLevelFor } = await import('./engine/entity/charge.js');
+  return maxLevelFor(X.can_wood) === 1 && maxLevelFor(X.can_iron) === 2 && maxLevelFor(X.can_silver) === 3`);
+C.canWideWater = await run(`if (!P.waterStrike) return false; const { BLOCK: BL } = await import('./engine/world/voxel.js'), { cellsFor } = await import('./engine/entity/charge.js'), F = g.farm;
+  const t = { x: 15, y: 2, z: 16, n: [0, 1, 0] }; B.x = W.wx(15); B.z = W.wx(15); B.y = 3.01; P.face = 0;
+  const cells = cellsFor(t, P.face, 3);
+  for (const { x, y, z } of cells){ W.set(x, y, z, BL.grass); W.set(x, y + 1, z, 0); if (!F.till(x, y, z)) return false; }
+  I.add('can_diamond', 1, true); const slot = I.slots.findIndex(s => s?.id === 'can_diamond'); I.swap(slot, 0); I.select(0);
+  P.target = t; const d = I.slots[0].d; P.waterStrike(3);
+  return cells.length === 9 && cells.every(({ x, y, z }) => W.get(x, y, z) === BL.farmwet) && I.slots[0].d === d - 1 && P.action?.type === 'water'`);
+C.canIcons = await run(`const { ITEMS } = await import('./engine/items/items.js'), ids = Object.keys(ITEMS).filter(id => ITEMS[id].farm === 'water');
+  const ok = await Promise.all(ids.map(id => fetch('img/items/' + id + '.png').then(r => r.status === 200))); return ids.length === 7 && ok.every(Boolean)`);
 const failed = Object.keys(C).filter(k => !C[k]);
 console.log(JSON.stringify(C, null, 1)); console.log('passed', Object.keys(C).length - failed.length, 'of', Object.keys(C).length, failed.length ? 'FAILED: ' + failed.join(', ') : ''); console.log('errors', errs);
 await b.close(); process.exit(failed.length || errs.length ? 1 : 0);

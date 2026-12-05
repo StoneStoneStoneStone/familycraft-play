@@ -11,10 +11,12 @@ import { FollowCamera } from './camera/follow.js';
 import { Particles, Floaters, Sound } from './fx/fx.js';
 import { Npcs } from './entity/npc.js';
 import { TUNING } from './data/tuning.js';
+import { setCardTracker } from './data/cards.js';
 import { Music } from './fx/music.js';
 import { Ambience } from './fx/ambience.js';
 import { clay } from './fx/materials.js';
 import { SoftLook } from './fx/softlook.js';
+import { SoftGrass } from './fx/softgrass.js';
 import { Inventory, ITEMS, HOTBAR } from './items/items.js';
 import { CHARACTERS, loadCharacter, Animator } from './entity/character.js';
 import { Player } from './entity/player.js';
@@ -54,13 +56,16 @@ export class Game {
   async enter(room){
     this.room = room; i18n.add(room.words || {}); this.rules = Object.assign({ build: true, harvest: true, damage: true }, room.rules);
     this.world = new VoxelWorld(this.scene, { size: room.size, height: room.height });
-    this.mobs = new Mobs(this); this.drops = new Drops(this); this.deco = new Deco(this); this.farm = new Farm(this);
+    this.mobs = new Mobs(this); this.drops = new Drops(this); this.deco = new Deco(this); this.softGrass = new SoftGrass(this); this.farm = new Farm(this);
     this.cam = new FollowCamera(this.camera, this.world, this.scene);
     let saved = room.persist ? store.get(SAVE + room.id) : null;
+    // A dungeon visit can record progress before the home world has ever been created.
+    if (room.id === 'home' && saved && !saved.world && !saved.rv) saved = null;
     if (saved && (saved.rv || 1) !== (room.saveVer || 1)){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); saved = null; }   // the room was rebuilt bigger: keep the old save aside and start the new one
     this.inv = new Inventory(this.bus, saved ? saved.inv : room.start);
     this.coins = this.coins || new Coins(this); this.day = this.day || new Clock(this); this.day.show(room.id === 'home'); this.net = new Net(this); this.player = new Player(this); this.hud = new Hud(this);
     this.telemetry = new Telemetry({ profile: store.get('fc-profile', 'child'), room: room.id });
+    setCardTracker((type, data) => this.track(type, data));
     boot.progress(.5, 'island'); room.build(this, saved); if (saved) this.farm.load(saved.farm); this.world.rebuild(); this.minimap = new Minimap(this); boot.progress(.62, 'hero');
     if (saved && saved.player){ this.player.spawn(saved.player.x, saved.player.z); this.player.hp = saved.player.hp; this.player.sp = saved.player.sp ?? 100; this.player.face = saved.player.face || 0; }
     else { this.player.spawn(...room.spawn); if (room.spawnFace !== undefined) this.player.face = room.spawnFace; }
@@ -104,6 +109,8 @@ export class Game {
     this.room.update && this.room.update(this, dt, t); this.npcs.update(dt, t);
     this.world.rebuild(); this.particles.update(dt); this.floaters.update(dt); this.minimap && this.minimap.update(dt);
     this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;
+    this.room.boss?.camera?.(this.camera, t);
+    this.room.positionChests?.();
     this.day.update(dt); this.ambience.update(dt); const p = this.player.body, D = this.day.dir; this.day.follow(this.camera, p); this.sun.position.set(p.x + D.x * 27, D.y * 27, p.z + D.z * 27); this.sun.target.position.set(p.x, 0, p.z);
     this.telemetry.tick(dt); if (this.saveT > 0 && (this.saveT -= dt) <= 0) this.save();
     if (this.look.on) this.look.render(t); else this.renderer.render(this.scene, this.camera); this.cam.renderHand(this.renderer); requestAnimationFrame(() => this.loop());

@@ -7,6 +7,8 @@
 //   food:  { heal }        -> the use button eats it
 // Inventory: 6 hotbar slots + 24 bag slots, each { id, n } or null.
 import { BLOCK } from '../world/voxel.js';
+import { TUNING } from '../data/tuning.js';
+import { cards } from '../data/cards.js';
 
 export const ITEMS = {
   hand:    { icon: 'hand' },
@@ -35,7 +37,7 @@ export const RECIPES = [
   { out: 'shovel',  n: 1, need: { planks: 2, stone: 1 } },
   { out: 'brick',   n: 4, need: { stone: 2, sand: 2 } },
   { out: 'hoe',     n: 1, need: { planks: 2, stone: 1 } },
-  { out: 'can',     n: 1, need: { stone: 3 } },
+  { out: 'can',     n: 1, need: { planks: 2, stone: 2 } },
   { out: 'rope',    n: 2, need: { leaves: 3 } }
 ];
 // Swords by material (owner 2026-11-27): one chunky short-sword shape, recoloured per material; better material = harder hit, lasts longer.
@@ -60,16 +62,31 @@ export const SWORDS = [   // [material, item id, damage, uses, recipe]
   ['diamond', 'sword_diamond', 9, 500, { planks: 1, diamond: 2 }]
 ];
 for (const m of ['iron', 'copper', 'silver', 'diamond']) ITEMS[m] = { icon: 'ore', mat: m, stack: 64, rare: true, look: BLOCK[m + '_ore'] };   // dug from ore blocks; shown as a small ore block
-SWORDS.forEach(([mat, id, dmg, dur, need], i) => { ITEMS[id] = { icon: id, kind: 'sword', mat, melee: { dmg, reach: 1.5 }, stack: 1, dur }; RECIPES.splice(4 + i, 0, { out: id, n: 1, need }); });
+SWORDS.forEach(([mat, id, dmg, dur, need], i) => { ITEMS[id] = { icon: id, kind: 'sword', line: 'sword', mat, melee: { dmg, reach: 1.5 }, stack: 1, dur }; RECIPES.splice(4 + i, 0, { out: id, n: 1, need }); });
+ITEMS.bone_bud_bone = { icon: 'bone_bud_bone', kind: 'mat', stack: 64 };
+ITEMS.sword_bone = { icon: 'sword_bone', kind: 'sword', mat: 'bone', melee: { dmg: 3, reach: 1.5 }, stack: 1, dur: 140, get backBonus(){ return TUNING.items.swordBoneBackBonus; } };
+const boneSwordRecipe = { out: 'sword_bone', n: 1, need: { bone_bud_bone: 6, planks: 1 }, needsCard: 'bonebud' };
+RECIPES.push(boneSwordRecipe);
+
+export function restoreBoneSwordRecipe(){
+  if (!RECIPES.some(r => r.out === boneSwordRecipe.out)) RECIPES.push(boneSwordRecipe);
+  for (const recipe of RECIPES) if (recipe.out === boneSwordRecipe.out) recipe.needsCard = boneSwordRecipe.needsCard;
+}
 // Tools by material (charge swing, 2026-12-03): the bare ids pickaxe/axe/shovel/hoe are the stone tier, so old saves keep them; the rest are '<tool>_<mat>'.
 // Better material digs faster and lasts longer (uses scale like SWORDS: x of the stone tool); its charge swing reaches higher levels (TUNING.charge.tierMax).
 export const TOOLS = { pickaxe: 3, axe: 2, shovel: 1, hoe: 2 };   // tool -> pieces of material in its recipe (plus 2 planks); wood tools take 3 planks
 export const TOOL_TIERS = { wood: [3, .6], stone: [4, 1], iron: [5, 1.6], copper: [5.5, 2], silver: [6, 2.6], gold: [6.5, 3.2], diamond: [8, 5] };   // [dig speed, uses x stone tool]
-for (const [t, k] of Object.entries(TOOLS)){ const base = ITEMS[t]; let at = RECIPES.findIndex(r => r.out === t);
+for (const [t, k] of Object.entries(TOOLS)){ const base = ITEMS[t]; base.line = t; let at = RECIPES.findIndex(r => r.out === t);
   for (const [mat, [dig, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.keys(MATS).indexOf(mat);
     if (mat === 'stone'){ Object.assign(base, { mat, tier, dig }); at++; continue; }
     const id = t + '_' + mat; ITEMS[id] = { ...base, melee: { ...base.melee }, icon: id, mat, tier, dig, dur: Math.round(base.dur * uses) };
     RECIPES.splice(at++, 0, { out: id, n: 1, need: mat === 'wood' ? { planks: 3 } : { planks: 2, [mat]: k } }); } }   /* wood sits before the stone recipe, the rest after it; rare materials stay hidden until held (hud.js) */
+// Watering can tiers (owner 2026-12-05): 'can' stays stone for old saves, and every tier pours.
+const can = ITEMS.can; let canAt = RECIPES.findIndex(r => r.out === 'can');
+for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.keys(MATS).indexOf(mat);
+  if (mat === 'stone'){ Object.assign(can, { line: 'can', mat, tier }); canAt++; continue; }
+  const id = 'can_' + mat; ITEMS[id] = { ...can, icon: id, line: 'can', mat, tier, dur: Math.round(can.dur * uses) };
+  RECIPES.splice(canAt++, 0, { out: id, n: 1, need: mat === 'wood' ? { planks: 3 } : { planks: 2, [mat]: 2 } }); }
 export const toolTier = it => (it && (it.tool || it.kind === 'sword') && it.mat) || 'wood';   // material of a held tool or sword; anything else counts as wood
 for (const [id, it] of Object.entries(ITEMS)){ it.id = id; if (it.place !== undefined) it.icon = 'block'; }
 export const HOTBAR = 8, BAG = 22;   // 8 shortcut slots (owner 2026-11-27); 30 slots in all, so older saves still fit
@@ -95,7 +112,7 @@ export class Inventory {
   select(i){ if (i >= 0 && i < HOTBAR){ this.sel = i; this.bus.emit('inv', { select: true, slot: i }); } }
   swap(a, b){ [this.slots[a], this.slots[b]] = [this.slots[b], this.slots[a]]; this.bus.emit('inv', { swap: true }); }
   remove(id, n){ for (let i = this.slots.length - 1; i >= 0 && n; i--){ const s = this.slots[i]; if (s && s.id === id){ const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) this.slots[i] = null; } } }
-  canCraft(r){ return Object.entries(r.need).every(([id, n]) => this.count(id) >= n); }
+  canCraft(r){ return (!r.needsCard || cards.has(r.needsCard)) && Object.entries(r.need).every(([id, n]) => this.count(id) >= n); }
   craft(r){ if (!this.canCraft(r)) return false; for (const [id, n] of Object.entries(r.need)) this.remove(id, n); this.add(r.out, r.n); return true; }
   save(){ return this.slots.map(s => s && { id: s.id, n: s.n, ...(s.d !== undefined ? { d: s.d } : {}) }); }
 }

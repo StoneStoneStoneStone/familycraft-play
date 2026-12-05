@@ -32,6 +32,7 @@ loadData().then(() => { boot.progress(.45, 'island'); return game.enter(ROOMS[id
   const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 700);
   mountTogether(game); i18n.apply();
   const join = (location.search.match(/join=([A-Za-z]{4})/) || [])[1]; if (join) game.net.join(join);
+  const host = QS.get('host'); if (!join && /^[A-Za-z]{4}$/.test(host || '')) game.net.start(host.toUpperCase(), true);
 });
 
 // Landscape only (owner, 2026-11-26). On phones the first touch asks the browser to go full screen and hold landscape;

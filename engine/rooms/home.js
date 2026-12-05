@@ -1,3 +1,4 @@
+import { HOME_SAVE } from './dungeon/rewards.js';
 import { TUNING } from '../data/tuning.js';
 // Room: the family's home island. Grass on soil on stone, block trees, beaches, stars to find, and
 // critter spawn points that refill after a while. The world is saved, so what the family builds stays.
@@ -5,17 +6,20 @@ import { TUNING } from '../data/tuning.js';
 import * as THREE from 'three';
 import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
-import { rng } from '../core/core.js';
+import { rng, store } from '../core/core.js';
 import { FoxQuest } from './quest-fox.js';
 import { BeaverQuest } from './quest-beaver.js';
 import { ISLAND, locked, buildTerrain, scatter, buildPier, buildRacePlot, addOres } from './home-island.js';
+
+import { dungeonMouth } from './home-island.js';
+import { leadTravel } from './dungeon/travel.js';
 
 export default {
   id: 'home', persist: true, size: ISLAND.size, height: ISLAND.height, saveVer: ISLAND.ver,   // v2: the 64 x 64 island (design/island/layout-spec-v2.md)
   words: { th: { home_hint: 'เดินตามทางไม้ขึ้นเกาะ แล้วไปหาจิ้งจอกซิ่ง', home_done: 'เก็บดาวครบแล้ว เก่งมาก', home_locked: 'ตรงนี้เป็นที่ของชาวเกาะ ขุดหรือสร้างไม่ได้' },
            en: { home_hint: 'Follow the boardwalk and find Zoomy Fox', home_done: 'All stars collected. Well done', home_locked: 'This spot belongs to an islander. No digging or building here' } },
   rules: { build: true, damage: true },
-  start: { pickaxe: 1, axe: 1, shovel: 1, sword: 1, hoe: 1, can: 1, seeds: 6, planks: 8, apple: 2 },
+  start: { pickaxe: 1, axe: 1, shovel: 1, sword: 1, hoe: 1, can_wood: 1, seeds: 6, planks: 8, apple: 2 },
   spawn: [ISLAND.spawn[0] - (ISLAND.size - 1) / 2, ISLAND.spawn[1] - (ISLAND.size - 1) / 2], spawnFace: Math.PI,   // on the pier, looking north up the boardwalk
   locked,
   spawners: ISLAND.spawners,   // critters live in their own meadow, far from the pier and the islanders (respawn times come from KINDS)
@@ -38,6 +42,19 @@ export default {
     { const [x0, x1, z0, z1] = ISLAND.creek, wt = new THREE.MeshStandardMaterial({ color: '#2ec4ec', roughness: .2, transparent: true, opacity: .85, side: THREE.DoubleSide }), m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 1, z1 - z0 + 1), wt); m.rotation.x = -Math.PI / 2;
       m.position.set((W.wx(x0) + W.wx(x1)) / 2, 1.6, (W.wx(z0) + W.wx(z1)) / 2); /* just above the creek bed */ game.scene.add(m); this.creekWater = m; }
     this.pier = buildPier(game); this.racePlot = buildRacePlot(game);
+    this.caveRing = dungeonMouth(game, () => { if (!this.caveRing.first.hidden) leadTravel(game, 'dungeon'); });
+    const progress = store.get(HOME_SAVE) || {};
+    this.bonebudWon = progress.bonebud_won === true;
+    this.dungeonChestOpened = progress.dungeonChestOpened === true;
+    this.caveBest = progress.bonebud_best || Number(localStorage.getItem('bonebud_best')) || 0;
+    this.dungeonLoot = {};
+    const joining = /^[A-Za-z]{4}$/.test(new URLSearchParams(location.search).get('join') || '');
+    for (const [id, n] of Object.entries(progress.dungeonLoot || {})){
+      const added = game.inv.add(id, n);
+      if (added < n) this.dungeonLoot[id] = n - added;
+    }
+    if (!joining && Object.keys(progress.dungeonLoot || {}).length) game.saveSoon();
+    this.caveRing.showBest(this.caveBest);
     const F = ISLAND.hosts.sing; this.fox = null; game.npcs.add('sing', F.at[0], F.at[1], { face: F.face, prop: F.kart, propFace: 0 }).then(n => { if (n) this.fox = new FoxQuest(game, n, this.racePlot, saved && saved.fox, { tree: [41, 48], rock: [36, 49] }); });
     this.racePlot.userData.banner.visible = false;
     // Uncle Beaver and his workshop (bridge game); his real bridge goes over the nearest low gap east of his plot
@@ -52,7 +69,35 @@ export default {
     this.total = this.meshes.length; game.hud.goal(this.total ? this.got.size + '/' + this.total : '');
     /* no opening 'find Zoomy Fox' sign (owner 2026-12-03: open world, nobody is sent anywhere) */
   },
+  receiveBest(seconds){ this.caveRing.showBest(seconds); },
+  updateCave(game, dt){
+    const { net } = game, ring = this.caveRing;
+    const inside = p => p && Math.abs(p.y - ring.y) < 1 && Math.hypot(p.x - ring.x, p.z - ring.z) <= ring.radius;
+    const local = inside(game.player.body);
+    if (!local && ring.returned){
+      ring.returned = false;
+      sessionStorage.removeItem('dungeon-return');
+    }
+    if (net.host && net.on){
+      const peers = [...net.remotes.keys()].join(',');
+      if (peers !== ring.peers){
+        ring.peers = peers;
+        net.send({ k: 'dbest', sec: this.caveBest });
+      }
+    }
+    if (!local || ring.returned || net.guest || net.status === 'connecting' || (ring.awaitParty && !net.on) || net.traveling || net.leavingRoom){
+      ring.elapsed = 0;
+      ring.first.hidden = true;
+      return;
+    }
+    if ([...net.remotes.values()].every(r => inside(r.s))) leadTravel(game, 'dungeon');
+    else {
+      ring.elapsed += dt;
+      ring.first.hidden = ring.elapsed < TUNING.dungeon.goFirstSec;
+    }
+  },
   update(game, dt, t){
+    this.updateCave(game, dt);
     const P = game.player.body; this.fox && this.fox.update(dt, t); this.beaver && this.beaver.update(dt, t);
     // the pier's rope rails hold: on the deck you cannot step off the sides (the open south end and the boardwalk stay free)
     const W = game.world, pz = P.z + W.H0; if (pz > 54.6 && pz < 63.6 && P.y > 2.6){ const a = W.wx(30) - .22, b = W.wx(32) + .22; if (P.x > a - .5 && P.x < b + .5) P.x = Math.max(a, Math.min(b, P.x)); }
@@ -76,7 +121,8 @@ export default {
     game.drops.clear(); for (const [uid, id, n, x, y, z] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false });
     for (const c of [...game.farm.crops.values()]) game.farm.remove(c); game.farm.wet.clear(); game.farm.load(m.farm);
   },
-  save(game){ return { clock: Math.round(game.day.h * 100) / 100, ores: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver) }; }
+  save(game){ return { bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
+    dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, ores: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver) }; }
 };
 
 // a short low run (2 to 6 cells of water or a dip) between two higher banks, in rows near z, east of Beaver's plot: where his real bridge goes

@@ -1,13 +1,16 @@
 # Music credits
 
-Both tracks are CC0 (public domain dedication): free to use in any project, commercial included, no credit required. We credit the authors anyway.
+All music tracks are CC0 (public domain dedication): free to use in any project, commercial included, no credit required. We credit the authors anyway.
 
 | File | Track | Author | Source | Licence |
 |---|---|---|---|---|
 | bgm-cider.mp3 | Apple Cider | Zane Little Music | https://opengameart.org/node/157225 | CC0 |
 | bgm-garden.mp3 | Trouble in the Garden | Augmentality (Brandon Morris), submitted by HaelDB | https://opengameart.org/content/trouble-in-the-garden | CC0 (also offered as OGA-BY 3.0; we use it under CC0) |
+| bgm-cave.mp3 | Crystal Cave (song18), the dungeon exploring song | cynicmusic | https://opengameart.org/content/crystal-cave-song18 | CC0 |
+| bgm-bossfight.mp3 | Toy Soldiers, the boss fight song | Zane Little Music | https://opengameart.org/content/toy-soldiers | CC0 |
 
 Converted from the original OGG to MP3 (loudness levelled to -18 LUFS) for Safari/iPhone. Downloaded 2026-11-27 with the owner's approval.
+The two dungeon tracks (bgm-cave, bgm-bossfight) were picked and approved by the owner and downloaded on 2026-12-05. They were levelled to match bgm-cider at about -17 LUFS, MP3 160 kbps 44.1 kHz.
 
 # Sound effect credits (audio/sfx)
 
