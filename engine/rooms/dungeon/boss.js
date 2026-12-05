@@ -288,7 +288,7 @@ export class DungeonBoss {
     }
     return { k: 'boss', x: this.x, z: this.z, fa: this.face, hp: this.brain.hp, max: this.brain.maxHp,
       st: this.room.fight, first: this.room.rewardFirst, mv: this.brain.move, brain: this.brain.state, gate: this.room.bigDoor.open,
-      walk: this.walking, tele, minions: this.minions.map(m => [m.body.x, m.body.z]) };
+      walk: this.walking, tele, minions: this.minions.map(m => [m.body.x, m.body.z, m.bossTarget?.id ?? null]) };
   }
 
   receivePose(pose){
@@ -309,18 +309,24 @@ export class DungeonBoss {
       } else this.ui.intro.hidden = true;
       if (pose.st === 'won'){
         room.roomById('boss').cleared = true;
-        showBossChest(room, pose.first);
+        room.resetBalloon();
+        if (room.fight === 'intro' || room.fight === 'on') showBossChest(room, pose.first);
       }
     }
     room.fight = pose.st;
     this.hostPose = pose;
     if (pose.minions.length < this.minions.length) this.clearMinions();
     for (const [x, z] of pose.minions.slice(this.minions.length, this.T.minions)){
-      const [cx, , cz] = g.world.cellOf(x, FLOOR, z);
-      if (!this.inRoom({ x, z })) continue;
+      const spawn = this.inRoom({ x, z }) ? { x, z } : this.center;
+      const [cx, , cz] = g.world.cellOf(spawn.x, FLOOR, spawn.z);
       const m = g.mobs.add(cx, cz, { kind: 'bonelet', respawn: 1e9 });
       if (m) this.minions.push(m);
     }
+    this.minions.forEach((m, i) => {
+      const id = pose.minions[i]?.[2];
+      const pos = id === g.net.id ? g.player.body : (g.net.remotes.get(id)?.s ?? m.body);
+      m.bossTarget = id ? { id, x: pos.x, z: pos.z } : null;
+    });
     for (const material of this.runeMaterials) material.color.set(['intro', 'on'].includes(pose.st) ? BERRY : GOLD);
     if (pose.gate !== room.bigDoor.open) this.gate(pose.gate);
     this.ui.bar.hidden = pose.st !== 'on' || !this.inRoom(g.player.body);
@@ -409,6 +415,8 @@ export class DungeonBoss {
       room.roomById('boss').cleared = true;
       this.gate(true);
       this.ui.bar.hidden = true;
+      this.clearMinions();
+      room.resetBalloon();
       finishBoss(room, g.clock.elapsedTime - this.startedAt);
       g.track('boss_win', { time: Math.max(0, g.clock.elapsedTime - this.startedAt) });
     }

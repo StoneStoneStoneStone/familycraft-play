@@ -39,6 +39,32 @@ try {
   C.loads = await run(p, "return R.id==='dungeon' && R.rooms.length===6");
   if (!C.loads) throw new Error('Dungeon room failed to load');
   await run(p, 'await R.ready');
+  C.fallbackSword = await run(p, "return g.inv.count('sword')===1");
+  const equippedContext = await b.createBrowserContext();
+  const equipped = await equippedContext.newPage();
+  await equipped.setViewport({ width: 1180, height: 620 });
+  const seed = await equipped.evaluateOnNewDocument(() => {
+    localStorage.setItem('fc-save2-home', JSON.stringify({ inv: [
+      { id: 'sword_bone', n: 1, d: 23 }, { id: 'apple', n: 5 },
+      { id: 'sword_bone', n: 1, d: 51 }, { id: 'sword_diamond', n: 1, d: 15 }
+    ] }));
+  });
+  await equipped.goto((process.env.BASE || 'http://localhost:8787/') + 'game.html?room=dungeon&debug');
+  await equipped.waitForFunction(() => !document.getElementById('load'), { timeout: 45000 });
+  await equipped.removeScriptToEvaluateOnNewDocument(seed.identifier);
+  C.swordsCarryInWithoutDuplicates = await run(equipped, `await R.ready;
+    const swords=g.inv.save().filter(Boolean);
+    g.inv.wear();
+    await stand(R.secretChest.position);
+    R.secretChest.open();
+    const save=JSON.parse(localStorage.getItem('fc-save2-home'));
+    return JSON.stringify(swords)===JSON.stringify([
+      {id:'sword_bone',n:1,d:23},{id:'sword_bone',n:1,d:51},{id:'sword_diamond',n:1,d:15}
+    ]) && save.inv[0].d===23 && JSON.stringify(save.dungeonLoot)===JSON.stringify({sword_stone:1});`);
+  await equippedContext.close();
+  C.spikyNubsUseOak = await run(p, `const nubs=R.critters.filter(m=>m.kind==='spiky')
+    .flatMap(m=>m.g.userData.inner.children.filter(o=>/nub$/i.test(o.userData.part || '')));
+    return nubs.every(o=>o.material.color.getHexString()==='b57a4e');`);
   C.fog = await run(p, `const {TUNING}=await import("./engine/data/tuning.js");
     const f=g.scene.fog;
     return f.near <= 3 && f.far <= 16 && f.far <= TUNING.dungeonFx?.fogFar && f.near===TUNING.dungeonFx.fogNear &&

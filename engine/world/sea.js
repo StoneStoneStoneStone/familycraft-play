@@ -5,6 +5,12 @@
 // style 0 = toon lagoon, 1 = painted strokes. Numbers live in TUNING.sea (engine/data/tuning.js).
 import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
+import { store } from '../core/core.js';
+import { i18n } from '../core/i18n.js';
+
+i18n.add({ th: { seaL: 'น้ำทะเล', seaPaint: 'ลายพู่กัน', seaLagoon: 'ลากูน' }, en: { seaL: 'Sea', seaPaint: 'Painted', seaLagoon: 'Lagoon' } });
+/* the player's pick in Settings (store key fc-sea); with no pick, TUNING.sea.style decides. ?sea=lagoon to try */
+const SEAS = { paint: 1, lagoon: 0 };
 
 export const SEA_DEFAULT = { style: 1, shallow: 6, foam: 1, rings: 1, ringSpeed: .6, lines: 1, sparkle: 1, flow: 1 };
 const PAD = 14, CAP = 12;
@@ -66,6 +72,8 @@ export class Sea {
       uSeaShallow: { value: 6 }, uSeaFoam: { value: 1 }, uSeaRings: { value: 1 }, uSeaRingSpeed: { value: .6 }, uSeaLines: { value: 1 }, uSeaSparkle: { value: 1 }, uSeaFlow: { value: 1 },
       uSeaShallowC: { value: new THREE.Color('#5fe3e0') }, uSeaFoamC: { value: new THREE.Color('#ffffff') }, uSeaGlint: { value: new THREE.Color('#fff4d0') } };
     this.data = new Uint8Array(4); u.uShore.value = this.tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    const q = new URLSearchParams(location.search).get('sea'); this.pick = q in SEAS ? q : store.get('fc-sea', null); if (!(this.pick in SEAS)) this.pick = null;
+    document.querySelectorAll('#seaStyle button').forEach(b => b.onclick = () => this.setStyle(b.dataset.v)); this.sync();
     const w = game.water; if (!w) return; const m = this.m = w.material;
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, u);
@@ -75,6 +83,9 @@ export class Sea {
     };
     m.customProgramCacheKey = () => 'fcsea1'; m.needsUpdate = true;
   }
+  setStyle(v){ if (!(v in SEAS)) return; this.pick = v; store.set('fc-sea', v); this.sync(); }
+  style(){ return this.pick ? SEAS[this.pick] : (Object.assign({}, SEA_DEFAULT, TUNING.sea || {}).style >= .5 ? 1 : 0); }
+  sync(){ const s = this.style(); document.querySelectorAll('#seaStyle button').forEach(b => b.classList.toggle('on', SEAS[b.dataset.v] === s)); }
   /* the distance-to-shore picture: land = any block above the sea floor layer; a few cheap sweeps give the distance in cells */
   shore(){ const W = this.g.world; if (!W || !W.N) return; const N = W.N, M = N + PAD * 2, d = new Float32Array(M * M).fill(CAP);
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++){ let land = false; for (let y = 1; y < W.H && !land; y++) if (W.get(x, y, z)) land = true; if (land) d[(z + PAD) * M + x + PAD] = 0; }
@@ -87,7 +98,7 @@ export class Sea {
     for (let i = 0; i < M * M; i++){ const v = Math.round(Math.min(CAP, d[i]) / CAP * 255); this.data[i * 4] = this.data[i * 4 + 1] = this.data[i * 4 + 2] = v; this.data[i * 4 + 3] = 255; }
     this.tex.needsUpdate = true; const o = W.wx(0) - .5 - PAD; this.u.uShoreBox.value.set(o, o, M, M); }
   update(night){ if (!this.m) return; const now = performance.now() / 1000, dt = Math.min(.1, now - (this.last || now)); this.last = now; const T = Object.assign({}, SEA_DEFAULT, TUNING.sea || {}), u = this.u; this.t += dt; u.uSeaT.value = this.t; u.uSeaNight.value = night;
-    u.uSeaStyle.value = T.style; u.uSeaShallow.value = Math.max(1, T.shallow); u.uSeaFoam.value = T.foam; u.uSeaRings.value = T.rings; u.uSeaRingSpeed.value = T.ringSpeed; u.uSeaLines.value = T.lines; u.uSeaSparkle.value = T.sparkle; u.uSeaFlow.value = T.flow;
+    u.uSeaStyle.value = this.pick ? SEAS[this.pick] : T.style; u.uSeaShallow.value = Math.max(1, T.shallow); u.uSeaFoam.value = T.foam; u.uSeaRings.value = T.rings; u.uSeaRingSpeed.value = T.ringSpeed; u.uSeaLines.value = T.lines; u.uSeaSparkle.value = T.sparkle; u.uSeaFlow.value = T.flow;
     u.uSeaGlint.value.set(night > .5 ? '#9fb8ff' : '#fff4d0').multiplyScalar(1 - night * .5);
     this.next -= dt; if (this.next <= 0){ this.next = 3; this.shore(); } }
 }

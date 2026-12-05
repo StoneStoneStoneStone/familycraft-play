@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BLOCK } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
+import { store } from '../core/core.js';
+import { ITEMS } from '../items/items.js';
+import { HOME_SAVE } from './dungeon/rewards.js';
 import { islandSign } from './home-island.js';
 import { leadTravel } from './dungeon/travel.js';
 import Balloons, { balloonWords } from './dungeon/balloon.js';
@@ -18,6 +21,14 @@ const gold = new THREE.MeshBasicMaterial({ color: GOLD, side: THREE.DoubleSide }
 const arrowGold = new THREE.MeshBasicMaterial({ color: GOLD, side: THREE.DoubleSide, toneMapped: false });
 const edges = [[0, -1, 0], [-1, 0, Math.PI / 2], [0, 1, Math.PI], [1, 0, -Math.PI / 2]];
 const kinds = ['jelly', 'beetle', 'spiky'];
+const nubMaterial = new THREE.MeshStandardMaterial({ color: '#B57A4E', roughness: .65 });
+
+function tintSpikyNubs(mob){
+  if (mob?.kind !== 'spiky') return;
+  mob.g.traverse(part => {
+    if (part.isMesh && /nub$/i.test(part.userData.part || part.name)) part.material = nubMaterial;
+  });
+}
 
 async function loadPieces(){
   const response = await fetch(new URL('pieces.json', ASSETS));
@@ -149,7 +160,14 @@ export default {
     th: { ...balloonWords.th, bossSubtitle: 'เจ้ากระดูกขี้โม้', dunFight: 'ปราบมอนสเตอร์เพื่อเปิดประตู', dunLever: 'ดึงคันโยก', dunKey: 'ได้กุญแจ!', dunLocked: 'ประตูล็อก ต้องใช้กุญแจ' },
     en: { ...balloonWords.en, bossSubtitle: 'the bragging bone', dunFight: 'Defeat the critters to open the door', dunLever: 'Pull the lever', dunKey: 'Got the key!', dunLocked: 'Locked: find the key' }
   },
-  start: { sword: 1 }, spawn: [0, 0], spawnFace: 0,
+  get start(){
+    const savedItems = store.get(HOME_SAVE)?.inv;
+    const swords = Array.isArray(savedItems) ?
+      savedItems.filter(slot => slot?.n > 0 && ITEMS[slot.id]?.kind === 'sword') : [];
+    // Inventory copies the slots. Only chest rewards are staged for the trip home.
+    return swords.length ? swords : { sword: 1 };
+  },
+  spawn: [0, 0], spawnFace: 0,
   build(game){
     this.game = game;
     Balloons.init(game);
@@ -171,7 +189,7 @@ export default {
     game.hemi.color.set('#a7c6ff'); game.hemi.groundColor.set(STONE);
     game.hemi.intensity = tuning.fillLight;
     game.scene.background.set('#141e31'); game.scene.fog.color.copy(game.scene.background);
-    game.scene.fog.near = 12; game.scene.fog.far = 30;
+    game.scene.fog.near = tuning.loadingFogNear; game.scene.fog.far = tuning.loadingFogFar;
     game.water.visible = false;
     Object.assign(game.cam, { yaw: 0, pitch: .39, dist: 7, cur: 7 });
 
@@ -199,6 +217,8 @@ export default {
     const spots = [[18, 17], [22, 19], [20, 21], [18, 20], [22, 17]];
     for (let i = 0; i < Math.max(0, Math.round(TUNING.dungeon.critters)); i++)
       this.critters.push(game.mobs.add(...spots[i % spots.length], { kind: kinds[i % kinds.length], respawn: 1e9, roam: 3 }));
+
+    this.critters.forEach(tintSpikyNubs);
 
     this.keyModel = new THREE.Group(); this.keyModel.position.set(this.key.x, FLOOR + 1, this.key.z);
     this.group.add(this.keyModel);
@@ -243,7 +263,7 @@ export default {
     return !!p && (this.fight === 'won' ? this.rewardClosed : near(p, this.exitPoint, TUNING.dungeonRoom.reach));
   },
   receiveBalloon(remote, on, x, z){ Balloons.receive(remote, on, x, z); },
-  resetBalloon(x, z){ Balloons.resetLocal(this.game, { x, z }); },
+  resetBalloon(x, z){ Balloons.resetLocal(this.game, x === undefined ? undefined : { x, z }); },
   receiveKey(carrier, x, z){
     if (carrier === this.game.net.id && carrier !== this.key.carrier)
       this.game.hud.say(this.game.t('dunKey'), 2000);

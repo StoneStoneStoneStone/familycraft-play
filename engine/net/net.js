@@ -31,6 +31,8 @@ import { CHARACTERS, loadCharacter, Animator } from '../entity/character.js';
 import { i18n } from '../core/i18n.js';
 import { ITEMS } from '../items/items.js';
 import { BLOCKS } from '../world/voxel.js';
+import { TUNING } from '../data/tuning.js';
+import { wifiQueue } from './wifi-queue.js';
 
 const rid = n => { let s = ''; for (let i = 0; i < n; i++) s += 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]; return s; };
 function loadScript(src){ return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
@@ -52,10 +54,25 @@ export async function openTransport(code, id, onMsg){
     try{
       const r = await fetch('fc/ping', { cache: 'no-store' }), j = r.ok ? await r.json() : null;
       if (j && j.fc){ const url = 'fc/room/' + code, es = new EventSource(url + '?id=' + id);
-        es.onmessage = e => { try{ onMsg(JSON.parse(e.data)); }catch(_){} };
+        es.onmessage = e => {
+          try {
+            const message = JSON.parse(e.data);
+            if (message.k === 'batch' && Array.isArray(message.messages)){
+              for (const m of message.messages){
+                try { onMsg({ ...m, f: message.f }); } catch (_) {}
+              }
+            } else onMsg(message);
+          } catch (_) {}
+        };
         await new Promise((ok, no) => { es.onopen = ok; es.onerror = no; setTimeout(no, 5000); }); es.onerror = null;
-        let q = Promise.resolve();
-        return { via: 'wifi', lan: j.lan || '', send: m => { const b = JSON.stringify(m); q = q.then(() => fetch(url, { method: 'POST', body: b })).catch(() => {}); }, close: () => es.close() }; }
+        const post = (message, keepalive) => fetch(url, {
+          method: 'POST', body: JSON.stringify(message), keepalive
+        });
+        const queue = wifiQueue((messages, keepalive) => post(messages.length === 1 ? messages[0] :
+          { k: 'batch', f: id, messages }, keepalive));
+        return { via: 'wifi', lan: j.lan || '', send: queue.send,
+          unload: () => queue.unload({ k: 'bye', f: id }),
+          close: () => es.close() }; }
     }catch(e){}
   }
   if (window.BroadcastChannel){ const bc = new BroadcastChannel('familycraft-' + code); bc.onmessage = e => onMsg(e.data); return { via: 'window', send: m => bc.postMessage(m), close: () => bc.close() }; }
@@ -63,7 +80,7 @@ export async function openTransport(code, id, onMsg){
 }
 
 class Remote {        // another player as seen on this device
-  constructor(net, id){ this.net = net; this.id = id; this.root = new THREE.Group(); net.g.scene.add(this.root); this.anim = new Animator(net.g.scene); this.s = null; this.t = 0; this.model = null; this.av = '';
+  constructor(net, id){ this.net = net; this.id = id; this.root = new THREE.Group(); net.g.scene.add(this.root); this.anim = new Animator(net.g.scene); this.s = null; this.seen = performance.now(); this.t = 0; this.model = null; this.av = '';
     this.tag = document.createElement('div'); this.tag.className = 'nametag'; document.body.appendChild(this.tag); this.pos = new THREE.Vector3(); this.face = 0; }
   async avatar(av){ if (av === this.av) return; this.av = av; const def = CHARACTERS.find(c => c.id === av) || CHARACTERS[0], m = await loadCharacter(def);
     if (this.av !== av || !m) return; if (this.model) this.root.remove(this.model); this.model = m; this.root.add(m); this.def = def; }
@@ -93,23 +110,23 @@ export class Net {
     this.via = this.tx.via; this.lan = this.tx.lan || '';
     this.setStatus(host ? 'waiting' : 'joining'); this.send({ k: 'hello', av: this.g.player.avatar && this.g.player.avatar.id, nm: this.name() });
     this.g.track('together_start', { role: host ? 'host' : 'guest', via: this.via });
-    addEventListener('pagehide', this.byeFn = () => this.send({ k: 'bye' }));
+    addEventListener('pagehide', this.byeFn = () => this.tx?.unload ? this.tx.unload() : this.send({ k: 'bye' }));
     if (!host){ this.g.guest = true; this.joinTimer = setTimeout(() => { if (this.status === 'joining') this.setStatus('nohost'); }, 9000); }
     return true;
   }
   make(){ return this.start(rid(4), true); }
   join(code){ return this.start(code.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4), false); }
-  leave(){ if (!this.tx) return; this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear();
+  leave(){ if (!this.tx) return; removeEventListener('pagehide', this.byeFn); this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear();
     if (this.started) this.g.track('together_end', { sec: Math.round((Date.now() - this.started) / 1000) }); this.started = 0; this.g.guest = false; this.setStatus('off'); }
   name(){ const a = this.g.player.avatar; return a ? a[i18n.lang] : ''; }
   send(m){ if (!this.tx) return; m.f = this.id; try{ this.tx.send(m); }catch(e){} }
   peer(id){ let r = this.remotes.get(id); if (!r){ r = new Remote(this, id); this.remotes.set(id, r); if (!this.started) this.started = Date.now(); this.setStatus('together'); this.g.sound.play('pop'); } return r; }
 
-  followHome(){
+  followHome(role = 'join'){
     const g = this.g;
-    if (g.room.id === 'dungeon' && g.room.rewardChest && !g.room.rewardClosed)
-      g.room.afterReward = () => travel(g, 'home', 'join');
-    else travel(g, 'home', 'join');
+    if (g.room.id === 'dungeon' && g.room.rewardChest && !g.room.rewardClosed && !g.player.balloon)
+      g.room.afterReward ??= () => travel(g, 'home', role || null);
+    else travel(g, 'home', role || null);
   }
 
   recv(m){
@@ -155,14 +172,14 @@ export class Net {
           x: num(m.x), z: num(m.z), fa: num(m.fa), hp: num(m.hp), max: num(m.max),
           st: m.st, first: m.first === true, mv: m.mv, brain: m.brain, gate: !!m.gate, walk: !!m.walk,
           tele: m.tele && { x: num(m.tele.x), z: num(m.tele.z), face: num(m.tele.face) },
-          minions: Array.isArray(m.minions) ? m.minions.filter(Array.isArray).map(p => [num(p[0]), num(p[1])]) : []
+          minions: Array.isArray(m.minions) ? m.minions.filter(Array.isArray).map(p => [num(p[0]), num(p[1]), typeof p[2] === 'string' ? p[2] : null]) : []
         });
         break;
       case 'bhit':
         if (this.host && !this.remotes.get(m.f)?.balloon && this.remotes.has(m.f)){
           const boss = g.room.boss, from = { x: num(m.x), z: num(m.z) };
           const bonus = ITEMS[this.remotes.get(m.f)?.s?.h]?.backBonus || 1;
-          if (boss?.inRoom(from)) boss.hitFrom(Math.min(5, num(m.dmg)), from, m.f, Math.max(1, Math.min(bonus, num(m.b))));
+          if (boss?.inRoom(from)) boss.hitFrom(Math.min(TUNING.boss.guestDamageCap, num(m.dmg)), from, m.f, Math.max(1, Math.min(bonus, num(m.b))));
         }
         break;
       case 'batt':
@@ -192,13 +209,11 @@ export class Net {
         break;
       case 'bye':
         if (!this.traveling && this.host) g.room.dropKey?.(this.remotes.get(m.f));
-        if (!this.traveling && !this.host && ['home', 'dungeon'].includes(g.room.id) && m.f === this.hostId){
+        if (!this.traveling && !this.host && ['home', 'dungeon'].includes(g.room.id) && m.f === this.hostId && this.remotes.has(m.f)){
           g.hud.say(i18n.lang === 'th' ? 'เจ้าของเกมออกไปแล้ว' : 'The host left', 2300);
           setTimeout(() => {
             if (this.hostId !== m.f) return;
-            if (g.room.id === 'dungeon' && g.room.rewardChest && !g.room.rewardClosed)
-              g.room.afterReward ??= () => travel(g, 'home');
-            else travel(g, 'home');
+            this.followHome(null);
           }, 2300);
         }
         // Fall through to the existing peer cleanup.
@@ -211,7 +226,10 @@ export class Net {
     if ((this.sendT -= dt) <= 0){ this.sendT = .1; const a = P.action;
       this.send({ k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, h: this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name() }); }
     if (this.host && this.remotes.size && (this.mobT -= dt) <= 0){ this.mobT = .1; this.send({ k: 'mobs', l: this.g.mobs.list.map(m => [+m.body.x.toFixed(2), +m.body.y.toFixed(2), +m.body.z.toFixed(2), +m.g.rotation.y.toFixed(2), m.dead ? 1 : 0, ...(m.raider ? [m.kind] : [])]) }); }
-    for (const [id, r] of this.remotes){ r.update(dt, t); if (performance.now() - r.seen > 12000){ r.remove(); this.remotes.delete(id); if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); } }
+    for (const [id, r] of this.remotes){
+      r.update(dt, t);
+      if (performance.now() - r.seen > 12000) this.recv({ k: 'bye', f: id });
+    }
   }
   joinUrl(){ const base = (this.lan && /localhost|127\.0\.0\.1/.test(location.hostname)) ? this.lan + location.pathname.replace(/^.*\//, '/') : location.origin + location.pathname; return base + '?join=' + this.code; }
 }

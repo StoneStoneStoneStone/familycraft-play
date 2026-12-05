@@ -68,11 +68,13 @@ export function showBossChest(room, first){
     clearFamilyRewards(g);
   }
   room.rewardFirst = first;
-  if (first) cards.own('bonebud');
+  const newCard = !cards.has('bonebud');
+  if (newCard) cards.own('bonebud');
   const reach = TUNING.dungeonRoom.reach / 2;
   const front = { x: p.x + Math.sin(face) * reach, z: p.z + Math.cos(face) * reach };
   const at = p.hits(g.world, front.x, p.y, front.z) ? p : front;
   const items = bossLoot(first).filter(item => item.n > 0);
+  if (newCard && !first) items.push({ id: 'card_bonebud', n: 1 });
   room.rewardClosed = false;
   room.rewardChest = chest(room, { x: at.x, z: at.z }, 'เปิดหีบรางวัล / Open reward chest', () => {
     carryLoot(homeSave(), items);
