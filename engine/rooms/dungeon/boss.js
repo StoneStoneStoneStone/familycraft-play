@@ -357,7 +357,7 @@ export class DungeonBoss {
     this.lastHitBy = who === 'me' && this.g.net.on ? this.g.net.id : who;
     const pos = new THREE.Vector3(this.x, FLOOR + 1.7 * this.scale, this.z);
     this.g.floaters.add(pos, '-' + dmg, back ? 'boss-back' : 'dmg');
-    this.g.sound.play('hit-bone');
+    this.g.sound.mobHit('boss');
     if (back){
       this.g.floaters.add(pos.clone().add(new THREE.Vector3(0, .38 * this.scale, 0)), 'ตีหลัง! / Back hit!', 'boss-back');
       this.react('back');
