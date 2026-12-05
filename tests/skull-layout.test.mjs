@@ -21,4 +21,5 @@ const bfs = (a, b) => {
 const steps = bfs(SKULL.landing, SKULL.forecourt);
 assert.ok(steps >= 15 && steps <= 26, 'walk landing -> arch is ' + steps + ' steps');
 assert.ok(skullTop(...SKULL.coin) >= 2 && skullTop(...SKULL.shell) >= 2, 'pickups on dry land');
+assert.ok([-2,-1,0,1,2].every(dx => [0,1].every(dz => skullTop(SKULL.boat[0] + dx, SKULL.boat[1] + dz) === 0)), "boat deck cells are open sea");
 console.log('passed');

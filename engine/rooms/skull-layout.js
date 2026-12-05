@@ -8,7 +8,7 @@ export const SKULL = {
   route: [[10, 28], [10, 22], [8, 22], [8, 16], [6, 16], [6, 11]],
   arch: [6, 9], forecourt: [6, 11],
   coin: [8, 21], shell: [7, 15],
-  boat: [11, 30]   /* the family boat moors just south of the landing, bow to the north */
+  boat: [16, 27]   /* the family boat moors east of the landing, stern against the beach, so the camera behind a player on the landing sees open sea (deck cells x14-18, z27-28) */
 };
 
 const inEllipse = (x, z, cx, cz, rx, rz) => ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;

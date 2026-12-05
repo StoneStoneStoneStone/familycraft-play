@@ -16,7 +16,7 @@ export function partyRing(game, { x, y, z, radius, returnedKey = null, label = '
   document.body.append(first);
   const query = new URLSearchParams(location.search);
   const R = {
-    x, y, z, radius, first, mesh, elapsed: 0,
+    x, y, z, radius, first, mesh, elapsed: 0, onGo,   /* onGo is read from here each time, so a room or test can swap it */
     awaitParty: ['host', 'join'].some(role => /^[A-Za-z]{4}$/.test(query.get(role) || '')),
     returned: !!returnedKey && sessionStorage.getItem(returnedKey) === '1',
     inside(p){ return !!p && Math.abs(p.y - R.y) < 1 && Math.hypot(p.x - R.x, p.z - R.z) <= R.radius; },
@@ -26,11 +26,11 @@ export function partyRing(game, { x, y, z, radius, returnedKey = null, label = '
       if (!local || R.returned || net.guest || net.status === 'connecting' || (R.awaitParty && !net.on) || net.traveling || net.leavingRoom){
         R.elapsed = 0; first.hidden = true; return;
       }
-      if ([...net.remotes.values()].every(r => R.inside(r.s))) onGo();
+      if ([...net.remotes.values()].every(r => R.inside(r.s))) R.onGo();
       else { R.elapsed += dt; first.hidden = R.elapsed < TUNING.dungeon.goFirstSec; }
     },
     dispose(){ first.remove(); if (mesh){ mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); } }
   };
-  first.onclick = () => { if (!first.hidden) onGo(); };
+  first.onclick = () => { if (!first.hidden) R.onGo(); };
   return R;
 }

@@ -9,12 +9,13 @@ import escape from './rooms/escape.js';
 import obby from './rooms/obby.js';
 import code from './rooms/code.js';
 import dungeon from './rooms/dungeon.js';
+import skull from './rooms/skull.js';
 import { mountTogether } from './ui/together.js';
 import { loadData } from './data/tuning.js';
 import { boot } from './core/boot.js';
 boot.progress(.35, 'island');
 
-const ROOMS = { home, tower, blueprint, dig, escape, code, obby, dungeon };
+const ROOMS = { home, tower, blueprint, dig, escape, code, obby, dungeon, skull };
 const id = (location.search.match(/room=(\w+)/) || [])[1] || 'home';
 i18n.apply();
 // links from the Family Journey app: ?player=strong|stark|dad|mom (or a character id) picks who plays,
