@@ -118,8 +118,8 @@ export class Minimap {
       if (big) labels.push([n.def[i18n.lang] || n.def.th, x, y, fr, '#FFF8EC']); }
     let i = 0; for (const r of g.net && g.net.remotes ? g.net.remotes.values() : []){ if (!r.s) continue; let [x, y] = tf(...this.cell(r.pos.x, r.pos.z)); const col = FAMILY[i++ % FAMILY.length], e = 8 * u;
       if (!big){ x = Math.max(e, Math.min(S - e, x)); y = Math.max(e, Math.min(S - e, y)); }   /* family off the corner map wait at its edge too */
-      c.beginPath(); c.arc(x, y, 5 * u, 0, 7); c.fillStyle = col; c.fill(); c.lineWidth = 2 * u; c.strokeStyle = '#FFF8EC'; c.stroke(); c.beginPath(); c.arc(x, y, 6.2 * u, 0, 7); c.lineWidth = 1.3 * u; c.strokeStyle = '#3A1F08'; c.stroke();
-      if (big && r.s.nm) labels.push([r.s.nm, x, y, 6.2 * u, col]); }
+      const fr = (big ? 10 : 7.5) * u; this.player(c, r.av, x, y, fr, col);   /* the people playing with you show their own face (owner 2026-12-05), ringed in their family colour */
+      if (big && r.s.nm) labels.push([r.s.nm, x, y, fr + 2 * u, col]); }
     const P = g.player.body, f = g.player.face, [x, y] = tf(...this.cell(P.x, P.z));
     c.save(); c.translate(x, y); c.rotate(Math.atan2(Math.cos(f), Math.sin(f)));   // facing (sin f, cos f) in x/z; +z is down on the map
     c.beginPath(); c.moveTo(8 * u, 0); c.lineTo(-5.5 * u, 6 * u); c.lineTo(-2.5 * u, 0); c.lineTo(-5.5 * u, -6 * u); c.closePath();
@@ -136,6 +136,14 @@ export class Minimap {
       c.fillStyle = col; c.fillText(t, box[0] + tw / 2, box[1] + fs * .26); }
   }
   pill(c, x, y, w2, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w2, y, x + w2, y + h, r); c.arcTo(x + w2, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w2, y, r); c.closePath(); }
+  // someone playing with you: their character's face (img/face-<id>.png, the same picture as the top-left card) in a ring of their colour
+  player(c, av, x, y, r, col){
+    const key = 'p-' + av; let im = this.faces[key]; if (im === undefined && av){ im = this.faces[key] = new Image(); im.src = 'img/face-' + av + '.png'; }
+    c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = col; c.fill();
+    if (im && im.complete && im.naturalWidth){ c.clip(); c.drawImage(im, x - r, y - r, r * 2, r * 2); }
+    c.restore(); c.beginPath(); c.arc(x, y, r, 0, 7); c.lineWidth = Math.max(2, r * .3); c.strokeStyle = col; c.stroke();
+    c.beginPath(); c.arc(x, y, r + Math.max(1, r * .15), 0, 7); c.lineWidth = Math.max(1, r * .12); c.strokeStyle = '#3A1F08'; c.stroke();
+  }
   // an islander: their own face in a round sun-coloured badge (a plain badge until the picture has loaded)
   face(c, def, x, y, r){
     let im = this.faces[def.id]; if (im === undefined && def.bust){ im = this.faces[def.id] = new Image(); im.src = def.bust + 'smug' + (def.ext || '.png'); }

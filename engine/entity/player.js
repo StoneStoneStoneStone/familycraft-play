@@ -11,8 +11,8 @@ import { ITEMS } from '../items/items.js';
 import { BLOCKS, BLOCK } from '../world/voxel.js';
 import { angDiff } from '../core/core.js';
 import { levelAt, maxLevelFor, cellsFor } from './charge.js';
-/* charge swing is on only with the new son (game.html?fam=A) until the owner has tested it; everyone else keeps hold-to-dig */
-const CHARGE_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') === 'A';
+/* charge swing comes with the new family, which everyone plays since 2026-12-05; game.html?fam=old brings back the old models and hold-to-dig */
+const CHARGE_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') !== 'old';
 
 const REACH = 4.5, ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
 

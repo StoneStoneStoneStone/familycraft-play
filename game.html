@@ -22,7 +22,7 @@
   var p = (q.get('player') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16), id = p ? (W[p] || p) : JSON.parse(localStorage.getItem('fc-avatar') || '"boy"');
   if (['boy','stark','girl','boy2','girl2','boy3','girl3','girl4','man','woman'].indexOf(id) < 0) id = 'boy';
   var l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.setAttribute('fetchpriority', 'high');
-  const fa = { boy: 'fam-boy-A', man: 'fam-man-A3', woman: 'fam-woman-A3', girl: 'fam-girl-A3' }; l.href = q.get('fam') === 'A' && fa[id] ? 'design/family-v4/' + fa[id] + '.glb' : 'models/std-' + id + '.glb'; document.head.appendChild(l); }catch(e){} })();
+  const fa = { boy: 'fam-boy-A', man: 'fam-man-A3', woman: 'fam-woman-A3', girl: 'fam-girl-A3' }; l.href = q.get('fam') !== 'old' && fa[id] ? 'design/family-v4/' + fa[id] + '.glb' : 'models/std-' + id + '.glb'; document.head.appendChild(l); }catch(e){} })();
 </script>
 <!-- speed hint: every script the game needs, asked for at once instead of one layer at a time (list = imports of engine/main.js; a missing line only makes that file a little later) -->
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
