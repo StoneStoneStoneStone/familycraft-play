@@ -61,7 +61,7 @@ function same(a,b){
     Object.keys(a).length === Object.keys(b).length && Object.keys(b).every(k => same(a[k], b[k]));
 }
 
-export function validateDuo(programs, level, maxLoop = CODE.maxLoop){
+export function validateDuo(programs, level, maxLoop = CODE.maxLoop, {draft = false} = {}){
   const repeatMax = Math.min(maxLoop, level.repeatMax ?? maxLoop);
   for (const robot of ['rabbit','turtle']){
     const allowed = new Set(level.tiles?.[robot]), prog = programs?.[robot] ?? [];
@@ -81,6 +81,7 @@ export function validateDuo(programs, level, maxLoop = CODE.maxLoop){
           if (c === 'E' && (path.length || i)) return 'receive must be first';
         } else {
           if (!kind || (!accepted && !allowed.has(kind))) return 'unknown or unoffered head';
+          if (kind === 'ifElse' && !draft && (!c.then.length || !c.else.length)) return 'fill both branches';
           if (kind === 'loop' && c.loop > repeatMax) return 'bad loop count';
           for (const key of kind === 'ifElse' ? ['then','else'] : ['body']){
             const reason = bad(c[key], [...at,key], accepted);
