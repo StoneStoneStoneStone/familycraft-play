@@ -32,7 +32,7 @@ export const DUO_LEVELS = {
       ['F',''],'F F','','queue',carrot,words('วางลูกศรสองอัน แล้วกดเริ่ม','Queue two arrows, then press Run'),lockT('')),
     level('a3',['#..','.R.','...'], starts(robot(0,2,0),robot(2,2,0)),
       ['F R',''],'F R F','','turn right',carrot,words('เดิน หันขวา แล้วเดิน','Walk, turn right, walk'),
-      {...lockT(''),starter:{rabbit:['F','F']}}),
+      {...lockT(''),starter:{rabbit:['F','F']},starterInsert:{rabbit:1}}),
     level('a4',['.R.','...','.#.'], starts(robot(0,1,1),robot(2,2,0)),
       ['F L R',''],'F L F','','turn left',carrot,words('หันซ้ายจากทางที่มองอยู่','Turn left from the direction you face'),lockT('')),
     level('a5',['#R#.','#.##','..##'], starts(robot(0,2,1),robot(3,0,0)),

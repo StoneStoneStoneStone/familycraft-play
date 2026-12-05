@@ -370,5 +370,14 @@ await check('duoFrames preserves per-beat board changes and fault ownership', as
   assert.deepEqual(duoFrames({grid:['..#','...']},crash)[0].fault,{error:'bump',robot:'rabbit',at:[0,'body',0],cell:[2,0]});
 });
 
+await check('case stars preserve goal and par when guesses are skipped or incomplete', async () => {
+  const {starsForCases,runDuoCases}=await duo();
+  const {DUO_LEVELS}=await import('../engine/rooms/quest/duo-levels.js');
+  const l=DUO_LEVELS.b[1], p=l.solution, cases=runDuoCases(l,p);
+  for (const guesses of [undefined,{}, {rabbit:[2,3]}, {rabbit:[-1,3],turtle:[3,3]}])
+    assert.equal(starsForCases(l,p,cases,guesses),2);
+  assert.equal(starsForCases(l,p,cases,{rabbit:[2,3],turtle:[3,3]}),3);
+});
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

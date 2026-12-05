@@ -3,9 +3,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { TUNING } from '../data/tuning.js';
 import { i18n } from '../core/i18n.js';
 import { getBand } from './quest/common.js';
-import { startQuest } from './quest/use-shell.js';
-import { makeDuoLevel } from './quest/duo-levels.js';
-import { runDuoCases, starsForCases, validateDuo } from './quest/duo-logic.js';
+import { startQuest, saveQuest } from './quest/use-shell.js';
+import { DUO_LEVELS, makeDuoLevel } from './quest/duo-levels.js';
+import { predictedRight, runDuoCases, starsForCases, validateDuo } from './quest/duo-logic.js';
 import { countCmds, duoFrames } from './quest/code-logic.js';
 import { createCodePanel } from './quest/code-panel.js';
 
@@ -22,6 +22,27 @@ const portrait = () => innerHeight > innerWidth;
 const quarterTurn = Math.PI / 2;
 const yaw = dir => Math.PI - dir * quarterTurn;
 const language = (th,en) => i18n.lang === 'en' ? en : th;
+
+const GAME_ID = 'code-duo';
+const line = (robot,pose,partnerPose,th,en) => ({
+  speaker:{robot,pose},
+  partner:{robot:robot === 'rabbit' ? 'turtle' : 'rabbit',pose:partnerPose},
+  text:{th,en}
+});
+const dialogue = {
+  intro:line('rabbit',2,1,'โรโบบิทพร้อมซิ่ง! เรียงลูกศรให้ฉันหน่อย ฮิฮิ','Robobit is ready to race! Line up my arrows. Hee-hee!'),
+  predict:line('turtle',1,2,'เทอร์บอทขอทายก่อน ทั้งคู่จะหยุดช่องไหน?','TurBot says guess first. Where will each of us stop?'),
+  ready:line('rabbit',7,3,'ฉันไปไว เขาช่วยเปิดทาง ถึงด้วยกันมีของดี!','I go fast, he clears the way. Get us both there for a treat!'),
+  go:line('rabbit',8,3,'ไปเลย! เทอร์บอท ไปด้วยกันนะ!','Go! Come on, TurBot. Let’s go together!'),
+  pass:line('turtle',3,3,'ถึงทั้งคู่! พอช่วยกัน ทางก็เปิดเอง','We both made it! Look what we can do together.'),
+  retry:line('rabbit',7,8,'ลองขยับคำสั่งสักอัน แล้วไปกันใหม่!','Let’s change one move and give it another go!'),
+  bump:line('turtle',4,4,'อืม กำแพงอยู่ที่เดิมเป๊ะ','Hmm. The wall is exactly where it was.'),
+  splash:line('rabbit',4,2,'จ๋อม! เท้าเปียกก่อนถึงเส้นชัยซะอีก','Splash! My feet got a head start on bath time.'),
+  crash:line('rabbit',4,4,'ปุ๊ก! เราจองช่องเดียวกันซะงั้น','Bop! We picked the same square!'),
+  guessed:line('turtle',7,3,'ตรงช่องที่ทายเป๊ะ! ดาวมาแล้ว','Right on your guess! Here comes a star.'),
+  hop:line('rabbit',8,1,'กดกระโดด ฉันข้ามบล็อกเตี้ยหรือน้ำได้หนึ่งช่อง!','Use Hop and I’ll jump over one low block or one water square!'),
+  push:line('turtle',6,3,'ใช้ดัน ฉันเลื่อนบล็อกไปข้างหน้าหนึ่งช่อง','Use Push and I’ll move the block one square forward.')
+};
 
 function dispose(root){
   const geometries = new Set(), materials = new Set(), textures = new Set();
@@ -75,24 +96,55 @@ export default {
     this.band = getBand('',stored);
     this.mode = 'solo';
     this.selected = 'rabbit';
-    this.quest = startQuest(game,{gameId:'code-duo',band:this.band,
+    this.quest = startQuest(game,{gameId:GAME_ID,band:this.band,
       levels:(band,index) => ({kind:'goal',target:1,level:makeDuoLevel(band,index)})});
     this.panel = createCodePanel({band:this.band,maxLoop:() => TUNING.quest.codeMaxLoop,
-      onRun:() => this.startRun?.(), onStep:() => this.stepOnce?.(), onReset:() => this.reset(),
+      onRun:() => this.startRun(), onStep:() => this.stepOnce(), onReset:() => this.reset(),
       onChange:owner => {
         this.ready[owner] = false;
-        if (this.state.result) this.restoreBoard();
+        if (this.state.result || this.timeline?.finished){
+          this.restoreBoard(); this.teach();
+        }
         this.syncControls();
       },
       onSelect:owner => { this.selected = owner; },
       onMode:mode => { this.mode = mode; this.ready = notReady(); this.syncControls(); },
       onReady:(owner,on) => { this.ready[owner] = on; this.syncControls(); },
-      onPredict:on => { this.predicting = on; this.syncControls(); },
-      onNext:() => this.nextLevel?.()
+      onPredict:on => { this.predicting = on; this.panel.showDialogue(on ? dialogue.predict : null); this.syncControls(); },
+      onNext:() => this.nextLevel(),
+      onDemo:() => this.showDemo()
     });
     this.setupScene();
-    this.startLevel(0);
+    const levels = DUO_LEVELS[this.band], unfinished = levels.findIndex((_,index) => !this.quest.progress.best(index));
+    this.startLevel(unfinished < 0 ? levels.length-1 : unfinished);
+    if (unfinished < 0){
+      const stars = this.quest.progress.best(this.state.index);
+      this.state.result = {job:this.lv.id,passed:true,stars};
+      this.presentResult();
+      this.frameBoard();
+      this.syncControls();
+    }
+    this.onBoardClick = e => {
+      if (!this.predicting || this.state.running) return;
+      const cell = this.cellFromPointer(e.clientX,e.clientY);
+      if (!cell) return;
+      this.guesses[this.selected] = cell;
+      this.paintGuesses();
+    };
+    game.canvas.addEventListener('click',this.onBoardClick);
+    i18n.onChange(() => {
+      if (this.destroyed) return;
+      if (this.state.result) this.presentResult();
+      else if (!this.state.running) this.teach();
+      this.localizeRotate();
+      this.frameBoard();
+      this.syncControls();
+    });
+    this.localizeRotate();
     addEventListener('pagehide',() => this.destroy(),{once:true});
+  },
+  localizeRotate(){
+    for (const el of document.querySelectorAll('#rotate [data-th]')) el.textContent = el.dataset[i18n.lang] ?? el.dataset.th;
   },
   startLevel(index){
     this.lv = this.quest.start(index).level;
@@ -101,6 +153,7 @@ export default {
     this.reset(false);
   },
   reset(keepPrograms = true){
+    this.guesses = {};
     this.restoreBoard();
     this.ready = notReady();
     this.predicting = false;
@@ -108,8 +161,29 @@ export default {
     this.state.result = null;
     if (!keepPrograms) this.panel.setLevel(this.lv);
     this.panel.lock(false);
-    this.panel.setStatus(this.lv.id+' · '+this.lv.goalText[i18n.lang]);
+    this.teach();
     this.syncControls();
+  },
+  teach(){
+    this.panel.setNext(false);
+    this.panel.setStars(null);
+    this.panel.setStatus(this.lv.id+' · '+this.lv.goalText[i18n.lang]);
+    this.panel.showDialogue({a1:dialogue.intro,b3:dialogue.hop,c1:dialogue.ready}[this.lv.id] ??
+      line(this.lv.id === 'c2' ? 'turtle' : 'rabbit',this.lv.id === 'c2' ? 1 : 2,
+        this.lv.id === 'c2' ? 2 : 1,this.lv.hint.th,this.lv.hint.en));
+    this.frameBoard();
+  },
+  nextLevel(){
+    const index = this.state.index+1;
+    if (this.state.result?.passed && index < DUO_LEVELS[this.band].length) this.startLevel(index);
+  },
+  showDemo(){
+    if (this.state.running || portrait()) return;
+    if (this.lv.id === 'b3'){
+      this.panel.showDialogue(dialogue.push);
+      this.playClip('rabbit','hop');
+      this.playClip('turtle','push');
+    } else this.prepare('run',this.lv.solution);
   },
   canStart(){
     const programs = this.panel.getPrograms();
@@ -131,7 +205,8 @@ export default {
     game.water.visible = false;
     this.grp = new THREE.Group();
     this.board = new THREE.Group();
-    this.grp.add(this.board); game.scene.add(this.grp);
+    this.guessLayer = new THREE.Group();
+    this.grp.add(this.board,this.guessLayer); game.scene.add(this.grp);
     this.robots = Object.fromEntries(OWNERS.map(owner => {
       const root = new THREE.Group(); this.grp.add(root);
       return [owner,{root,clips:new Map()}];
@@ -184,9 +259,9 @@ export default {
       mesh.position.set(x,y,z); mesh.castShadow = true; this.board.add(mesh); return mesh;
     };
     const inset = 1-q.robotTileGap, base = q.robotBoardDepth, size = q.robotPropSize;
-    box(width+q.robotBoardPadding,base,depth+q.robotBoardPadding,'#815237',(width-1)/2,-base*2,(depth-1)/2);
+    box(width+q.robotBoardPadding,base,depth+q.robotBoardPadding,'#815237',(width-1)/2,-base-base/2,(depth-1)/2);
     grid.forEach((row,z) => [...row].forEach((cell,x) => {
-      const color = panels[cell];
+      const color = panels[cell] ?? panels['.'];
       const surface = fault?.cell?.[0] === x && fault.cell[1] === z ? '#ed7662' :
         cell === 'P' && plateHeld ? '#80bd56' : color;
       box(inset,base,inset,surface,x,-base/2,z);
@@ -203,8 +278,24 @@ export default {
         marker(new THREE.ConeGeometry(q.robotMarkerSize/2,size), '#e96b28',x,size/2,z).rotation.z = Math.PI;
         marker(new THREE.ConeGeometry(q.robotMarkerSize/2,base), '#539850',x,size,z);
       }
+      if (cell === 'P') box(size,base/2,size,plateHeld ? '#659d46' : '#bc5b3d',x,base/4,z);
       if (cell === 'B') marker(new THREE.ConeGeometry(size/2,q.robotBlockHeight), '#f4cb61',x,q.robotBlockHeight/2,z);
     }));
+  },
+  paintGuesses(){
+    const layer = this.guessLayer, q = TUNING.quest;
+    dispose(layer); layer.clear();
+    for (const owner of OWNERS){
+      const cell = this.guesses?.[owner];
+      if (!cell || this.frameState?.caseIndex !== 0) continue;
+      const size = q.robotMarkerSize;
+      const geo = owner === 'rabbit' ? new THREE.RingGeometry(size/2,size) : new THREE.PlaneGeometry(size,size);
+      const mesh = new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:owner === 'rabbit' ? '#347bcc' : '#236b42',
+        side:THREE.DoubleSide,transparent:true,opacity:q.robotGuessOpacity,depthWrite:false}));
+      mesh.rotation.x = -quarterTurn;
+      if (owner === 'turtle') mesh.rotation.z = quarterTurn/2;
+      mesh.position.set(cell[0],q.robotTileGap,cell[1]); layer.add(mesh);
+    }
   },
   frameBoard(){
     if (!this.lv) return;
@@ -266,9 +357,12 @@ export default {
   },
   restoreBoard(){
     this.timeline = null;
+    this.playWin = false;
     this.state.result = null;
+    this.state.awards = null;
     this.frameState = this.initialFrame(0);
     this.drawBoard(this.frameState.grid,this.frameState.plateHeld);
+    this.paintGuesses();
     for (const owner of OWNERS){
       this.pose(owner,this.frameState[owner],null,this.frameState);
       this.panel.mark(owner,null);
@@ -276,15 +370,18 @@ export default {
     }
     this.frameBoard();
   },
-  prepare(mode){
-    if (portrait() || !this.canStart()) return false;
+  prepare(mode,demoPrograms){
+    if (portrait() || (!demoPrograms && !this.canStart())) return false;
     this.restoreBoard();
-    const programs = this.panel.getPrograms(), guesses = structuredClone(this.guesses ?? {});
+    this.panel.setNext(false); this.panel.setStars(null); this.panel.showDialogue(null);
+    const programs = structuredClone(demoPrograms ?? this.panel.getPrograms()), guesses = structuredClone(this.guesses);
+    if (!demoPrograms && !this.quest.level) this.quest.start(this.state.index);
     const runs = runDuoCases(this.lv,programs,TUNING.quest.robotMaxBeats);
     const boards = [this.lv,...(this.lv.variants ?? [])];
-    this.timeline = {mode,programs,guesses,runs,frames:runs.map((r,i) => duoFrames(boards[i],r)),
+    this.timeline = {mode,programs,guesses,runs,demo:!!demoPrograms,frames:runs.map((r,i) => duoFrames(boards[i],r)),
       caseIndex:0,cursor:0,elapsed:0,count:mode === 'run' ? TUNING.quest.robotCountdownBeats : 0};
     if (this.timeline.count) this.panel.setStatus(String(this.timeline.count));
+    this.predicting = false;
     this.panel.lock(true);
     this.state.running = true;
     this.syncControls();
@@ -306,6 +403,7 @@ export default {
       if (t.count){
         t.count--;
         this.panel.setStatus(t.count ? String(t.count) : this.lv.goalText[i18n.lang]);
+        if (!t.count) this.panel.showDialogue(dialogue.go);
       } else if (t.ending) this.finishTimeline();
       else this.advanceFrame();
     }
@@ -322,7 +420,7 @@ export default {
     while (t.cursor >= frames.length){
       if (t.caseIndex === t.frames.length-1){ t.ending = true; return; }
       t.caseIndex++; t.cursor = 0; frames = t.frames[t.caseIndex];
-      this.frameState = this.initialFrame(t.caseIndex);
+      this.frameState = this.initialFrame(t.caseIndex); this.paintGuesses();
     }
     const previous = this.frameState;
     const frame = this.frameState = {...frames[t.cursor++],caseIndex:t.caseIndex};
@@ -346,12 +444,37 @@ export default {
     t.finished = true;
     this.state.running = false;
     this.panel.lock(false);
-    this.endRun(t.runs,t.programs,t.guesses);
+    if (t.demo){ this.restoreBoard(); this.teach(); }
+    else this.endRun(t.runs,t.programs,t.guesses);
     this.syncControls();
   },
   endRun(runs,programs,guesses){
-    const stars = starsForCases(this.lv,programs,runs,guesses);
-    this.state.result = {job:this.lv.id,passed:stars>0,stars};
+    const stars = starsForCases(this.lv,programs,runs,guesses), passed = stars > 0;
+    const prediction = passed && predictedRight(runs[0],guesses);
+    const par = passed && OWNERS.reduce((sum,owner) => sum+countCmds(programs[owner]),0) <= this.lv.par;
+    this.state.result = {job:this.lv.id,passed,stars};
+    this.state.awards = {goal:passed,prediction,par};
+    if (passed){
+      this.quest.right();
+      this.quest.complete({extraMet:prediction,secretFound:par});
+      saveQuest(GAME_ID,this.quest);
+      this.playWin = true;
+    } else this.quest.wrong();
+    this.presentResult();
+    this.frameBoard();
+  },
+  presentResult(){
+    const {result,awards,index} = this.state;
+    this.panel.setStars(awards ?? result.stars);
+    const next = result.passed && index+1 < DUO_LEVELS[this.band].length;
+    this.panel.setNext(next);
+    if (result.passed){
+      this.panel.setStatus(next ? language('ถึงเป้าหมายแล้ว','Goal reached') : language('ครบทุกด่านแล้ว','Workshop complete'));
+      this.panel.showDialogue(awards?.prediction ? dialogue.guessed : dialogue.pass);
+    } else {
+      this.panel.setStatus(this.lv.hint[i18n.lang]);
+      this.panel.showDialogue(dialogue[this.frameState.fault?.error] ?? dialogue.retry);
+    }
   },
   update(game,dt){
     game.player.root.visible = false;
@@ -368,11 +491,16 @@ export default {
       const angle = to.cmd === 'L' && from.dir !== to.dir ? quarterTurn : to.cmd === 'R' && from.dir !== to.dir ? -quarterTurn : 0;
       actor.root.rotation.y = yaw(from.dir)+angle*ratio;
     }
+    if (this.playWin && OWNERS.every(owner => this.robots[owner].motion.time >= seconds())){
+      this.playWin = false;
+      for (const owner of OWNERS) this.playClip(owner,'win');
+    }
   },
   destroy(){
     this.destroyed = true;
     this.timeline = null;
     removeEventListener('resize',this.onResize);
+    this.game.canvas.removeEventListener('click',this.onBoardClick);
     this.game.water.visible = this.waterVisible;
     this.game.cam.update = this.cameraUpdate;
     for (const actor of Object.values(this.robots)){

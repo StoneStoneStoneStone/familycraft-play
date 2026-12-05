@@ -34,6 +34,9 @@ async function workshopChecks(){
   C.workshopPictureQueue = await read(`const f=document.querySelector('[data-offer="F"]'); f?.click();
     return !!f?.querySelector('svg') && /Forward/.test(f.getAttribute('aria-label')) &&
       R.panel.getPrograms?.().rabbit.join()==='F' && !!document.querySelector('#cdStep')`);
+  C.workshopFillMiddle = await read(`R.startLevel(2);
+    document.querySelector('[data-offer="R"]').click();
+    return R.panel.getPrograms().rabbit.join()==='F,R,F'`);
   await boot('b');
   C.workshopFixedRail = await read(`R.startLevel(2); const fixed=document.querySelector('[data-robot="rabbit"][data-at="[0]"]');
     const before=JSON.stringify(R.panel.getPrograms?.().rabbit);
@@ -101,7 +104,67 @@ async function workshopChecks(){
         !!document.elementFromPoint(...center)?.matches('canvas')`);
   }
   await p.setViewport({width:360,height:640,isMobile:true,hasTouch:true});
+  await p.waitForFunction(() => window.__g?.room?.panel);
   C.workshopRotate = await read(`return getComputedStyle(document.querySelector('#rotate')).display==='flex' && R.cellFromPointer(180,320)===null`);
+  await p.setViewport({width:812,height:375});
+  await p.waitForFunction(() => window.__g?.room?.panel);
+  await p.evaluate(() => localStorage.setItem('fc-quest-code',JSON.stringify([{best:{0:3,1:3,2:3,3:3}}])));
+  const fill = `const solve = () => {
+    const q = (selector) => document.querySelector(selector);
+    const offer = (robot,c) => q('[data-owner="'+robot+'"] [data-offer="'+c+'"]').click();
+    const slot = (robot,at) => [...document.querySelectorAll('[data-owner="'+robot+'"] [data-container]')]
+      .find(e=>e.dataset.container===JSON.stringify(at)).click();
+    const tile = (robot,at) => [...document.querySelectorAll('[data-robot="'+robot+'"][data-at]')]
+      .find(e=>e.dataset.at===JSON.stringify(at));
+    if(R.lv.id==='a3'){offer('rabbit','R');return;}
+    if(R.lv.id==='a5'){tile('rabbit',[1]).click();offer('rabbit','L');return;}
+    for(const robot of ['rabbit','turtle']){
+      if(R.lv.lockedRails?.[robot]) continue;
+      const before=R.panel.getPrograms()[robot];
+      for(let i=before.length-1;i>=0;i--){
+        const b=tile(robot,[i]); if(!b.disabled) b.click();
+      }
+      const insert=(list,at,skip=0)=>list.forEach((c,i)=>{
+        if(i<skip)return;
+        slot(robot,at);
+        if(typeof c==='string'){offer(robot,c);return;}
+        const id=c.loop?'loop':c.if?'if':'ifElse';
+        offer(robot,id);
+        const address=[...at,i];
+        if(c.loop){
+          let counter = tile(robot,address).nextElementSibling;
+          while (Number(counter.textContent.slice(1))!==c.loop){
+            counter.click(); counter = tile(robot,address).nextElementSibling;
+          }
+        }
+        for(const arm of c.ifElse?['then','else']:['body']) insert(c[arm],[...address,arm]);
+      });
+      insert(R.lv.solution[robot],[],R.lv.lockedTiles?.[robot]?.length??0);
+    }
+  }; const finish=()=>{ R.startRun(); R.stepRun(90); }; `;
+  for (const band of ['a','b','c']){
+    await boot(band);
+    C['workshopProgress'+band] = await read(fill+`const rows=[];
+      for(let i=0;i<5;i++){
+        const id=R.lv.id; solve(); finish(); const result=R.state.result, next=document.querySelector('#cdNext');
+        rows.push(id==='${band}'+(i+1) && result?.passed && result.stars===2 && next.hidden===(i===4));
+        if(i<4) next.click();
+      }
+      return rows.every(Boolean) && R.state.index===4`);
+    await boot(band);
+    C['workshopResume'+band] = await read(`return R.state.index===4 && R.state.result?.passed && document.querySelector('#cdNext').hidden`);
+  }
+  await boot('a');
+  C.workshopPrediction = await read(fill+`R.startLevel(0); solve();
+    const canvas=g.canvas, pos=(x,z)=>{ const V=g.camera.position.constructor, q=new V(x,0,z).project(g.camera);
+      canvas.dispatchEvent(new MouseEvent('click',{clientX:(q.x+1)*innerWidth/2,clientY:(1-q.y)*innerHeight/2,bubbles:true})); };
+    document.querySelector('#cdPredict').click();
+    pos(1,1); document.querySelector('[data-select=turtle]').click(); pos(2,2);
+    const prior=JSON.stringify(R.guesses); pos(-20,-20); const kept=JSON.stringify(R.guesses)===prior;
+    finish();
+    return kept && R.state.result.stars===3 &&
+      document.querySelector('.cdDialogue [data-speaker] img').src.endsWith('turbot-7.webp') &&
+      document.querySelector('.cdDialogue [data-partner] img').src.endsWith('robobit-3.webp')`);
   if (CODESHOT) await p.screenshot({path:CODESHOT,type:'jpeg',quality:88});
   await p.close();
 }

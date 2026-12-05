@@ -456,5 +456,21 @@ await check('tuning params: free-level counts, digMaxPerEra and loop max come in
   r = pressPlate(st, f.plates[0].id); r = pressPlate(r.state, f.plates[1].id); assert.equal(r.result, 'done');
   assert.equal(startState(makePuzzle('a', 3)).need, 3);
 });
+await check('workshop controller starts level five and saves goal stars in the selected band', async () => {
+  const {startQuest,saveQuest} = await import('../engine/rooms/quest/use-shell.js');
+  const {makeDuoLevel} = await import('../engine/rooms/quest/duo-levels.js');
+  const game = {telemetry:{room:'code',track(){}}};
+  const open = band => startQuest(game,{gameId:'code-duo-test',band,
+    levels:(b,i) => ({kind:'goal',target:1,level:makeDuoLevel(b,i)})});
+  const a = open('a');
+  assert.equal(a.start(4).level.id,'a5');
+  a.right();
+  assert.equal(a.complete({secretFound:true}).stars,2);
+  saveQuest('code-duo-test',a);
+  assert.equal(open('a').progress.best(4),2);
+  assert.equal(open('b').progress.best(4),0);
+  assert.equal(open('c').progress.best(4),0);
+});
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
