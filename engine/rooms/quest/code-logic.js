@@ -211,11 +211,12 @@ export function hintFor(level, program, run){
 // ---- program editing (pure: each returns a new { program, cursor }) ----
 // cursor = address of the list new tiles go to: [] (top level), [1,'body'], [1,'body',0,'then'] ...
 const clone = o => JSON.parse(JSON.stringify(o));
-export function listAt(program, container){ let l = program; for (let i = 0; i < container.length; i += 2) l = l[container[i]][container[i + 1]]; return l; }
+export const tileAt = (program, address) => listAt(program, address.slice(0, -1))?.[address.at(-1)];
+export function listAt(program, container){ let l = program; for (let i = 0; i < container.length; i += 2) l = l?.[container[i]]?.[container[i + 1]]; return l; }
 export function appendCmd(st, cmd, maxCmds = Infinity){
   if (countCmds(st.program) >= maxCmds) return { program: clone(st.program), cursor: st.cursor.slice(), full: true };
   const program = clone(st.program), list = listAt(program, st.cursor), c = typeof cmd === 'string' ? cmd : clone(cmd); list.push(c);
-  let cursor = st.cursor.slice(); if (typeof c === 'object') cursor = [...cursor, list.length - 1, c.loop !== undefined ? 'body' : 'then'];
+  let cursor = st.cursor.slice(); if (typeof c === 'object') cursor = [...cursor, list.length - 1, Array.isArray(c.body) ? 'body' : 'then'];
   return { program, cursor, full: false };
 }
 const startsWith = (a, p) => p.length <= a.length && p.every((v, i) => a[i] === v);

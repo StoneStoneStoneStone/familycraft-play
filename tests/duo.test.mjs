@@ -204,5 +204,76 @@ await check('review: b5 par needs WAIT (turn-turn delay loses the par star)', as
   assert.equal(starsFor(b5, p, runDuo(b5.grid, b5.starts, p), null), 1);
 });
 
+await check('testRunStateReset and testPlateHold', async () => {
+  const {runDuo} = await duo();
+  const grid = ['RBS~', '.P.D', '....'];
+  const starts = { rabbit: {x:1,z:0,dir:3}, turtle:{x:0,z:1,dir:1} };
+  const p = {rabbit:['S','F'], turtle:['F','F']};
+  const a = runDuo(grid, starts, p);
+  assert.deepEqual(a, runDuo(grid, starts, p));
+  assert.deepEqual(a.trace.map(f => f.plateHeld), [true,false]);
+  assert.equal(runDuo(grid, starts, {...p,turtle:['F']}).plateHeld, true);
+  assert.deepEqual(grid, ['RBS~', '.P.D', '....']);
+});
+
+await check('testConditionalHeads', async () => {
+  const {runDuo} = await duo();
+  const starts = {rabbit:{x:0,z:0,dir:1}, turtle:{x:3,z:1,dir:0}};
+  const choice = {ifElse:'block',then:['HOP'],else:['F']};
+  for (const [tile, at] of [['b',[0,'then',0]],['.',[0,'else',0]]]){
+    const r = runDuo(['.'+tile+'....','......'], starts, {rabbit:[choice]});
+    assert.deepEqual(r.beats[0].rabbit.at, at);
+  }
+  const simple = {if:'block',body:['HOP']};
+  assert.deepEqual(runDuo(['......','......'],starts,{rabbit:[simple,'F']}).beats[0].rabbit.at,[1]);
+  assert.deepEqual(runDuo(['.b....','......'],starts,{rabbit:[simple]}).beats[0].rabbit.at,[0,'body',0]);
+  const repeated = runDuo(['.b....','......'],starts,{rabbit:[{loop:2,body:[choice]}]});
+  assert.deepEqual(repeated.beats.map(b=>b.rabbit.cmd),['HOP','F']);
+  const changed = runDuo(['......','.S....','......'],{rabbit:{...starts.rabbit,z:1},turtle:{x:1,z:2,dir:0}},
+    {rabbit:[choice],turtle:['PUSH']});
+  assert.equal(changed.beats[0].rabbit.cmd,'F');
+});
+
+await check('testBell', async () => {
+  const {runDuo} = await duo();
+  const grid = ['.B....','......'];
+  const starts = {rabbit:{x:0,z:0,dir:1},turtle:{x:0,z:1,dir:1}};
+  const r = runDuo(grid,starts,{rabbit:['F','S','S'],turtle:['E','F']});
+  assert.deepEqual(r.beats.map(b=>b.turtle.cmd),[null,null,'F']);
+  assert.equal(r.trace[1].signal,true);
+  assert.equal(r.trace[2].signal,false);
+  const miss = runDuo(grid,starts,{rabbit:['S'],turtle:['E','F']});
+  assert.equal(miss.beats[0].turtle.asleep,true);
+  assert.equal(miss.error,'signal');
+  assert.deepEqual(miss.at,[0]);
+});
+
+await check('testProgramGuards', async () => {
+  const {validateDuo,runDuo} = await duo();
+  const level = {tiles:{rabbit:['F','if','ifElse','loop'],turtle:[]}, lockedRails:{turtle:['E','F']},
+    lockedTiles:{rabbit:[{at:[0],cmd:'WAIT'}]},slots:{rabbit:4},repeatMax:2};
+  const good = {rabbit:['WAIT',{ifElse:'block',then:['F'],else:['F']}],turtle:['E','F']};
+  assert.equal(validateDuo(good,level).ok,true);
+  const cycle = {loop:2,body:[]}; cycle.body.push(cycle);
+  for (const rabbit of [[],['F','WAIT'],['WAIT','E'],['WAIT',{if:'wrong',body:[]}],
+    ['WAIT',{ifElse:'block',then:['PUSH'],else:[]}],['WAIT',{ifElse:'block',then:[],else:['PUSH']}],
+    ['WAIT',{loop:3,body:['F']}],['WAIT',cycle],['WAIT','F','F','F','F']]){
+    assert.equal(validateDuo({...good,rabbit},level).ok,false);
+  }
+  assert.equal(validateDuo({...good,turtle:['F','E']},level).ok,false);
+  assert.equal(validateDuo({turtle:['F','E']},{tiles:{turtle:['F','E']}}).ok,false);
+  assert.equal(runDuo(G5,ST,{rabbit:[{loop:1e9,body:[{if:'block',body:[]}]}]},1).error,'steps');
+});
+
+await check('testCaseStars', async () => {
+  const {runDuoCases,starsForCases} = await duo();
+  const level = {grid:['.R.','...'],starts:{rabbit:{x:0,z:0,dir:1},turtle:{x:0,z:1,dir:1}},par:1,
+    variants:[{grid:['..R','...']}]};
+  const programs = {rabbit:['F']};
+  assert.equal(starsForCases(level,programs,runDuoCases(level,programs),{rabbit:[1,0]}),0);
+  level.variants = [{grid:['R..','...'],starts:{...level.starts,rabbit:{x:1,z:0,dir:3}}}];
+  assert.equal(starsForCases(level,programs,runDuoCases(level,programs),{rabbit:[1,0]}),3);
+});
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);
