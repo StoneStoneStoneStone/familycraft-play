@@ -4,6 +4,7 @@
 // song cross-fades in (theme()). If audio/bgm-<song>.mp3 exists (a recorded track), that file plays instead.
 import { store } from '../core/core.js';
 import { SONGS } from './songs.js';
+import { TUNING } from '../data/tuning.js';
 
 const NAMES = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
 const hz = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -23,6 +24,8 @@ export class Music {
     addEventListener('pointerdown', go); addEventListener('keydown', go);
   }
   set(on){ this.on = on; store.set('fc-music', on); if (on && this.started) this.start(); else this.stop(); }
+  volume(){ return store.get('fc-music-vol', TUNING.audio.musicVol); }   /* Settings slider, 0-1 */
+  setVolume(v){ store.set('fc-music-vol', v); if (this.file) this.file.volume = .5 * v; if (this.out){ const c = this.s.ctx; this.out.gain.cancelScheduledValues(c.currentTime); this.out.gain.setTargetAtTime(.5 * v, c.currentTime, .05); } }
   choose(id){ if (!SONGS[id]) return; this.song = id; store.set('fc-bgm', id); if (!this.talk && this.playing){ this.stop(); this.start(); } }
   // an islander's song while talking (null = back to the island song)
   theme(id){ const want = id && SONGS[id] ? id : null; if (want === this.talk) return; this.talk = want; if (this.playing){ this.stop(true); this.start(); } }
@@ -33,10 +36,10 @@ export class Music {
     if (this.playing) return; this.playing = true; const id = this.current(), tok = this.tok = (this.tok || 0) + 1;
     try{ const url = 'audio/bgm-' + id + '.mp3', r = await fetch(url, { method: 'HEAD' });
       if (tok !== this.tok) return;   /* stopped or switched to another song while we were looking for the file: the newer start() owns the music */
-      if (r.ok && this.playing){ this.file = Object.assign(new Audio(url), { loop: true, volume: 0 }); await this.file.play(); const f = this.file, t0 = performance.now(); const up = () => { if (this.file !== f) return; f.volume = Math.min(.5, (performance.now() - t0) / 1600 * .5); if (f.volume < .5) requestAnimationFrame(up); }; up(); return; } }catch(e){}
+      if (r.ok && this.playing){ this.file = Object.assign(new Audio(url), { loop: true, volume: 0 }); await this.file.play(); const f = this.file, t0 = performance.now(); const up = () => { if (this.file !== f) return; const top = .5 * this.volume(); f.volume = Math.min(top, (performance.now() - t0) / 1600 * top); if (f.volume < top) requestAnimationFrame(up); }; up(); return; } }catch(e){}
     if (SONGS[id].file || !SONGS[id].melody){ return; }   // a recorded song whose file is missing: stay quiet rather than play notes it does not have
     this.s.ensure(); const c = this.s.ctx; if (!c || !this.playing) return;
-    const out = this.out = c.createGain(); out.gain.value = 0; out.gain.linearRampToValueAtTime(.5, c.currentTime + 1.2);
+    const out = this.out = c.createGain(); out.gain.value = 0; out.gain.linearRampToValueAtTime(.5 * this.volume(), c.currentTime + 1.2);
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; out.connect(comp); comp.connect(c.destination);
     this.echo = c.createDelay(); this.echo.delayTime.value = .27; const fb = c.createGain(), ew = c.createGain(); fb.gain.value = .22; ew.gain.value = .25; this.echo.connect(fb); fb.connect(this.echo); this.echo.connect(ew); ew.connect(out);
     const S = this.S = SONGS[id]; this.beat = 60 / S.bpm; this.bar = 0; this.next = c.currentTime + .15;

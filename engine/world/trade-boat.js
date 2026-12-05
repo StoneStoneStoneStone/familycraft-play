@@ -93,7 +93,7 @@ function marketBoat(g){
   const W = 4.2, LEN = 7.4, H = 1.4, Y0 = -.75, BOW = 2.2;
   mesh(g, hullGeo(W, LEN, H, BOW, .5), C.hull, 0, Y0, 0);
   mesh(g, hullGeo(W + .06, LEN + .06, .16, BOW + .02, .07), C.paper, 0, Y0 + .38, 0);
-  mesh(g, hullGeo(W + .2, LEN + .2, .3, BOW + .05, .12), C.cream, 0, Y0 + H - .14, 0);
+  mesh(g, hullGeo(W + .2, LEN + .2, .27, BOW + .05, .12), C.cream, 0, Y0 + H - .14, 0);   /* rim top sits .03 under the deck top: at .3 both tops met and the deck flickered (owner 2026-12-05) */
   const deck = mesh(g, hullGeo(W - .3, LEN - .3, .08, BOW - .1, .03), C.deck, 0, Y0 + H + .08, 0); deck.receiveShadow = true;
   const dy = Y0 + H + .16;
   for (let x = -1.65; x <= 1.66; x += .3) rbox(g, .03, .012, LEN - 3.0, .005, C.plank, x, dy + .002, .9);
