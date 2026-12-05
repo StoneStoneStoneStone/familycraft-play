@@ -6,8 +6,8 @@ import { receiveReward } from '../ui/reward.js';
 //
 // Messages (all small JSON, `f` = sender id):
 //   hello {name, av}            a device arrived (host answers with snap)
-//   snap  {world, trees, stars, drops, room}   the host's island for a newcomer
-//   st    {x,y,z,fa,sp,ph,g,vy,a,at,h,av,nm}  player state, 10 per second
+//   snap  {world, trees, stars, drops, room, hr}   the host's island and hour of day for a newcomer
+//   st    {x,y,z,fa,sp,ph,g,vy,a,at,h,av,nm,hr}  player state, 10 per second (hr: host's hour of day)
 //   blk   {x,y,z,b}             a block changed (b = 0 dug)
 //   drop  {id,i,x,y,z}          an item fell     | took {id}  someone picked it up
 //   star  {n}                   star number n was collected
@@ -150,8 +150,9 @@ export class Net {
           if (m.room === 'dungeon' && g.room.id === 'home' && new URLSearchParams(location.search).get('from') !== 'dungeon') travel(g, 'dungeon', 'join');
         }
         // Fall through to the existing snapshot handler.
-      case 'snap': if (!this.host && m.room === g.room.id){ clearTimeout(this.joinTimer); g.applySnapshot(m); this.peer(m.f); } break;
-      case 'st': this.peer(m.f).set({ x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till'].includes(m.a) ? m.a : null, at: num(m.at), lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16) }); break;
+      case 'snap': if (!this.host && m.room === g.room.id){ clearTimeout(this.joinTimer); g.applySnapshot(m); this.peer(m.f); this.hour(m.hr); } break;
+      case 'st': if (!this.host && m.f === this.hostId) this.hour(m.hr);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
+        this.peer(m.f).set({ x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till'].includes(m.a) ? m.a : null, at: num(m.at), lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16) }); break;
       case 'blk': { const x = int(m.x), y = int(m.y), z = int(m.z), b = int(m.b); if (W.inside(x, y, z) && b >= 0 && b < BLOCKS.length && BLOCKS[b].id !== 'bedrock'){ W.set(x, y, z, b); g.deco.clear(x, z); g.bus.emit(b ? 'block_place' : 'block_break', { x, y, z, b, remote: true }); } break; }
       case 'drop': if (typeof m.id === 'string' && ITEMS[m.id] && typeof m.uid === 'string') g.drops.spawn(m.id, num(m.x), num(m.y), num(m.z), { uid: m.uid, n: Math.max(1, Math.min(64, int(m.n))), remote: true }); break;
       case 'took': g.drops.remove(String(m.uid)); break;
@@ -220,11 +221,13 @@ export class Net {
       case 'bye': { const r = this.remotes.get(m.f); if (r){ r.remove(); this.remotes.delete(m.f); } if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); break; }
     }
   }
-  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
+  // the host's island clock is the shared one: guests take its hour from snap and from every host st message
+  hour(h){ const d = this.g.day; h = Number(h); if (!d || !Number.isFinite(h)) return; d.h = ((h % 24) + 24) % 24; d.apply(); }
+  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, hr: g.day ? +g.day.h.toFixed(3) : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if ((this.sendT -= dt) <= 0){ this.sendT = .1; const a = P.action;
-      this.send({ k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, h: this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name() }); }
+      this.send({ k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, h: this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name(), ...(this.host && this.g.day ? { hr: +this.g.day.h.toFixed(3) } : {}) }); }
     if (this.host && this.remotes.size && (this.mobT -= dt) <= 0){ this.mobT = .1; this.send({ k: 'mobs', l: this.g.mobs.list.map(m => [+m.body.x.toFixed(2), +m.body.y.toFixed(2), +m.body.z.toFixed(2), +m.g.rotation.y.toFixed(2), m.dead ? 1 : 0, ...(m.raider ? [m.kind] : [])]) }); }
     for (const [id, r] of this.remotes){
       r.update(dt, t);

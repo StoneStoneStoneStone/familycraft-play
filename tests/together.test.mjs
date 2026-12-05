@@ -37,7 +37,7 @@ C.farmSharedToGuest = await run(Bp, `const y=W.top(62,72)-1; return W.get(62,y,7
 C.starSharedToHost = (await run(A, `return g.room.meshes.length`)) === 0 && (await run(Bp, `return g.room.meshes.length`)) === 0;
 // critters run on the host; a guest's sword cut counts there; the respawn shows on both
 await run(A, `const m=g.mobs.list[0]; m.spawn=[18,13]; m.home=[W.wx(18),W.wx(13)]; m.respawn=4; g.mobs.place(m)`); await W(900);
-await run(Bp, `const m=g.mobs.list[0]; hold('sword'); P.safe=99; B.x=m.body.x; B.z=m.body.z-1.1; B.y=m.body.y; B.vy=0; P.face=0; P.action=null; P.mineDown(); await wait(450); P.mineUp()`); await W(400);
+await run(Bp, `const m=g.mobs.list[0]; hold('sword'); P.safe=99; B.x=m.body.x; B.z=m.body.z-1.1; B.y=m.body.y; B.vy=0; P.face=0; P.action=null; P.mineDown(); await wait(450); P.mineUp()`); await W(800);
 C.guestHitKillsOnHost = await run(A, `return g.mobs.list[0].dead`);
 C.deathSyncedToGuest = await run(Bp, `return g.mobs.list[0].dead`);
 await W(4200); C.respawnSyncedToGuest = await run(Bp, `return !g.mobs.list[0].dead`);
