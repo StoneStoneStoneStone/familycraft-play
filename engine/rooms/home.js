@@ -42,7 +42,7 @@ export default {
     // the creek and the pond hold water quads just above their beds (the sea plane only reaches the island's edge)
     this.water = buildWater(game);
     this.pier = buildPier(game); this.racePlot = buildRacePlot(game);
-    this.caveRing = dungeonMouth(game, () => { if (!this.caveRing.first.hidden) leadTravel(game, 'dungeon'); });
+    this.caveRing = dungeonMouth(game, () => leadTravel(game, 'dungeon'));
     const progress = store.get(HOME_SAVE) || {};
     this.bonebudWon = progress.bonebud_won === true;
     this.dungeonChestOpened = progress.dungeonChestOpened === true;
@@ -73,30 +73,12 @@ export default {
   },
   receiveBest(seconds){ this.caveRing.showBest(seconds); },
   updateCave(game, dt){
-    const { net } = game, ring = this.caveRing;
-    const inside = p => p && Math.abs(p.y - ring.y) < 1 && Math.hypot(p.x - ring.x, p.z - ring.z) <= ring.radius;
-    const local = inside(game.player.body);
-    if (!local && ring.returned){
-      ring.returned = false;
-      sessionStorage.removeItem('dungeon-return');
-    }
+    const { net } = game;
     if (net.host && net.on){
       const peers = [...net.remotes.keys()].join(',');
-      if (peers !== ring.peers){
-        ring.peers = peers;
-        net.send({ k: 'dbest', sec: this.caveBest });
-      }
+      if (peers !== this.caveRing.peers){ this.caveRing.peers = peers; net.send({ k: 'dbest', sec: this.caveBest }); }
     }
-    if (!local || ring.returned || net.guest || net.status === 'connecting' || (ring.awaitParty && !net.on) || net.traveling || net.leavingRoom){
-      ring.elapsed = 0;
-      ring.first.hidden = true;
-      return;
-    }
-    if ([...net.remotes.values()].every(r => inside(r.s))) leadTravel(game, 'dungeon');
-    else {
-      ring.elapsed += dt;
-      ring.first.hidden = ring.elapsed < TUNING.dungeon.goFirstSec;
-    }
+    this.caveRing.update(dt);
   },
   update(game, dt, t){
     this.updateCave(game, dt);

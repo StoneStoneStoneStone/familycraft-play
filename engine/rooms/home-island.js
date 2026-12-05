@@ -8,6 +8,7 @@ import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
 import { rng } from '../core/core.js';
 import { buildTradeBoat } from '../world/trade-boat.js';
+import { partyRing } from './party-ring.js';
 import { SEA } from '../physics/body.js';
 import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, treeCells } from './island-layout.js';
 export { PROTECTED, locked };
@@ -271,15 +272,6 @@ export function dungeonMouth(game, onEnter){
     group.add(bestSign);
   };
 
-  const first = document.createElement('button');
-  first.className = 'hud clay wide';
-  first.type = 'button';
-  first.hidden = true;
-  first.textContent = 'เข้าก่อน / Go in first';
-  Object.assign(first.style, { position: 'fixed', left: '50%', bottom: '22%', transform: 'translateX(-50%)' });
-  first.onclick = onEnter;
-  document.body.append(first);
-  const query = new URLSearchParams(location.search);
-  const awaitParty = ['host', 'join'].some(role => /^[A-Za-z]{4}$/.test(query.get(role) || ''));
-  return { x, y, z, radius, first, showBest, elapsed: 0, awaitParty, returned: sessionStorage.getItem('dungeon-return') === '1' };
+  const party = partyRing(game, { x, y, z, radius, returnedKey: 'dungeon-return', label: 'เข้าก่อน / Go in first', onGo: onEnter, ring: false });
+  return Object.assign(party, { showBest });
 }

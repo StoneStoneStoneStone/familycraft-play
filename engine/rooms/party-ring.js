@@ -1,0 +1,36 @@
+// Party ring: a gold circle on the ground where the family gathers before going somewhere together (the dungeon arch, the boat).
+// When every player in the room stands inside, onGo runs. A player alone inside for TUNING.dungeon.goFirstSec gets a "go first" button.
+// Guests never start a trip (the host leads), and a player who just came back through this ring must step out once before it works again.
+import * as THREE from 'three';
+import { TUNING } from '../data/tuning.js';
+
+export function partyRing(game, { x, y, z, radius, returnedKey = null, label = 'ไปก่อน / Go first', onGo, ring = true }){
+  let mesh = null;
+  if (ring){
+    mesh = new THREE.Mesh(new THREE.RingGeometry(radius - .12, radius, 48), new THREE.MeshBasicMaterial({ color: '#FFC94D', toneMapped: false }));
+    mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, y + .025, z); game.scene.add(mesh);
+  }
+  const first = document.createElement('button');
+  first.className = 'hud clay wide'; first.type = 'button'; first.hidden = true; first.textContent = label;
+  Object.assign(first.style, { position: 'fixed', left: '50%', bottom: '22%', transform: 'translateX(-50%)' });
+  document.body.append(first);
+  const query = new URLSearchParams(location.search);
+  const R = {
+    x, y, z, radius, first, mesh, elapsed: 0,
+    awaitParty: ['host', 'join'].some(role => /^[A-Za-z]{4}$/.test(query.get(role) || '')),
+    returned: !!returnedKey && sessionStorage.getItem(returnedKey) === '1',
+    inside(p){ return !!p && Math.abs(p.y - R.y) < 1 && Math.hypot(p.x - R.x, p.z - R.z) <= R.radius; },
+    update(dt){
+      const { net } = game, local = R.inside(game.player.body);
+      if (!local && R.returned){ R.returned = false; if (returnedKey) sessionStorage.removeItem(returnedKey); }
+      if (!local || R.returned || net.guest || net.status === 'connecting' || (R.awaitParty && !net.on) || net.traveling || net.leavingRoom){
+        R.elapsed = 0; first.hidden = true; return;
+      }
+      if ([...net.remotes.values()].every(r => R.inside(r.s))) onGo();
+      else { R.elapsed += dt; first.hidden = R.elapsed < TUNING.dungeon.goFirstSec; }
+    },
+    dispose(){ first.remove(); if (mesh){ mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); } }
+  };
+  first.onclick = () => { if (!first.hidden) onGo(); };
+  return R;
+}
