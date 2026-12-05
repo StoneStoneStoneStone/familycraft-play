@@ -101,6 +101,7 @@ Object.assign(TUNE_TH, { emberCount:'จำนวนสะเก็ดไฟต�
 Object.assign(TUNE_TH, { fireLightRange:'ระยะส่องสว่างของเปลวไฟ (ช่อง)', fireLightFade:'เวลาที่แสงค่อย ๆ เปลี่ยน (วินาที)' });
 Object.assign(TUNE_TH, { fireLightOut: 'แสงคบเพลิง: ห่างจากผนังออกมา (ช่อง)', fireLightLift: 'แสงคบเพลิง: สูงกว่าเปลวไฟ (ช่อง)' });
 Object.assign(TH, { bone_bud_bone: 'กระดูกโบนบัด', sword_bone: 'ดาบกระดูก' });
+Object.assign(TUNE_TH, { hitSfx:'เสียงตีโดนมอนสเตอร์', hitSfxFields:{ bone:'เสียงโดนกระดูก (โครงกระดูก บอส) ดังแค่ไหน (1 = ปกติ)', soft:'เสียงโดนตัวนุ่ม (มอนทั่วไป) ดังแค่ไหน', squish:'เสียงโดนเยลลี่ผึ้ง (หนึบๆ) ดังแค่ไหน', shell:'เสียงโดนเต่าทอง (กระดองแข็ง) ดังแค่ไหน', leaf:'เสียงโดนก้อนดอกหนาม (ใบไม้) ดังแค่ไหน', moss:'เสียงโดนก้อนมอส ดังแค่ไหน', ice:'เสียงโดนเยลลี่น้ำแข็ง (กริ๊ง) ดังแค่ไหน', pitchVar:'เสียงสูงต่ำสุ่มทุกครั้ง (0.07 = ต่างกันได้ 7%)', critPitch:'ตีคริ: เสียงโดนสูงขึ้นกี่เท่า', critSting:'ตีคริ: เสียงแหลมวิ้งดังแค่ไหน', critThump:'ตีคริ: เสียงตุ้บต่ำดังแค่ไหน', bossPitch:'เสียงโดนบอส ต่ำลง (เท่า, น้อย = ทุ้มกว่า)' } });
 Object.assign(TUNE_TH, { swordBoneBackBonus: 'ดาบกระดูก: ตัวคูณตีหลังเพิ่ม' });
 for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat && (it.line === 'can' || !TH[id])) TH[id] = (it.line === 'can' ? 'บัวรดน้ำ' : TH[it.line]) + MATS[it.mat].th;   /* tool and can tiers (owner 2026-12-05) */
 const name = id => TH[id] || id;
