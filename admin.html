@@ -81,6 +81,14 @@ Object.assign(TUNE_TH, { loadingFogNear:'ระยะเริ่มหมอก
 Object.assign(TUNE_TH, { dungeon:'ดันเจี้ยน', boss:'บอส', ringSec:'วงเวทแดง: รอเพื่อนกี่วินาที', goFirstSec:'ปุ่ม "เข้าก่อน" โผล่หลังกี่วินาที', repeatCoins:'เหรียญเมื่อเล่นซ้ำ', chestCoins:'เหรียญในหีบ', dungeonFields:{ critters:'จำนวนมอนสเตอร์ในดันเจี้ยน' }, bossFields:{ hp:'พลังชีวิตบอส' }, hpPerExtra:'สัดส่วนพลังชีวิตบอสที่เพิ่มต่อผู้เล่นเพิ่มเติม', backMult:'ตีหลังแรงกี่เท่า', backDeg:'มุมด้านหลังที่นับว่าตีหลัง (องศา)', telegraph:'เวลาเตือนก่อนโจมตี (วินาที)', dizzySec:'เวลามึน (วินาที)', reviveSec:'เวลาชุบชีวิต (วินาที)', soloReturnSec:'เวลากลับมาเมื่อเล่นคนเดียว (วินาที)', touchDmg:'ความเสียหายเมื่อสัมผัสบอส', boneDmg:'ความเสียหายจากกระดูก', spinDmg:'ความเสียหายจากท่าหมุน', minionHp:'พลังชีวิตลูกสมุน', minions:'จำนวนลูกสมุน', speed:'ความเร็วบอส', boneRange:'ระยะขว้างกระดูก (ช่อง)', boneWidth:'ความกว้างแนวกระดูก (ช่อง)', spinRange:'ระยะท่าหมุน (ช่อง)', restSec:'เวลาพักหลังโจมตี (วินาที)' });
 Object.assign(TUNE_TH, { firstWinBones:'ชนะครั้งแรก: จำนวนกระดูก', firstWinApples:'ชนะครั้งแรก: จำนวนแอปเปิล', firstWinCoins:'ชนะครั้งแรก: จำนวนเหรียญ', repeatBonesMin:'เล่นซ้ำ: จำนวนกระดูกขั้นต่ำ', repeatBonesMax:'เล่นซ้ำ: จำนวนกระดูกสูงสุด' });
 Object.assign(TUNE_TH.bossFields, { scale:'ขนาดบอส (เท่า)' });
+/* tool swing timing (Codex design 2026-12-05): own map, because tool and swing names (air, strike...) mean other things elsewhere */
+Object.assign(TUNE_TH, { swing:'จังหวะเหวี่ยงเครื่องมือ' });
+const SWING_TH = { profiles:'ท่าเหวี่ยง', pickaxe:'อีเต้อ', axe:'ขวาน', shovel:'พลั่ว', hoe:'จอบ', sword:'ดาบ', hand:'มือเปล่า', air:'กลางอากาศ',
+  tap:'ตีเร็ว', strike:'ตีชาร์จ', spin:'หมุนฟัน', legacy:'ขุดค้าง', straight:'ฟันตรง', horizontal:'ฟันด้านข้าง', stab:'แทง', punch:'ต่อย',
+  durationSec:'ระยะเวลาเหวี่ยง (วินาที)', impactSec:'เวลาโดนเป้าหมาย (วินาที)', contactPhase:'สัดส่วนจังหวะโดนเป้าหมาย (0-1)',
+  sourceStartSec:'เวลาเริ่มในคลิป (วินาที)', sourceContactSec:'เวลาแตะเป้าหมายในคลิป (วินาที)', sourceEndSec:'เวลาจบในคลิป (วินาที, 0 = จบคลิป)',
+  legacyRaisePhase:'สัดส่วนจังหวะยกอีเต้อ (0-1)', legacyRaiseSec:'เวลายกอีเต้อในคลิป (วินาที)', legacyWhiffSec:'ระยะเวลาขุดลม (วินาที)',
+  entryBlendSec:'เวลาผสานท่าเริ่มเหวี่ยง (วินาที)', centerMaxDeg:'บิดตัวให้เครื่องมือลงตรงหน้า สูงสุด (องศา)', centerHead:'หัวหันกลับมามองเป้า (0-1)', scoopReach:'พลั่วเอื้อมหาจุดตัก (0-1)', scoopSlide:'พลั่วยื่นยาวสุด (บล็อก)' };
 Object.assign(TUNE_TH, { sky:'ท้องฟ้ากลางคืน', skyFields:{ stars:'จำนวนดาว (1 = ปกติ)', twinkle:'ดาวกะพริบเร็วแค่ไหน', bright:'ดาวสว่างแค่ไหน', size:'ขนาดดาว (1 = ปกติ)', swirl:'ความแรงลายวน (เมื่อผู้เล่นเลือก "ลายวน")', lines:'เส้นลายวน สว่างแค่ไหน (0 = ไม่มีเส้น)', swirlSpeed:'ลายวนหมุนเร็วแค่ไหน', reflect:'ดาวสะท้อนบนทะเลไกลๆ (0-1)', moonSize:'ขนาดดวงจันทร์ (1 = ปกติ)', moonHigh:'ดวงจันทร์สูงจากขอบฟ้า (องศา)' } });
 Object.assign(TUNE_TH, { sea:'น้ำทะเล', seaFields:{ style:'แบบน้ำเริ่มต้น (1 = ลายพู่กัน, 0 = ลากูน; ผู้เล่นเปลี่ยนเองได้ใน Settings)', shallow:'น้ำตื้นสีใสกว้างจากฝั่งกี่บล็อก', foam:'ฟองขาวริมฝั่ง (0 = ไม่มี)', rings:'ฟองเป็นจุด/คลื่นฟอง (0 = ไม่มี)', ringSpeed:'เส้นคลื่นวิ่งออกจากฝั่งเร็วแค่ไหน', lines:'เส้นคลื่นสว่างแค่ไหน (0 = ไม่มีเส้น)', sparkle:'ประกายแดด/แสงจันทร์บนน้ำ (0 = ไม่มี)', flow:'น้ำไหลเลื่อนเร็วแค่ไหน' } });
 Object.assign(TUNE_TH, { bossFx:'ฉากและลูกสมุนโบนบัด', introSec:'เวลาฉากเปิดตัว (วินาที)', runeRadius:'รัศมีวงเวทเริ่มต่อสู้', reactSec:'เวลาท่าตอบสนองสำรอง (วินาที)', touchRange:'ระยะที่สัมผัสโดนบอส', minionSpeed:'ความเร็วลูกสมุน' });
@@ -190,7 +198,8 @@ const swing = () => D.tuning.dig.chopSec;   // the tool lands at 54% of each cho
 const blockOf = id => BLOCKS.find(b => b.id === id);
 function digHits(toolId, blockId){ const b = blockOf(blockId), hard = D.blocks[blockId]?.hard ?? b.hard, it = ITEMS[toolId];
   const right = it && it.tool && it.tool === b.tool, sp = right ? (D.items[toolId]?.dig ?? 4) : D.tuning.dig.wrongTool;
-  const sec = hard / sp, S = swing(), n = Math.max(0, Math.ceil((sec - S * .54) / S - 1e-9)) + 1;
+  const cp = D.tuning.swing?.profiles?.[it && it.tool]?.legacy?.contactPhase ?? .54;   // where in each chop the tool lands (TUNING.swing)
+  const sec = hard / sp, S = swing(), n = Math.max(0, Math.ceil((sec - S * cp) / S - 1e-9)) + 1;
   if (b.needs && !right) return { n, drop: false };
   return { n, drop: true, sec }; }
 const hitsToKill = (dmg, hp) => Math.ceil(hp / Math.max(.01, dmg));
@@ -256,8 +265,8 @@ function render(){
     card.insertAdjacentHTML('beforeend', '<h2>ตัวละครและพลังงาน</h2><p class="lead">พลังงานเต็ม = ' + D.tuning.player.stamina + ' หน่วย ค่าที่ "ใช้" คือพลังงานที่หายไปต่อครั้งหรือต่อวินาที</p>');
     const tb = tbl(['ค่า', 'ตัวเลข', 'ผลลัพธ์']);
     const flat = (o, path) => Object.entries(o).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, [...path, k]) : [[[...path, k], v]]);   // nested groups (bridge.cap.wood) show as one row each
-    for (const [path, v] of flat(D.tuning, [])){ const g = path[0], f = path.at(-1), label = path.length > 2 ? path.slice(1).map(k => TUNE_TH[k] || k).join(' · ') : (TUNE_TH[f] || f);
-      row(tb, [`<div class="name"><b>${label}</b><small>${TUNE_TH[g] || g} · ${path.slice(1).join('.')}</small></div>`, inp(['tuning', ...path], v, .1)], () => {
+    for (const [path, v] of flat(D.tuning, [])){ const g = path[0], f = path.at(-1), th = k => (g === 'swing' && SWING_TH[k]) || TUNE_TH[k] || k, label = path.length > 2 ? path.slice(1).map(th).join(' · ') : th(f);
+      row(tb, [`<div class="name"><b>${label}</b><small>${TUNE_TH[g] || g} · ${path.slice(1).join('.')}</small></div>`, inp(['tuning', ...path], v, g === 'swing' ? .001 : .1)], () => {
         const T = D.tuning; if (g === 'player' && f === 'hp') return chip('หัวใจ', (T.player.hp / 2) + ' ดวง');
         if (g === 'stamina' && f === 'hit') return chip('ตีได้ก่อนหมดแรง', Math.floor(T.player.stamina / Math.max(.01, v)) + ' ที');
         if (g === 'stamina' && f === 'runPerSec') return chip('วิ่งได้นาน', Math.round(T.player.stamina / Math.max(.01, v)) + ' วิ');

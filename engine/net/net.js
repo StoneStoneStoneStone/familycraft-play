@@ -35,6 +35,10 @@ import { ITEMS } from '../items/items.js';
 import { BLOCKS } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
 import { wifiQueue } from './wifi-queue.js';
+const SWING_CLIP_OK = new Set(['FC_Tap', 'FC_Strike', 'FC_Spin', 'FC_TapSlash', 'Dig', 'Pickaxing', 'Digging', 'Working_A', 'Melee_1H_Attack_Slice_Horizontal', 'Melee_1H_Attack_Stab', 'Melee_Unarmed_Attack_Punch_A']);
+const fin = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
+/* a swing descriptor from the wire is used only if every number is sane and the clip is one of ours */
+function okSwing(w){ return !!w && Number.isInteger(w.i) && w.i > 0 && SWING_CLIP_OK.has(w.c) && typeof w.p === 'string' && w.p.length < 16 && fin(w.ph, 0, 1) && fin(w.d, .05, 5) && fin(w.cp, .01, .99) && fin(w.s0, 0, 20) && fin(w.sc, 0, 20) && fin(w.se, 0, 20) && (!w.se || w.s0 <= w.se); }
 
 const SHARED = ['home', 'skull', 'dungeon'];   /* rooms a family plays in together; the host leads between them */
 const rid = n => { let s = ''; for (let i = 0; i < n; i++) s += 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]; return s; };
@@ -92,7 +96,15 @@ class Remote {        // another player as seen on this device
     const s = this.s; if (!s) return; this.pos.lerp(new THREE.Vector3(s.x, s.y, s.z), Math.min(1, dt * 12)); this.face += Math.atan2(Math.sin(s.fa - this.face), Math.cos(s.fa - this.face)) * Math.min(1, dt * 12);
     this.root.position.copy(this.pos); this.root.rotation.y = this.face; this.phase = (this.phase || 0) + dt * s.sp * 2;
     /* one action object per swing, so a one-shot clip plays once and a wind-up can climb its levels (charge swing, 2026-12-04) */
-    let act = null; if (s.a){ const o = this.act; act = o && o.type === s.a && s.at >= o.t - .05 ? o : (this.act = { type: s.a, t: s.at, dur: 1 }); act.t = s.at; act.level = s.lv; act.full = !!s.fu; } else this.act = null;
+    /* a swing record from the other player (swing id, clip, phase): keyed by id, a new id restarts the clip, between packets it runs on
+       our own clock, never backwards; older players send only type/at and use the old way */
+    let act = null; const w = s.a && okSwing(s.sw) ? s.sw : null;
+    if (w){ const o = this.act, fresh = this.lastS !== s; this.lastS = s;
+      if (o && o.id === w.i){ act = o; act.t = Math.min(act.dur, Math.max(act.t + dt, fresh ? w.ph * w.d : 0)); }
+      else if (!o || !o.id || w.i > o.id) act = this.act = { id: w.i, type: s.a, clip: w.c, pose: w.p, tool: w.tl, dur: w.d, contactPhase: w.cp, clipStart: w.s0, clipContact: w.sc, clipEnd: w.se, t: w.ph * w.d, level: s.lv, w0: null };
+      else act = o;
+      act.phase = Math.min(1, act.t / act.dur); }
+    else if (s.a){ const o = this.act; act = o && !o.id && o.type === s.a && s.at >= o.t - .05 ? o : (this.act = { type: s.a, t: s.at, dur: 1 }); act.t = s.at; act.level = s.lv; act.full = !!s.fu; } else this.act = null;
     this.anim.update(dt, { model: this.model, speed: s.sp, phase: this.phase, ground: !!s.g, vy: s.vy, action: act, hold: s.h, face: this.face, t });
     const v = this.pos.clone().add(new THREE.Vector3(0, (this.def ? this.def.size : 1.25) + .35, 0)).project(this.net.g.camera);
     const on = v.z < 1; this.tag.style.display = on ? '' : 'none'; if (on) this.tag.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`;
@@ -234,8 +246,9 @@ export class Net {
   snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, hr: g.day ? +g.day.h.toFixed(3) : null, boat: g.room.boatBuilt ? 1 : 0, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
+    if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */
     if ((this.sendT -= dt) <= 0){ this.sendT = .1; const a = P.action;
-      this.send({ k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, h: this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name(), ...(this.host && this.g.day ? { hr: +this.g.day.h.toFixed(3) } : {}) }); }
+      this.send({ k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, ...(a && a.id ? { sw: { i: a.id, c: a.clip, p: a.pose, tl: a.tool, ph: +a.phase.toFixed(3), d: a.dur, cp: a.contactPhase, s0: a.clipStart, sc: a.clipContact, se: a.clipEnd } } : {}), h: a && a.id ? a.itemId : this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name(), ...(this.host && this.g.day ? { hr: +this.g.day.h.toFixed(3) } : {}) }); }
     if (this.host && this.remotes.size && (this.mobT -= dt) <= 0){ this.mobT = .1; this.send({ k: 'mobs', l: this.g.mobs.list.map(m => [+m.body.x.toFixed(2), +m.body.y.toFixed(2), +m.body.z.toFixed(2), +m.g.rotation.y.toFixed(2), m.dead ? 1 : 0, ...(m.raider ? [m.kind] : [])]) }); }
     for (const [id, r] of this.remotes){
       r.update(dt, t);

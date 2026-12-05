@@ -10,7 +10,7 @@ import { Body, SEA } from '../physics/body.js';
 import { ITEMS } from '../items/items.js';
 import { BLOCKS, BLOCK } from '../world/voxel.js';
 import { angDiff } from '../core/core.js';
-import { levelAt, maxLevelFor, cellsFor } from './charge.js';
+import { levelAt, maxLevelFor, cellsFor, swingProfile } from './charge.js';
 /* charge swing comes with the new family, which everyone plays since 2026-12-05; game.html?fam=old brings back the old models and hold-to-dig */
 const CHARGE_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') !== 'old';
 
@@ -20,7 +20,7 @@ export class Player {
   constructor(game){
     this.g = game; this.body = new Body({ r: .28, h: 1.2 }); this.face = 0; this.phase = 0; this.speed = 0; this.action = null;
     this.hp = this.maxHp = TUNING.player.hp; this.sp = this.maxSp = TUNING.player.stamina; this.sitting = false; this.restT = 0; this.safe = 0; this.wetT = 0; this.lastSafe = [0, 0]; this.stepT = 0;
-    this.target = null; this.tapped = null; this.mining = false; this.mineT = 0; this.mineKey = ''; this.swingT = 0; this.swing = 0;
+    this.target = null; this.tapped = null; this.mining = false; this.mineT = 0; this.mineKey = ''; this.swingT = 0; this.swing = 0; this.swingTime = 0; this.swingN = 0;
     this.root = new THREE.Group(); game.scene.add(this.root); this.model = null; this.avatar = null;
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 20), new THREE.MeshBasicMaterial({ color: '#3a2a1a', transparent: true, opacity: .22, depthWrite: false })); this.shadow.rotation.x = -Math.PI / 2; game.scene.add(this.shadow);
     this.cursor = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)), new THREE.LineBasicMaterial({ color: '#1b1208', transparent: true, opacity: .75 })); this.cursor.visible = false; game.scene.add(this.cursor);
@@ -60,7 +60,7 @@ export class Player {
   mineUp(){ if (this.chg){ const c = this.chg; this.chg = null; const it = this.g.inv.item;
       if (c.item !== it && (c.item.farm === 'water' || it.farm === 'water')){ if (this.action?.type === 'charge') this.action = null; return; }
       this.release(c.t < TUNING.charge.dead ? 0 : c.level); return; }
-    this.mining = false; this.stopDig(); if (this.action && this.action.type === 'mine') this.action = null; }
+    this.mining = false; this.stopDig(); if (this.action && this.action.type === 'mine' && !this.action.hit) this.action.effect = 'none'; }   /* the chop in the air finishes its stroke, but lands nothing */
   // ---- charge swing: a short press is one quick hit, a held press winds up through the levels, letting go strikes ----
   chargeTick(dt){ const c = this.chg, C = TUNING.charge, g = this.g; if (!c) return; c.t += dt; if (c.t < C.dead) return;
     if (this.action && this.action.type !== 'charge') return;   /* busy: eating, hurt, or still swinging */
@@ -70,7 +70,7 @@ export class Player {
     this.action.full = c.max > 0 && c.level >= c.max; }
   release(lv){ const g = this.g, it = g.inv.item, C = TUNING.charge, sword = it.kind === 'sword';
     if (this.action && this.action.type !== 'charge') return; this.action = null;
-    if (it.farm === 'till'){ if (!lv){ this.use(); return; } this.tire(C['staminaL' + lv]); this.action = { type: 'strike', t: 0, dur: .72, at: .25, level: lv, till: true }; return; }   /* hoe: a tap tills one cell as before, a charged swing tills 1, 3 in a row or 3x3 */
+    if (it.farm === 'till'){ if (!lv){ this.use(); return; } this.tire(C['staminaL' + lv]); this.beginSwing({ type: 'strike', kind: 'strike', level: lv, effect: 'till', target: this.target }); return; }   /* hoe: a tap tills one cell as before, a charged swing tills 1, 3 in a row or 3x3 */
     if (it.farm === 'water'){ if (!lv) this.use(); else { this.tire(C['staminaL' + lv]); this.waterStrike(lv); } return; }   /* charged cans pour on release (owner 2026-12-05) */
     if ((!it.tool && !sword) || (sword && !lv)){ if (!this.strikeMob()) this.airSwing(); return; }   /* bare hands keep the punch; a tapped sword keeps KayKit's three cuts in turn (owner 2026-12-03) */
     this.tire(lv ? C['staminaL' + lv] : TUNING.stamina.hit);
@@ -78,12 +78,35 @@ export class Player {
     const m = near(melee.reach).sort((a, b) => Math.hypot(a.body.x - this.body.x, a.body.z - this.body.z) - Math.hypot(b.body.x - this.body.x, b.body.z - this.body.z))[0] || null;
     if (m) this.face = Math.atan2(m.body.x - this.body.x, m.body.z - this.body.z);
     const spin = sword && lv >= 2, dmg = Math.max(1, Math.round(melee.dmg * (lv ? C['dmgL' + lv] : 1)));
-    this.action = { type: lv ? 'strike' : 'tap', t: 0, jump: !this.body.ground, dur: spin ? .76 : lv ? .72 : .54, at: spin ? .3 : lv ? .25 : .29, level: lv, mob: m, melee: { ...melee, dmg },
-      mobs: spin ? near(lv >= 3 ? C.spinReachL3 : C.spinReach) : null, dig: !m && !!it.tool };
-    if (g.room.fight === 'on' && g.room.boss?.brain.hp > 0 && this.bossInReach(g.room.boss, melee.reach)){ this.action.boss = true; this.action.dig = false; }
+    const boss = g.room.fight === 'on' && g.room.boss?.brain.hp > 0 && this.bossInReach(g.room.boss, melee.reach);
+    this.beginSwing({ type: lv ? 'strike' : 'tap', kind: spin ? 'spin' : lv ? 'strike' : 'tap', level: lv, effect: !m && !boss && it.tool ? 'dig' : 'combat', target: this.target,
+      combat: { mob: m, melee: { ...melee, dmg }, mobs: spin ? near(lv >= 3 ? C.spinReachL3 : C.spinReach) : null, boss } });
     g.sound.play(spin ? 'spin' : sword ? 'slash' : 'punch'); }
+  /* ---- tool swings (Codex design 2026-12-05, scratchpad codex-swing-design.md): every accepted swing is one record in this.action
+     with its own id, the clip and pose it keeps to the end (through jumps and landings), and one clock (this.swingTime) that drives
+     both the clip (character.js samples it) and the hit: the step that crosses the contact moment stops exactly on it, the pose is
+     drawn there, then the hit lands. The target is fixed when the swing starts and checked again at contact. ---- */
+  beginSwing({ type, kind = 'tap', level = 0, effect = 'none', target = null, combat = null, whiff = false }){
+    const g = this.g, W = g.world, it = g.inv.item, tool = it.kind === 'sword' ? 'sword' : it.tool || 'hand', air = !this.body.ground;
+    const cut = tool === 'sword' && type === 'slash' && !air ? (this.cutN = ((this.cutN || 0) + 1) % 3) : 0;   /* KayKit 1H cuts in turn, as before */
+    const pr = swingProfile({ tool, type, kind, cut, airborne: air, whiff });
+    const t = target ? { x: target.x, y: target.y, z: target.z, n: [...target.n], b: W.get(target.x, target.y, target.z) } : null;
+    const a = { ...(combat || {}), id: ++this.swingN, type, kind, tool: pr.tool, itemId: it.id, level, effect, target: t, face: this.face, cut, jump: air,
+      clip: pr.clip, pose: pr.pose, dur: pr.dur, contactPhase: pr.contactPhase, clipStart: pr.clipStart, clipContact: pr.clipContact, clipEnd: pr.clipEnd,
+      startTime: this.swingTime, t: 0, at: pr.dur * pr.contactPhase, phase: 0, hit: false, fresh: true, air: whiff };
+    if (t && pr.pose === 'scoop'){ const c = W.center(t.x, t.y, t.z), fx = Math.sin(this.face), fz = Math.cos(this.face), top = !!t.n[1];   /* where the shovel blade goes in: just inside the near edge of the cell's top (or the middle of the face it was swung at) */
+      a.aimPt = top ? [c.x - fx * .2, c.y + .5 - .02, c.z - fz * .2] : [c.x + t.n[0] * .45, c.y + t.n[1] * .45, c.z + t.n[2] * .45]; }
+    this.action = a; return a; }
+  /* moves the swing clock by dt, but never past the contact moment in one step; the first call only shows phase 0 */
+  advanceSwing(dt){ const a = this.action; let contact = false;
+    if (a.fresh) a.fresh = false;
+    else { let next = this.swingTime + dt; const ct = a.startTime + a.dur * a.contactPhase; if (!a.hit && next >= ct){ next = ct; contact = true; } this.swingTime = next; }
+    a.t = this.swingTime - a.startTime; a.phase = Math.max(0, Math.min(1, a.t / a.dur));
+    return { contact, finished: !contact && a.hit && a.t >= a.dur - 1e-9 }; }
+  finishSwing(a){ if (this.action === a) this.action = null; }
   // one swing lands on the aimed block: a tap is one strike, a charged swing is strikesL1 strikes at once; levels 2 and 3 also reach the cells around
-  digStrike(lv){ const g = this.g, W = g.world, t = this.target, C = TUNING.charge, J = TUNING.juice; if (!t || !g.rules.build) return;
+  digStrike(a){ const g = this.g, W = g.world, t = a.target, lv = a.level || 0, face = a.face, C = TUNING.charge, J = TUNING.juice; if (!t || !g.rules.build) return;
+    if (!this.inReach(t) || W.get(t.x, t.y, t.z) !== t.b) return;   /* the block it was swung at moved away or changed: a miss */
     if (W.lock && W.lock(t.x, t.z)){ this.lockedSay(); return; }
     const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn('seeds', p.x, p.y + .2, p.z); } return; }
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity) return;
@@ -94,13 +117,14 @@ export class Player {
     g.sound.dig(b.id, this.crackK, J.pitchRise); if (lv >= 2) g.sound.play('slam'); g.cam.shake = Math.max(g.cam.shake, J.strikeShake * (1 + lv * .8)); g.hitStop(J.strikeStopMs * (1 + lv)); g.particles.chips(at, nv, tint(b.id), b.id); this.wobT = 0; this.wearTool();
     const st = Math.min(4, this.crackK * 5 | 0); this.crack.visible = true; this.crack.position.copy(W.center(t.x, t.y, t.z)); this.crack.material = this.crackMat; this.crackMat.map = this.crackTex[st];
     if (this.mineT >= time - 1e-6){ this.stopDig(); this.breakBlock(t, b, right || !b.needs); }
-    if (lv >= 2) for (const c of cellsFor(t, this.face, lv).slice(1)){ if (W.lock && W.lock(c.x, c.z)) continue; const bb = BLOCKS[W.get(c.x, c.y, c.z)]; if (!bb || !bb.solid || bb.hard === Infinity) continue;
+    if (lv >= 2) for (const c of cellsFor(t, face, lv).slice(1)){ if (W.lock && W.lock(c.x, c.z)) continue; const bb = BLOCKS[W.get(c.x, c.y, c.z)]; if (!bb || !bb.solid || bb.hard === Infinity) continue;
       if (cyc * n >= need(bb) - 1e-6) this.breakBlock({ x: c.x, y: c.y, z: c.z, n: t.n }, bb, (it.tool && it.tool === bb.tool) || !bb.needs); } }
   // a charged hoe swing tills the aimed cell and, from level 2, the cells around it (same reach as digging)
-  tillStrike(lv){ const g = this.g, F = g.farm, W = g.world, t = this.target, J = TUNING.juice; if (!t || !g.rules.build) return this.nope(); let n = 0;
-    for (const c of cellsFor(t, this.face, lv)){ if (W.lock && W.lock(c.x, c.z)) continue; if (!F.till(c.x, c.y, c.z)) continue; n++;
+  tillStrike(a){ const g = this.g, F = g.farm, W = g.world, t = a.target, lv = a.level || 0, J = TUNING.juice; if (!t || !g.rules.build || !this.inReach(t)) return this.nope(); let n = 0;
+    for (const c of cellsFor(t, a.face, lv)){ if (W.lock && W.lock(c.x, c.z)) continue; if (!F.till(c.x, c.y, c.z)) continue; n++;
       g.particles.burst(W.center(c.x, c.y, c.z).add(new THREE.Vector3(0, .5, 0)), { color: '#b47a46', n: 8, speed: 1.5, up: 1.5, size: .7 }); F.share(c.x, c.y, c.z, 'till', null); }
-    if (!n) return this.nope(); this.wearTool(); g.sound.play('dig'); if (lv >= 2) g.sound.play('slam'); g.cam.shake = Math.max(g.cam.shake, J.strikeShake * (1 + lv * .8)); g.track('farm', { action: 'till', crop: '', n, level: lv }); g.saveSoon(); }
+    if (!n) return this.nope(); this.wearTool(); g.sound.play('dig'); if (lv >= 2) g.sound.play('slam'); if (!lv) this.tire(TUNING.stamina.till);
+    g.cam.shake = Math.max(g.cam.shake, J.strikeShake * (1 + lv * .8)); g.hitStop(J.strikeStopMs * (1 + lv)); g.track('farm', { action: 'till', crop: '', n, level: lv }); g.saveSoon(); }
   // A charged pour shares every watered cell and uses one can charge (owner 2026-12-05).
   waterStrike(lv, t = this.target){ const g = this.g, F = g.farm, W = g.world; let n = 0;
     if (t && g.rules.build){
@@ -125,9 +149,10 @@ export class Player {
     const g = this.g, it = g.inv.item, melee = it.melee || { dmg: 1, reach: 1.5 }, fwd = new THREE.Vector3(Math.sin(this.face), 0, Math.cos(this.face));
     let m = null, best = 1e9;   // nearest critter within one cell on any side; turn to face it
     for (const c of g.mobs.list){ if (c.dead) continue; const dx = c.body.x - this.body.x, dz = c.body.z - this.body.z, d = Math.hypot(dx, dz); if (d < melee.reach && d < best && Math.abs(c.body.y - this.body.y) < (this.body.ground ? 1.3 : TUNING.crit.airReachY)){ best = d; m = c; } }
-    if (g.room.fight === 'on' && g.room.boss?.brain.hp > 0 && this.bossInReach(g.room.boss, melee.reach)){ if (!this.action || this.action.type === 'mine'){ this.tire(TUNING.stamina.hit); const sword = it.kind === 'sword'; this.action = { type: sword ? 'slash' : 'punch', t: 0, jump: !this.body.ground, dur: sword ? .42 : .3, at: sword ? .2 : .12, boss: true, mob: m, melee }; g.sound.play(this.action.type); } return true; }
-    if (!m) return false; this.face = Math.atan2(m.body.x - this.body.x, m.body.z - this.body.z); if (this.action && this.action.type !== 'mine') return true;
-    this.tire(TUNING.stamina.hit); const sword = it.kind === 'sword'; this.action = { type: sword ? 'slash' : 'punch', t: 0, jump: !this.body.ground, dur: sword ? .42 : .3, at: sword ? .2 : .12, mob: m, melee };
+    /* a stroke already under way (a dig chop, an air swing) finishes first; then the attack starts as its own swing */
+    if (g.room.fight === 'on' && g.room.boss?.brain.hp > 0 && this.bossInReach(g.room.boss, melee.reach)){ if (!this.action){ this.tire(TUNING.stamina.hit); const sword = it.kind === 'sword'; this.beginSwing({ type: sword ? 'slash' : 'punch', effect: 'combat', combat: { boss: true, mob: m, melee } }); g.sound.play(this.action.type); } return true; }
+    if (!m) return false; this.face = Math.atan2(m.body.x - this.body.x, m.body.z - this.body.z); if (this.action) return true;
+    this.tire(TUNING.stamina.hit); const sword = it.kind === 'sword'; this.beginSwing({ type: sword ? 'slash' : 'punch', effect: 'combat', combat: { mob: m, melee } });
     g.sound.play(this.action.type); return true;
   }
   dig(dt){
@@ -140,20 +165,23 @@ export class Player {
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const J = TUNING.juice;
     const it = g.inv.item, right = !!it.tool && it.tool === b.tool, time = b.hard / (right ? (it.dig || 4) : TUNING.dig.wrongTool) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
-    this.mineT += dt; this.tire(dt * TUNING.stamina.digPerSec); if (!this.action){ this.action = { type: 'mine', t: 0, dur: 99, at: 99 }; this.digClock = 0; }
-    const cyc = TUNING.dig.chopSec || .5, hit = cyc * .54, c0 = this.digClock || 0, c1 = c0 + dt; this.digClock = c1; this.action.phase = (c1 % cyc) / cyc;   // the dig animation follows this (character.js DIG_BEAT)   // the chop animation lands at 54% of each swing: the ground reacts exactly then (admin.html digHits counts the same way)
-    if (Math.floor((c0 - hit) / cyc) !== Math.floor((c1 - hit) / cyc)){ const n = new THREE.Vector3(...t.n), at = W.center(t.x, t.y, t.z).add(n.clone().multiplyScalar(.51));
-      if (!n.y){ at.y += .1; } else { const f = new THREE.Vector3(Math.sin(this.face), 0, Math.cos(this.face)).multiplyScalar(-.18); at.add(f); }
-      this.crackK = Math.min(.999, this.mineT / time);   // cracks grow on each strike, not between them (mining juice step 2)
-      this.glowing = Math.ceil((time - this.mineT) / cyc - 1e-9) <= J.glowHits;   // strikes left before the break
-      g.sound.dig(b.id, this.crackK, J.pitchRise); g.cam.shake = Math.max(g.cam.shake, J.strikeShake); g.hitStop(J.strikeStopMs); g.particles.chips(at, n, tint(b.id), b.id); this.struck = true; this.wobT = 0; this.wearTool(); }
+    this.mineT += dt; this.tire(dt * TUNING.stamina.digPerSec);
+    if (!this.action) this.beginSwing({ type: 'mine', kind: 'tap', effect: 'legacyDig', target: t });   /* one chop = one swing record; the next starts once this one has recovered */
     this.wobble(dt);
     const k = this.crackK || 0, glow = k > 0 && this.glowing, st = Math.min(4, k * 5 | 0); this.crack.visible = k > 0; this.crack.position.copy(W.center(t.x, t.y, t.z));
     if (glow){ this.crack.material = this.glowMat; const gc = GLOW[b.id] || '#ffd98a'; this.glowMat.map = (this.glowTex[gc] || (this.glowTex[gc] = cracks(gc)))[st]; this.glowMat.opacity = .85 + Math.sin(performance.now() / 70) * .15; }   // cracks light up just before the break (step 3)
     else { this.crack.material = this.crackMat; this.crackMat.map = this.crackTex[st]; }
-    // the block breaks on a strike, never between strikes, so the break always lines up with the tool touching it
-    if (this.mineT >= time && this.struck){ this.stopDig(); this.breakBlock(t, b, right || !b.needs); }
-    this.struck = false;
+  }
+  /* the contact of one hold-to-dig chop: cracks grow, the block flashes, and it breaks only here, so the break lines up with the tool touching it */
+  legacyDigContact(a){ const g = this.g, W = g.world, t = a.target, J = TUNING.juice; if (!t || !g.rules.build || !this.mining) return;
+    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || W.get(t.x, t.y, t.z) !== t.b || this.mineKey !== t.x + ',' + t.y + ',' + t.z + ',' + b.id) return;   /* aim moved on: this chop lands on nothing */
+    const it = g.inv.item, right = !!it.tool && it.tool === b.tool, time = b.hard / (right ? (it.dig || 4) : TUNING.dig.wrongTool) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow), cyc = TUNING.dig.chopSec || .5;
+    const n = new THREE.Vector3(...t.n), at = W.center(t.x, t.y, t.z).add(n.clone().multiplyScalar(.51));
+    if (!n.y){ at.y += .1; } else { const f = new THREE.Vector3(Math.sin(a.face), 0, Math.cos(a.face)).multiplyScalar(-.18); at.add(f); }
+    this.crackK = Math.min(.999, this.mineT / time);   // cracks grow on each strike, not between them (mining juice step 2)
+    this.glowing = Math.ceil((time - this.mineT) / cyc - 1e-9) <= J.glowHits;   // strikes left before the break
+    g.sound.dig(b.id, this.crackK, J.pitchRise); g.cam.shake = Math.max(g.cam.shake, J.strikeShake); g.hitStop(J.strikeStopMs); g.particles.chips(at, n, tint(b.id), b.id); this.wobT = 0; this.wearTool();
+    if (this.mineT >= time){ this.stopDig(); this.breakBlock(t, b, right || !b.needs); }
   }
   breakBlock(t, b, drops){
     const g = this.g, W = g.world, p = W.center(t.x, t.y, t.z), J = TUNING.juice, rare = /_ore$|^gold$/.test(b.id);
@@ -194,9 +222,9 @@ export class Player {
     if (!t || !g.rules.build) return this.nope();
     if (g.world.lock && g.world.lock(t.x, t.z)){ this.lockedSay(); return this.nope(); }
     const p = g.world.center(t.x, t.y, t.z).add(new THREE.Vector3(0, .5, 0)); let ok = false, what = it.farm;
-    if (it.farm === 'till'){ ok = F.till(t.x, t.y, t.z); if (ok){ this.wearTool(); g.particles.burst(p, { color: '#b47a46', n: 8, speed: 1.5, up: 1.5, size: .7 }); g.sound.play('dig'); this.tire(TUNING.stamina.till); } }
-    else if (it.farm === 'plant'){ ok = F.plant(t.x, t.y, t.z, it.crop); if (ok){ g.inv.takeSel(); g.sound.play('plant'); } }
-    if (!ok) return this.nope(); this.swing = .3; if (what === 'till') this.action = { type: what, t: 0, dur: .54, at: 99 };
+    if (it.farm === 'till'){ if (this.action && this.action.type !== 'charge') return; this.beginSwing({ type: 'till', kind: 'tap', effect: 'till', target: t }); this.swing = .3; return; }   /* the soil turns when the hoe touches it (tillStrike at contact) */
+    if (it.farm === 'plant'){ ok = F.plant(t.x, t.y, t.z, it.crop); if (ok){ g.inv.takeSel(); g.sound.play('plant'); } }
+    if (!ok) return this.nope(); this.swing = .3;
     F.share(t.x, t.y, t.z, what === 'plant' ? 'crop' : what, what === 'plant' ? F.at(t.x, t.y, t.z) : null);
     g.track('farm', { action: what, crop: it.crop || '' }); g.saveSoon();
   }
@@ -208,18 +236,19 @@ export class Player {
     g.track('farm', { action: 'harvest', crop: c.type, n }); g.track('skill', { skill: 'growing', detail: c.type }); g.saveSoon();
   }
   // holding the button with nothing to hit still swings (sword slashes the air, tools chop, hands punch)
-  airSwing(){ if (this.action && (this.action.air || this.action.type !== 'mine')) return; const it = this.g.inv.item, sword = it.melee && !it.tool;
-    this.action = { type: sword ? 'slash' : it.tool ? 'mine' : 'punch', t: 0, jump: !this.body.ground, dur: sword ? .42 : it.tool ? .4 : .3, at: 99, air: true };
+  airSwing(){ if (this.action) return; const it = this.g.inv.item, sword = it.melee && !it.tool;
+    this.beginSwing({ type: sword ? 'slash' : it.tool ? 'mine' : 'punch', whiff: !!it.tool && !sword });
     if (!it.tool) this.g.sound.play(sword ? 'slash' : 'punch'); this.tire(TUNING.stamina.airSwing); }
   strike(a){
     const g = this.g;
-    if (a.till){ this.tillStrike(a.level || 1); return; }
-    if (a.dig){ this.digStrike(a.level || 0); return; }
+    if (a.effect === 'till'){ this.tillStrike(a); return; }
+    if (a.effect === 'dig'){ this.digStrike(a); return; }
+    if (a.effect === 'legacyDig'){ this.legacyDigContact(a); return; }
     if (a.boss){ a.boss = false; const boss = g.room.boss; if (boss && this.bossInReach(boss, a.melee.reach) && boss.hitFrom(a.melee.dmg, { x: this.body.x, z: this.body.z }, 'me', g.inv.item.backBonus || 1).dmg) this.wearTool(); }
     if (a.mobs){ const L = a.mobs; a.mobs = null; for (const m of L) this.strike({ ...a, mob: m }); return; }   /* sword spin: everything around is hit */
     if (a.type === 'eat'){ const s = g.inv.slots[g.inv.sel]; if (s && s.id === a.food.id){ g.inv.takeSel(); this.heal(a.food.food.heal); g.track('item_use', { item: a.food.id, effect: 'heal', amount: a.food.food.heal }); } return; }
-    const m = a.mob; if (!m || m.dead) return; const pos = new THREE.Vector3(m.body.x, m.body.y + .5, m.body.z);
-    const CR = TUNING.crit, crit = a.crit ?? (Math.random() < (a.jump || !this.body.ground ? CR.jumpChance : CR.chance)); a.crit = crit;   /* critical hit (gameplay.html item 9, option A): 10% on the ground, 30% when the swing starts in the air */
+    const m = a.mob; if (!m || m.dead) return; if (a.id && Math.hypot(m.body.x - this.body.x, m.body.z - this.body.z) > (a.melee.reach || 1.5) + .6) return;   /* it got away before the blow landed */ const pos = new THREE.Vector3(m.body.x, m.body.y + .5, m.body.z);
+    const CR = TUNING.crit, crit = a.crit ?? (Math.random() < ((a.id ? a.jump : a.jump || !this.body.ground) ? CR.jumpChance : CR.chance)); a.crit = crit;   /* critical hit (gameplay.html item 9, option A): 10% on the ground, 30% when the swing starts in the air */
     if (crit && !a.critDone){ a.critDone = true; a = { ...a, melee: { ...a.melee, dmg: Math.round(a.melee.dmg * CR.mult) } }; g.hitStop(CR.stopMs); g.particles.burst(pos, { color: '#ffd21f', n: CR.stars, shape: 'star', speed: 5.5 }); }
     g.particles.burst(pos, { color: '#fff6c8', n: 8, shape: 'star', speed: 3.5 }); g.sound.mobHit(m.kind, a.crit); if ((a.level || 0) >= 2) g.sound.play('slam'); g.cam.shake = a.crit ? TUNING.crit.shake : .3; g.floaters.add(pos, (a.crit ? '★' : '-') + a.melee.dmg, a.crit ? 'dmg crit' : 'dmg', (.9 + Math.min(a.melee.dmg, 6) * .12) * (a.crit ? TUNING.crit.textSize : 1));
     if (g.net && g.net.guest){ m.flash = .2; g.sound.play('mob-hurt'); g.net.send({ k: 'hit', i: g.mobs.list.indexOf(m), dmg: a.melee.dmg, x: this.body.x, z: this.body.z }); return; }
@@ -240,7 +269,7 @@ export class Player {
       const p = new THREE.Vector3(this.body.x, this.body.y + .9, this.body.z); g.particles.burst(p, { color: '#c9d1d9', n: 10, speed: 3 }); g.hud.say(g.t('tool_broke'), 2500); g.track('tool_break', { item: id }); this.mineUp(); } }
   nope(slot){ this.g.sound.play('no'); this.g.hud.shake(slot); }
 
-  update(dt, t){
+  update(dt, t, impactPaused = false){
     const g = this.g, inp = g.input, b = this.body, first = g.cam.mode === 'first';
     const mag = Math.min(1, Math.hypot(inp.move.x, inp.move.y));
     if (mag > .12 && this.sitting) this.stand();
@@ -266,13 +295,21 @@ export class Player {
     if (CHARGE_ON && !this.kitDone){ this.kitDone = true;   /* test kit for the owner: game.html?fam=A&kit adds better tools, so charge levels 2 and 3 can be tried */
       if (new URLSearchParams(location.search).has('kit')) for (const id of ['pickaxe_iron', 'pickaxe_diamond', 'shovel_diamond', 'hoe_iron', 'hoe_diamond', 'sword_iron', 'sword_diamond']) if (ITEMS[id] && !this.g.inv.count(id)) this.g.inv.add(id, 1, true); }
     this.chargeTick(dt); if (CHARGE_ON){ if (this.proxy) this.wobble(dt); if (this.mineKey && performance.now() > (this.crackUntil || 0)) this.stopDig(); }
-    if (this.action){ const a = this.action; a.t += dt; if (!a.hit && a.t >= a.at){ a.hit = true; this.strike(a); } if (a.t >= a.dur) this.action = null; }
+    /* swings: one clock (advanceSwing); while a hit's freeze frame holds, the swing and its pose hold too. Other actions keep their timers. */
+    let sw = null, contact = false, done = false, hold = false;
+    if (this.action && this.action.id){ sw = this.action;
+      if (!sw.hit && sw.itemId !== g.inv.item.id) { this.action = null; sw = null; }   /* changed item before the blow landed: the swing is called off */
+      else if (impactPaused && sw.hit) hold = true;
+      else ({ contact, finished: done } = this.advanceSwing(dt)); }
+    else if (this.action){ const a = this.action; a.t += dt; if (!a.hit && a.t >= a.at){ a.hit = true; this.strike(a); } if (a.t >= a.dur) this.action = null; }
     if (this.swing > 0) this.swing -= dt;
     if (this.safe > 0){ this.safe -= dt; this.root.visible = !first && Math.sin(t * 40) > -.2; } else this.root.visible = !first;
     const hop = 0;   // the walk bob now comes from the Animator
-    this.root.position.set(b.x, b.y + hop, b.z); this.root.rotation.y = this.face;
+    if (!hold){ this.root.position.set(b.x, b.y + hop, b.z); this.root.rotation.y = this.face; }
     const [sx, , sz] = g.world.cellOf(b.x, 0, b.z); this.shadow.position.set(b.x, g.world.top(sx, sz) + .03, b.z); this.shadow.visible = false;
-    g.anim.update(dt, { model: this.model, speed: this.speed, phase: this.phase, ground: b.ground, vy: b.vy, action: this.action || (this.sitting ? { type: 'sit', t: 0, dur: 1 } : null), hold: g.holding(), face: this.face, t, hideHeld: first });
+    if (!hold) g.anim.update(dt, { model: this.model, speed: this.speed, phase: this.phase, ground: b.ground, vy: b.vy, action: this.action || (this.sitting ? { type: 'sit', t: 0, dur: 1 } : null), hold: sw ? sw.itemId : g.holding(), face: this.face, t, hideHeld: first });
+    if (contact){ sw.hit = true; if (sw.effect !== 'none') this.strike(sw); }   /* the pose above is the contact pose: the hit lands now */
+    if (done) this.finishSwing(sw);
     this.feet(dt);
   }
   /* footsteps from the real feet (owner 2026-12-05): each foot bone that comes down onto the ground plays a step in the sound of the

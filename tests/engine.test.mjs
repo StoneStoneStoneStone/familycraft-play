@@ -50,7 +50,7 @@ C.bedSleepFull = await run(`flat(); W.set(15,3,16,BL.bed); await wait(200); P.sp
 // food
 C.carrotHealsThree = await run(`flat(); await wait(200); P.safe=0; P.hp=5; g.hud.hearts(5,10); put('carrot',2); hold('carrot'); P.use(); await wait(1100); return P.hp===8`);
 // farming
-C.hoeTills = await run(`flat(); await wait(200); hold('hoe'); P.target={x:15,y:2,z:16,n:[0,1,0]}; P.aim=()=>{}; P.use(); return W.get(15,2,16)===BL.farmland`);
+C.hoeTills = await run(`flat(); await wait(200); hold('hoe'); P.target={x:15,y:2,z:16,n:[0,1,0]}; P.aim=()=>{}; P.use(); await wait(900); return W.get(15,2,16)===BL.farmland`);
 C.plantSeeds = await run(`hold('seeds'); const n=I.count('seeds'); P.use(); return !!g.farm.at(15,2,16) && I.count('seeds')===n-1`);
 C.waterField = await run(`hold('can_wood'); P.use(); return W.get(15,2,16)===BL.farmwet`);
 C.cropGrowsWhenWet = await run(`g.farm.CROPS.carrot.grow=.2; await wait(1200); const c=g.farm.at(15,2,16); return !!c && g.farm.ripe(c)`);
