@@ -62,14 +62,20 @@ export class Sound {
   constructor(){ this.on = store.get('fc-sound', true); this.ctx = null; const unlock = () => { this.ensure(); removeEventListener('pointerdown', unlock); }; addEventListener('pointerdown', unlock); }
   ensure(){ if (!this.ctx){ try{ this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = .35; this.master.connect(this.ctx.destination); this.loadSfx(); }catch(e){} } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
   // recorded sound effects (Kenney Impact Sounds, CC0; audio/sfx/LICENSE-kenney-impact-sounds-CC0.txt), 5 takes each so repeats never sound identical
-  loadSfx(){ if (this.sfxLoading || !this.ctx) return this.sfxLoading; const base = new URL('../../audio/sfx/', import.meta.url), names = ['dig-stone', 'dig-wood', 'dig-soft', 'dig-leaves', 'break-wood', 'break-soft', 'rare', 'pickup-stone', 'pickup-wood', 'pickup-metal', 'pickup-cloth'];
+  loadSfx(){ if (this.sfxLoading || !this.ctx) return this.sfxLoading; const base = new URL('../../audio/sfx/', import.meta.url), names = ['dig-stone', 'dig-wood', 'dig-soft', 'dig-leaves', 'break-wood', 'break-soft', 'rare', 'pickup-stone', 'pickup-wood', 'pickup-metal', 'pickup-cloth', 'step-grass', 'step-wood', 'step-stone', 'step-sand', 'place', 'land'];
+    /* made to order with ElevenLabs sound effects (owner's plan, 2026-12-04), 3 takes each; see audio/CREDITS.md */
+    const made = ['swing', 'hit-soft', 'hit-bone', 'mob-hurt', 'mob-die', 'hurt', 'till', 'water', 'plant', 'harvest', 'jump', 'eat', 'ting', 'slam', 'levelup', 'ui-pop', 'spin'];
     this.sfx = {}; this.sfxLast = {};
-    return this.sfxLoading = Promise.all(names.flatMap(n => [0, 1, 2, 3, 4].map(i => fetch(new URL(`${n}-${i}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+    return this.sfxLoading = Promise.all([...names.map(n => [n, n === 'pickup-cloth' ? 4 : 5]), ...made.map(n => [n, 3])].flatMap(([n, k]) => Array.from({ length: k }, (_, i) => i).map(i => fetch(new URL(`${n}-${i}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
       .then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))).then(buf => { (this.sfx[n] = this.sfx[n] || [])[i] = buf; }).catch(() => {})))); }
   has(n){ return !!(this.sfx && this.sfx[n] && this.sfx[n].filter(Boolean).length); }
   sample(n, { rate = 1, vol = 1, delay = 0 } = {}){ if (!this.on || !this.ctx || !this.has(n)) return false; const takes = this.sfx[n].map((b, i) => b && i).filter(i => i !== false && i !== this.sfxLast[n]);
     const i = takes[Math.random() * takes.length | 0] ?? 0; this.sfxLast[n] = i; const c = this.ctx, src = c.createBufferSource(), g = c.createGain();
     src.buffer = this.sfx[n][i]; src.playbackRate.value = rate; g.gain.value = vol; src.connect(g); g.connect(this.master); src.start(c.currentTime + delay); return true; }
+  /* one recorded take with a little random pitch (about 6% either way) so repeats never sound the same; false when the sound is not loaded, so the caller can fall back */
+  one(n, vol = 1, rate = 1, delay = 0){ return this.sample(n, { rate: rate * (1 + (Math.random() - .5) * .12), vol, delay }); }
+  /* charge swing: a bright ting at each level reached, three semitones higher each time */
+  charge(lv = 1){ const p = Math.pow(2, (lv - 1) * 3 / 12); if (this.sample('ting', { rate: p, vol: .8 })) return; this.tone(500 * p, 900 * p, .1, 'sine', .2); }
   // picking something up sounds like what it is made of (owner 2026-12-03); step = semitones up, so a run of pickups climbs like coins
   pickupKind(id, it = {}){ const m = it.mat || id;
     if (m === 'diamond') return 'gem'; if (/iron|copper|silver|gold/.test(m) || it.farm === 'water') return 'metal';
@@ -98,6 +104,7 @@ export class Sound {
     s.buffer = buf; fl.type = 'highpass'; fl.frequency.value = freq; g.gain.value = vol; s.connect(fl); fl.connect(g); g.connect(dest || this.master); s.start(t);
   }
   step(kind){ if (!this.on || !this.ctx) return; const r = Math.random();
+    if (this.one(kind === 'planks' || kind === 'log' ? 'step-wood' : /stone|brick|gold|_ore/.test(kind) ? 'step-stone' : kind === 'sand' ? 'step-sand' : 'step-grass', .7)) return;   /* recorded footsteps; the generated ones below are the fallback */
     if (kind === 'planks' || kind === 'log'){ this.tone(150 + r * 30, 110, .07, 'triangle', .18); return this.noise(.04, 700, .06); }
     if (kind === 'stone' || kind === 'brick' || kind === 'gold'){ this.tone(420 + r * 60, 300, .03, 'square', .05); return this.noise(.035, 2200, .07); }
     if (kind === 'sand'){ return this.noise(.09, 1500 + r * 500, .07); }
@@ -127,22 +134,31 @@ export class Sound {
     this.tone(520, 880, .1, 'sine', .16, .04);
     if (rare) [1320, 1660, 1980, 2640].forEach((f, i) => this.tone(f, f, .1, 'triangle', .16, .08 + i * .06)); }
   play(name){
-    switch (name){
-      case 'step':   return this.noise(.05, 500 + Math.random() * 300, .12);
-      case 'jump':   return this.tone(320, 640, .16, 'triangle', .3);
-      case 'land':   return this.noise(.08, 300, .25);
-      case 'place':  this.tone(220, 160, .08, 'square', .12); return this.noise(.06, 700, .25);
-      case 'dig':    return this.noise(.14, 380, .4);
-      case 'punch':  return this.noise(.07, 1200, .25);
-      case 'slash':  return this.noise(.12, 2600, .25);
-      case 'hit':    this.tone(180, 90, .12, 'square', .2); return this.noise(.08, 900, .3);
+    if (!this.on || !this.ctx) return;
+    switch (name){   /* recorded takes first (short, with a little random pitch); the generated sound after each is the fallback while files load or if one is missing */
+      case 'step':   if (this.one('step-stone', .7)) return; return this.noise(.05, 500 + Math.random() * 300, .12);
+      case 'jump':   if (this.one('jump', .6)) return; return this.tone(320, 640, .16, 'triangle', .3);
+      case 'land':   if (this.one('land', .8)) return; return this.noise(.08, 300, .25);
+      case 'place':  if (this.one('place', .8)) return; this.tone(220, 160, .08, 'square', .12); return this.noise(.06, 700, .25);
+      case 'plant':  if (this.one('plant', 2)) return; return this.play('place');
+      case 'dig':    if (this.one('till', 1.5)) return; return this.noise(.14, 380, .4);
+      case 'harvest': if (this.one('harvest', 1.4)) return; return this.pickup('leaves');
+      case 'punch':  if (this.one('swing', .6, 1.25)) return; return this.noise(.07, 1200, .25);
+      case 'slash':  if (this.one('swing', .85)) return; return this.noise(.12, 2600, .25);
+      case 'spin':   if (this.one('spin', 1)) return; return this.noise(.22, 1800, .3);
+      case 'hit':    if (this.one('hit-soft', 1.8)) return; this.tone(180, 90, .12, 'square', .2); return this.noise(.08, 900, .3);
+      case 'hit-bone': if (this.one('hit-bone', 1.6)) return; this.tone(520, 300, .06, 'triangle', .25); return this.noise(.05, 1800, .25);
+      case 'slam':   { const t = performance.now(); if (this.slamT && t - this.slamT < 120) return; this.slamT = t; if (this.one('slam', .9)) return; this.tone(110, 45, .25, 'sine', .5); return this.noise(.18, 300, .4); }   /* once per swing, even when a spin hits several at once */
+      case 'mob-hurt': if (this.one('mob-hurt', .7, 1, .04)) return; return this.tone(900, 600, .1, 'triangle', .15, .04);
+      case 'mob-die': if (this.one('mob-die', .9, 1, .04)) return; return this.tone(800, 300, .25, 'triangle', .18, .04);
       case 'pickup': this.tone(660, 990, .07, 'sine', .3); return this.tone(990, 1320, .08, 'sine', .25, .06);
-      case 'eat':    this.noise(.08, 1500, .2); this.noise(.08, 1300, .2); return this.tone(500, 700, .1, 'sine', .15, .3);
-      case 'hurt':   return this.tone(420, 180, .22, 'sawtooth', .18);
-      case 'star':   [880, 1110, 1320, 1760].forEach((f, i) => this.tone(f, f, .12, 'triangle', .22, i * .07)); return;
+      case 'eat':    if (this.one('eat', 1.3)) return; this.noise(.08, 1500, .2); this.noise(.08, 1300, .2); return this.tone(500, 700, .1, 'sine', .15, .3);
+      case 'hurt':   if (this.one('hurt', 1.2)) return; return this.tone(420, 180, .22, 'sawtooth', .18);
+      case 'star':   { const t = performance.now(); if (!(this.starT && t - this.starT < 1300) && this.sample('levelup', { vol: .8 })){ this.starT = t; return; }   /* the jingle plays at its own pitch, and never on top of itself: quick repeats (coins coming in) get the short chime */
+        [880, 1110, 1320, 1760].forEach((f, i) => this.tone(f, f, .12, 'triangle', .22, i * .07)); return; }
       case 'no':     return this.tone(200, 150, .12, 'square', .12);
-      case 'pop':    return this.tone(500, 900, .1, 'sine', .2);
-      case 'water':  for (let i = 0; i < 9; i++){ setTimeout(() => this.noise(.09, 2200 + Math.random() * 1800, .1), i * 80); this.tone(700 + Math.random() * 500, 1100 + Math.random() * 500, .05, 'sine', .07, i * .08 + .03); } return;   /* a trickle: soft hiss bursts with little drips */
+      case 'pop':    if (this.one('ui-pop', 1)) return; return this.tone(500, 900, .1, 'sine', .2);
+      case 'water':  if (this.one('water', .9)) return; for (let i = 0; i < 9; i++){ setTimeout(() => this.noise(.09, 2200 + Math.random() * 1800, .1), i * 80); this.tone(700 + Math.random() * 500, 1100 + Math.random() * 500, .05, 'sine', .07, i * .08 + .03); } return;   /* a trickle: soft hiss bursts with little drips */
     }
   }
 }

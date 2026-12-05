@@ -63,11 +63,15 @@ export class Hud {
     $('bView').onclick = () => game.toggleView();
     $('craftX').onclick = () => this.craft(false); $('craftP').addEventListener('pointerdown', e => { if (e.target === $('craftP')) this.craft(false); });
     $('mOn').onclick = () => { game.music.set(true); this.syncSet(); }; $('mOff').onclick = () => { game.music.set(false); this.syncSet(); };
+    /* Graphics: art style (Classic / Soft painted) and quality; engine/fx/softlook.js applies them at once and saves them */
+    document.querySelectorAll('#gfxStyle button').forEach(b => b.onclick = () => { if (!game.look) return; game.look.setStyle(b.dataset.v); this.syncSet(); game.track('setting_change', { key: 'gfx_style', value: b.dataset.v }); });
+    document.querySelectorAll('#gfxQ button').forEach(b => b.onclick = () => { if (!game.look) return; game.look.setQuality(b.dataset.v); this.syncSet(); game.track('setting_change', { key: 'gfx_quality', value: b.dataset.v }); });
     $('bagX').onclick = () => this.bag(false); $('bagP').addEventListener('pointerdown', e => { if (e.target === $('bagP')) this.bag(false); });
     this.slots(); this.syncSet(); this.view(game.cam ? game.cam.mode : 'third');
   }
   skin(k){ document.body.classList.remove('skin-a', 'skin-b', 'skin-c'); document.body.classList.add('skin-' + k); store.set('fc-skin', k); document.querySelectorAll('#skins button').forEach(b => b.classList.toggle('on', b.dataset.s === k)); }
-  syncSet(){ $('lTh').classList.toggle('on', i18n.lang === 'th'); $('lEn').classList.toggle('on', i18n.lang === 'en'); $('sOn').classList.toggle('on', this.g.sound.on); $('sOff').classList.toggle('on', !this.g.sound.on); $('mOn').classList.toggle('on', this.g.music.on); $('mOff').classList.toggle('on', !this.g.music.on); }
+  syncSet(){ $('lTh').classList.toggle('on', i18n.lang === 'th'); $('lEn').classList.toggle('on', i18n.lang === 'en'); $('sOn').classList.toggle('on', this.g.sound.on); $('sOff').classList.toggle('on', !this.g.sound.on); $('mOn').classList.toggle('on', this.g.music.on); $('mOff').classList.toggle('on', !this.g.music.on);
+    const L = this.g.look; if (L){ document.querySelectorAll('#gfxStyle button').forEach(b => b.classList.toggle('on', b.dataset.v === L.style)); document.querySelectorAll('#gfxQ button').forEach(b => b.classList.toggle('on', b.dataset.v === L.q)); } }
   slotHtml(s){ if (!s) return ''; const it = ITEMS[s.id], k = it.dur && s.d !== undefined ? s.d / it.dur : 1;
     const bar = k < 1 ? `<i class="dur"><u style="width:${Math.max(4, k * 100).toFixed(0)}%;background:${k > .5 ? '#6BCB4F' : k > .2 ? '#FFC94D' : '#E5484D'}"></u></i>` : '';   // wear bar, shown once used
     return iconOf(s.id) + (it.stack > 1 ? `<b class="n">${s.n}</b>` : '') + bar; }

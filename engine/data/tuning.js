@@ -28,12 +28,22 @@ export const TUNING = {
   juice: { strikeStopMs: 25, breakStopMs: 70, strikeShake: .1, breakShake: .3, wobble: .1, flash: .12, glowHits: 1, chunks: 7, chunkSize: 1, ring: 1.4, pitchRise: 4, rareHop: 1.6 },
   /* charge swing: hold to wind up, release to strike. dead = seconds before it counts as a hold; l1/l2/l3 = seconds held for each level; strikesL1 = blocks one L1 swing may hit;
      dmgL* = damage multiplier; spinReach* = cells of the L2/L3 spin sweep; knock = knockback; crackHold = hits worth of crack an L3 pickaxe/axe hold-dig gives; walk = walk speed while charging;
-     staminaL* = stamina a release costs; tierMax = highest level each material can reach */
-  charge: { dead: .18, l1: .6, l2: 1.2, l3: 1.8, strikesL1: 3, dmgL1: 2, dmgL2: 2.5, dmgL3: 3, spinReach: 2.2, spinReachL3: 3, knock: 4, crackHold: 3, walk: .5, staminaL1: 8, staminaL2: 12, staminaL3: 16,
+     staminaL* = stamina a release costs; scoopDip = the same dip while scooping with the shovel, so its handle stays below the chin; sliceDip = how far the arm dips in the sideways sword cut (radians) so the blade passes below the chin; hairClear = how far out from the side of the head (hair included) the fist stays while swinging, in blocks; carryLow = how much the tool arm stays down while walking or running, 0-1 (1 = no arm swing at all); tierMax = highest level each material can reach */
+  charge: { dead: .18, l1: .6, l2: 1.2, l3: 1.8, strikesL1: 3, dmgL1: 2, dmgL2: 2.5, dmgL3: 3, spinReach: 2.2, spinReachL3: 3, knock: 4, crackHold: 3, walk: .5, carryLow: .85, hairClear: .12, sliceDip: .4, scoopDip: .3, staminaL1: 8, staminaL2: 12, staminaL3: 16,
     tierMax: { wood: 1, stone: 1, copper: 2, iron: 2, silver: 3, gold: 3, diamond: 3 } },
+  ambience: { volume: .6, seaRange: 7, forestRange: 6 },   /* sounds of the place (engine/fx/ambience.js): loudness 0-1 (0 = off), how many cells away you still hear the sea, and the trees */
   minimap: { radius: 14, phoneSize: 112, deskSize: 176, fps: 10, repaintSec: 4, critters: 1 },   // corner map (engine/ui/minimap.js): cells shown each side, width in px, redraws a second, safety repaint, critters 1 show / 0 hide
   quest: { robotStepMs: 500, robotMaxBeats: 200, levels: 4, stars: 3, hintRungs: 3, sinkDelay: .6, codeStepMs: 450, codeMaxSteps: 200, digLayers: 5, peekMs: 3000,
-    codeMaxLoop: 9, codeFreeA: 4, codeFreeB: 5, codeFreeC: 6, blueprintFree: 6, digMaxPerEra: 2, digFree: 3, escapeFree: 3, escapeHit: .55 }   // quest mini-game rooms
+    codeMaxLoop: 9, codeFreeA: 4, codeFreeB: 5, codeFreeC: 6, blueprintFree: 6, digMaxPerEra: 2, digFree: 3, escapeFree: 3, escapeHit: .55 },   // quest mini-game rooms
+  dungeon: { ringSec: 10, goFirstSec: 20, repeatCoins: 15, chestCoins: 5, critters: 3 },   // dungeon entry, rewards and critter count
+  dungeonRoom: { fillLight: 1.25, brazierLight: 24, reach: 1.35 },   // dungeon ambient light, brazier light and interaction radius
+  dungeonFx: { fogNear: 6, fogFar: 22, mistCount: 4, mistOpacity: .11, mistDrift: .32, puffInterval: .18, puffLife: .5, puffMax: 40, puffSize: .15, puffRise: .25, puffTrail: .22, emberRise: .72, flameFlicker: .12, fireLight: 12 },
+  boss: { hp: 40, hpPerExtra: .6, backMult: 2, backDeg: 200, telegraph: 1, dizzySec: 2, reviveSec: 2, soloReturnSec: 4, touchDmg: 1, boneDmg: 1, spinDmg: 2, minionHp: 1, minions: 3, speed: 1.6, boneRange: 7, boneWidth: 1, spinRange: 4, restSec: 1.2 },   // Bonebud combat, minions and recovery
+  /* "Soft painted" graphics style (engine/fx/softlook.js; Settings > Graphics). 0-1 strengths from the Style Lab preset the owner approved 2026-12-05:
+     filter = painterly filter, toon = banded light + coloured shadows, cloud = drifting cloud shadows, air = falling leaves + light motes, glow = orange glow, radius = filter softness in pixels (0-6);
+     charRim / charWarm = warm rim light and warm tone on characters, charSat = character colour strength (.5 = unchanged); band = how much darker the middle light band is than full sun (the Style Lab used .31; the island's stronger sun needs more so block sides stay darker than tops); hemiBoost / sunBoost = extra sky / sun light with the toon look;
+     low* = the "Low" quality (phones): largest filter radius, share of leaves and motes kept, shadow picture size in pixels */
+  soft: { filter: .7, toon: .8, cloud: .6, air: .6, glow: .6, radius: 3, charRim: .5, charWarm: .4, charSat: .5, band: .55, hemiBoost: .1, sunBoost: 0, lowRadius: 2, lowAir: .55, lowShadow: 1024 }
 };
 
 // fields the editor may change, per group (anything else in the file is ignored)

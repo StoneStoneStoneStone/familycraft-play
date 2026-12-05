@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FamilyCraft · หน้าลองตัวละคร</title>
+<link rel="stylesheet" href="css/brand.css">
+<style>
+:root{--line:#EFE7DC;--muted:#7A6A5A;color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#F9FAFB;color:#2B2118;font-family:var(--fc-font-body);display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;padding:14px}
+.stage{display:flex;flex-direction:column;gap:10px;min-width:0}
+.stage h1{font:700 22px var(--fc-font-head);margin:0}
+.stage h1 small{font:500 13px var(--fc-font-body);color:var(--muted);margin-left:10px}
+.frame{position:relative;flex:1;min-height:0;border-radius:18px;overflow:hidden;border:3px solid var(--fc-ink);background:#8cc8e6}
+.frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.wait{position:absolute;inset:0;display:grid;place-items:center;font:600 18px var(--fc-font-body);background:rgba(249,250,251,.86)}
+.wait[hidden]{display:none}
+aside{overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-right:2px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.card h2{font:700 15px var(--fc-font-head);margin:0 0 8px}
+.card p{margin:0 0 8px;font-size:12.5px;color:var(--muted);line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+button{font:600 13.5px var(--fc-font-body);border:2px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;cursor:pointer;color:#5a4636;line-height:1.2}
+button:hover{border-color:var(--fc-ink)}
+button:active{transform:translateY(1px)}
+button.on{background:var(--fc-ink);color:#fff;border-color:var(--fc-ink)}
+button.act{background:var(--fc-leaf);color:#fff;border-color:var(--fc-leaf-dark)}
+button.snd{background:var(--fc-paper)}
+button:focus-visible{outline:3px solid var(--fc-teal);outline-offset:2px}
+.sub{font:600 12px var(--fc-font-body);color:var(--muted);margin:10px 0 6px}
+@media (max-width:900px){body{grid-template-columns:1fr;height:auto}.frame{aspect-ratio:16/9;flex:none}}
+</style>
+</head>
+<body>
+<div class="stage">
+  <h1>หน้าลองตัวละคร<small>เกมจริงทั้งหมด · ตัวละครชุดใหม่ · ไม่มีศัตรู</small></h1>
+  <div class="frame"><iframe id="game" title="เกม FamilyCraft" allow="autoplay"></iframe><div class="wait" id="wait">กำลังเปิดเกม...</div></div>
+</div>
+<aside>
+  <div class="card"><h2>1. เลือกตัวละคร</h2><div class="row" id="chars"></div></div>
+  <div class="card"><h2>2. ของในมือ</h2><div class="row" id="items"></div></div>
+  <div class="card"><h2>3. ท่าทาง</h2>
+    <p>ปุ่มเหล่านี้สั่งเกมจริง เสียงที่ได้ยินคือเสียงที่เกมเล่นเอง</p>
+    <div class="row" id="acts"></div>
+    <div class="sub">มุมกล้อง</div><div class="row" id="cams"></div></div>
+  <div class="card"><h2>4. ฟังเสียงทีละเสียง</h2>
+    <p>กดซ้ำได้ แต่ละครั้งเกมจะสุ่มเทคและเสียงสูงต่ำเล็กน้อย</p>
+    <div class="sub">ขุดและชาร์จ</div><div class="row" id="s1"></div>
+    <div class="sub">ทำสวนและของกิน</div><div class="row" id="s2"></div>
+    <div class="sub">ต่อสู้</div><div class="row" id="s3"></div>
+    <div class="sub">เดินและอื่น ๆ</div><div class="row" id="s4"></div></div>
+</aside>
+<script>
+const F = document.getElementById('game'), WAIT = document.getElementById('wait'), $ = id => document.getElementById(id);
+const G = () => { try { return F.contentWindow.__g; } catch (e) { return null; } };
+const C = { dead: .18, l1: .6, l2: 1.2, l3: 1.8 };   /* same as TUNING.charge; the level reached still depends on the item's material */
+let who = 'man', item = 'pickaxe_diamond', camOff = 0, camDist = 4, ready = false, timer = 0;
+const CHARS = [['man', 'พ่อ'], ['woman', 'แม่'], ['boy', 'ลูกชาย'], ['girl', 'ลูกสาว']];
+const ITEMS = [['pickaxe_diamond', 'อีเต้อ'], ['axe', 'ขวาน'], ['shovel_diamond', 'พลั่ว'], ['hoe_diamond', 'จอบ'], ['sword_diamond', 'ดาบ'], ['can', 'บัวรดน้ำ'], ['apple', 'แอปเปิล'], ['', 'มือเปล่า']];
+const btn = (box, label, fn, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (cls) b.className = cls; b.onclick = () => fn(b); $(box).appendChild(b); return b; };
+const mark = (box, b) => { [...$(box).children].forEach(x => x.classList.toggle('on', x === b)); };
+function sound(){ const g = G(); if (!g) return null; g.sound.ensure(); if (g.sound.ctx && g.sound.ctx.state !== 'running') g.sound.ctx.resume(); return g.sound; }
+function hold(id){ const g = G(); if (!g) return; item = id; g.inv.slots[0] = id ? { id, n: 9, d: 100 } : null; g.inv.select(0); }
+function cam(){ const g = G(); if (!g) return; g.cam.dist = camDist; g.cam.pitch = .16; g.cam.yaw = g.player.face + Math.PI + camOff; }
+function load(id){ who = id; ready = false; WAIT.hidden = false; clearInterval(timer); F.src = 'game.html?fam=A&debug&fresh&player=' + id;
+  timer = setInterval(() => { const g = G(); if (!g || !g.player || !g.player.model || !g.mobs) return; clearInterval(timer); ready = true; WAIT.hidden = true;
+    setInterval(() => { const q = G(); if (q && q.mobs) q.mobs.list.forEach(m => { if (m.wait < 1e8){ q.mobs.kill(m); m.wait = 1e9; } }); }, 1500);
+    hold(item); camOff = 0; cam(); mark('cams', $('cams').children[0]); }, 300); }
+const key = (code, ms) => { const w = F.contentWindow, ev = t => w.dispatchEvent(new w.KeyboardEvent(t, { code, bubbles: true })); ev('keydown'); setTimeout(() => ev('keyup'), ms); };
+const press = sec => { const g = G(); if (!g) return; sound(); g.player.mineDown(); setTimeout(() => g.player.mineUp(), sec * 1000); };
+CHARS.forEach(([id, th]) => { const b = btn('chars', th, x => { mark('chars', x); load(id); }); if (id === who) b.classList.add('on'); });
+ITEMS.forEach(([id, th]) => { const b = btn('items', th, x => { mark('items', x); hold(id); }); if (id === item) b.classList.add('on'); });
+btn('acts', 'แตะ 1 ที', () => press(.05), 'act');
+btn('acts', 'แตะรัว 5 ที', () => { for (let i = 0; i < 5; i++) setTimeout(() => press(.05), i * 420); }, 'act');
+btn('acts', 'ชาร์จ ระดับ 1', () => press(C.dead + C.l1 + .2), 'act');
+btn('acts', 'ชาร์จ ระดับ 2', () => press(C.dead + C.l2 + .2), 'act');
+btn('acts', 'ชาร์จ ระดับ 3', () => press(C.dead + C.l3 + .3), 'act');
+btn('acts', 'ใช้ของ (กิน รดน้ำ)', () => { const g = G(); if (g){ sound(); g.player.use(); } }, 'act');
+btn('acts', 'วิ่งเข้าหากล้อง', () => { sound(); camOff = 0; cam(); key('KeyS', 1600); });
+btn('acts', 'วิ่งออกไป', () => { sound(); key('KeyW', 1200); });
+btn('acts', 'วิ่งไปด้านข้าง', () => { sound(); key('KeyA', 1400); });
+btn('acts', 'กระโดด', () => { const g = G(); if (g){ sound(); g.player.jump(); } });
+btn('acts', 'นั่ง / ลุก', () => { const g = G(); if (g) g.player.sit(); });
+[['ด้านหน้า', 0], ['เฉียงซ้าย', .8], ['เฉียงขวา', -.8], ['ด้านข้าง', 1.57], ['ด้านหลัง', Math.PI]].forEach(([th, y], i) => { const b = btn('cams', th, x => { mark('cams', x); camOff = y; cam(); }); });
+btn('cams', 'ใกล้', () => { camDist = 4; cam(); }); btn('cams', 'ไกล', () => { camDist = 8; cam(); });
+const S = (box, th, fn) => btn(box, th, () => { const s = sound(); if (s) fn(s); }, 'snd');
+S('s1', 'ขุดหิน', s => s.dig('stone', 0)); S('s1', 'ขุดไม้', s => s.dig('log', 0)); S('s1', 'ขุดดิน', s => s.dig('dirt', 0)); S('s1', 'ขุดใบไม้', s => s.dig('leaves', 0));
+S('s1', 'หินแตก', s => s.crumble('stone')); S('s1', 'ไม้แตก', s => s.crumble('log')); S('s1', 'ดินแตก', s => s.crumble('dirt'));
+S('s1', 'ชาร์จ 1', s => s.charge(1)); S('s1', 'ชาร์จ 2', s => s.charge(2)); S('s1', 'ชาร์จ 3', s => s.charge(3)); S('s1', 'ฟาดแรง (ชาร์จ 2+)', s => s.play('slam'));
+S('s2', 'พรวนดิน', s => s.play('dig')); S('s2', 'ปลูก', s => s.play('plant')); S('s2', 'เก็บเกี่ยว', s => s.play('harvest')); S('s2', 'รดน้ำ', s => s.play('water')); S('s2', 'กิน', s => s.play('eat')); S('s2', 'วางบล็อก', s => s.play('place')); S('s2', 'เก็บของ', s => s.play('pickup'));
+S('s3', 'ฟันดาบ', s => s.play('slash')); S('s3', 'หมุนฟัน', s => s.play('spin')); S('s3', 'ต่อย', s => s.play('punch')); S('s3', 'โดนตัวนุ่ม', s => s.play('hit')); S('s3', 'โดนกระดูก', s => s.play('hit-bone')); S('s3', 'ศัตรูเจ็บ', s => s.play('mob-hurt')); S('s3', 'ศัตรูล้ม', s => s.play('mob-die')); S('s3', 'เราเจ็บ', s => s.play('hurt'));
+S('s4', 'ก้าวบนหญ้า', s => s.step('grass')); S('s4', 'ก้าวบนหิน', s => s.step('stone')); S('s4', 'ก้าวบนไม้', s => s.step('planks')); S('s4', 'กระโดด', s => s.play('jump')); S('s4', 'ลงพื้น', s => s.play('land')); S('s4', 'ป๊อป', s => s.play('pop')); S('s4', 'ดาว', s => s.play('star')); S('s4', 'ทำไม่ได้', s => s.play('no'));
+load(who);
+</script>
+</body>
+</html>

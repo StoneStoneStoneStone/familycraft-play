@@ -94,10 +94,6 @@ export class Music {
       else if (S.drums === 'pop'){ if (k % 2 === 0) this.osc('sine', 85, at, .22, .17, { decay: .12, glide: 150 }); else this.noise(at, .1, 2200, .08); this.noise(at + b * .5, .03, 8000, .02, 'highpass'); }
       else if (S.drums === 'claps'){ if (k % 2){ this.noise(at, .05, 1500, .09); this.noise(at + .012, .07, 1300, .07); } if (k === 0) this.osc('sine', 75, at, .22, .15, { decay: .12, glide: 140 }); this.noise(at + b * .5 + this.sw(.5), .03, 7500, .02, 'highpass'); }
     }
-    if (S.amb){   /* night sounds: a gust of wind each bar, crickets in little bursts, now and then an owl */
-      this.noise(t, b * N, 260 + Math.random() * 120, .05, 'lowpass');
-      for (const k of [.5, 2.5]) if (Math.random() < .8) for (let j = 0; j < 4; j++) this.osc('sine', 4300 + Math.random() * 150, t + k * b + j * .075, .035, .009, { attack: .004, decay: .03 });
-      if (i % 4 === 2 && Math.random() < .7) [0, .42].forEach((d, j) => this.osc('sine', j ? 340 : 370, t + 3 * b + d, j ? .5 : .22, .05, { attack: .04, decay: j ? .5 : .2, glide: 400 })); }
     if (last && S.drums === 'claps') this.osc('sine', 330, t + b * (N - .5), .25, .06, { glide: 900, decay: .2 });   // a cheeky "boing" at the end of the phrase
   }
 }

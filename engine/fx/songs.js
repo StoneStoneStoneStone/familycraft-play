@@ -6,7 +6,7 @@
 
 export const SONGS = {
   /* the night song (owner 2026-12-04): plays by itself while it is night on the island, never in the song chooser. Slow, low and minor,
-     with crickets, wind and an owl made by the synth (amb). A little spooky, never frightening.
+     quiet (crickets, owl and waves come from fx/ambience.js, not from the song). A little spooky, never frightening.
      Like every song, a recorded audio/bgm-night.mp3 replaces the synth version as soon as that file exists. */
   night: {
     th: 'คืนบนเกาะ', en: 'Island Night', mood: 'กลางคืน ลึกลับนิด ๆ', hidden: true, amb: true, bpm: 60, beats: 4, swing: 0,

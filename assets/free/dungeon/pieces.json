@@ -1,0 +1,11 @@
+{
+  "wall": "wall.gltf",
+  "pillar": "pillar_decorated.gltf",
+  "banner": "banner_patternA_blue.gltf",
+  "brazier": "candle.gltf",
+  "gate": "wall_archedwindow_gated.gltf",
+  "chest": "chest_gold.gltf",
+  "key": "key.gltf",
+  "floor": "floor_tile_small.gltf",
+  "torch": "torch_mounted.gltf"
+}

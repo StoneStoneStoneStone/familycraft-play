@@ -20,7 +20,7 @@
   var p = (q.get('player') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16), id = p ? (W[p] || p) : JSON.parse(localStorage.getItem('fc-avatar') || '"boy"');
   if (['boy','stark','girl','boy2','girl2','boy3','girl3','girl4','man','woman'].indexOf(id) < 0) id = 'boy';
   var l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.setAttribute('fetchpriority', 'high');
-  l.href = q.get('fam') === 'A' && id === 'boy' ? 'design/family-v4/fam-boy-A.glb' : 'models/std-' + id + '.glb'; document.head.appendChild(l); }catch(e){} })();
+  const fa = { boy: 'fam-boy-A', man: 'fam-man-A3', woman: 'fam-woman-A3', girl: 'fam-girl-A3' }; l.href = q.get('fam') === 'A' && fa[id] ? 'design/family-v4/' + fa[id] + '.glb' : 'models/std-' + id + '.glb'; document.head.appendChild(l); }catch(e){} })();
 </script>
 <!-- speed hint: every script the game needs, asked for at once instead of one layer at a time (list = imports of engine/main.js; a missing line only makes that file a little later) -->
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
@@ -124,6 +124,11 @@
   <div class="seg"><button id="sOn" data-t="on">เปิด</button><button id="sOff" data-t="off">ปิด</button></div>
   <small data-t="music">เพลง</small>
   <div class="seg"><button id="mOn" data-t="on">เปิด</button><button id="mOff" data-t="off">ปิด</button></div>
+  <h3 class="sec" data-t="gfxL">กราฟิก</h3>
+  <small data-t="gfxStyle">สไตล์ภาพ</small>
+  <div class="seg gfx" id="gfxStyle"><button data-v="classic"><svg viewBox="0 0 44 28" aria-hidden="true"><rect width="44" height="28" rx="6" fill="#7ed2f8"/><path d="M0 19h44v9H0z" fill="#58b947"/><rect x="27" y="11" width="4" height="9" fill="#8a5a35"/><rect x="22" y="3" width="14" height="10" fill="#2f8f3a"/><circle cx="9" cy="8" r="4" fill="#fff4c4"/></svg><span data-t="gfxClassic">ปกติ</span></button><button data-v="soft"><svg viewBox="0 0 44 28" aria-hidden="true"><rect width="44" height="28" rx="6" fill="#cfe9ee"/><circle cx="36" cy="4" r="12" fill="#ffd9a8" opacity=".75"/><path d="M0 20q11-4 22-1t22-1v10H0z" fill="#9ccf7a"/><rect x="26" y="12" width="4" height="8" rx="1.5" fill="#b08660"/><circle cx="24" cy="9" r="5.5" fill="#7fbf6c"/><circle cx="31" cy="8" r="6" fill="#9ad07c"/><circle cx="28" cy="5" r="5" fill="#b4dc8c"/><circle cx="9" cy="9" r="1.6" fill="#ffc27a"/><circle cx="15" cy="14" r="1.1" fill="#ffc27a"/></svg><span data-t="gfxSoft">ละมุน</span></button></div>
+  <small data-t="gfxQ">คุณภาพกราฟิก</small>
+  <div class="seg gfx" id="gfxQ"><button data-v="auto" data-t="gfxAuto">อัตโนมัติ</button><button data-v="low" data-t="gfxLow">ประหยัด</button><button data-v="high" data-t="gfxHigh">สวย</button></div>
   <a class="wide hot" id="backFJ" hidden data-t="backFJ">กลับ Family Journey</a><a class="wide" href="game.html?room=home" data-t="goHome">เกาะบ้าน</a><a class="wide" href="game.html?room=tower" data-t="goTower">ภารกิจหอคอย</a><a class="wide" href="index.html" data-t="mission">ไปภารกิจกันน้ำท่วม</a><a class="wide" href="wardrobe.html" data-t="wardrobe">ร้านแต่งตัว</a><a class="wide" href="parent.html" data-t="parent">หน้าพ่อแม่</a><button class="wide" id="setX" data-t="close">กลับไปเล่น</button></div></div>
 <div id="bar" class="hud clay"></div>
 <div id="joy"><div id="knob"></div></div>
