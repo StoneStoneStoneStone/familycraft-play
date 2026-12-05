@@ -141,7 +141,8 @@ export default {
       this.syncControls();
     });
     this.localizeRotate();
-    addEventListener('pagehide',() => this.destroy(),{once:true});
+    this.onPageHide = event => { if (!event.persisted) this.destroy(); };
+    addEventListener('pagehide',this.onPageHide);
   },
   localizeRotate(){
     for (const el of document.querySelectorAll('#rotate [data-th]')) el.textContent = el.dataset[i18n.lang] ?? el.dataset.th;
@@ -416,16 +417,17 @@ export default {
   },
   advanceFrame(){
     const t = this.timeline;
-    let frames = t.frames[t.caseIndex];
+    const displayed = this.frameState;
+    let previous = displayed, frames = t.frames[t.caseIndex];
     while (t.cursor >= frames.length){
       if (t.caseIndex === t.frames.length-1){ t.ending = true; return; }
       t.caseIndex++; t.cursor = 0; frames = t.frames[t.caseIndex];
-      this.frameState = this.initialFrame(t.caseIndex); this.paintGuesses();
+      previous = this.initialFrame(t.caseIndex);
     }
-    const previous = this.frameState;
     const frame = this.frameState = {...frames[t.cursor++],caseIndex:t.caseIndex};
-    if (previous.caseIndex !== frame.caseIndex || previous.plateHeld !== frame.plateHeld || frame.push || frame.fault ||
-      previous.grid.some((row,i) => row !== frame.grid[i])) this.drawBoard(frame.grid,frame.plateHeld,frame.fault);
+    if (displayed.caseIndex !== frame.caseIndex) this.paintGuesses();
+    if (displayed.caseIndex !== frame.caseIndex || displayed.plateHeld !== frame.plateHeld || frame.push || frame.fault ||
+      displayed.grid.some((row,i) => row !== frame.grid[i])) this.drawBoard(frame.grid,frame.plateHeld,frame.fault);
     for (const owner of OWNERS){
       this.panel.mark(owner,null);
       this.panel.setActive(owner,frame[owner].at);
@@ -497,7 +499,9 @@ export default {
     }
   },
   destroy(){
+    if (this.destroyed) return;
     this.destroyed = true;
+    removeEventListener('pagehide',this.onPageHide);
     this.timeline = null;
     removeEventListener('resize',this.onResize);
     this.game.canvas.removeEventListener('click',this.onBoardClick);

@@ -68,6 +68,7 @@ const CSS = `
 .cdItems .cdGroup{background:#f4e8fa;border:.12rem solid #946bae;border-radius:.5rem;padding:.2rem;max-width:100%}
 .cdArm{padding:.25rem;border-left:.15rem solid #946bae}
 #cdWrap .cdIcon{display:inline-grid;place-items:center;min-width:2.5rem;min-height:2.5rem;padding:.1rem}
+.cdIcon[draggable=true]{touch-action:none}
 .cdIcon svg{display:block;width:1.65rem;height:1.65rem;pointer-events:none}
 #cdWrap .cdGap{border-style:dashed;min-width:2.5rem;min-height:2.5rem}
 #cdWrap .cdTile:disabled{background:#e7ddcb}
@@ -127,6 +128,7 @@ export function createCodePanel(options){
     const next = {...programs,[owner]:program};
     if (!validateDuo(next,level,limit(),{draft:true}).ok) return;
     programs = next; cursors[owner] = cursor; replacement = null; pendingInsert = null;
+    selected = owner; onSelect?.(owner);
     onChange?.(owner); render();
   }
   function add(owner,offer,container){
@@ -148,12 +150,11 @@ export function createCodePanel(options){
     const result = appendCmd({program:programs[owner],cursor:container},tile,level.slots[owner]);
     if (!result.full) commit(owner,result.program,result.cursor);
   }
-  function drop(owner,container,event){
-    event.preventDefault(); event.stopPropagation();
-    if (locked || fixed(owner,container) || !drag || drag.owner !== owner) return;
-    if (drag.offer){ add(owner,drag.offer,container); return; }
-    if (fixed(owner,drag.at) || drag.at.every((p,i) => p === container[i])) return;
-    const source = drag.at;
+  function drop(owner,container,payload){
+    if (locked || fixed(owner,container) || payload?.owner !== owner) return;
+    if (payload.offer){ add(owner,payload.offer,container); return; }
+    if (fixed(owner,payload.at) || payload.at.every((p,i) => p === container[i])) return;
+    const source = payload.at;
     const target = [...container];
     const sameList = source.slice(0,-1).every((p,i) => p === target[i]);
     if (sameList && target[source.length-1] > source.at(-1)) target[source.length-1]--;
@@ -165,14 +166,41 @@ export function createCodePanel(options){
     commit(owner,result.program,target);
   }
   function dropTarget(el,owner,container){
+    el.dataset.dropOwner = owner;
+    el.dataset.dropContainer = JSON.stringify(container);
     el.ondragover = e => { if (drag?.owner === owner && !locked) e.preventDefault(); };
-    el.ondrop = e => drop(owner,container,e);
+    el.ondrop = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      drop(owner,container,drag);
+    };
   }
   function draggable(el,data){
     if (band === 'a' || locked || el.disabled) return;
     el.draggable = true;
     el.ondragstart = e => { drag = data; e.dataTransfer.setData('text/plain',data.offer ?? JSON.stringify(data.at)); };
     el.ondragend = () => { drag = null; };
+    let touchId = null, suppressClick = false;
+    el.onpointerdown = e => {
+      suppressClick = false;
+      if (e.pointerType !== 'touch') return;
+      touchId = e.pointerId;
+      el.setPointerCapture(touchId);
+    };
+    el.onpointercancel = () => { touchId = null; };
+    el.onpointerup = e => {
+      if (e.pointerId !== touchId) return;
+      touchId = null;
+      const hit = document.elementFromPoint(e.clientX,e.clientY);
+      if (!hit || el.contains(hit)) return;
+      suppressClick = true;
+      e.stopPropagation();
+      const target = hit.closest('[data-drop-owner]');
+      if (target) drop(target.dataset.dropOwner,JSON.parse(target.dataset.dropContainer),data);
+    };
+    el.addEventListener('click',e => {
+      if (suppressClick && e.detail){ e.preventDefault(); e.stopImmediatePropagation(); }
+    },{capture:true});
   }
 
   function queue(owner,program,container){
@@ -269,7 +297,7 @@ export function createCodePanel(options){
       dropTarget(strip,owner,[]);
       const offerBox = document.createElement('div'); offerBox.className = 'cdOffers';
       for (const cmd of level.tiles[owner]){
-        const b = icon(cmd,() => { selected = owner; add(owner,cmd,cursors[owner]); });
+        const b = icon(cmd,() => add(owner,cmd,cursors[owner]));
         b.dataset.offer = cmd; b.disabled = locked; draggable(b,{owner,offer:cmd}); offerBox.append(b);
       }
       const oldScroll = rail.querySelector('.cdQueue')?.scrollTop ?? 0;

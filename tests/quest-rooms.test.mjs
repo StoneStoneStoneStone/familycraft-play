@@ -86,16 +86,22 @@ async function workshopChecks(){
     offer('loop'); offer('ifElse'); offer('HOP');
     Array.from(document.querySelectorAll('[data-container]')).find(e=>e.dataset.container===JSON.stringify([0,'body',0,'else'])).click(); offer('F');
     document.querySelector('[data-owner=rabbit] [data-container="[]"]').click(); offer('F');
-    const cases=[]; for(let i=0;i<6;i++){R.stepOnce();cases.push(R.frameState.caseIndex);}
+    const cases=[], blocks=[];
+    for(let i=0;i<6;i++){
+      R.stepOnce(); cases.push(R.frameState.caseIndex);
+      blocks.push(R.board.children.filter(o=>o.position.z===2 && [1,2].includes(o.position.x) && o.position.y>0)
+        .map(o=>o.position.x).join());
+    }
     R.startLevel(4); for(const cmd of R.lv.solution.rabbit) offer(cmd);
     R.stepOnce(); R.stepOnce(); const sent=R.frameState.signal && R.frameState.turtle.x===0;
     R.stepOnce();
-    return cases.join()==='0,0,0,1,1,1' && sent && R.frameState.turtle.x===1`);
+    return cases.join()==='0,0,0,1,1,1' && blocks.join()==='1,1,1,2,2,2' && sent && R.frameState.turtle.x===1`);
   C.workshopModels = await read(`await R.modelsReady; return Object.values(R.robots??{}).length===2 &&
     Object.values(R.robots).every(robot=>robot.mixer && robot.clips.has('win')) &&
     ['robobit','turbot'].every(name=>performance.getEntriesByType('resource').some(e=>e.name.endsWith(name+'-anim.glb')))`);
   for (const [width,height] of [[812,375],[640,360]]){
-    await p.setViewport({width,height,deviceScaleFactor:1});
+    await p.setViewport({width,height,deviceScaleFactor:1,isMobile:true,hasTouch:true});
+    await p.waitForFunction(() => window.__g?.room?.panel && !document.querySelector('#load'));
     C['workshopFarRow'+width] = await read(`R.startLevel(3); await wait(150);
       const cam=g.camera, V=cam.position.constructor, screen=(x,z)=>{const p=new V(x,0,z).project(cam);return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2];};
       const center=screen(5,0), [x0,y0]=screen(4.5,-.5), [x1,y1]=screen(5.5,.5);
@@ -103,6 +109,16 @@ async function workshopChecks(){
       return hit?.join()==='5,0' && Math.min(Math.abs(x1-x0),Math.abs(y1-y0))>=39.99 &&
         !!document.elementFromPoint(...center)?.matches('canvas')`);
   }
+  await p.setViewport({width:640,height:360,isMobile:true,hasTouch:true});
+  await boot('b');
+  await p.waitForFunction(() => !document.querySelector('#load'));
+  await read(`R.startLevel(4); return true`);
+  const source = await p.$('[data-offer="F"]'), arm = await p.$('[data-container=\'[0,"body"]\']');
+  const from = await source.clickablePoint(), to = await arm.clickablePoint();
+  await p.touchscreen.touchStart(from.x,from.y);
+  await p.touchscreen.touchMove(to.x,to.y);
+  await p.touchscreen.touchEnd();
+  C.workshopTouchDrag = await read(`return R.panel.getPrograms().rabbit[0].body.join()==='F'`);
   await p.setViewport({width:360,height:640,isMobile:true,hasTouch:true});
   await p.waitForFunction(() => window.__g?.room?.panel);
   C.workshopRotate = await read(`return getComputedStyle(document.querySelector('#rotate')).display==='flex' && R.cellFromPointer(180,320)===null`);
@@ -165,7 +181,16 @@ async function workshopChecks(){
     return kept && R.state.result.stars===3 &&
       document.querySelector('.cdDialogue [data-speaker] img').src.endsWith('turbot-7.webp') &&
       document.querySelector('.cdDialogue [data-partner] img').src.endsWith('robobit-3.webp')`);
+  await boot('c');
+  C.workshopOfferSelectsPredictionOwner = await read(`R.startLevel(0);
+    document.querySelector('[data-owner=turtle] [data-offer=PUSH]').click();
+    document.querySelector('#cdPredict').click();
+    const p=new g.camera.position.constructor(4,0,4).project(g.camera);
+    g.canvas.dispatchEvent(new MouseEvent('click',{clientX:(p.x+1)*innerWidth/2,clientY:(1-p.y)*innerHeight/2}));
+    return R.guesses.turtle?.join()==='4,4' && !R.guesses.rabbit`);
   if (CODESHOT) await p.screenshot({path:CODESHOT,type:'jpeg',quality:88});
+  C.workshopSurvivesHistoryCache = await read(`dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+    return !!document.querySelector('#cdWrap') && !R.destroyed`);
   await p.close();
 }
 await workshopChecks();
