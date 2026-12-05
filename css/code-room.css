@@ -70,6 +70,12 @@
   padding: 3px 8px;
   box-shadow: 0 2px var(--fc-oak-dark);
 }
+.cdSlotCount {
+  display: inline-flex;
+  align-items: center;
+  gap: .25em;
+}
+.cdSlotCount .ic { width: 1em; height: 1em; }
 #cdWrap .cdPortrait {
   display: flex;
   justify-content: center;

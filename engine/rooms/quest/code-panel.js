@@ -21,6 +21,7 @@ Object.assign(ICONS, {
   PUSH:line('M4 23h18m-7-7 7 7-7 7m12-18h15v24H27Z'),
   S:line('M10 33h28l-4-7v-7a10 10 0 0 0-20 0v7Zm10 7h8m-4-31V5'),
   E:line('M12 15h24v18H12Zm0 0 12 11 12-11'),
+  TILE:line('M5 16 24 7l19 9-19 10Zm0 0v12l19 11 19-11V16M24 26v13'),
   STEP:line('M8 8l22 16L8 40Zm28 0v32'),
   EYE:line('M4 24q20-26 40 0-20 26-40 0Zm20-6a6 6 0 1 0 0 12 6 6 0 0 0 0-12'),
   LOCK:line('M11 22h26v20H11Zm5 0v-7a8 8 0 0 1 16 0v7m-8 8v4'),
@@ -265,7 +266,11 @@ export function createCodePanel(options){
       const items = queue(owner,programs[owner],[]);
       strip.append(items);
       if (!fullLock){
-        const slot = button(band === 'a' ? '+' : '+ '+countCmds(programs[owner])+'/'+level.slots[owner],label('add'),() => focus(owner,[]));
+        const count = countCmds(programs[owner])+'/'+level.slots[owner];
+        const slot = button('',label('add')+' · '+count,() => focus(owner,[]));
+        slot.className = 'cdSlotCount';
+        slot.innerHTML = ICONS.TILE;
+        slot.append(count);
         slot.disabled = locked; slot.dataset.container = '[]'; dropTarget(slot,owner,[]); items.append(slot);
       }
       const empty = document.createElement('div'); empty.className = 'cdItems';

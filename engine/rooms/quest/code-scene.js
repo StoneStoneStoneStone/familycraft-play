@@ -96,6 +96,34 @@ function sprout({oval},c,x,y,z,scale,flower){
   oval(x,y+.18*scale,z,.046*scale,.035*scale,.046*scale,c.sun);
 }
 
+export function workshopSky(c){
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const gradient = ctx.createLinearGradient(0,0,0,canvas.height);
+  gradient.addColorStop(0,c.sky);
+  gradient.addColorStop(.7,'#daf5ff');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  for (const [x,y,scale] of [[105,107,1],[309,63,.7],[715,83,1],[913,118,.84]]){
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(scale,scale*.42);
+    for (const [dx,dy,radius] of [[-56,18,38],[-27,-2,46],[13,-21,57],[49,9,40],[73,20,30]]){
+      const puff = ctx.createRadialGradient(dx,dy,radius*.63,dx,dy,radius);
+      puff.addColorStop(0,'rgba(255,253,246,.92)');
+      puff.addColorStop(1,'rgba(255,253,246,0)');
+      ctx.fillStyle = puff;
+      ctx.fillRect(dx-radius,dy-radius,radius*2,radius*2);
+    }
+    ctx.restore();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 export function workshopIsland(group,c,width,depth){
   const tools = sculpt(group), {box,oval,cylinder} = tools, q = TUNING.robotArt;
   const mx = (width-1)/2, mz = (depth-1)/2;
@@ -104,33 +132,27 @@ export function workshopIsland(group,c,width,depth){
   // The slate sits above a toy island. Offset the hills on either side to
   // leave the board silhouette and the water lane visible from the camera.
   const lagoon = new THREE.Color(c['sky-dark']).lerp(new THREE.Color(c.sky),.32);
-  box(span*q.islandSpan,.12,span*2,lagoon,mx,-q.islandDrop*2,mz+span*.44,'glow');
+  const azimuth = TUNING.quest.robotCameraAzimuth;
+  const sin = Math.sin(azimuth), cos = Math.cos(azimuth);
+  const seaOffset = span*.94;
+  const sea = box(span*q.islandSpan,.12,span*3,lagoon,mx+seaOffset*sin,-q.islandDrop*2,mz+seaOffset*cos,'glow');
+  sea.rotation.y = azimuth;
   for (let i = 0; i < q.lagoonRipples; i++){
-    const x = mx+(rand()-.5)*span*q.islandSpan, z = mz+span*(rand()*1.8-.47);
-    if (Math.hypot(x-mx,z-mz) < span*1.09) continue;
+    const across = (rand()-.5)*span*q.islandSpan, ahead = span*(rand()*1.8-.47);
+    if (Math.hypot(across,ahead) < span*1.09) continue;
+    const x = mx+across*cos+ahead*sin, z = mz-across*sin+ahead*cos;
     const ripple = tools.ripple(x,-q.islandDrop*2+.067,z,c.sky);
     ripple.scale.set(1.3+rand()*2,1,1+rand());
   }
   oval(mx,-q.islandDrop,mz,span*.93,.73,span*.90,c.oak);
   oval(mx,-q.islandDrop+.38,mz,span*.95,.44,span*.93,c.leaf);
-  for (const side of [-1,1]){
-    for (let i = 0; i < 4; i++){
-      const x = mx+side*span*(.78+rand()*.29), z = mz+span*(-.82+i*.43);
-      const y = -q.islandDrop+rand()*.3;
-      oval(x,y,z,span*.28,.55,span*.28,c['leaf-light']);
-      cylinder(x,y+.58,z,.11,.18,.85,c['oak-dark']);
-      for (let crown = 0; crown < 4; crown++){
-        const a = crown*Math.PI/2, r = .41+rand()*.13;
-        oval(x+Math.cos(a)*.26,y+1.17+rand()*.25,z+Math.sin(a)*.23,r,r,r,c[crown === 0 ? 'leaf-light' : 'leaf']);
-      }
-      sprout(tools,c,x-side*.58,y+.43,z+.46,1.5,i%2===0);
-    }
-  }
-  for (let i = -2; i <= 2; i++){
-    const z = mz-span*(.92+rand()*.12);
-    for (let puff = -1; puff <= 1; puff++){
-      oval(mx+span*i*.71+puff*.55,q.cloudHeight-q.islandDrop*.51+.14*(1-Math.abs(puff)),z,.59,.38,.45,c.paper,'glow');
-    }
+  for (const [side,along,back,size] of [[-1,.66,-.51,1],[1,.69,-.42,1.1],[-1,.8,.17,.76],[1,.79,.24,.82]]){
+    const x = mx+side*span*along, z = mz+span*back;
+    const y = -q.islandDrop+.51, scale = q.treeScale*size;
+    cylinder(x,y+.29*scale,z,.12*scale,.17*scale,.72*scale,c['oak-dark']);
+    oval(x,y+.86*scale,z,.54*scale,.59*scale,.49*scale,c.leaf);
+    oval(x-side*.31*scale,y+.72*scale,z+.08*scale,.31*scale,.33*scale,.3*scale,c['leaf-light']);
+    sprout(tools,c,x-side*.36*scale,y,z+.27*scale,1.3,true);
   }
 }
 
@@ -142,7 +164,8 @@ export function workshopBoard(group,c,grid,plateHeld,fault){
   const base = q.robotBoardDepth, inset = 1-q.robotTileGap, size = q.robotPropSize;
   const rail = q.robotBoardPadding/2, rim = base+rail, yFrame = -base/2;
   const rand = random(38), ripples = [];
-  const stone = new THREE.Color(c.cream).lerp(new THREE.Color(c.ink),.42);
+  const stone = '#8b9399';
+  const wallStone = ['#90999f','#818b95','#969da1'];
   const sand = new THREE.Color(c.cream).lerp(new THREE.Color(c['oak-light']),.55);
   const carrot = new THREE.Color(c['oak-light']).lerp(new THREE.Color(c.berry),.28);
   const water = new THREE.Color(c['sky-dark']).lerp(new THREE.Color(c.teal),.19);
@@ -179,8 +202,8 @@ export function workshopBoard(group,c,grid,plateHeld,fault){
     const blocked = cell === '#' || cell === 'X' || cell === 'D' && !plateHeld;
     const wet = cell === '~';
     const faulted = fault?.cell?.[0] === x && fault.cell[1] === z;
-    const grass = cell === 'T' || cell === '#' || (cell === '.' && (x+z)%3 === 0);
-    const color = faulted ? c.berry : wet ? water : grass ? c.leaf : sand;
+    const grass = cell === 'T' || (cell === '.' && (x+z)%3 === 0);
+    const color = faulted ? c.berry : wet ? water : blocked ? stone : grass ? c.leaf : sand;
     box(wet ? 1 : inset,base,wet ? 1 : inset,color,x,-base/2-(wet ? art.waterDrop : 0),z,wet ? 'water' : 'clay');
     if (wet){
       for (let i = 0; i < art.rippleCount; i++){
@@ -198,14 +221,16 @@ export function workshopBoard(group,c,grid,plateHeld,fault){
         }
         box(inset,q.robotWallHeight*.19,inset*.15,c['oak-dark'],x,q.robotWallHeight*.38,z+inset*.18);
       } else {
-        box(inset,q.robotWallHeight,inset,stone,x,q.robotWallHeight/2,z);
-        if ((x+2*z)%3 === 0) sprout(tools,c,x+.17,q.robotWallHeight,z-.17,1,(x+2*z)%2===0);
+        box(inset-.035,q.robotWallHeight,inset-.035,wallStone[(x+2*z)%3],x,q.robotWallHeight/2,z);
         if (cell === 'X') flag(x,z,c.berry);
       }
       return;
     }
     if (grass && cell === '.') sprout(tools,c,x+.31,0,z-.27,1,(x+z)%2===0);
-    if (cell === 'S' || cell === 'b') box(size,q.robotBlockHeight,size,stone,x,q.robotBlockHeight/2,z);
+    if (cell === 'S' || cell === 'b'){
+      const height = q.robotBlockHeight;
+      box(height,height,height,stone,x,height/2,z);
+    }
     if (cell === 'T'){
       target(x,z);
       flag(x-.18,z-.17,c.teal);

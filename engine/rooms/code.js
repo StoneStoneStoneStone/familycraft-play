@@ -8,7 +8,7 @@ import { DUO_LEVELS, makeDuoLevel } from './quest/duo-levels.js';
 import { predictedRight, runDuoCases, starsForCases, validateDuo } from './quest/duo-logic.js';
 import { countCmds, duoFrames } from './quest/code-logic.js';
 import { createCodePanel } from './quest/code-panel.js';
-import { animateWorkshopWater, workshopBoard, workshopColors, workshopCrossings, workshopIsland } from './quest/code-scene.js';
+import { animateWorkshopWater, workshopBoard, workshopColors, workshopCrossings, workshopIsland, workshopSky } from './quest/code-scene.js';
 
 const OWNERS = ['rabbit','turtle'];
 const notReady = () => ({rabbit:false,turtle:false});
@@ -213,8 +213,9 @@ export default {
     game.seabed.visible = false;
     this.colors = workshopColors();
     this.reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.skyColor = game.scene.background.clone();
-    game.scene.background.set(this.colors.sky);
+    this.previousBackground = game.scene.background;
+    this.skyTexture = workshopSky(this.colors);
+    game.scene.background = this.skyTexture;
     this.grp = new THREE.Group();
     this.board = new THREE.Group();
     this.guessLayer = new THREE.Group();
@@ -232,7 +233,8 @@ export default {
         actor.clips = clipsFor(gltf);
         actor.mixer = new THREE.AnimationMixer(gltf.scene);
         actor.root.add(gltf.scene);
-        gltf.scene.scale.setScalar(q.robotModelScale / q.robotAnimationCell);
+        const bounds = new THREE.Box3().setFromObject(gltf.scene,true).getSize(new THREE.Vector3());
+        gltf.scene.scale.setScalar(q.robotModelScale / Math.max(bounds.x,bounds.z));
         gltf.scene.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
         this.playClip(owner,actor.clip ?? 'idle');
       } catch (error){ console.warn('Workshop model unavailable',owner,error); }
@@ -290,20 +292,27 @@ export default {
     const top = status.bottom;
     const bottom = controls.top;
     const padding = q.robotBoardPadding*art.frameClearance;
+    const pitch = q.robotCameraPitch, azimuth = q.robotCameraAzimuth;
+    const w = width+padding, d = rows+padding;
+    const projectedWidth = w*Math.cos(azimuth)+d*Math.sin(azimuth);
+    const groundHeight = (d*Math.cos(azimuth)+w*Math.sin(azimuth))*Math.sin(pitch);
+    const above = Math.max(q.robotWallHeight,q.robotModelScale)*Math.cos(pitch);
+    const below = q.robotBoardDepth*2*Math.cos(pitch);
     const available = Math.max(q.robotMinCellPx,bottom-top);
-    const height = (rows+padding)*Math.sin(q.robotCameraPitch)+padding;
-    const cellPx = Math.min(cssWidth/(width+padding),available/height);
-    this.view = {cellPx,x:(width-1)/2,z:(rows-1)/2,center:(top+bottom)/2};
+    const cellPx = Math.min(cssWidth/projectedWidth,available/(groundHeight+above+below));
+    const center = (top+bottom+(above-below)*cellPx)/2;
+    this.view = {cellPx,x:(width-1)/2,z:(rows-1)/2,center};
     this.placeCamera();
   },
   placeCamera(){
     if (!this.view || this.destroyed) return;
     const {camera,cam} = this.game, q = TUNING.quest, v = this.view;
     const d = q.robotCameraDistance, pitch = q.robotCameraPitch;
-    camera.position.set(v.x,Math.sin(pitch)*d,v.z+Math.cos(pitch)*d);
+    const reach = Math.cos(pitch)*d, azimuth = q.robotCameraAzimuth;
+    camera.position.set(v.x+reach*Math.sin(azimuth),Math.sin(pitch)*d,v.z+reach*Math.cos(azimuth));
     camera.lookAt(v.x,0,v.z);
     cam.mode = 'third'; camera.updateMatrixWorld();
-    // The orthographic projection keeps each row the same size, including the far edge.
+    // The orthographic projection keeps tiles the same size across the board.
     const width = innerWidth/v.cellPx, height = innerHeight/v.cellPx;
     const offset = (v.center-innerHeight/2)/v.cellPx;
     camera.projectionMatrix.makeOrthographic(-width/2,width/2,height/2+offset,-height/2+offset,camera.near,camera.far);
@@ -492,7 +501,8 @@ export default {
     this.game.canvas.removeEventListener('click',this.onBoardClick);
     this.game.water.visible = this.waterVisible;
     this.game.seabed.visible = this.bedVisible;
-    this.game.scene.background.copy(this.skyColor);
+    this.game.scene.background = this.previousBackground;
+    this.skyTexture.dispose();
     this.game.camera.updateProjectionMatrix();
     this.game.cam.update = this.cameraUpdate;
     for (const actor of Object.values(this.robots)){
