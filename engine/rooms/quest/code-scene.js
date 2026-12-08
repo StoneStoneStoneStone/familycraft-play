@@ -48,7 +48,7 @@ function sculpt(group){
       const textureKind = finish === 'oak' ? 'oak' : 'clay';
       if (finish !== 'glow' && !grain.has(textureKind)) grain.set(textureKind,surfaceGrain(textureKind));
       const surface = finish === 'glow' ? new THREE.MeshBasicMaterial({color}) :
-        new THREE.MeshStandardMaterial({color,roughness:finish === 'moss' ? .98 : THREE.MathUtils.clamp(TUNING.robotArt.clayRoughness,.25,1),map:grain.get(textureKind)});
+        new THREE.MeshStandardMaterial({color,roughness:finish === 'moss' ? .98 : THREE.MathUtils.clamp(finish === 'grass' ? TUNING.robotArt.grassRoughness : TUNING.robotArt.clayRoughness,.25,1),map:grain.get(textureKind)});
       material.set(key,surface);
     }
     const object = new THREE.Mesh(geo,material.get(key));
@@ -112,7 +112,7 @@ function batchBoardDetails(group){
   }
 }
 
-function softDecal(size,color,opacity,outline = false){
+function softDecal(size,color,opacity){
   const material = new THREE.ShaderMaterial({
     uniforms:{tint:{value:new THREE.Color(color)},strength:{value:opacity}},
     transparent:true,depthWrite:false,
@@ -127,8 +127,7 @@ function softDecal(size,color,opacity,outline = false){
       uniform vec3 tint;
       uniform float strength;
       void main(){
-        vec2 edge = abs(point) - .68;
-        float distance = ${outline ? 'abs(length(max(edge, 0.)) + min(max(edge.x, edge.y), 0.) - .08) * 7.' : 'length(point)'};
+        float distance = length(point);
         gl_FragColor = vec4(tint,(1. - smoothstep(.1,1.,distance)) * strength);
         #include <colorspace_fragment>
       }`
@@ -144,9 +143,64 @@ export function workshopContact(size){
   return contact;
 }
 
-function sprout({oval},c,x,y,z){
+function sprout({oval},x,y,z){
   oval(x-.081,y+.103,z,.068,.168,.045,'#6cae31').rotation.z = .65;
   oval(x+.079,y+.113,z,.066,.176,.046,'#93c84c').rotation.z = -.61;
+}
+
+function grassDetail({oval},c,x,y,z,rand){
+  // Keep the plants low and on the far edge, clear of the robot path.
+  const side = (x+z)%2 ? 1 : -1;
+  const px = x+side*(.22+rand()*.10), pz = z-.32-rand()*.05;
+  for (let i = -1; i <= 1; i++){
+    const blade = oval(px+i*.032,y+.028,pz,.024,.049+rand()*.026,.019,
+      i ? c['leaf-dark'] : c['leaf-light'],'moss');
+    blade.rotation.z = -.48*i;
+  }
+  if (rand() < TUNING.robotArt.flowerChance){
+    for (let i = 0; i < 4; i++){
+      const angle = i*Math.PI/2;
+      oval(px+Math.cos(angle)*.027,y+.071,pz+Math.sin(angle)*.027,.023,.013,.023,
+        side > 0 ? c.paper : c.sun,'moss');
+    }
+    oval(px,y+.083,pz,.017,.012,.017,side > 0 ? c.sun : c['oak-dark'],'moss');
+  }
+}
+
+function gapOutline(color,glow){
+  const material = new THREE.ShaderMaterial({
+    uniforms:{tint:{value:new THREE.Color(color)},glow:{value:glow}},
+    transparent:true,depthWrite:false,
+    vertexShader:`
+      varying vec2 point;
+      void main(){
+        point = uv - .5;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 point;
+      uniform vec3 tint;
+      uniform float glow;
+      void main(){
+        vec2 p = abs(point);
+        vec2 corner = p - .32;
+        float edge = length(max(corner,0.)) + min(max(corner.x,corner.y),0.) - .06;
+        // Mirror the perimeter coordinate so the dashes meet at each side midpoint.
+        float run = corner.x > 0. && corner.y > 0.
+          ? .32 + atan(corner.x,max(corner.y,.00001)) * .06
+          : (p.y > p.x ? p.x : .73425 - p.y);
+        float dash = (abs(fract(run * 8.2 + .5) - .5) - .32) / 8.2;
+        float distance = max(abs(edge) - .019,dash);
+        float aa = max(fwidth(edge),.001);
+        float line = 1. - smoothstep(-aa*.45,aa*.55,distance);
+        float halo = (1. - smoothstep(0.,.055,distance)) * glow * .48;
+        gl_FragColor = vec4(tint,mix(halo,1.,line));
+        #include <colorspace_fragment>
+      }`
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),material);
+  mesh.rotation.x = -Math.PI/2;
+  return mesh;
 }
 
 const matY = -.48;
@@ -249,10 +303,11 @@ export function workshopBoard(group,c,grid,original,plateHeld,fault){
   const mx = (width-1)/2, mz = (depth-1)/2;
   const base = q.robotBoardDepth, inset = 1-q.robotTileGap, size = q.robotPropSize;
   const rail = q.robotBoardPadding/2, rim = base+rail, yFrame = -base/2;
-  const stone = '#948577';
-  const wallStone = ['#a09889','#998c7f','#aea091'];
-  const floor = '#f4dfbb';
-  const gapLine = new THREE.Color('#36dfcb').lerp(new THREE.Color('#e2fff7'),Math.min(1,art.gapGlow));
+  const stone = '#827d71';
+  const wallStone = ['#8c8d87','#7e817b','#989893'];
+  const cap = Math.min(base,Math.max(.02,base-art.soilBand));
+  const gapLine = new THREE.Color(c.teal).lerp(new THREE.Color('#baffef'),.76);
+  const outlines = new Map();
   planMarks(tools,c,mx,mz,width+.92,depth+.92);
   const frameX = mx+(width+rail)/2, frameZ = mz+(depth+rail)/2;
   for (const side of [-1,1]){
@@ -284,37 +339,36 @@ export function workshopBoard(group,c,grid,original,plateHeld,fault){
       }
     }
   };
-  let halo, contact;
+  let contact;
   grid.forEach((row,z) => [...row].forEach((cell,x) => {
     const blocked = cell === '#' || cell === 'X' || cell === 'D' && !plateHeld;
     const faulted = fault?.cell?.[0] === x && fault.cell[1] === z;
     if (cell === '~'){
-      if (art.gapGlow > 0){
-        halo ??= softDecal(1,'#49ebcd',art.gapGlow*.45,true);
-        const glow = halo.clone();
-        glow.position.set(x,matY+.016,z);
-        group.add(glow);
-      }
-      stitchedRect(box,x,z,matY+.022,.76,.76,faulted ? c.berry : gapLine,.126,.036);
+      const color = faulted ? c.berry : gapLine;
+      if (!outlines.has(color)) outlines.set(color,gapOutline(color,art.gapGlow));
+      const outline = outlines.get(color).clone();
+      outline.position.set(x,matY+.022,z);
+      group.add(outline);
       return;
     }
     const filled = original[z]?.[x] === '~';
     const rand = random(27+x*677+z*5011);
-    const tileShade = ((x+2*z)%5-2)*.023+(rand()-.5)*.012;
+    const pattern = (x+2*z)%5;
+    const tileShade = (pattern-2)*.035+(rand()-.5)*.018;
     const variation = art.tileVariation;
-    const height = base * (1 + ((x+2*z)%5-4)*.025*variation);
-    const color = faulted ? c.berry : filled || blocked ? stone :
-      new THREE.Color(floor).multiplyScalar(1+tileShade*variation);
-    // Vary the height by scaling a shared biscuit mesh around its base.
-    const tile = box(inset,base,inset,color,x,-base+height/2,z);
-    tile.scale.y = height/base;
-    tile.castShadow = false;
+    const height = base * (1 + (pattern-4)*.025*variation);
+    const grass = !filled && !blocked && cell !== 'R';
+    const color = faulted ? c.berry : grass ? new THREE.Color(art.grassColor).multiplyScalar(1+tileShade*variation) :
+      filled || blocked ? stone : art.soilColor;
     const surface = height-base;
-    if (cell === '.' && (x*3+z*7)%11 === 4){
-      for (const angle of [-.7,.7]) box(.092,.004,.012,'#b98f65',x+.18,surface+.003,z+.19,'glow').rotation.y = angle;
-    } else if (cell === '.' && (x*5+z*3)%13 === 7){
-      oval(x-.2,surface,z+.16,.023,.005,.025,'#ba9169','moss');
+    const top = grass ? Math.min(cap,height) : height;
+    if (top < height){
+      // Overlap the rounded edges with a slightly narrower base to keep the seam closed.
+      const soil = height-top/2;
+      box(inset*.985,soil,inset*.985,art.soilColor,x,-base+soil/2,z).castShadow = false;
     }
+    box(inset,top,inset,color,x,surface-top/2,z,grass ? 'grass' : 'clay').castShadow = false;
+    if (grass && cell === '.') grassDetail(tools,c,x,surface,z,random(301+x*677+z*5011));
     const grounded = span => {
       contact ??= workshopContact(1);
       const shadow = contact.clone();
@@ -338,7 +392,7 @@ export function workshopBoard(group,c,grid,original,plateHeld,fault){
         grounded(inset*1.30);
         const height = q.robotWallHeight*(.86+rand()*.23);
         rock(inset-.055,height,inset-.055,wallStone[(x+2*z)%3],x,height/2,z).rotation.y = (rand()-.5)*.075;
-        if ((x+2*z)%4 === 1) moss(height,inset);
+        moss(height,inset);
         if (cell === 'X') flag(x,z,c.berry);
       }
       return;
@@ -355,12 +409,12 @@ export function workshopBoard(group,c,grid,original,plateHeld,fault){
     }
     if (cell === 'R'){
       stitchedRect(box,x,z,.014,.78,.78,c.sun,.14,.038);
-      oval(x,.045,z,.30,.087,.26,'#86512e');
+      oval(x,.029,z,.30,.065,.26,'#86512e');
       oval(x-.17,.051,z+.115,.11,.06,.095,'#a36b3b');
       oval(x+.16,.047,z-.09,.11,.067,.09,'#96582e');
       oval(x,.18,z,.145,.16,.13,'#fa8427');
       oval(x,.232,z,.15,.071,.133,'#ff9a32');
-      sprout(tools,c,x,.256,z);
+      sprout(tools,x,.256,z);
     }
     if (cell === 'P'){
       box(size*1.16,base*.36,size*1.16,stone,x,base*.18,z);

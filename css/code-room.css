@@ -353,9 +353,11 @@ body:has(#cdWrap) #set { z-index: 10; }
 
 .cdGoal {
   display: grid;
-  justify-items: center;
-  gap: 1px;
-  width: min(86%, 360px);
+  grid-template-columns: max-content minmax(0, auto);
+  align-items: center;
+  gap: var(--gap);
+  width: max-content;
+  max-width: min(100%, 64vh);
   box-sizing: border-box;
   padding: 3px var(--gap) 4px;
   border: 2px solid var(--fc-oak-dark);
@@ -363,8 +365,8 @@ body:has(#cdWrap) #set { z-index: 10; }
   background: radial-gradient(ellipse at top, #fffaf0, #f5dfbc);
   box-shadow: inset 0 1px 3px white, inset 0 -3px 4px #a268322c, 0 3px var(--fc-bark);
 }
-.cdStory { display: flex; align-items: center; gap: var(--gap); }
-.cdStory > :is(svg, img, span) { width: clamp(19px, 5vh, 31px); aspect-ratio: 1; height: auto; }
+.cdStory { display: flex; align-items: center; gap: clamp(3px, 1vh, 7px); }
+.cdStory > :is(svg, img, span) { width: clamp(16px, 4.4vh, 27px); aspect-ratio: 1; height: auto; }
 .cdStory img { object-fit: contain; }
 .cdStory .cdLevelNumber {
   display: grid;
@@ -375,7 +377,7 @@ body:has(#cdWrap) #set { z-index: 10; }
   box-shadow: inset 0 1px 1px #fff6, 0 1px #3a1f08;
   font-weight: 700;
 }
-.cdTitle { font: 600 clamp(12px, 2.5vh, 16px)/1.45 var(--fc-font-head); text-wrap: balance; }
+.cdTitle { min-width: 0; overflow-wrap: anywhere; font: 600 clamp(12px, 2.5vh, 16px)/1.45 var(--fc-font-head); text-wrap: balance; }
 .cdStars {
   background: linear-gradient(#ffc28525, #6332102e), var(--fc-wood);
   box-shadow: inset 0 2px 3px #fff7, inset 0 -4px 6px #5a2d2370, 0 3px var(--fc-bark);

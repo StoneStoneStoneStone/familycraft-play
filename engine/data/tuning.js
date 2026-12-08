@@ -34,14 +34,15 @@ export const TUNING = {
   ambience: { volume: .6, seaRange: 7, forestRange: 6 },   /* sounds of the place (engine/fx/ambience.js): loudness 0-1 (0 = off), how many cells away you still hear the sea, and the trees */
   minimap: { radius: 14, phoneSize: 112, deskSize: 176, fps: 10, repaintSec: 4, critters: 1 },   // corner map (engine/ui/minimap.js): cells shown each side, width in px, redraws a second, safety repaint, critters 1 show / 0 hide
   robotArt: {
-    boardWidth: .51, frameClearance: 1.55, bevel: .10,
+    boardWidth: .51, frameClearance: 1.55, frameHeight: .59, bevel: .10,
+    grassColor: '#53983f', soilColor: '#80512e', soilBand: .075, grassRoughness: .46, flowerChance: .22,
     clayRoughness: .59, speckle: .20, tileVariation: 1, contactOpacity: .38,
     keyLight: 2.45, clayFillLight: 1.30, rimLight: .65, shadowRadius: 3.5,
     matTop: '#1e4c86', matBottom: '#173e70', matGrid: '#78cbd7', matGridSize: .24, gapGlow: .75
   },
   quest: { robotStepMs: 500, robotMaxBeats: 200, robotMinCellPx: 40, robotCountdownBeats: 3,
     robotCameraPitch: .98, robotCameraAzimuth: .035, robotCameraDistance: 12, robotBoardPadding: .65, robotBoardDepth: .24,
-    robotModelScale: .76, robotWallHeight: .69, robotBlockHeight: .54, robotMarkerSize: .34,
+    robotModelScale: .76, robotWallHeight: .69, robotBlockHeight: .87, robotMarkerSize: .34,
     robotTileGap: .04, robotPropSize: .58, robotGuessOpacity: .72, levels: 4, stars: 3, hintRungs: 3, sinkDelay: .6, codeStepMs: 450, codeMaxSteps: 200, digLayers: 5, peekMs: 3000,
     codeMaxLoop: 9, codeFreeA: 4, codeFreeB: 5, codeFreeC: 6, blueprintFree: 6, digMaxPerEra: 2, digFree: 3, escapeFree: 3, escapeHit: .55 },   // quest mini-game rooms
   dungeon: { ringSec: 10, goFirstSec: 20, repeatCoins: 15, chestCoins: 5, critters: 3 },   // dungeon entry, rewards and critter count
