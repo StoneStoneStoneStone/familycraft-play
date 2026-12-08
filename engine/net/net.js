@@ -160,7 +160,7 @@ export class Net {
         else if (m.w === 'crop' && typeof m.ty === 'string') g.farm.set(x, y, z, m.ty, Math.max(-1, Math.min(9, int(m.st)))); break; }
       case 'star': g.room.collect && g.room.collect(g, int(m.n), true); break;
       case 'mobs': if (!this.host && Array.isArray(m.l)) g.mobs.follow(m.l); break;
-      case 'hit': if (this.host){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.min(5, num(m.dmg)), { x: num(m.x), z: num(m.z) });
+      case 'hit': if (this.host){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.min(TUNING.gear.guestMobDamageCap, num(m.dmg)), { x: num(m.x), z: num(m.z) });
         if (killed){ const p = mob.body; g.drops.spawn(mob.K.drop, p.x, p.y + .5, p.z); g.track('mob_defeat', { mob: mob.kind, weapon: 'partner', hits: mob.hits }); } } } break;
       case 'go':
         if (!this.host && m.f === this.hostId &&

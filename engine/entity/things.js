@@ -10,7 +10,8 @@ import { Body, SEA } from '../physics/body.js';
 import { ITEMS } from '../items/items.js';
 import { BLOCK } from '../world/voxel.js';
 
-import { TUNING } from '../data/tuning.js';
+import { applyDef, mobStats, rollDodge } from '../data/gear.js';
+import { TUNING, gearMobDefaults } from '../data/tuning.js';
 export class Drops {
   constructor(game){ this.g = game; this.list = []; }
   spawn(id, x, y, z, { pop = true, n = 1, uid, remote = false, hop = 1 } = {}){   // hop: rare loot jumps higher (TUNING.juice.rareHop)
@@ -42,15 +43,15 @@ export class Drops {
 // Critter kinds. Every critter is a soft block with a two-tone "drip" skin, big eyes and one small detail;
 // they differ by skin, detail and how they behave. sight = cells at which it notices you and gives chase.
 export const KINDS = {
-  bonelet: { hp: 1, speed: 1.8,   /* real values come from TUNING.boss.minionHp / TUNING.bossFx.minionSpeed, set in tuning.js (reading TUNING here broke loading: circular import) */
+  bonelet: { ...gearMobDefaults('bonelet'),   /* real values come from TUNING.boss.minionHp / TUNING.bossFx.minionSpeed, set in tuning.js (reading TUNING here broke loading: circular import) */
     hop: true, drop: 'gel', r: .22, h: .37, respawn: 1e9, top: '#FFF8EC', base: '#F5E6D3', dark: '#F48B36', look: 'bonelet' },
   // meadow critters (home island)
-  jelly:  { hp: 2, speed: 2.2, hop: true,  drop: 'gel',   r: .27, h: .50, sight: 6, respawn: 15, roam: 8, top: '#f4b321', base: '#fff3d2', dark: '#b97a0c', look: 'honey' },    // honey cube: honey drips, tiny wings; bees notice you early
-  beetle: { hp: 3, speed: 1.6, hop: false, drop: 'apple', r: .26, h: .43, sight: 3, respawn: 20, roam: 8, top: '#e2453c', base: '#fff1e6', dark: '#2a1c1c', look: 'dotbug' },   // dot bug: red shell, black dots; shy
-  spiky:  { hp: 4, speed: 1.7, hop: false, drop: 'apple', r: .29, h: .56,  sight: 5, respawn: 30, roam: 8, top: '#8e6bd8', base: '#f4effd', dark: '#4f8f3a', look: 'thistle' },  // thistle cube: a pink flower tuft and leaves
+  jelly:  { ...gearMobDefaults('jelly'), hop: true,  drop: 'gel',   r: .27, h: .50, sight: 6, respawn: 15, roam: 8, top: '#f4b321', base: '#fff3d2', dark: '#b97a0c', look: 'honey' },   /* honey cube: honey drips, tiny wings; bees notice you early */
+  beetle: { ...gearMobDefaults('beetle'), hop: false, drop: 'apple', r: .26, h: .43, sight: 3, respawn: 20, roam: 8, top: '#e2453c', base: '#fff1e6', dark: '#2a1c1c', look: 'dotbug' },   /* dot bug: red shell, black dots; shy */
+  spiky:  { ...gearMobDefaults('spiky'), hop: false, drop: 'apple', r: .29, h: .56,  sight: 5, respawn: 30, roam: 8, top: '#8e6bd8', base: '#f4effd', dark: '#4f8f3a', look: 'thistle' },   /* thistle cube: a pink flower tuft and leaves */
   // for later maps (not spawned on the meadow)
-  moss:   { hp: 3, speed: 1.8, hop: true,  drop: 'seeds', r: .28, h: .52, sight: 5, respawn: 20, roam: 8, top: '#5DAA3C', base: '#E9D7B0', dark: '#3E7A28', look: 'moss' },   // moss cube with two leaves (reference sheet)
-  frost:  { hp: 3, speed: 2.0, hop: true,  drop: 'gel',   r: .27, h: .50, sight: 5, respawn: 20, roam: 8, top: '#5ec8f0', base: '#f2fbff', dark: '#2b8fc0', look: 'frost' }     // snow map: icy jelly with a snow cap
+  moss:   { ...gearMobDefaults('moss'), hop: true,  drop: 'seeds', r: .28, h: .52, sight: 5, respawn: 20, roam: 8, top: '#5DAA3C', base: '#E9D7B0', dark: '#3E7A28', look: 'moss' },   /* moss cube with two leaves (reference sheet) */
+  frost:  { ...gearMobDefaults('frost'), hop: true,  drop: 'gel',   r: .27, h: .50, sight: 5, respawn: 20, roam: 8, top: '#5ec8f0', base: '#f2fbff', dark: '#2b8fc0', look: 'frost' }   /* snow map: icy jelly with a snow cap */
 };
 const skinCache = {};
 function skin(K){            // side texture: dark-edged top colour dripping over a light base, with two blush squares
@@ -130,11 +131,11 @@ export class Mobs {
   }
   add(x, z, { kind = 'spiky', respawn, roam } = {}){ const KK = KINDS[kind] || KINDS.spiky; if (respawn === undefined) respawn = KK.respawn || 20; if (roam === undefined) roam = KK.roam || 8;
     const W = this.g.world; if (!W.top(x, z)) return; const K = KINDS[kind] || KINDS.spiky;
-    const g = this.mesh(kind); const m = { kind, K, g, maxHp: K.hp, home: [W.wx(x), W.wx(z)], spawn: [x, z], respawn, roam, hop: Math.random() * 6, flash: 0, dead: false, wait: 0 };
+    const g = this.mesh(kind); const m = { kind, K, g, home: [W.wx(x), W.wx(z)], spawn: [x, z], respawn, roam, hop: Math.random() * 6, flash: 0, dead: false, wait: 0 };
     g.userData.onUpgrade = () => { m.mad = undefined; };   // the sculpted model arrived: let the eyes re-apply day/night
     this.place(m); this.list.push(m); return m;
   }
-  place(m){ const W = this.g.world, [x, z] = m.spawn; m.body = new Body({ x: W.wx(x), y: W.top(x, z) + .01, z: W.wx(z), r: m.K.r, h: m.K.h }); m.hopT = Math.random(); m.hp = m.maxHp; m.hits = 0; m.dead = false; if (!m.g.parent) this.g.scene.add(m.g); }
+  place(m){ const W = this.g.world, [x, z] = m.spawn; m.body = new Body({ x: W.wx(x), y: W.top(x, z) + .01, z: W.wx(z), r: m.K.r, h: m.K.h }); m.hopT = Math.random(); m.stats = mobStats(m.kind); m.hp = m.maxHp = m.stats.sta; m.hits = 0; m.dead = false; if (!m.g.parent) this.g.scene.add(m.g); }
   kill(m){ m.dead = true; m.wait = m.respawn; this.g.scene.remove(m.g); }
   revive(m){ this.place(m); this.g.particles.burst(new THREE.Vector3(m.body.x, m.body.y + .3, m.body.z), { color: '#fff3df', n: 10, speed: 2 }); }
   follow(l){ const W = this.g.world, cell = s => [Math.round(s[0] + W.H0), Math.round(s[2] + W.H0)]; l.forEach((s, i) => { let m = this.list[i];
@@ -164,7 +165,7 @@ export class Mobs {
       else {
         if (m.raider){ m.home[0] = P.x; m.home[1] = P.z; }   /* a raider's home is wherever the player is: it never gives up */
         const dx = P.x - m.body.x, dz = P.z - m.body.z, d = Math.hypot(dx, dz), home = Math.hypot(m.body.x - m.home[0], m.body.z - m.home[1]);
-        let vx = 0, vz = 0, sp = m.K.speed;
+        let vx = 0, vz = 0, sp = m.stats.spd;
         // owner 2026-11-27: by day critters leave you alone unless you hit one (then its own kind nearby joins in);
         // at night every critter turns hostile: glowing red eyes, sees further, runs a little faster and comes for you
         m.angry = Math.max(0, (m.angry || 0) - dt); const hostile = night > .5 || m.angry > 0; eyes(m, hostile);
@@ -192,12 +193,13 @@ export class Mobs {
       { m.squash = Math.max(0, (m.squash || 0) - dt); const pre = m.body.ground && m.hopT < .12 && m.chasing ? .12 : 0;
         const k = m.body.ground ? 1 - (m.squash * 1.9 + pre) + Math.sin(m.hop * .9) * .045 : 1.18; m.g.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k)); m.g.position.set(m.body.x, m.body.y, m.body.z); }
       if (m.flash > 0){ m.flash -= dt; m.g.scale.multiplyScalar(1.25); }
-      if (m.kind === 'bonelet' && m.bossTarget?.id === (this.g.net.on ? this.g.net.id : 'me') && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.g.player.hurt(1, 'critter', m.body);
-      if ((night > .5 || m.angry > 0) && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.g.player.hurt(1, 'critter', m.body);   // calm critters do not bite
+      if (m.kind === 'bonelet' && m.bossTarget?.id === (this.g.net.on ? this.g.net.id : 'me') && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.g.player.hurt(m.stats.atk, 'critter', m.body);
+      if ((night > .5 || m.angry > 0) && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.g.player.hurt(m.stats.atk, 'critter', m.body);   /* calm critters do not bite */
     }
   }
   hit(m, dmg, from, knock = 1){
-    m.hp -= dmg; m.hits++; m.flash = .2; const T = TUNING.mob; m.angry = T.angryTime;
+    if (rollDodge(m.stats.dodge)) return false;
+    m.hp -= applyDef(dmg, m.stats.def); m.hits++; m.flash = .2; const T = TUNING.mob; m.angry = T.angryTime;
     for (const o of this.list) if (o !== m && !o.dead && o.kind === m.kind && !(o.angry > 0) && Math.hypot(o.body.x - m.body.x, o.body.z - m.body.z) < T.callRange){   // its own kind comes to help
       o.angry = T.angryTime; if (this.g.floaters) this.g.floaters.add(o.g.position.clone().add(new THREE.Vector3(0, o.K.h + .4, 0)), '!', 'dmg'); } const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz) || 1; m.body.kx = dx / d * 7 * knock; m.body.kz = dz / d * 7 * knock; m.body.vy = 4 * Math.sqrt(knock);
     if (m.hp <= 0){ this.kill(m); return true; } return false;
