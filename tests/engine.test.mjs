@@ -22,6 +22,9 @@ C.creekHasWater = await run('return !!g.room.water && g.room.water.count > 0');
 C.v5PierDeck = await run('return W.get(53,2,92) === BL.planks && W.get(54,2,88) === BL.planks && W.top(54,94) === 3');
 C.v5BoatMoored = await run('const b = g.room.pier && g.room.pier.userData.boat; if (!b || !b.parent) return false; const [cx,,cz] = W.cellOf(b.position.x, 0, b.position.z); return cx >= 56 && cx <= 59 && cz >= 89 && cz <= 93');
 C.v5CreekBed = await run('return W.top(37,61) === 1 && W.topBlock(37,61)?.b === BL.pebble_bed');
+C.v5BeachPlaza = await run(`if (!(W.top(70, 90) === 1 && W.topBlock(70, 90)?.b === BL.sand)) return false;
+  const x=W.wx(70), z=W.wx(90); P.spawn(x,z); P.safe=0; P.hp=P.maxHp; await wait(1500);
+  return P.hp===P.maxHp && B.x===x && B.z===z`);
 C.v5TrailHeadroom = await run(`const { isPath, topAt } = await import('./engine/rooms/island-layout.js');
   for (let z=0;z<W.N;z++) for (let x=0;x<W.N;x++) if (isPath(x,z)) for (let y=topAt(x,z);y<=topAt(x,z)+3;y++) if (W.get(x,y,z)===BL.leaves) return false;
   return true`);
@@ -33,7 +36,8 @@ C.v5InlandWaterRescue = await run(`const x=W.wx(63), z=W.wx(46);
   }
   P.hp=P.maxHp; P.safe=0; g.hud.hearts(P.hp,P.maxHp); return true`);
 C.v5SeaBuildArchLocked = await run(`put('planks',5); hold('planks'); const n=I.count('planks');
-  P.target={x:20,y:2,z:8,n:[-1,0,0]}; P.use(); const ok = W.get(19,2,8)===BL.planks && I.count('planks')===n-1; W.set(19,2,8,0);
+  const y=W.top(20,8); W.set(20,y,8,BL.planks); P.target={x:20,y,z:8,n:[-1,0,0]}; P.use();
+  const ok = W.get(19,y,8)===BL.planks && I.count('planks')===n-1; W.set(19,y,8,0); W.set(20,y,8,0);
   return ok && W.lock(26,44) && !W.lock(19,8)`);
 C.hotbarSix = await run(`return document.querySelectorAll('#bar .slot:not(.bagbtn)').length===8`);   // 8 shortcut slots since 2026-11-27
 C.startKit = await run(`return ['pickaxe','axe','shovel','sword','hoe','can','seeds'].every(id=>I.count(id)>0)`);

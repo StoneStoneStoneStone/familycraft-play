@@ -36,6 +36,7 @@ export const LAYOUT = {
   size: 96, height: 22, ver: 4, summit: [30, 22], map: MAP,
   spawn: [54, 94], spawnFace: Math.PI,
   pier: [52, 55, 88, 95], berth: [56, 59, 89, 93], boardwalk: [[54, 55, 82, 87]],
+  beachPlaza: [62, 79, 84, 92],
   meadow: [44, 67, 56, 79], forest: [18, 31, 34, 51], pond: [64, 71, 44, 51],
   bridge: { span: [36, 39, 58, 59], approaches: [[34, 35, 58, 59], [40, 41, 58, 59]] },
   hosts: {
@@ -70,6 +71,8 @@ const SIZE = LAYOUT.size;
 const idx = (x, z) => z * SIZE + x;
 const inB = (x, z) => x >= 0 && z >= 0 && x < SIZE && z < SIZE;
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
+const inPlaza = (x, z) => inRect(LAYOUT.beachPlaza, x, z);
+const inBoardwalk = (x, z) => LAYOUT.boardwalk.some(r => inRect(r, x, z));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // tile letter -> kind
@@ -85,6 +88,7 @@ const [pondStepX, pondStepZ] = [64, 46];
 
 export function cellKind(x, z) {
   if (!inB(x, z) || inRect(LAYOUT.pier, x, z)) return 'sea';
+  if (inPlaza(x, z)) return 'beach';
   if (x === pondStepX && z === pondStepZ) return 'land';
   return KIND_OF[tileChar(x, z)] || 'sea';
 }
@@ -139,11 +143,18 @@ const KIND = new Array(N);
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
     const k = cellKind(x, z); KIND[idx(x, z)] = k;
     const d = Math.abs(x - sx) + Math.abs(z - sz);
-    raw[idx(x, z)] = k === 'beach' ? 3 : k === 'land' || k === 'meadow' ? 5 : k === 'hill' ? clamp(10 - Math.floor(d / 7), 6, 9)
+    raw[idx(x, z)] = k === 'land' || k === 'meadow' ? 5 : k === 'hill' ? clamp(10 - Math.floor(d / 7), 6, 9)
       : k === 'rock' ? clamp(17 - Math.floor(d / 3), 9, 17) : k === 'cliff' ? 8 : k === 'creek' ? 1 : k === 'pond' ? 2 : 0;
   }
   const kind = (x, z) => (inB(x, z) ? KIND[idx(x, z)] : 'sea');
   const dryHigh = k => k === 'land' || k === 'hill' || k === 'rock' || k === 'cliff';   // the kinds that get smoothed and feathered
+  const touches = (x, z, pred, r = 1) => { for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if ((dx || dz) && pred(kind(x + dx, z + dz))) return true; return false; };
+  const isSea = k => k === 'sea';
+  const isNaturalCoast = (x, z) => !['c', 'M'].includes(tileChar(x, z));
+  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
+    const i = idx(x, z);
+    if (KIND[i] === 'beach') raw[i] = inPlaza(x, z) || touches(x, z, isSea) ? 1 : touches(x, z, isSea, 2) ? 2 : 3;
+  }
 
   // 2. smoothing: 7 x 7 box mean (outside the map and the sea count as 0), land only
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
@@ -151,25 +162,38 @@ const KIND = new Array(N);
     if (!dryHigh(k)) { TOP[i] = raw[i]; continue; }
     let s = 0;
     for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const nx = x + dx, nz = z + dz; if (inB(nx, nz)) s += raw[idx(nx, nz)]; }
-    TOP[i] = Math.max(k === 'cliff' ? 8 : 4, Math.round(s / 49));
+    TOP[i] = isNaturalCoast(x, z) && !locked(x, z) && touches(x, z, isSea) ? 1 : Math.max(k === 'cliff' ? 8 : 4, Math.round(s / 49));
   }
 
-  // 3. coast feather: land touching a beach is at most 4; beaches touching the meadow rise to 4 (the meadow stays exactly 5)
-  const touches = (x, z, pred) => { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && pred(kind(x + dx, z + dz))) return true; return false; };
-  const isBeach = k => k === 'beach';
+  // 3. feather the shore from the height of each beach cell
   const beachNearMeadow = (x, z) => KIND[idx(x, z)] === 'beach' && touches(x, z, k => k === 'meadow');
-  // land climbs at most 1 per cell away from a beach: top <= 3 + d, d = Chebyshev distance to the nearest beach (shores go 3 -> 4 -> 5 -> ...)
+  // Chebyshev distance to the nearest beach bounds the shore band.
   const dist = new Int16Array(N).fill(-1), queue = [];
   for (let i = 0; i < N; i++) if (KIND[i] === 'beach') { dist[i] = 0; queue.push(i); }
   for (let q = 0; q < queue.length; q++) {
     const i = queue[q], x = i % SIZE, z = (i / SIZE) | 0;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, nz = z + dz; if (inB(nx, nz) && dist[idx(nx, nz)] < 0) { dist[idx(nx, nz)] = dist[i] + 1; queue.push(idx(nx, nz)); } }
   }
-  // The cap is applied to the whole shore band (d <= 3) so the summit keeps its height; inside the band the slope is then relaxed to at most 1 per cell.
+  // Keep the pier connection one step above the low beach at the boardwalk end.
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
     const i = idx(x, z);
-    if (dryHigh(KIND[i]) && dist[i] > 0 && dist[i] <= 3) TOP[i] = Math.min(TOP[i], 3 + dist[i]);
+    if (inBoardwalk(x, z)) {
+      TOP[i] = 3;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, nz = z + dz;
+        if (kind(nx, nz) === 'beach' && !inBoardwalk(nx, nz)) TOP[i] = Math.min(TOP[i], raw[idx(nx, nz)] + 1);
+      }
+    }
     else if (beachNearMeadow(x, z)) TOP[i] = 4;
+  }
+  {
+    const [x0, x1, z0] = LAYOUT.beachPlaza;
+    for (let z = z0; z <= z0 + 1; z++) for (let x = x0; x <= x1; x++) {
+      if (touches(x, z, isSea)) continue;
+      for (let dx = -1; dx <= 1; dx++) if (!isWater(x + dx, z - 1)) TOP[idx(x, z)] = Math.max(TOP[idx(x, z)], Math.min(3 - (z - z0), TOP[idx(x + dx, z - 1)] - 1));
+    }
+    // Ease the west corner into the existing beach while keeping the plaza apron flat.
+    for (let dz = -1; dz <= 1; dz++) TOP[idx(x0, z0 + 2)] = Math.max(TOP[idx(x0, z0 + 2)], TOP[idx(x0 - 1, z0 + 2 + dz)] - 1);
   }
   const dryBand = (x, z) => inB(x, z) && dist[idx(x, z)] <= 3 && KIND[idx(x, z)] !== 'sea' && KIND[idx(x, z)] !== 'creek' && KIND[idx(x, z)] !== 'pond';
   const relaxBand = () => {
@@ -192,14 +216,15 @@ const KIND = new Array(N);
   // 4. path grading: along each route p_i = min_j(h_j + floor(|i - j| / 3)) on the feathered heights, a cut profile that never rises faster
   // than 1 per 3 cells. Where routes share a cell the lowest p wins. The span cells are skipped (they stay water); indexes keep counting over them.
   const hp = new Map();   // centre-line cell index -> graded top
-  for (const pts of Object.values(LAYOUT.routes)) {
-    const w = walkRoute(pts), h = w.map(([x, z]) => (inSpan(x, z) ? null : TOP[idx(x, z)]));
+  for (const [name, pts] of Object.entries(LAYOUT.routes)) {
+    // Carry the yard grade through the shared pond trail entrance.
+    const w = walkRoute(pts), h = w.map(([x, z], i) => (inSpan(x, z) ? null : (name === 'pondLink' && i === 0 ? hp.get(idx(x, z)) : undefined) ?? TOP[idx(x, z)]));
     for (let i = 0; i < w.length; i++) {
       if (h[i] === null) continue;
       let best = h[i];
       for (let j = 0; j < w.length; j++) if (h[j] !== null) best = Math.min(best, h[j] + Math.floor(Math.abs(i - j) / 3));
       const c = idx(w[i][0], w[i][1]);
-      hp.set(c, Math.min(hp.has(c) ? hp.get(c) : 99, best));
+      hp.set(c, Math.min(hp.get(c) ?? 99, best));
     }
   }
   // the cross cell of each leg cell, and the 2 x 2 at every turn and route end, take the graded value of the centre cell that owns them
@@ -218,8 +243,8 @@ const KIND = new Array(N);
     const c = idx(nx, nz); PATH[c] = 1;
     claim.set(c, Math.min(claim.has(c) ? claim.get(c) : 99, hp.get(idx(cx, cz))));
   }
-  for (const [c, v] of claim) if (!hp.has(c)) TOP[c] = Math.min(TOP[c], v);   // a centre cell keeps its own value, so a side claim never shifts the profile
-  for (const [c, v] of hp) { TOP[c] = Math.min(TOP[c], v); PATH[c] = 1; }   // the centre line is exactly the cut profile
+  for (const [c, v] of claim) if (!hp.has(c) && KIND[c] !== 'beach' && !inBoardwalk(c % SIZE, (c / SIZE) | 0)) TOP[c] = Math.min(TOP[c], v);
+  for (const [c, v] of hp) { if (KIND[c] !== 'beach' && !inBoardwalk(c % SIZE, (c / SIZE) | 0)) TOP[c] = v; PATH[c] = 1; }
 
   // 5. no walls beside a path: a dry cell next to a path and more than 2 above it drops to path + 2
   const next = TOP.slice();
@@ -238,12 +263,14 @@ const KIND = new Array(N);
     if ((k === 'beach' || PATH[i]) && !hp.has(i) && touches(x, z, kk => kk === 'meadow')) TOP[i] = Math.max(TOP[i], 4);
   }
 
-  // construction sites and the rabbit/turtle plot are level: every dry cell of the rect takes the rect's rounded mean top (cut above, raise below)
+  // Level the plots without raising any shore band cell above its relaxed height.
   for (const r of [...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot]) {
-    const ids = []; let sum = 0;
+    const ids = []; let sum = 0, cap = Infinity;
     for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) { const k = KIND[idx(x, z)]; if (k === 'sea' || k === 'creek' || k === 'pond') continue; ids.push(idx(x, z)); sum += TOP[idx(x, z)]; }
-    const t = Math.round(sum / ids.length); for (const i of ids) TOP[i] = t;
+    for (const i of ids) if (dist[i] <= 3) cap = Math.min(cap, TOP[i]);
+    const t = Math.min(cap, Math.round(sum / ids.length)); for (const i of ids) TOP[i] = t;
   }
+  relaxBand();
 
   TOP[idx(pondStepX, pondStepZ)] = 3;   // one step from the pond bed to the trail at top 4
 
@@ -251,7 +278,7 @@ const KIND = new Array(N);
   const mouth = [];
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (KIND[idx(x, z)] === 'creek' && touches(x, z, k => k === 'sea')) mouth.push([x, z]);
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
-    if (KIND[idx(x, z)] !== 'beach') continue;
+    if (KIND[idx(x, z)] !== 'beach' || inPlaza(x, z)) continue;
     if (tileChar(x, z) === '4' || mouth.some(([mx, mz]) => Math.max(Math.abs(mx - x), Math.abs(mz - z)) <= 6)) RIPPLE[idx(x, z)] = 1;
   }
 })();
@@ -262,7 +289,8 @@ export const isPath = (x, z) => inB(x, z) && PATH[idx(x, z)] === 1;
 export function columnAt(x, z) {
   const k = cellKind(x, z), top = topAt(x, z);
   let surface = 'grass';
-  if (k === 'creek' || k === 'pond') surface = 'pebble_bed';
+  if (inPlaza(x, z)) surface = 'sand';
+  else if (k === 'creek' || k === 'pond') surface = 'pebble_bed';
   else if (isPath(x, z)) surface = 'packed_trail';
   else if (k === 'rock') surface = top >= 14 ? 'shell_limestone' : 'basalt';
   else if (k === 'cliff') surface = 'basalt';

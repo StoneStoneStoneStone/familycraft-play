@@ -33,7 +33,7 @@ function tradeBoatCells(){
 // surfaces a block tree may root in (grass, the forest's moss turf and the clay by the creek)
 export const TREE_GROUND = [BLOCK.grass, BLOCK.moss_turf, BLOCK.ochre_clay];
 // what lies under a surface when it is not soil: bare rock and the creek bed sit on stone, beaches on sand
-const UNDER = { basalt: 'stone', shell_limestone: 'stone', pebble_bed: 'stone', chalk_sand: 'sand', ripple_sand: 'sand' };
+const UNDER = { basalt: 'stone', shell_limestone: 'stone', pebble_bed: 'stone', chalk_sand: 'sand', ripple_sand: 'sand', sand: 'sand' };
 
 // the trees of the island: the layout's scatter minus any whose canopy (radius 2) would swallow the Trail Arch
 // (and the construction sites, whose fences and boards would otherwise sit under leaves)
@@ -70,7 +70,7 @@ export function buildTerrain(game, tree){
   addOres(W, r);
   const plank = (x, z) => { const y = W.top(x, z); if (y) W.set(x, y - 1, z, BLOCK.planks); };
   LAYOUT.boardwalk.forEach(([x0, x1, z0, z1]) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) plank(x, z); });
-  // the pier deck and the yard slip are planks at y2 over open water (the deck top is 3, level with the beach)
+  // the pier deck and the yard slip are planks at y2 over open water (deck top 3)
   const [px0, px1, pz0, pz1] = LAYOUT.pier; for (let x = px0; x <= px1; x++) for (let z = pz0; z <= pz1; z++) W.set(x, 2, z, BLOCK.planks);
   const [dx, dz] = LAYOUT.yard.dockEnd; for (let x = LAYOUT.yard.slip[0]; x <= dx + 1; x++) for (let z = dz; z <= dz + 1; z++) if (!W.top(x, z)) W.set(x, 2, z, BLOCK.planks);
   const rock = foxSpots().rock; if (rock) { const y = W.top(rock[0], rock[1]); if (y) W.set(rock[0], y, rock[1], BLOCK.stone); }
