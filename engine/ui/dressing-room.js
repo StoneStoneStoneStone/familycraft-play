@@ -1,6 +1,6 @@
 // Start screen "Who's playing?" and the dressing room (start-screen PLAN-dressing-room.md, phases 1 and 2).
 // Picker: round GPT portraits, Dad / Mum / Kid invitations, "+ add kid", saved players with their names.
-// Room: scene A (the dressing room in the house, img/dress/bg-room.jpg) with the real 3D character standing on the mat,
+// Room: room A (owner pick 2026-12-08: low camera over the daisy rug, img/dress/bg-room-a.jpg) with the real 3D character standing on the mat,
 // lit to match the picture, turned by dragging; a rail of categories on the left, the options panel on the right.
 // Coins and owned items are shared by the device (owner pick A); a new player starts bare-headed (owner pick B).
 import * as THREE from 'three';
@@ -26,7 +26,7 @@ const t = k => (W[i18n.lang] || W.th)[k] || k;
 const KIDS = ['son', 'daughter'];
 const roleName = r => ROLES[r][i18n.lang] || ROLES[r].th;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const IC = k => `img/dress/ic-${k}.png`;
+const IC = k => `img/dress/ic-${k}.png`, UI = k => `img/dress/ui/${k}.png`;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tune = () => TUNING.dress || {};
 let SND = null;   /* the game's Sound (engine/fx/fx.js), set by mountStart */
@@ -39,24 +39,27 @@ const SHOT = { body: 'body', name: 'body', hat: 'head', glasses: 'head', shoes: 
 // ---------------------------------------------------------------- the 3D stage
 // The room picture is drawn by CSS. The character is drawn on a clear canvas over it, with an orthographic camera placed so its
 // feet land on the middle of the mat and its size follows the mat, whatever the screen shape.
-const MAT = { x: 570, y: 625, w: 545, imgW: 1280, imgH: 731 };   /* the round rug in bg-room.jpg, in picture pixels */
+// Room A (owner pick 2026-12-08): the camera sits at a child's eye height, the daisy rug fills the front, the back of the room is soft.
+// x/y = the daisy centre the feet stand on, w = the rug width, in picture pixels; foot = how far up from the bottom edge the feet sit.
+const MAT = { x: 515, y: 664, w: 1180, imgW: 1536, imgH: 864, foot: .18 };
 class Stage {
   constructor(root){
     this.root = root; this.cv = root.querySelector('.dr-cv');
     const R = this.r = new THREE.WebGLRenderer({ canvas: this.cv, antialias: true, alpha: true }); R.setClearColor(0, 0); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
     const S = this.scene = new THREE.Scene();
-    // light to match the picture (owner 2026-12-08, reference rooms): a warm low sun from the window on the right throws a long soft shadow
-    // across the rug to the left; warm room fill from the front; a faint warm bounce from the left keeps the shadow side soft
-    this.hemi = new THREE.HemisphereLight('#fff1dc', '#c8915a', 1.15); S.add(this.hemi);
-    const key = this.key = new THREE.DirectionalLight('#ffd9a0', 2.1); key.position.set(4.2, 2.3, -1.1); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 9; key.shadow.blurSamples = 16; key.shadow.bias = -.0008; key.shadow.normalBias = .02;
+    // light to match room A: the warm sun comes in through the window behind and to the upper left, so the key is a warm back light
+    // that rims the hair and shoulders and lays a soft shadow forward and to the right across the rug; a warm front fill keeps the face
+    // clear, and a faint bounce from the right softens the shadow side. Everything a little warm, like the picture.
+    this.hemi = new THREE.HemisphereLight('#fff0d8', '#c98f55', 1.2); S.add(this.hemi);
+    const key = this.key = new THREE.DirectionalLight('#ffc978', 2.3); key.position.set(-3.6, 3.4, -2.2); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 9; key.shadow.blurSamples = 16; key.shadow.bias = -.0008; key.shadow.normalBias = .02;
     Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .5, far: 14 }); S.add(key, key.target);
-    this.fill = new THREE.DirectionalLight('#fff0dc', 1.7); this.fill.position.set(-1.2, 2.4, 4); S.add(this.fill);
-    this.rim = new THREE.DirectionalLight('#ffe6c4', .6); this.rim.position.set(-3.5, 2.6, -2.5); S.add(this.rim);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ color: '#5a3414', opacity: .38 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor);
+    this.fill = new THREE.DirectionalLight('#ffeed6', 1.6); this.fill.position.set(.8, 2.2, 4); S.add(this.fill);
+    this.rim = new THREE.DirectionalLight('#ffe2b8', .5); this.rim.position.set(3.4, 2.2, -1.5); S.add(this.rim);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ color: "#6a3a12", opacity: .58 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor);
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(70,35,8,.55)'); gr.addColorStop(.55, 'rgba(70,35,8,.22)'); gr.addColorStop(1, 'rgba(70,35,8,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    gr.addColorStop(0, 'rgba(70,35,8,.7)'); gr.addColorStop(.5, 'rgba(70,35,8,.3)'); gr.addColorStop(1, 'rgba(70,35,8,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); this.blob.rotation.x = -Math.PI / 2; this.blob.position.y = .004; S.add(this.blob);
-    this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 40); const el = 11 * Math.PI / 180; this.cam.position.set(0, Math.sin(el) * 20, Math.cos(el) * 20); this.cam.lookAt(0, 0, 0);
+    this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 40); const el = 14 * Math.PI / 180; this.cam.position.set(0, Math.sin(el) * 20, Math.cos(el) * 20); this.cam.lookAt(0, 0, 0);
     this.turn = new THREE.Group(); S.add(this.turn); this.anim = new Animator(S);
     this.model = null; this.def = null; this.yaw = -.35; this.goal = null; this.act = null; this.token = 0; this.on = false; this.last = 0; this.idleT = 0; this.hgt = 1.4;
     this.shot = 'body'; this.v = null;
@@ -66,12 +69,12 @@ class Stage {
   }
   fit(){
     const w = innerWidth, h = innerHeight, rail = 84, panel = Math.min(300, w * .36), cx = (rail + (w - panel - 12)) / 2;
-    const k = Math.max(w / MAT.imgW, h / MAT.imgH) * 1.12, iw = MAT.imgW * k, ih = MAT.imgH * k;
-    const ox = Math.max(w - iw, Math.min(0, cx - MAT.x * k)), oy = h - ih;
+    const k = Math.max(w / MAT.imgW, h / MAT.imgH) * (tune().bgZoom ?? 1), iw = MAT.imgW * k, ih = MAT.imgH * k;
+    const ox = Math.max(w - iw, Math.min(0, cx - MAT.x * k)), oy = Math.max(h - ih, Math.min(0, h * (1 - MAT.foot) - MAT.y * k));
     this.b = { w, h, iw, ih, ox, oy, fx: MAT.x * k + ox, fy: MAT.y * k + oy, ppu: MAT.w * k * (tune().charSize ?? .36) };
     const dpr = Math.min(devicePixelRatio || 1, 1.5); this.r.setPixelRatio(dpr); this.r.setSize(w, h, false);
     if (!this.v) this.v = this.goalShot(); this.apply();
-    const kid = this.def ? this.def.size : 1.45; this.blob.scale.set(kid * .62, kid * .3, 1);
+    const kid = this.def ? this.def.size : 1.45; this.blob.scale.set(kid * .85, kid * .5, 1);
   }
   async show(baseId, hat){
     const my = ++this.token, def = CHARACTERS.find(c => c.id === baseId) || CHARACTERS[0];
@@ -129,11 +132,12 @@ const ICON_SVG = {   /* drawn stand-ins, used only until the GPT button art file
 // GPT-made button art with the drawn icon as a fallback if the file is missing
 export const gemIcon = k => `<span class="dr-ic">${ICON_SVG[k] || ''}<img src="${IC(k)}" alt="" draggable="false" onload="this.previousElementSibling&&this.previousElementSibling.remove()" onerror="this.remove()"></span>`;
 const ARROW = d => `<svg viewBox="0 0 32 32"><path d="${d < 0 ? 'M25 12a10 10 0 1 0 1 9' : 'M7 12a10 10 0 1 1-1 9'}" fill="none" stroke="#3A1F08" stroke-width="3.4" stroke-linecap="round"/><path d="${d < 0 ? 'M26 4v8h-8' : 'M6 4v8h8'}" fill="none" stroke="#3A1F08" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const BACK = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M15 5l-7 7 7 7" fill="none" stroke="#3A1F08" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const BACK = `<img class="dr-backi" src="${UI('back')}" alt="" draggable="false">`;   /* clay pieces, owner pick 2026-12-08 "clay on paper" */
+// a rail button: the clay ring (ui/gem.png, by CSS) with the drawn picture from the old GPT button set inside it; Done is the green clay tick
+const railIcon = k => k === 'done' ? `<span class="dr-ic"><img src="${UI('done')}" alt="" draggable="false"></span>` : `<span class="dr-ic dr-in">${ICON_SVG[k] || ''}<img src="${UI('in-' + k)}" alt="" draggable="false" onload="this.previousElementSibling&&this.previousElementSibling.remove()" onerror="this.remove()"></span>`;
 const HAT = c => `<svg class="pic" viewBox="0 0 64 52"><ellipse cx="32" cy="38" rx="29" ry="8" fill="${c}" stroke="#3A1F08" stroke-width="3"/><path d="M15 37C15 18 22 10 32 10s17 8 17 27Z" fill="${c}" stroke="#3A1F08" stroke-width="3"/><path d="M16 31h32" stroke="#5A3414" stroke-width="5"/><circle cx="44" cy="31" r="3" fill="#FFC94D" stroke="#3A1F08" stroke-width="1.6"/></svg>`;
 const BARE = '<svg class="pic" viewBox="0 0 64 52"><circle cx="32" cy="27" r="17" fill="none" stroke="#B57A4E" stroke-width="4"/><path d="M20 39 44 15" stroke="#B57A4E" stroke-width="4" stroke-linecap="round"/></svg>';
-const LOCK = '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="5" y="10" width="14" height="11" rx="3" fill="#B57A4E" stroke="#3A1F08" stroke-width="2"/><path d="M8.5 10V8a3.5 3.5 0 0 1 7 0v2" fill="none" stroke="#3A1F08" stroke-width="2"/></svg>';
-const TICK = '<svg viewBox="0 0 24 24" width="14" height="14"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const TICK = `<img src="${UI('tick')}" alt="" draggable="false">`;
 const PLUS = '<svg viewBox="0 0 32 32" width="30" height="30"><path d="M16 6v20M6 16h20" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>';
 
 let ROOT = null, STAGE = null;
@@ -224,8 +228,8 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
       RM.querySelector('.dr-tip').textContent = `${t('drag')} · ${t('tap')}`; RM.querySelectorAll('.dr-arw').forEach(b => b.setAttribute('aria-label', t(+b.dataset.d < 0 ? 'turnL' : 'turnR'))); };
     const rail = () => {
       const n = RM.querySelector('.dr-rail');
-      n.innerHTML = cats.map(c => `<button class="dr-cat${c.id === cat ? ' on' : ''}" type="button" role="tab" aria-selected="${c.id === cat}" aria-label="${t(c.label)}" data-c="${c.id}">${gemIcon(c.id)}${c.dot && c.dot() ? '<i class="dr-dot"></i>' : ''}</button>`).join('')
-        + `<button class="dr-cat dr-done" type="button" aria-label="${t('done')}">${gemIcon('done')}<span class="dr-donel">${t('done')}</span></button>`;
+      n.innerHTML = cats.map(c => `<button class="dr-cat${c.id === cat ? ' on' : ''}" type="button" role="tab" aria-selected="${c.id === cat}" aria-label="${t(c.label)}" data-c="${c.id}">${railIcon(c.id)}${c.dot && c.dot() ? '<i class="dr-dot"></i>' : ''}</button>`).join('')
+        + `<button class="dr-cat dr-done" type="button" aria-label="${t('done')}">${railIcon('done')}<span class="dr-donel">${t('done')}</span></button>`;
       n.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { cat = b.dataset.c; tried = null; STAGE.wear(curHat()); STAGE.view(SHOT[cat] || 'body'); rail(); panel(); };
         b.onpointerenter = () => label(b); b.onfocus = () => label(b); b.onpointerleave = () => label(null); });
       n.querySelector('.dr-done').onclick = finish;
@@ -248,7 +252,7 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
         const cur = curHat(), have = hats.filter(h => mine.has(h.id)).length;
         sm.textContent = `${have}/${hats.length}`;
         body.innerHTML = `<div class="dr-grid"><button class="dr-opt cell${!cur ? ' on' : ''}" type="button" data-h="">${BARE}<span>${t('bare')}</span><i class="tk">${TICK}</i></button>`
-          + hats.map(h => { const ok = mine.has(h.id); return `<button class="dr-opt cell${cur === h.id ? ' on' : ''}${ok ? '' : ' lock'}" type="button" data-h="${h.id}" data-kind="${itemKind(h)}" ${ok ? '' : 'aria-disabled="true"'}>${HAT(h.swatch)}<span>${esc(h[i18n.lang] || h.th)}</span>${ok ? `<i class="tk">${TICK}</i>` : `<i class="lk">${LOCK}</i>`}${unseen.has(h.id) ? `<i class="dr-new">${t('isNew')}</i>` : ''}</button>`; }).join('') + '</div>'
+          + hats.map(h => { const ok = mine.has(h.id); return `<button class="dr-opt cell${cur === h.id ? ' on' : ''}${ok ? '' : ' lock'}" type="button" data-h="${h.id}" data-kind="${itemKind(h)}" ${ok ? '' : 'aria-disabled="true"'}>${HAT(h.swatch)}<span>${esc(h[i18n.lang] || h.th)}</span>${ok ? `<i class="tk">${TICK}</i>` : `<i class="lk"><img src="${UI('lock')}" alt=""></i>`}${unseen.has(h.id) ? `<i class="dr-new">${t('isNew')}</i>` : ''}</button>`; }).join('') + '</div>'
           + (have ? '' : `<p class="dr-soon">${t('hatsNote')}</p>`);
         body.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const id = b.dataset.h || null;
           if (id && !mine.has(id)){ toast(t('locked')); return; }

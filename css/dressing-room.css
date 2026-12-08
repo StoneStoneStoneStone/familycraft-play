@@ -36,7 +36,7 @@
 .dr-sub span{background:rgba(255,250,240,.88);border-radius:999px;padding:5px 16px}
 
 /* ---------- room ---------- */
-.dr-room{position:absolute;inset:0;background:#e9cfa6 url(../img/dress/bg-room.jpg) no-repeat;overflow:hidden}
+.dr-room{position:absolute;inset:0;background:#d9a86a url(../img/dress/bg-room-a.jpg) no-repeat;overflow:hidden}
 .dr-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .dr-drag{position:absolute;left:84px;right:calc(min(300px,36vw) + 12px);top:64px;bottom:56px;touch-action:none;cursor:grab}
 .dr-drag:active{cursor:grabbing}
@@ -135,3 +135,64 @@
 .dr-puff i:nth-child(5){--dx:0;--dy:-78px}.dr-puff i:nth-child(6){--dx:-66px;--dy:34px}.dr-puff i:nth-child(7){--dx:66px;--dy:32px}.dr-puff i:nth-child(8){--dx:0;--dy:44px}
 @keyframes drPuff{0%{opacity:.95;transform:translate(0,0) scale(.4)}60%{opacity:.8}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.5)}}
 @media (prefers-reduced-motion:reduce){.dr-motes{display:none}.dr-puff.go i{animation-duration:.01s}}
+
+/* ---------- owner pick 2026-12-08: UI A "clay on paper" ----------
+   The panel is a kraft card with torn edges and washi tape; buttons, tiles, ticks, padlocks and tags are puffy clay pieces pressed on
+   (GPT art, img/dress/ui, from familycraft-home/art/wardrobe/ui). Thai text stays live text. Pills are CSS clay: cream gradient,
+   a top highlight, a bottom shade and a soft drop shadow, no ink outline. */
+.dr-room{--clay:inset 0 3px 0 rgba(255,255,255,.65),inset 0 -4px 0 rgba(120,75,35,.25),0 3px 0 rgba(110,68,32,.55),0 6px 9px rgba(60,30,10,.22);--cream:linear-gradient(#fffbf2,#f0dfc2)}
+.dr-back,.dr-who,.dr-arw,.dr-toast,.dr-room .dr-btn,.dr-card .dr-btn{border:none;box-shadow:var(--clay);background:var(--cream)}
+.dr-who{background:linear-gradient(rgba(255,251,242,.96),rgba(240,223,194,.96))}
+.dr-who img{border:2px solid #fff8ec;box-shadow:0 1px 3px rgba(60,30,10,.35)}
+.dr-back{padding:0 16px 0 10px;gap:6px}
+.dr-backi{height:20px;width:auto;display:block}
+.dr-back:active,.dr-arw:active,.dr-btn:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 3px 0 rgba(255,255,255,.5),inset 0 -2px 0 rgba(120,75,35,.25),0 1px 0 rgba(110,68,32,.55),0 2px 4px rgba(60,30,10,.2)}
+/* rail: clay ring with the drawn picture inside; Done is the green clay tick */
+.dr-cat{filter:drop-shadow(0 3px 2px rgba(60,30,10,.35))}
+.dr-cat .dr-in{background:url(../img/dress/ui/gem.png) center/100% 100% no-repeat}
+.dr-cat .dr-in img,.dr-cat .dr-in svg{inset:12px;width:32px;height:32px;border-radius:50%}
+.dr-cat .dr-ic:has(svg)::before,.dr-cat .dr-ic:has(svg)::after{display:none}
+.dr-cat.on{transform:scale(1.08);filter:drop-shadow(0 0 3px #ffd35a) drop-shadow(0 0 6px rgba(255,211,90,.9)) drop-shadow(0 3px 2px rgba(60,30,10,.35))}
+.dr-cat.on::after{display:none}
+.dr-dot{border:none;background:radial-gradient(circle at 35% 30%,#fff3c2,#f6bb3a 60%);box-shadow:0 2px 0 rgba(110,68,32,.5)}
+.dr-done{width:62px;height:62px}
+.dr-donel{border:none;background:linear-gradient(#ffe089,#f6bb3a);box-shadow:var(--clay)}
+.dr-catlab{background:rgba(74,44,18,.9);box-shadow:0 3px 6px rgba(40,20,5,.25)}
+/* the kraft card */
+.dr-panel{background:url(../img/dress/ui/panel.png) 0 0/100% 100% no-repeat;border:none;border-radius:0;box-shadow:none;padding:24px 18px 20px;filter:drop-shadow(0 6px 8px rgba(60,30,10,.3))}
+.dr-panel::before{display:none}
+.dr-ptitle{padding:0 6px}
+.dr-ptitle small{background:var(--cream);box-shadow:var(--clay);border-radius:999px;padding:1px 10px;color:#6b4a2e}
+.dr-pbody{scrollbar-width:none}.dr-pbody::-webkit-scrollbar{display:none}
+/* options: clay pills (rows) and clay tiles (cells) */
+.dr-opt{border:none;background:var(--cream);box-shadow:var(--clay)}
+.dr-opt.row{margin-bottom:9px;padding:5px 40px 5px 7px}
+.dr-opt.row img{border:2px solid #fff8ec;box-shadow:0 1px 3px rgba(60,30,10,.35)}
+.dr-opt.on{background:linear-gradient(#f2fbe9,#d6edc6);border:none;box-shadow:var(--clay),0 0 0 3px rgba(107,175,93,.75)}
+.dr-opt .tk{display:none;width:26px;height:26px;border:none;border-radius:0;background:none}
+.dr-opt .tk img{width:100%;height:100%;display:block}
+.dr-opt.row .tk{margin-top:-13px}
+.dr-grid{gap:10px}
+.dr-opt.cell{background:url(../img/dress/ui/tile-fash.png) 0 0/100% 100% no-repeat;box-shadow:none;border-radius:16px;min-height:96px;padding:8px 6px 9px;filter:drop-shadow(0 3px 3px rgba(60,30,10,.22))}
+.dr-opt.cell[data-kind=gear]{background-image:url(../img/dress/ui/tile-gear.png)}
+.dr-opt.cell.on{background-image:url(../img/dress/ui/tile-fash.png);box-shadow:none;transform:translateY(-2px);filter:drop-shadow(0 0 3px #ffe24a) drop-shadow(0 0 5px rgba(255,214,80,.85)) drop-shadow(0 3px 3px rgba(60,30,10,.22))}
+.dr-opt.cell[data-kind=gear].on{background-image:url(../img/dress/ui/tile-sel.png)}
+.dr-opt.cell.lock{background:url(../img/dress/ui/tile-lock.png) 0 0/100% 100% no-repeat;border:none;color:#5f4a38}
+.dr-opt.cell.lock .pic{opacity:.45;filter:grayscale(.6)}
+.dr-opt.cell span{background:url(../img/dress/ui/label.png) center/100% 100% no-repeat;padding:1px 8px;font-size:13px;line-height:1.3;max-width:100%}
+.dr-opt .lk{right:5px;top:5px;width:24px;height:auto}
+.dr-opt .lk img{width:100%;display:block;filter:drop-shadow(0 2px 1px rgba(60,30,10,.35))}
+.dr-opt .dr-new{border:none;background:url(../img/dress/ui/tag.png) center/100% 100% no-repeat;box-shadow:none;color:#fff;text-shadow:0 1px 0 rgba(120,40,20,.5);padding:3px 9px 4px}
+.dr-soon{border:none;background:url(../img/dress/ui/label.png) center/100% 100% no-repeat;padding:10px 14px;border-radius:0}
+.dr-name{border:none;background:#fffdf7;box-shadow:inset 0 3px 4px rgba(120,75,35,.25),inset 0 -2px 0 rgba(255,255,255,.7),0 1px 0 rgba(255,255,255,.6)}
+/* foot: clay turn buttons and a soft tip */
+.dr-arw{width:46px;height:46px}
+.dr-tip{background:rgba(74,44,18,.78);box-shadow:0 3px 8px rgba(40,20,5,.2)}
+.dr-toast{border-radius:999px}
+/* modal card on the same kraft paper */
+.dr-card{background:url(../img/dress/ui/panel.png) 0 0/100% 100% no-repeat;border:none;border-radius:0;box-shadow:none;padding:28px 24px 22px;filter:drop-shadow(0 6px 10px rgba(40,20,5,.35))}
+.dr-btn.go{background:linear-gradient(#8fd17a,#4f9a43);color:#fff;text-shadow:0 1px 0 rgba(30,70,20,.5)}
+.dr-mpic{border:4px solid #fff8ec;box-shadow:0 2px 6px rgba(60,30,10,.35)}
+.dr-panel{padding:30px 18px 20px 22px}
+.dr-ptitle small:empty{display:none}
+.dr-cat.on{filter:drop-shadow(0 0 2px #ffd35a) drop-shadow(0 0 5px #ffd35a) drop-shadow(0 0 9px rgba(255,200,70,.85)) drop-shadow(0 3px 2px rgba(60,30,10,.35))}
