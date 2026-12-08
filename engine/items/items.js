@@ -39,7 +39,7 @@ export const RECIPES = [
   { out: 'shovel',  n: 1, need: { planks: 2, stone: 1 } },
   { out: 'brick',   n: 4, need: { stone: 2, sand: 2 } },
   { out: 'hoe',     n: 1, need: { planks: 2, stone: 1 } },
-  { out: 'can',     n: 1, need: { planks: 2, stone: 2 } },
+  { out: 'can',     n: 1, need: { planks: 3 } },   /* the wooden can; its other tiers are added below */
   { out: 'rope',    n: 2, need: { leaves: 3 } }
 ];
 // Swords by material (owner 2026-11-27): one chunky short-sword shape, recoloured per material; better material = harder hit, lasts longer.
@@ -83,12 +83,14 @@ for (const [t, k] of Object.entries(TOOLS)){ const base = ITEMS[t]; base.line = 
     if (mat === 'stone'){ Object.assign(base, { mat, tier, dig }); at++; continue; }
     const id = t + '_' + mat; ITEMS[id] = { ...base, melee: { ...base.melee }, icon: id, mat, tier, dig, dur: Math.round(base.dur * uses) };
     RECIPES.splice(at++, 0, { out: id, n: 1, need: mat === 'wood' ? { planks: 3 } : { planks: 2, [mat]: k } }); } }   /* wood sits before the stone recipe, the rest after it; rare materials stay hidden until held (hud.js) */
-// Watering can tiers (owner 2026-12-05): 'can' stays stone for old saves, and every tier pours.
-const can = ITEMS.can; let canAt = RECIPES.findIndex(r => r.out === 'can');
-for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.keys(MATS).indexOf(mat);
-  if (mat === 'stone'){ Object.assign(can, { line: 'can', mat, tier }); canAt++; continue; }
-  const id = 'can_' + mat; ITEMS[id] = { ...can, icon: id, line: 'can', mat, tier, dur: Math.round(can.dur * uses) };
-  RECIPES.splice(canAt++, 0, { out: id, n: 1, need: mat === 'wood' ? { planks: 3 } : { planks: 2, [mat]: 2 } }); }
+// Watering can tiers (owner 2026-12-05): every tier pours. The bare id 'can' is the WOOD can (owner 2026-12-08: "the first one is wood"),
+// so old saves and new starters both hold a wooden can; the rest are can_<mat> (can_stone ... can_diamond).
+const can = ITEMS.can, CAN_DUR = can.dur; let canAt = RECIPES.findIndex(r => r.out === 'can');
+for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.keys(MATS).indexOf(mat), dur = Math.round(CAN_DUR * uses);
+  if (mat === 'wood'){ Object.assign(can, { line: 'can', mat, tier, dur }); RECIPES[canAt++].need = { planks: 3 }; continue; }
+  const id = 'can_' + mat; ITEMS[id] = { ...can, icon: id, line: 'can', mat, tier, dur };
+  RECIPES.splice(canAt++, 0, { out: id, n: 1, need: { planks: 2, [mat]: 2 } }); }
+export const ALIAS = { can_wood: 'can' };   // ids that were renamed: saves made 2026-12-05..08 hold can_wood, which is now 'can'
 export const toolTier = it => (it && (it.tool || it.kind === 'sword') && it.mat) || 'wood';   // material of a held tool or sword; anything else counts as wood
 for (const [id, it] of Object.entries(ITEMS)){ it.id = id; if (it.place !== undefined) it.icon = 'block'; }
 export const HOTBAR = 8, BAG = 22;   // 8 shortcut slots (owner 2026-11-27); 30 slots in all, so older saves still fit
@@ -96,7 +98,7 @@ export const HOTBAR = 8, BAG = 22;   // 8 shortcut slots (owner 2026-11-27); 30 
 export class Inventory {
   constructor(bus, start = []){
     this.bus = bus; this.slots = Array(HOTBAR + BAG).fill(null); this.sel = 0;
-    if (Array.isArray(start)) start.forEach((s, i) => { if (s && ITEMS[s.id]) this.slots[i] = { id: s.id, n: s.n, ...(ITEMS[s.id].dur ? { d: s.d ?? ITEMS[s.id].dur } : {}) }; });
+    if (Array.isArray(start)) start.forEach((s, i) => { if (s && ALIAS[s.id]) s = { ...s, id: ALIAS[s.id] }; if (s && ITEMS[s.id]) this.slots[i] = { id: s.id, n: s.n, ...(ITEMS[s.id].dur ? { d: s.d ?? ITEMS[s.id].dur } : {}) }; });
     else for (const [id, n] of Object.entries(start || {})) this.add(id, n, true);
   }
   get item(){ const s = this.slots[this.sel]; return s ? ITEMS[s.id] : ITEMS.hand; }
