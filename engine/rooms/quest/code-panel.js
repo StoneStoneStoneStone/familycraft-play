@@ -31,6 +31,23 @@ Object.assign(ICONS, {
   next:line('M8 24h30M26 12l12 12-12 12'),
   STAR:line('m24 4 6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 19l14-2Z')
 });
+const goalPictures = {
+  carrot: svg('<path fill="#ef842e" d="M13 20q9-13 19-3 9 9-18 25-8 5-5-5Z"/><path fill="#639c40" d="M26 17q-7-15 1-14 5 0 5 9 8-10 13-5 3 6-13 12Z"/>'),
+  stone: svg('<path fill="#878075" d="M7 36 6 16q1-8 9-9l18 1q8 1 9 9l-1 20q-2 6-10 6l-17-1Z"/><path fill="#82a34a" d="M20 10q1-6 6-3 2-8 8-4l5 7-10 4Z"/><path d="m12 23 6-3m15 14 3-5" stroke="#b5ac9d" stroke-width="2" stroke-linecap="round"/>'),
+  gap: svg('<rect x="5" y="5" width="38" height="38" rx="8" fill="#d5ede8" stroke="#24877c" stroke-width="4" stroke-dasharray="7 4"/>'),
+  plate: svg('<path fill="#815737" d="m4 27 20-10 20 10v9L24 45 4 36Z"/><path fill="#79af56" d="m4 27 20-10 20 10-20 10Z"/>'),
+  gate: svg('<path d="M10 42V8h28v34M18 11v29m12-29v29M8 27h32" stroke="#986238" stroke-width="5" stroke-linecap="round" fill="none"/>')
+};
+function goalStory(level){
+  const robot = owner => `<img src="${portraitPath(owner,owner === 'rabbit' ? 2 : 1)}" alt="">`;
+  const route = (from,to) => from + line('M8 24h30M27 13l11 11-11 11') + to;
+  const cells = level.grid.join('');
+  if (cells.includes('~') && cells.includes('S')) return route(goalPictures.stone,goalPictures.gap);
+  if (cells.includes('P') && cells.includes('D')) return route(goalPictures.plate,goalPictures.gate);
+  if (cells.includes('B')) return route(ICONS.S,robot('turtle'));
+  return route(robot('rabbit'),goalPictures.carrot);
+}
+
 const names = {rabbit:['โรโบบิท','Robobit'],turtle:['เทอร์บอท','TurBot']};
 const labels = {
   F:['เดินหน้า','Forward'], L:['เลี้ยวซ้าย','Turn left'], R:['เลี้ยวขวา','Turn right'],
@@ -318,7 +335,10 @@ export function createCodePanel(options){
   }
   const status = document.createElement('div'); status.className = 'cdStatus'; status.setAttribute('role','status');
   const heading = document.createElement('div'); heading.className = 'cdHeading';
-  heading.append(status); root.append(heading);
+  const goal = document.createElement('div'); goal.className = 'cdGoal';
+  const story = document.createElement('div'); story.className = 'cdStory'; story.setAttribute('aria-hidden','true');
+  const title = document.createElement('div'); title.className = 'cdTitle';
+  goal.append(story,title); heading.append(goal,status); root.append(heading);
   const controlsRow = document.createElement('div'); controlsRow.className = 'cdControls';
   const palette = document.createElement('div'); palette.className = 'cdPalette';
   const offerTrays = Object.fromEntries(owners.map(owner => [owner,palette.appendChild(document.createElement('div'))]));
@@ -331,7 +351,13 @@ export function createCodePanel(options){
   const demo = icon('demo',onDemo); demo.id = 'cdDemo';
   const stars = document.createElement('div'); stars.className = 'cdStars'; stars.hidden = false;
   stars.setAttribute('role','status');
-  heading.prepend(stars);
+  const top = document.createElement('div'); top.className = 'cdTop';
+  const originalGear = document.getElementById('gear');
+  const gear = document.createElement('button'); gear.type = 'button'; gear.className = 'cdIcon cdGem cdGear';
+  gear.innerHTML = originalGear.innerHTML;
+  gear.onclick = () => originalGear.click();
+  top.append(stars,gear); heading.prepend(top);
+  for (const button of [mode,demo,step,reset,next,run,predict]) button.classList.add('cdGem');
   controlsRow.append(palette,mode,demo,step,reset,next,run,predict); root.append(controlsRow);
   const sizeObserver = new ResizeObserver(() => options.onLayout?.());
   sizeObserver.observe(heading);
@@ -340,6 +366,8 @@ export function createCodePanel(options){
   return {
     setLevel(l){
       level = l; marks.clear();
+      story.innerHTML = `<span class="cdLevelNumber">${Number(l.id.slice(1))}</span>` + goalStory(l);
+      this.localizeGoal();
       programs = Object.fromEntries(owners.map(owner => {
         active[owner] = null;
         const p = structuredClone(l.lockedRails?.[owner] ?? l.starter?.[owner] ?? []);
@@ -362,7 +390,15 @@ export function createCodePanel(options){
     },
     lock(on){ locked = on; render(); },
     setControls(value){ controls = {...controls,...value}; render(); },
-    setStatus(text){ status.textContent = text; status.hidden = !text; },
+    localizeGoal(){
+      title.textContent = level.goalText[i18n.lang] ?? level.goalText.th;
+      gear.setAttribute('aria-label',local(['ตั้งค่า','Settings']));
+    },
+    setStatus(text){
+      if (text === title.textContent) text = '';
+      status.textContent = text;
+      status.hidden = !text;
+    },
     setNext(on){ next.hidden = !on; },
     setStars(awards){
       stars.replaceChildren();
@@ -401,7 +437,12 @@ export function createCodePanel(options){
       dialogue.append(text);
       rails.turtle.querySelector('header').after(dialogue);
     },
-    layout(width){ if (width != null) root.style.setProperty('--board-width',width+'px'); return {controls:controlsRow.getBoundingClientRect(),status:heading.getBoundingClientRect()}; },
+    layout(width){
+      root.style.setProperty('--board-width',width+'px');
+      const status = heading.getBoundingClientRect();
+      return {controls:controlsRow.getBoundingClientRect(),status,boardWidth:status.width,
+        gap:parseFloat(getComputedStyle(root).columnGap)};
+    },
     destroy(){ sizeObserver.disconnect(); root.remove(); }
   };
 }

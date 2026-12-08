@@ -169,7 +169,7 @@ export class SoftLook {
   setStyle(s){ if (!STYLES.includes(s) || s === this.style) return; this.style = s; store.set('fc-gfx-style', s); this.apply(); }
   setQuality(q){ if (!QUALITIES.includes(q) || q === this.q) return; this.q = q; store.set('fc-gfx-q', q); this.apply(); }
   apply(){
-    const g = this.g, R = g.renderer, low = this.quality() === 'low', soft = this.style === 'soft', sh = g.sun.shadow, size = low ? TUNING.soft.lowShadow : this.sh0;
+    const g = this.g, R = g.renderer, low = this.quality() === 'low', soft = this.style === 'soft' && g.room?.id !== 'code', sh = g.sun.shadow, size = low ? TUNING.soft.lowShadow : this.sh0;
     const changed = low !== this.low || soft !== this.on; this.low = low;
     if (R.getPixelRatio() !== (low ? 1 : this.pr0)) R.setPixelRatio(low ? 1 : this.pr0);
     if (sh.mapSize.x !== size){ sh.mapSize.set(size, size); if (sh.map){ sh.map.dispose(); sh.map = null; } }

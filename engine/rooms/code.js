@@ -8,7 +8,7 @@ import { DUO_LEVELS, makeDuoLevel } from './quest/duo-levels.js';
 import { predictedRight, runDuoCases, starsForCases, validateDuo } from './quest/duo-logic.js';
 import { countCmds, duoFrames } from './quest/code-logic.js';
 import { createCodePanel } from './quest/code-panel.js';
-import { updateWorkshopPuff, workshopBoard, workshopColors, workshopMat, workshopPuff } from './quest/code-scene.js';
+import { updateWorkshopPuff, workshopBoard, workshopColors, workshopContact, workshopMat, workshopPuff } from './quest/code-scene.js';
 
 const OWNERS = ['rabbit','turtle'];
 const notReady = () => ({rabbit:false,turtle:false});
@@ -47,6 +47,7 @@ function dispose(root){
     if (o.geometry) geometries.add(o.geometry);
     for (const m of [o.material].flat().filter(Boolean)) materials.add(m);
     o.skeleton?.dispose();
+    if (o.isInstancedMesh) o.dispose();
   });
   for (const m of materials){
     for (const value of Object.values(m)) if (value?.isTexture) textures.add(value);
@@ -132,6 +133,7 @@ export default {
     game.canvas.addEventListener('click',this.onBoardClick);
     i18n.onChange(() => {
       if (this.destroyed) return;
+      this.panel.localizeGoal();
       if (this.state.result) this.presentResult();
       else if (!this.state.running) this.teach();
       this.localizeRotate();
@@ -173,7 +175,7 @@ export default {
   teach(){
     this.panel.setNext(false);
     this.panel.setStars(null);
-    this.panel.setStatus(this.lv.id+' · '+this.lv.goalText[i18n.lang]);
+    this.panel.setStatus('');
     this.panel.showDialogue({a1:dialogue.intro,b3:dialogue.hop,c1:dialogue.ready}[this.lv.id] ??
       line(this.lv.id === 'c2' ? 'turtle' : 'rabbit',this.lv.id === 'c2' ? 1 : 2,
         this.lv.id === 'c2' ? 2 : 1,this.lv.hint.th,this.lv.hint.en));
@@ -207,6 +209,7 @@ export default {
   },
   setupScene(){
     const {game} = this, q = TUNING.quest;
+    game.look.apply();
     this.waterVisible = game.water.visible;
     game.water.visible = false;
     this.bedVisible = game.seabed.visible;
@@ -219,9 +222,24 @@ export default {
     this.board = new THREE.Group();
     this.guessLayer = new THREE.Group();
     this.grp.add(this.board,this.guessLayer); game.scene.add(this.grp);
+    const art = TUNING.robotArt;
+    this.previousLight = {sun:game.sun.visible,hemi:game.hemi.visible,
+      tone:game.renderer.toneMapping,shadowType:game.renderer.shadowMap.type};
+    game.sun.visible = game.hemi.visible = false;
+    game.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    game.renderer.shadowMap.type = THREE.PCFShadowMap;
+    const key = this.keyLight = new THREE.DirectionalLight('#ffe1bc',art.keyLight);
+    key.shadow.radius = art.shadowRadius;
+    key.shadow.normalBias = .018;
+    key.shadow.bias = -.0003;
+    const rim = new THREE.DirectionalLight('#fff0ca',art.rimLight);
+    this.rimLight = rim;
+    this.grp.add(key,key.target,rim,rim.target,new THREE.HemisphereLight('#d5e5ff','#9c7568',art.clayFillLight));
     this.robots = Object.fromEntries(OWNERS.map(owner => {
       const root = new THREE.Group(); this.grp.add(root);
-      return [owner,{root,clips:new Map()}];
+      const contact = workshopContact(q.robotModelScale*1.46);
+      root.add(contact);
+      return [owner,{root,contact,clips:new Map()}];
     }));
     const loader = new GLTFLoader();
     this.modelsReady = Promise.all(OWNERS.map(async owner => {
@@ -287,9 +305,10 @@ export default {
     const q = TUNING.quest, width = this.lv.grid[0].length, rows = this.lv.grid.length;
     const art = TUNING.robotArt;
     const cssWidth = innerWidth*art.boardWidth;
-    const {controls,status} = this.panel.layout(cssWidth);
-    const top = status.bottom + 10;
-    const bottom = controls.top - 8;
+    const {controls,status,boardWidth,gap} = this.panel.layout(cssWidth);
+    this.frameLights(width,rows);
+    const top = status.bottom + gap*2;
+    const bottom = controls.top - gap*2;
     const padding = q.robotBoardPadding*art.frameClearance;
     const pitch = q.robotCameraPitch, azimuth = q.robotCameraAzimuth;
     const w = width+padding, d = rows+padding;
@@ -298,10 +317,31 @@ export default {
     const above = Math.max(q.robotWallHeight,q.robotModelScale)*Math.cos(pitch);
     const below = q.robotBoardDepth*2*Math.cos(pitch);
     const available = Math.max(q.robotMinCellPx,bottom-top);
-    const cellPx = Math.min(cssWidth/projectedWidth,available/(groundHeight+above+below));
+    const cellPx = Math.min(boardWidth/projectedWidth,available/(groundHeight+above+below));
     const center = (top+bottom+(above-below)*cellPx)/2;
     this.view = {cellPx,x:(width-1)/2,z:(rows-1)/2,center};
     this.placeCamera();
+  },
+  frameLights(width,depth){
+    const {renderer,look} = this.game;
+    const low = look.quality() === 'low' || look.q === 'auto' && matchMedia('(pointer: coarse)').matches;
+    const pixelRatio = low ? 1 : Math.min(devicePixelRatio,2);
+    if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
+    const key = this.keyLight, shadow = key.shadow, mapSize = low ? 512 : 1024;
+    if (shadow.mapSize.x !== mapSize){
+      shadow.mapSize.setScalar(mapSize);
+      shadow.map?.dispose();
+      shadow.map = null;
+    }
+    key.castShadow = true;
+    const x = (width-1)/2, z = (depth-1)/2;
+    key.position.set(x-4,9,z-4);
+    key.target.position.set(x,0,z);
+    this.rimLight.position.set(x+4,4,z+2);
+    this.rimLight.target.position.set(x,0,z);
+    const extent = Math.hypot(width,depth)/2+.65;
+    Object.assign(shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:1,far:19});
+    shadow.camera.updateProjectionMatrix();
   },
   placeCamera(){
     if (!this.view || this.destroyed) return;
@@ -487,6 +527,8 @@ export default {
       }
       const angle = to.cmd === 'L' && from.dir !== to.dir ? quarterTurn : to.cmd === 'R' && from.dir !== to.dir ? -quarterTurn : 0;
       actor.root.rotation.y = yaw(from.dir)+angle*ratio;
+      const x = Math.round(actor.root.position.x), z = Math.round(actor.root.position.z);
+      actor.contact.visible = this.frameState.grid[z]?.[x] !== '~';
     }
     if (this.playWin && OWNERS.every(owner => this.robots[owner].motion.time >= seconds())){
       this.playWin = false;
@@ -503,6 +545,11 @@ export default {
     this.game.water.visible = this.waterVisible;
     this.game.seabed.visible = this.bedVisible;
     this.game.scene.background = this.previousBackground;
+    this.game.sun.visible = this.previousLight.sun;
+    this.game.hemi.visible = this.previousLight.hemi;
+    this.game.renderer.toneMapping = this.previousLight.tone;
+    this.game.renderer.shadowMap.type = this.previousLight.shadowType;
+    this.keyLight.shadow.dispose();
     this.game.camera.updateProjectionMatrix();
     this.game.cam.update = this.cameraUpdate;
     for (const actor of Object.values(this.robots)){

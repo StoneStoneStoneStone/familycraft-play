@@ -2,7 +2,7 @@
   --tile: clamp(40px, 8.7vh, 56px);
   --gap: clamp(5px, 1.3vh, 9px);
   --edge: clamp(8px, 2.1vh, 15px);
-  --rail-width: clamp(150px, 21vw, 245px);
+  --edge-x: max(var(--edge), env(safe-area-inset-left), env(safe-area-inset-right));
   position: fixed;
   inset: 0;
   z-index: 8;
@@ -10,7 +10,7 @@
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, var(--board-width, 55%)) minmax(0, 1fr);
   justify-items: center;
   gap: var(--gap);
-  padding: var(--edge) max(var(--edge), env(safe-area-inset-right)) var(--edge) max(var(--edge), env(safe-area-inset-left));
+  padding: var(--edge) var(--edge-x) var(--edge) var(--edge-x);
   pointer-events: none;
   color: var(--fc-ink);
   font: 500 clamp(13px, 2.55vh, 17px)/1.35 var(--fc-font-body);
@@ -36,7 +36,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--gap);
-  width: min(100%, var(--rail-width));
+  width: 100%;
   box-sizing: border-box;
   min-height: 0;
   padding: var(--edge);
@@ -48,7 +48,7 @@
     var(--rivet) left 3px bottom 3px / 15px 15px no-repeat,
     var(--rivet) right 3px bottom 3px / 15px 15px no-repeat,
     var(--felt), linear-gradient(145deg, var(--shine), var(--face) 38%, var(--rim) 130%);
-  box-shadow: inset 0 0 0 3px rgb(255 255 255 / .23), 0 4px 0 var(--rim), 0 8px 13px rgb(58 31 8 / .3);
+  box-shadow: inset 0 0 0 3px rgb(255 255 255 / .23), inset 0 7px 12px #fff2, inset 0 -8px 15px #211b1b30, 0 4px 0 var(--rim), 0 8px 13px rgb(58 31 8 / .3);
   pointer-events: auto;
 }
 .cdRail::before {
@@ -172,7 +172,7 @@
   height: var(--tile);
   padding: 0;
   border: 1px solid var(--fc-oak-dark);
-  border-radius: var(--fc-r-sm);
+  border-radius: 28%;
   background:
     radial-gradient(circle at 5px 5px, var(--fc-paper), var(--fc-oak) 2px, transparent 3px),
     radial-gradient(circle at calc(100% - 5px) calc(100% - 5px), var(--fc-paper), var(--fc-oak) 2px, transparent 3px),
@@ -200,10 +200,12 @@
 #cdWrap .cdIcon[data-color] {
   --candy-edge: color-mix(in srgb, var(--candy) 65%, var(--fc-ink));
   background:
-    radial-gradient(ellipse at 19% 15%, #fff9 0 7%, transparent 11%),
+    radial-gradient(ellipse at 20% 17%, #fff9 0 6%, transparent 13%),
+    radial-gradient(ellipse at 80% 23%, #68432018, transparent 22%),
+    radial-gradient(ellipse at 79% 29%, #fff4, transparent 23%),
     linear-gradient(color-mix(in srgb, var(--candy), white 38%), var(--candy) 48% 80%, var(--candy-edge));
   border-color: var(--candy-edge);
-  box-shadow: inset 0 1px 1px #fffa, inset 0 -3px #4c290e26, 0 2px var(--fc-oak-dark);
+  box-shadow: inset 0 2px 3px #fffa, inset 0 -4px 4px #4c290e48, 0 3px var(--fc-oak-dark), 0 5px 5px #321b0a40;
 }
 .cdTile { position: relative; }
 .cdTileLock { top: 0; right: 0; width: 14px; height: 14px; }
@@ -294,17 +296,16 @@
 .cdOffers[hidden] + .cdOffers { padding-left: 0; border-left: 0; }
 .cdOffers[data-owner=rabbit] .cdIcon { border-bottom-color: var(--fc-sky-dark); }
 .cdOffers[data-owner=turtle] .cdIcon { border-bottom-color: var(--fc-leaf-dark); }
-#cdWrap .cdControls > .cdIcon {
+#cdWrap .cdGem {
   --gem: url(../img/ui/btn-cream.png);
   background: var(--gem) center / 100% 100% no-repeat;
   border: 0;
   border-radius: 50%;
-  box-shadow: none;
+  box-shadow: inset 0 2px 3px #fff6, inset 0 -4px 6px #7d380e60;
   filter: drop-shadow(0 3px 0 var(--fc-bark)) drop-shadow(0 5px 6px rgb(58 31 8 / .34));
 }
-#cdWrap .cdControls > .cdIcon svg { width: 49%; height: 49%; }
-#cdWrap .cdControls > .cdIcon:disabled { filter: saturate(.24) brightness(.88); }
-#cdWrap #cdRun, #cdWrap #cdPredict { width: calc(var(--tile) * 1.25); height: calc(var(--tile) * 1.25); }
+#cdWrap .cdGem svg { width: 49%; height: 49%; }
+#cdWrap .cdGem:disabled { filter: saturate(.24) brightness(.88); }
 #cdWrap #cdRun, #cdWrap #cdNext { --gem: url(../img/ui/btn-green.png); }
 #cdWrap #cdPredict { --gem: url(../img/ui/btn-teal.png); }
 #cdWrap #cdMode { --gem: url(../img/ui/btn-blue.png); }
@@ -337,8 +338,49 @@
   body:has(#cdWrap) #rotate { display: flex; }
 }
 body:has(#cdWrap) :is(#pcard, #stars, #act, #bar, #joy, #coins, #hint, .mm-root, #bView) { visibility: hidden; }
-html body:has(#cdWrap) #gear#gear {
-  left: max(calc(26vw + 5px), env(safe-area-inset-left));
-  right: auto !important;
-}
+body:has(#cdWrap) #gear { visibility: hidden; }
 body:has(#cdWrap) #set { z-index: 10; }
+
+.cdTop {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  width: 100%;
+}
+.cdTop .cdStars { grid-column: 2; }
+.cdGear { grid-column: 3; justify-self: end; pointer-events: auto; }
+.cdGear svg { fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; }
+
+.cdGoal {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: min(86%, 360px);
+  box-sizing: border-box;
+  padding: 3px var(--gap) 4px;
+  border: 2px solid var(--fc-oak-dark);
+  border-radius: var(--fc-r-md);
+  background: radial-gradient(ellipse at top, #fffaf0, #f5dfbc);
+  box-shadow: inset 0 1px 3px white, inset 0 -3px 4px #a268322c, 0 3px var(--fc-bark);
+}
+.cdStory { display: flex; align-items: center; gap: var(--gap); }
+.cdStory > :is(svg, img, span) { width: clamp(19px, 5vh, 31px); aspect-ratio: 1; height: auto; }
+.cdStory img { object-fit: contain; }
+.cdStory .cdLevelNumber {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--fc-paper);
+  background: radial-gradient(circle at 34% 24%, #ab7443, #643916);
+  box-shadow: inset 0 1px 1px #fff6, 0 1px #3a1f08;
+  font-weight: 700;
+}
+.cdTitle { font: 600 clamp(12px, 2.5vh, 16px)/1.45 var(--fc-font-head); text-wrap: balance; }
+.cdStars {
+  background: linear-gradient(#ffc28525, #6332102e), var(--fc-wood);
+  box-shadow: inset 0 2px 3px #fff7, inset 0 -4px 6px #5a2d2370, 0 3px var(--fc-bark);
+}
+#cdWrap .cdSlotCount {
+  background: radial-gradient(ellipse at 40% 0, #fffaf0, #f4dfbd 70%, #e7bb87);
+  box-shadow: inset 0 1px 2px white, inset 0 -2px 3px #b6733450, 0 2px var(--fc-oak-dark);
+}
