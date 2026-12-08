@@ -1,0 +1,271 @@
+{
+ "note": "transparent WebP, all <=300 KB",
+ "files": [
+  {
+   "file": "beaver-cheer.webp",
+   "use": "Lever station pose, full body, common baseline & scale, no lever (3D); cheer pose without star FX",
+   "width": 512,
+   "height": 512,
+   "bytes": 35558
+  },
+  {
+   "file": "beaver-grab.webp",
+   "use": "Lever station pose, full body, common baseline & scale, no lever (3D); cheer pose without star FX",
+   "width": 512,
+   "height": 512,
+   "bytes": 33930
+  },
+  {
+   "file": "beaver-pull.webp",
+   "use": "Lever station pose, full body, common baseline & scale, no lever (3D); cheer pose without star FX",
+   "width": 512,
+   "height": 512,
+   "bytes": 32994
+  },
+  {
+   "file": "beaver-ready.webp",
+   "use": "Lever station pose, full body, common baseline & scale, no lever (3D); cheer pose without star FX",
+   "width": 512,
+   "height": 512,
+   "bytes": 34068
+  },
+  {
+   "file": "bust-happy.webp",
+   "use": "Beaver speech-bubble / HUD portrait medallion (round wood ring, hat has headroom)",
+   "width": 512,
+   "height": 512,
+   "bytes": 43654
+  },
+  {
+   "file": "bust-laugh.webp",
+   "use": "Beaver speech-bubble / HUD portrait medallion (round wood ring, hat has headroom)",
+   "width": 512,
+   "height": 512,
+   "bytes": 43640
+  },
+  {
+   "file": "bust-proud.webp",
+   "use": "Beaver speech-bubble / HUD portrait medallion (round wood ring, hat has headroom)",
+   "width": 512,
+   "height": 512,
+   "bytes": 43884
+  },
+  {
+   "file": "bust-surprised.webp",
+   "use": "Beaver speech-bubble / HUD portrait medallion (round wood ring, hat has headroom)",
+   "width": 512,
+   "height": 512,
+   "bytes": 43616
+  },
+  {
+   "file": "bust-thinking.webp",
+   "use": "Beaver speech-bubble / HUD portrait medallion (round wood ring, hat has headroom)",
+   "width": 512,
+   "height": 512,
+   "bytes": 43942
+  },
+  {
+   "file": "bust-worried.webp",
+   "use": "Beaver speech-bubble / HUD portrait medallion (round wood ring, hat has headroom)",
+   "width": 512,
+   "height": 512,
+   "bytes": 44896
+  },
+  {
+   "file": "goal-bag.webp",
+   "use": "Star 2: bag par",
+   "width": 256,
+   "height": 256,
+   "bytes": 14094
+  },
+  {
+   "file": "goal-both-balls.webp",
+   "use": "Star 3: both balls",
+   "width": 256,
+   "height": 256,
+   "bytes": 14276
+  },
+  {
+   "file": "goal-coin.webp",
+   "use": "Star 2: coin par",
+   "width": 256,
+   "height": 256,
+   "bytes": 11610
+  },
+  {
+   "file": "goal-duck-lane.webp",
+   "use": "Star 3: keep the duck lane wide",
+   "width": 256,
+   "height": 256,
+   "bytes": 11756
+  },
+  {
+   "file": "goal-flag.webp",
+   "use": "Star 1: finish flag",
+   "width": 256,
+   "height": 256,
+   "bytes": 10906
+  },
+  {
+   "file": "goal-hammer.webp",
+   "use": "Spare: hammer icon (unassigned)",
+   "width": 256,
+   "height": 256,
+   "bytes": 11968
+  },
+  {
+   "file": "goal-no-hint.webp",
+   "use": "Star 3: no hint / fixed in <=2 tests",
+   "width": 256,
+   "height": 256,
+   "bytes": 13840
+  },
+  {
+   "file": "goal-no-rope.webp",
+   "use": "Star 3: no rope",
+   "width": 256,
+   "height": 256,
+   "bytes": 16336
+  },
+  {
+   "file": "goal-no-stone.webp",
+   "use": "Star 3: no stone",
+   "width": 256,
+   "height": 256,
+   "bytes": 14710
+  },
+  {
+   "file": "goal-one-pillar.webp",
+   "use": "Star 3: one pillar",
+   "width": 256,
+   "height": 256,
+   "bytes": 8292
+  },
+  {
+   "file": "goal-under-par.webp",
+   "use": "Star 3: under par",
+   "width": 256,
+   "height": 256,
+   "bytes": 14036
+  },
+  {
+   "file": "goal-use-rock.webp",
+   "use": "Star 3: use the rock",
+   "width": 256,
+   "height": 256,
+   "bytes": 13006
+  },
+  {
+   "file": "locked-crab.webp",
+   "use": "Sticker album, locked silhouette (? mark)",
+   "width": 256,
+   "height": 256,
+   "bytes": 12938
+  },
+  {
+   "file": "locked-fish.webp",
+   "use": "Sticker album, locked silhouette (? mark)",
+   "width": 256,
+   "height": 256,
+   "bytes": 7878
+  },
+  {
+   "file": "locked-turtle.webp",
+   "use": "Sticker album, locked silhouette (? mark)",
+   "width": 256,
+   "height": 256,
+   "bytes": 7034
+  },
+  {
+   "file": "sticker-dragonfly.webp",
+   "use": "Sticker album, collected",
+   "width": 256,
+   "height": 256,
+   "bytes": 12756
+  },
+  {
+   "file": "sticker-frog.webp",
+   "use": "Sticker album, collected",
+   "width": 256,
+   "height": 256,
+   "bytes": 12734
+  },
+  {
+   "file": "sticker-snail.webp",
+   "use": "Sticker album, collected",
+   "width": 256,
+   "height": 256,
+   "bytes": 15532
+  },
+  {
+   "file": "tray-back.webp",
+   "use": "Back: left arrow out of a door (differs from undo)",
+   "width": 256,
+   "height": 256,
+   "bytes": 9206
+  },
+  {
+   "file": "tray-eraser.webp",
+   "use": "Eraser tile icon: block pops back into the bag (teal arrow)",
+   "width": 256,
+   "height": 256,
+   "bytes": 11912
+  },
+  {
+   "file": "tray-plank.webp",
+   "use": "Tray tile icon (frame is CSS)",
+   "width": 256,
+   "height": 256,
+   "bytes": 5900
+  },
+  {
+   "file": "tray-ramp-long.webp",
+   "use": "Long ramp: LOW wedge (redrawn, not the sheet bench)",
+   "width": 256,
+   "height": 256,
+   "bytes": 5118
+  },
+  {
+   "file": "tray-ramp-steep.webp",
+   "use": "Tray tile icon (frame is CSS)",
+   "width": 256,
+   "height": 256,
+   "bytes": 9292
+  },
+  {
+   "file": "tray-rope.webp",
+   "use": "Tray tile icon (frame is CSS)",
+   "width": 256,
+   "height": 256,
+   "bytes": 13384
+  },
+  {
+   "file": "tray-stone.webp",
+   "use": "Tray tile icon (frame is CSS)",
+   "width": 256,
+   "height": 256,
+   "bytes": 11144
+  },
+  {
+   "file": "tray-straw.webp",
+   "use": "Tray tile icon (frame is CSS)",
+   "width": 256,
+   "height": 256,
+   "bytes": 16570
+  },
+  {
+   "file": "tray-undo.webp",
+   "use": "Undo: curved U-turn arrow",
+   "width": 256,
+   "height": 256,
+   "bytes": 10870
+  },
+  {
+   "file": "tray-wood.webp",
+   "use": "Tray tile icon (frame is CSS)",
+   "width": 256,
+   "height": 256,
+   "bytes": 10766
+  }
+ ]
+}
