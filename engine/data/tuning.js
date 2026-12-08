@@ -2,13 +2,17 @@
 // data/game-data.json, written by the back-office page (admin.html), overrides them at start-up. A "try it" copy
 // in localStorage (fc-data-try) wins over the file so a designer can test without saving.
 import { ITEMS, RECIPES } from '../items/items.js';
+import { restoreBoneSwordRecipe } from '../items/items.js';
 import { BLOCKS } from '../world/voxel.js';
 import { KINDS } from '../entity/things.js';
 import { store } from '../core/core.js';
 
 export const TUNING = {
-  player: { hp: 10, stamina: 100, walk: 3.6, tiredWalk: 2.0, jump: 7.4, tiredJump: 6.2 },
-  stamina: { jump: 3, hit: 5, airSwing: 1, digPerSec: 4, runPerSec: 1.2, till: 3, restSit: 16, restIdle: 3 },
+  items: { swordBoneBackBonus: 1.25 },
+  player: { hp: 10, stamina: 100, walk: 3.6, tiredWalk: 2.0, jump: 7.4, tiredJump: 6.2, run: 5.4, runAt: .85, runSteps: 1.35 },   /* run: speed when the stick is pushed past runAt (0-1) and there is stamina; runSteps = how much faster the feet go when running */
+  runDust: { n: 4, size: .85, life: .5, back: 1.1, up: .8, spread: .26, light: .3, opacity: .9, lift: .07, plant: .025, runVol: 1.25 },   /* running dust (owner 2026-12-05, option B): little clay cubes in the colour of the ground, a puff comes out of each foot as it lands, n = cubes per puff, lift/plant = how high a foot must rise and how low it must come back (blocks) to count as a step, runVol = footstep loudness when running, back/up = how fast they drift behind and up, light = how much paler than the ground (0-1) */
+  crit: { chance: .1, jumpChance: .3, mult: 2, knock: 1.6, stopMs: 90, shake: .55, stars: 12, textSize: 1.5, airReachY: 2.2 },   /* critical hits: chance on the ground / when swinging in the air, damage x mult, knockback x knock, freeze-frame ms, camera shake, gold stars, size of the number, how far up/down a swing in the air still reaches */
+  stamina: { jump: 3, hit: 5, airSwing: 1, digPerSec: 4, runPerSec: 1.2, sprintPerSec: 3, till: 3, restSit: 16, restIdle: 3 },
   npc: { talkRange: 2.6, noticeRange: 7 },   // hosts: the talk button shows within this many cells; they turn and wave within this many
   fox: { framePlanks: 6, wheelStone: 1, rearPlanks: 4, deliveryRange: 2.6, rewardApples: 2 },   // Zoomy Fox's fix-my-kart quest (design/island/fox-quest-spec.md)
   pickup: { magnet: 1.8, streakWindow: 1.2 },
@@ -19,8 +23,10 @@ export const TUNING = {
   bridge: { cap: { straw: 1, wood: 4, stone: 8, rope: 6, iron: 12 }, ball: { beach: { w: 1, d: 2 }, marble: { w: .5, d: .5 }, wood: { w: 3, d: 1 }, stone: { w: 6, d: 1 }, iron: { w: 10, d: 1 } },
     price: { straw: 0, wood: 2, stone: 4, rope: 1, iron: 6 }, spanStep: .5, ropeStep: .25 },
   beaverQuest: { floorPlanks: 6, wallStone: 3, roofRope: 4, deliveryRange: 2.6 },   // fix Uncle Beaver's workshop (mirrors the fox's kart quest)
-  clock: { dayMinutes: 20, startHour: 6, nightLight: .32, nightFogNear: 9, nightFogFar: 26, playerGlow: .2, moonLight: 1.1 },   /* moonLight: strength of the blue moonlight that casts shadows at night */   // nightLight: lowest light at night (0-1); fog in cells; playerGlow: faint light round the player so small children are never lost
-  mob: { nightSight: 1.7, nightSpeed: 1.15, angryTime: 12, callRange: 8, nightMax: 5, nightEvery: 12, nightNear: 9, nightFar: 13, nightSafe: 7, raidSpeed: 1.25 },   /* night raiders: at most nightMax extra critters, a new one every nightEvery seconds, appearing nightNear-nightFar cells from the player, never within nightSafe cells of the pier; raidSpeed = how much faster they run */   // critters: at night they see this many times further and run a bit faster; by day a hit one stays angry this many seconds and calls its kind within this many cells   // island day: real minutes of play per day, hour a new island starts at, lowest soft light at night (0-1)   // coins: what a new player starts with; Uncle Beaver's wage for a won bridge job (owner 2026-11-27)
+  clock: { dayMinutes: 20, startHour: 6, nightLight: .32, nightFogNear: 9, nightFogFar: 26, playerGlow: .2, moonLight: 1.1, fogK: .6, glowHigh: 4.5 },   /* fogK: daytime fog distances x this (smaller = haze closer); glowHigh: how high the faint night light floats above the player (blocks) */   /* moonLight: strength of the blue moonlight that casts shadows at night */   // nightLight: lowest light at night (0-1); fog in cells; playerGlow: faint light round the player so small children are never lost
+  sky: { stars: 1, twinkle: 1.6, bright: 1, size: 1, swirl: 1, lines: 1, swirlSpeed: .15, reflect: .6, moonSize: 1, moonHigh: 7 },   /* night sky (engine/world/sky.js): star amount (1 = normal), twinkle speed, star brightness, star size; swirl = strength of the painted swirls when the player picks them in Settings, lines = how bright the thin swirl lines are, swirlSpeed = how fast they turn; reflect = stars on the far sea (0-1); moon size and height above the horizon (degrees) */
+  sea: { style: 1, shallow: 6, foam: 1, rings: 1, ringSpeed: .6, lines: 1, sparkle: 1, flow: 1 },   /* painted sea (engine/world/sea.js): style 1 = painted strokes, 0 = toon lagoon (the default; a player can pick in Settings); shallow = how far the clear shallow water reaches from the shore (blocks); foam = white shore foam; rings = foam bubbles / rolling bands; ringSpeed = how fast the wave lines roll out; lines = wave line brightness (0 = none); sparkle = sun/moon glints; flow = how fast the water drifts */
+  mob: { bodySize: 1.2, nightSize: 1.4, nightPuff: .12, nightSight: 1.7, nightSpeed: 1.15, angryTime: 12, callRange: 8, nightMax: 5, nightEvery: 12, nightNear: 9, nightFar: 13, nightSafe: 7, raidSpeed: 1.25 },   /* bodySize: how big critters look by day (1 = old size), nightSize at night, nightPuff = how much rounder (wider) they get at night; night raiders: at most nightMax extra critters, a new one every nightEvery seconds, appearing nightNear-nightFar cells from the player, never within nightSafe cells of the pier; raidSpeed = how much faster they run */   // critters: at night they see this many times further and run a bit faster; by day a hit one stays angry this many seconds and calls its kind within this many cells   // island day: real minutes of play per day, hour a new island starts at, lowest soft light at night (0-1)   // coins: what a new player starts with; Uncle Beaver's wage for a won bridge job (owner 2026-11-27)
   ore: { ironChance: .05, copperChance: .04, silverChance: .025, diamondChance: .012, silverDepth: 3, diamondDepth: 2 },   // chance a buried stone block is that ore; silver/diamond only at or below that layer (bedrock = 0)
   // chopSec: one chop takes this long (the dig animation speeds up or slows down to match); the tool lands at 54% of it
   dig: { wrongTool: 1, chopSec: .5, tiredSlow: 2 },
@@ -28,13 +34,44 @@ export const TUNING = {
   juice: { strikeStopMs: 25, breakStopMs: 70, strikeShake: .1, breakShake: .3, wobble: .1, flash: .12, glowHits: 1, chunks: 7, chunkSize: 1, ring: 1.4, pitchRise: 4, rareHop: 1.6 },
   /* charge swing: hold to wind up, release to strike. dead = seconds before it counts as a hold; l1/l2/l3 = seconds held for each level; strikesL1 = blocks one L1 swing may hit;
      dmgL* = damage multiplier; spinReach* = cells of the L2/L3 spin sweep; knock = knockback; crackHold = hits worth of crack an L3 pickaxe/axe hold-dig gives; walk = walk speed while charging;
-     staminaL* = stamina a release costs; tierMax = highest level each material can reach */
-  charge: { dead: .18, l1: .6, l2: 1.2, l3: 1.8, strikesL1: 3, dmgL1: 2, dmgL2: 2.5, dmgL3: 3, spinReach: 2.2, spinReachL3: 3, knock: 4, crackHold: 3, walk: .5, staminaL1: 8, staminaL2: 12, staminaL3: 16,
+     staminaL* = stamina a release costs; scoopDip = the same dip while scooping with the shovel, so its handle stays below the chin; sliceDip = how far the arm dips in the sideways sword cut (radians) so the blade passes below the chin; hairClear = how far out from the side of the head (hair included) the fist stays while swinging, in blocks; carryLow = how much the tool arm stays down while walking or running, 0-1 (1 = no arm swing at all); tierMax = highest level each material can reach */
+  charge: { dead: .18, l1: .6, l2: 1.2, l3: 1.8, strikesL1: 3, dmgL1: 2, dmgL2: 2.5, dmgL3: 3, spinReach: 2.2, spinReachL3: 3, knock: 4, crackHold: 3, walk: .5, carryLow: .85, hairClear: .12, sliceDip: .4, scoopDip: .3, staminaL1: 8, staminaL2: 12, staminaL3: 16,
     tierMax: { wood: 1, stone: 1, copper: 2, iron: 2, silver: 3, gold: 3, diamond: 3 } },
+  /* tool swings (Codex design 2026-12-05): one swing = one clock for the animation and the hit. Per tool and swing: durationSec = how long
+     it lasts, impactSec = when the hit lands, sourceStartSec / sourceContactSec / sourceEndSec = the part of the clip it plays and the clip
+     moment that is the touch (end 0 = clip end; contact 0 = 54% of the window). legacy = hold-to-dig chops (game.html?fam=old), contactPhase
+     0-1 of chopSec; air = anything swung from a jump plays the straight chop, touching at sourceContactSec. entryBlendSec: the pose blends from
+     the one before over this long; legacyRaise*: the pickaxe raise key on the way to the hit; legacyWhiffSec: an empty legacy chop. Contact clip times measured 2026-12-05 (node tests/swing.test.mjs with CALIB=1: the first frame the working point reaches the target face on the down stroke; the shovel scoop plays Dig .6-1.45 s, starting where the charge holds it); scoopReach 0-1 = how fully the shovel blade is turned to meet the ground it was swung at, scoopSlide = how far (blocks) the shaft may slide in the fist for that */
+  swing: { centerMaxDeg: 40, centerHead: .8, entryBlendSec: .07, scoopReach: 1, scoopSlide: .25, legacyRaisePhase: .38, legacyRaiseSec: 1.85, legacyWhiffSec: .4,
+    profiles: {
+      pickaxe: { tap: { durationSec: .54, impactSec: .29, sourceStartSec: 0, sourceContactSec: .236, sourceEndSec: 0 }, strike: { durationSec: .72, impactSec: .25, sourceStartSec: 0, sourceContactSec: .15, sourceEndSec: 0 }, legacy: { contactPhase: .54, sourceStartSec: 1.2, sourceContactSec: 2.13, sourceEndSec: 2.3 } },
+      axe: { tap: { durationSec: .54, impactSec: .29, sourceStartSec: 0, sourceContactSec: .241, sourceEndSec: 0 }, strike: { durationSec: .72, impactSec: .25, sourceStartSec: 0, sourceContactSec: .156, sourceEndSec: 0 }, legacy: { contactPhase: .54, sourceStartSec: 1.2, sourceContactSec: 2.13, sourceEndSec: 2.3 } },
+      shovel: { tap: { durationSec: .54, impactSec: .29, sourceStartSec: .6, sourceContactSec: .8, sourceEndSec: 1.45 }, strike: { durationSec: .72, impactSec: .25, sourceStartSec: .6, sourceContactSec: .8, sourceEndSec: 1.45 }, legacy: { contactPhase: .54, sourceStartSec: 0, sourceContactSec: .75, sourceEndSec: 0 } },
+      hoe: { tap: { durationSec: .54, impactSec: .29, sourceStartSec: 0, sourceContactSec: .287, sourceEndSec: 0 }, strike: { durationSec: .72, impactSec: .25, sourceStartSec: 0, sourceContactSec: .238, sourceEndSec: 0 }, legacy: { contactPhase: .54, sourceStartSec: 0, sourceContactSec: .75, sourceEndSec: 0 } },
+      sword: { straight: { durationSec: .42, impactSec: .2, sourceStartSec: 0, sourceContactSec: .28, sourceEndSec: .588 }, horizontal: { durationSec: .42, impactSec: .2, sourceStartSec: 0, sourceContactSec: .32, sourceEndSec: .672 }, stab: { durationSec: .42, impactSec: .2, sourceStartSec: 0, sourceContactSec: .32, sourceEndSec: .672 },
+        strike: { durationSec: .72, impactSec: .25, sourceStartSec: 0, sourceContactSec: .25, sourceEndSec: 0 }, spin: { durationSec: .76, impactSec: .3, sourceStartSec: 0, sourceContactSec: .3, sourceEndSec: 0 } },
+      hand: { punch: { durationSec: .3, impactSec: .12, sourceStartSec: 0, sourceContactSec: .192, sourceEndSec: .48 }, legacy: { contactPhase: .54, sourceStartSec: 0, sourceContactSec: 0, sourceEndSec: .7 } },
+      air: { sourceContactSec: .28 } } },
+  hitSfx: { bone: 1, soft: 1, squish: 1, shell: 1, leaf: 1, moss: 1, ice: 1, pitchVar: .07, critPitch: 1.12, critSting: 1, critThump: 1, bossPitch: .85 },   /* weapon-hit sounds by critter kind (engine/fx/fx.js HIT_BY_KIND): loudness of each (1 = normal), random pitch wobble (.07 = up to 7% either way), a critical plays its hit this much higher plus a sting and a thump (loudness), the boss's bone hit is this much lower */
+  audio: { musicVol: .45, sfxVol: 1 },   /* starting volume 0-1 of the music and of sound effects (with the sounds of the place) before a player moves the sliders in Settings; music sits under the effects (owner 2026-12-05) */
+  ambience: { volume: .6, seaRange: 7, forestRange: 6 },   /* sounds of the place (engine/fx/ambience.js): loudness 0-1 (0 = off), how many cells away you still hear the sea, and the trees */
   minimap: { radius: 14, phoneSize: 112, deskSize: 176, fps: 10, repaintSec: 4, critters: 1 },   // corner map (engine/ui/minimap.js): cells shown each side, width in px, redraws a second, safety repaint, critters 1 show / 0 hide
   quest: { robotStepMs: 500, robotMaxBeats: 200, levels: 4, stars: 3, hintRungs: 3, sinkDelay: .6, codeStepMs: 450, codeMaxSteps: 200, digLayers: 5, peekMs: 3000,
-    codeMaxLoop: 9, codeFreeA: 4, codeFreeB: 5, codeFreeC: 6, blueprintFree: 6, digMaxPerEra: 2, digFree: 3, escapeFree: 3, escapeHit: .55 }   // quest mini-game rooms
+    codeMaxLoop: 9, codeFreeA: 4, codeFreeB: 5, codeFreeC: 6, blueprintFree: 6, digMaxPerEra: 2, digFree: 3, escapeFree: 3, escapeHit: .55 },   // quest mini-game rooms
+  dungeon: { ringSec: 10, goFirstSec: 20, repeatCoins: 15, chestCoins: 5, critters: 3, firstWinBones: 3, firstWinApples: 3, firstWinCoins: 20, repeatBonesMin: 1, repeatBonesMax: 2 },   // dungeon entry, rewards and critter count
+  bossFx: { introSec: 3, runeRadius: 3.2, reactSec: .55, touchRange: .65, minionSpeed: 1.8, runeWidth: .4, boneGlow: .2, arenaFill: .45, teleOpacityMin: .45, teleOpacityMax: .6, telePulseRate: 22, teleEdgeWidth: .075, cameraRadius: 6.6, cameraHeight: 4.45, cameraSide: .52, cameraPush: 1.25, cameraAim: .23, cameraFollow: 8, cameraFov: 56, cameraLift: .52 },
+  boat: { planks: 12, rope: 3, speed: 5, offshore: 28, sail: 14, ring: 1.6, giveUp: 14 },   /* family boat (owner 2026-12-05): recipe, sailing speed in cells per second, how far out the skull island sits on the horizon, how many cells the boat sails before the skull island loads (less than offshore, so it never sails into the far silhouette), radius of the boarding ring on the deck, seconds before a trip that never started brings the boat back to the jetty */
+  dungeonRoom: { fillLight: 1.25, brazierLight: 24, reach: 1.35, loadingFogNear: 12, loadingFogFar: 30 },   // dungeon ambient light, brazier light and interaction radius
+  dungeonFx: { fogNear: 3, fogFar: 16, mistCount: 10, mistOpacity: .09, emberCount: 4, emberSize: .062, mistDrift: .32, puffInterval: .18, puffLife: .5, puffMax: 40, puffSize: .15, puffRise: .25, puffTrail: .22, emberRise: .72, flameFlicker: .12, fireLight: 16, fireLightOut: .45, fireLightLift: .2, fireLightRange: 6, fireLightFade: .18 },
+  boss: { hp: 40, guestDamageCap: 9, hpPerExtra: .6, backMult: 2, backDeg: 200, telegraph: 1, dizzySec: 2, reviveSec: 2, soloReturnSec: 4, touchDmg: 1, boneDmg: 1, spinDmg: 2, minionHp: 1, minions: 3, speed: 1.6, boneRange: 7, boneWidth: 1, spinRange: 4, restSec: 1.2, scale: 2.2 },   // Bonebud combat, minions and recovery
+  /* grassN, puffN, bushN = thin grass tufts, low round clumps and fluffy bushes on the island (soft look only, engine/fx/softgrass.js); lowGrass = share kept on low quality */
+  /* "Soft painted" graphics style (engine/fx/softlook.js; Settings > Graphics). 0-1 strengths from the Style Lab preset the owner approved 2026-12-05:
+     filter = painterly filter, toon = banded light + coloured shadows, cloud = drifting cloud shadows, air = falling leaves + light motes, glow = orange glow, radius = filter softness in pixels (0-6);
+     charRim / charWarm = warm rim light and warm tone on characters, charSat = character colour strength (.5 = unchanged); band = how much darker the middle light band is than full sun (the Style Lab used .31; the island's stronger sun needs more so block sides stay darker than tops); hemiBoost / sunBoost = extra sky / sun light with the toon look;
+     low* = the "Low" quality (phones): largest filter radius, share of leaves and motes kept, shadow picture size in pixels */
+  soft: { filter: .7, toon: .8, cloud: .6, air: .6, glow: .6, radius: 3, charRim: .5, charWarm: .4, charSat: .5, band: .55, hemiBoost: .1, sunBoost: 0, lowRadius: 2, lowAir: .55, lowShadow: 1024, grassN: 320, puffN: 120, bushN: 45, lowGrass: .4 }
 };
+if (KINDS.bonelet){ KINDS.bonelet.hp = TUNING.boss.minionHp; KINDS.bonelet.speed = TUNING.bossFx.minionSpeed; }   /* boss minions read the boss numbers (kept here: things.js cannot read TUNING while loading) */
 
 // fields the editor may change, per group (anything else in the file is ignored)
 export const FIELDS = {
@@ -65,9 +102,11 @@ export function apply(d){
   for (const [id, o] of Object.entries(d.critters || {})){ const k = KINDS[id]; if (!k || !o) continue; for (const f of FIELDS.critter) if (num(o[f])) k[f] = o[f]; }
   if (Array.isArray(d.recipes) && d.recipes.length){ const ok = d.recipes.filter(r => r && ITEMS[r.out] && num(r.n) && r.n >= 1 && r.need && Object.keys(r.need).length && Object.entries(r.need).every(([i, n]) => ITEMS[i] && num(n) && n >= 1));
     if (ok.length) RECIPES.splice(0, RECIPES.length, ...ok.map(r => ({ out: r.out, n: Math.round(r.n), need: Object.fromEntries(Object.entries(r.need).map(([i, n]) => [i, Math.round(n)])) }))); }
+  restoreBoneSwordRecipe();
   // numbers copy over at any depth (TUNING.bridge.cap.wood ...); only keys TUNING already has, only finite non-negative numbers
   const deep = (dst, src) => { for (const k of Object.keys(dst)){ const v = src && src[k]; if (dst[k] && typeof dst[k] === 'object') deep(dst[k], v); else if (num(v)) dst[k] = v; } };
   if (d.tuning) deep(TUNING, d.tuning);
+  if (KINDS.bonelet){ KINDS.bonelet.hp = TUNING.boss.minionHp; KINDS.bonelet.speed = TUNING.bossFx.minionSpeed; }
 }
 
 // the newest numbers published from the back office (Supabase table game_data, readable by anyone).

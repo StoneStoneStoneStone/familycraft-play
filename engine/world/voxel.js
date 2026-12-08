@@ -34,7 +34,9 @@ export const BLOCKS = [
   { id: 'basalt',          solid: true, tool: 'pickaxe', hard: 5,   drop: 'basalt',          needs: 'pickaxe', tex: 'basalt',          terrain: true },
   { id: 'shell_limestone', solid: true, tool: 'pickaxe', hard: 5,   drop: 'shell_limestone', needs: 'pickaxe', tex: 'shell_limestone', terrain: true },
   { id: 'chalk_sand',      solid: true, tool: 'shovel',  hard: .75, drop: 'chalk_sand',      tex: 'chalk_sand',      terrain: true },
-  { id: 'ripple_sand',     solid: true, tool: 'shovel',  hard: .75, drop: 'ripple_sand',     tex: 'ripple_sand',     terrain: true }
+  { id: 'ripple_sand',     solid: true, tool: 'shovel',  hard: .75, drop: 'ripple_sand',     tex: 'ripple_sand',     terrain: true },
+  // the trading boat's floor and walls (owner 2026-12-05): solid but never drawn (no tex), cannot be dug; the boat mesh is what you see
+  { id: 'boat_deck', solid: true, tool: 'none', hard: Infinity }
 ];
 export const BLOCK = Object.fromEntries(BLOCKS.map((b, i) => [b.id, i]));
 

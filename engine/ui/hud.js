@@ -1,6 +1,7 @@
 // On-screen interface: profile chip with hearts, goal counter, hint sign, 6-slot hotbar + bag, action
 // buttons (jump, dig/hit held, use/place) and view switch, settings. It shows state and forwards taps.
 import { ITEMS, HOTBAR, RECIPES } from '../items/items.js';
+import { cards } from '../data/cards.js';
 import { BLOCKS, blockMaterials } from '../world/voxel.js';
 import { i18n } from '../core/i18n.js';
 import { store } from '../core/core.js';
@@ -38,8 +39,9 @@ function cube(blockId){
 }
 // painted item pictures (owner 2026-11-27: the drawn icons looked cheap); items without one keep their drawn icon or block cube
 const PAINTED = new Set(['apple', 'axe', 'bed', 'can', 'carrot', 'copper', 'diamond', 'gel', 'hoe', 'iron', 'log', 'pickaxe', 'plan_beaver', 'planks', 'rope', 'seeds', 'shovel', 'silver', 'sword', 'sword_copper', 'sword_diamond', 'sword_gold', 'sword_iron', 'sword_silver', 'sword_stone']);   /* every item icon drawn by GPT (owner 2026-11-27), cut by tools/iconcut.py */
-for (const [id, it] of Object.entries(ITEMS)) if (it.tool && it.mat && it.mat !== 'stone') PAINTED.add(id);   /* tool tiers (2026-12-03): recoloured from the stone tool icons by tools/tool_tier_icons.py */
-export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(`../../img/items/${id}.png`, import.meta.url).href}" alt="" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
+PAINTED.add('bone_bud_bone').add('sword_bone');
+for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat) PAINTED.add(id);   /* material tier icons, including the watering cans (owner 2026-12-05) */
+export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(`../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
 
 export class Hud {
   constructor(game){
@@ -62,12 +64,19 @@ export class Hud {
     $('who').onclick = () => game.nextAvatar();
     $('bView').onclick = () => game.toggleView();
     $('craftX').onclick = () => this.craft(false); $('craftP').addEventListener('pointerdown', e => { if (e.target === $('craftP')) this.craft(false); });
+    /* volume sliders (owner 2026-12-05): music and sound effects separately; 0-100 on screen, 0-1 saved */
+    const vol = (id, get, set, key) => { const r = $(id), n = $(id + 'N'), show = () => { n.textContent = r.value + '%'; }; r.value = Math.round(get() * 100); show(); r.oninput = () => { set(r.value / 100); show(); }; r.onchange = () => game.track('setting_change', { key, value: +r.value }); };
+    vol('sVol', () => game.sound.volume(), v => game.sound.setVolume(v), 'sfx_vol'); vol('mVol', () => game.music.volume(), v => game.music.setVolume(v), 'music_vol');
     $('mOn').onclick = () => { game.music.set(true); this.syncSet(); }; $('mOff').onclick = () => { game.music.set(false); this.syncSet(); };
+    /* Graphics: art style (Classic / Soft painted) and quality; engine/fx/softlook.js applies them at once and saves them */
+    document.querySelectorAll('#gfxStyle button').forEach(b => b.onclick = () => { if (!game.look) return; game.look.setStyle(b.dataset.v); this.syncSet(); game.track('setting_change', { key: 'gfx_style', value: b.dataset.v }); });
+    document.querySelectorAll('#gfxQ button').forEach(b => b.onclick = () => { if (!game.look) return; game.look.setQuality(b.dataset.v); this.syncSet(); game.track('setting_change', { key: 'gfx_quality', value: b.dataset.v }); });
     $('bagX').onclick = () => this.bag(false); $('bagP').addEventListener('pointerdown', e => { if (e.target === $('bagP')) this.bag(false); });
     this.slots(); this.syncSet(); this.view(game.cam ? game.cam.mode : 'third');
   }
   skin(k){ document.body.classList.remove('skin-a', 'skin-b', 'skin-c'); document.body.classList.add('skin-' + k); store.set('fc-skin', k); document.querySelectorAll('#skins button').forEach(b => b.classList.toggle('on', b.dataset.s === k)); }
-  syncSet(){ $('lTh').classList.toggle('on', i18n.lang === 'th'); $('lEn').classList.toggle('on', i18n.lang === 'en'); $('sOn').classList.toggle('on', this.g.sound.on); $('sOff').classList.toggle('on', !this.g.sound.on); $('mOn').classList.toggle('on', this.g.music.on); $('mOff').classList.toggle('on', !this.g.music.on); }
+  syncSet(){ $('lTh').classList.toggle('on', i18n.lang === 'th'); $('lEn').classList.toggle('on', i18n.lang === 'en'); $('sOn').classList.toggle('on', this.g.sound.on); $('sOff').classList.toggle('on', !this.g.sound.on); $('mOn').classList.toggle('on', this.g.music.on); $('mOff').classList.toggle('on', !this.g.music.on);
+    const L = this.g.look; if (L){ document.querySelectorAll('#gfxStyle button').forEach(b => b.classList.toggle('on', b.dataset.v === L.style)); document.querySelectorAll('#gfxQ button').forEach(b => b.classList.toggle('on', b.dataset.v === L.q)); } }
   slotHtml(s){ if (!s) return ''; const it = ITEMS[s.id], k = it.dur && s.d !== undefined ? s.d / it.dur : 1;
     const bar = k < 1 ? `<i class="dur"><u style="width:${Math.max(4, k * 100).toFixed(0)}%;background:${k > .5 ? '#6BCB4F' : k > .2 ? '#FFC94D' : '#E5484D'}"></u></i>` : '';   // wear bar, shown once used
     return iconOf(s.id) + (it.stack > 1 ? `<b class="n">${s.n}</b>` : '') + bar; }
@@ -92,6 +101,7 @@ export class Hud {
   drawCraft(){
     const inv = this.g.inv, el = $('craftList'); el.innerHTML = '';
     RECIPES.forEach(r => { if (Object.keys(r.need).some(i => ITEMS[i] && ITEMS[i].rare && !inv.count(i))) return;   // recipes needing a material not found yet stay hidden
+      if (r.needsCard && !cards.has(r.needsCard)) return;
       const ok = inv.canCraft(r), d = document.createElement('button'); d.className = 'recipe' + (ok ? ' ok' : '');
       d.innerHTML = `<span class="out">${iconOf(r.out)}${r.n > 1 ? `<b class="n">${r.n}</b>` : ''}</span><span class="eq">=</span>` + Object.entries(r.need).map(([id, n]) => `<span class="ing ${inv.count(id) >= n ? 'have' : 'miss'}">${iconOf(id)}<b class="n">${inv.count(id)}/${n}</b></span>`).join('');
       d.onclick = () => { if (inv.craft(r)){ this.g.sound.play('star'); this.g.track('craft', { item: r.out, n: r.n }); this.drawCraft(); } else { this.g.sound.play('no'); d.classList.remove('no'); void d.offsetWidth; d.classList.add('no'); } };

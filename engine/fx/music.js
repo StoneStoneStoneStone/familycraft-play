@@ -4,6 +4,7 @@
 // song cross-fades in (theme()). If audio/bgm-<song>.mp3 exists (a recorded track), that file plays instead.
 import { store } from '../core/core.js';
 import { SONGS } from './songs.js';
+import { TUNING } from '../data/tuning.js';
 
 const NAMES = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
 const hz = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -23,6 +24,8 @@ export class Music {
     addEventListener('pointerdown', go); addEventListener('keydown', go);
   }
   set(on){ this.on = on; store.set('fc-music', on); if (on && this.started) this.start(); else this.stop(); }
+  volume(){ return store.get('fc-music-vol', TUNING.audio.musicVol); }   /* Settings slider, 0-1 */
+  setVolume(v){ store.set('fc-music-vol', v); if (this.file) this.file.volume = .5 * v; if (this.out){ const c = this.s.ctx; this.out.gain.cancelScheduledValues(c.currentTime); this.out.gain.setTargetAtTime(.5 * v, c.currentTime, .05); } }
   choose(id){ if (!SONGS[id]) return; this.song = id; store.set('fc-bgm', id); if (!this.talk && this.playing){ this.stop(); this.start(); } }
   // an islander's song while talking (null = back to the island song)
   theme(id){ const want = id && SONGS[id] ? id : null; if (want === this.talk) return; this.talk = want; if (this.playing){ this.stop(true); this.start(); } }
@@ -33,10 +36,10 @@ export class Music {
     if (this.playing) return; this.playing = true; const id = this.current(), tok = this.tok = (this.tok || 0) + 1;
     try{ const url = 'audio/bgm-' + id + '.mp3', r = await fetch(url, { method: 'HEAD' });
       if (tok !== this.tok) return;   /* stopped or switched to another song while we were looking for the file: the newer start() owns the music */
-      if (r.ok && this.playing){ this.file = Object.assign(new Audio(url), { loop: true, volume: 0 }); await this.file.play(); const f = this.file, t0 = performance.now(); const up = () => { if (this.file !== f) return; f.volume = Math.min(.5, (performance.now() - t0) / 1600 * .5); if (f.volume < .5) requestAnimationFrame(up); }; up(); return; } }catch(e){}
+      if (r.ok && this.playing){ this.file = Object.assign(new Audio(url), { loop: true, volume: 0 }); await this.file.play(); const f = this.file, t0 = performance.now(); const up = () => { if (this.file !== f) return; const top = .5 * this.volume(); f.volume = Math.min(top, (performance.now() - t0) / 1600 * top); if (f.volume < top) requestAnimationFrame(up); }; up(); return; } }catch(e){}
     if (SONGS[id].file || !SONGS[id].melody){ return; }   // a recorded song whose file is missing: stay quiet rather than play notes it does not have
     this.s.ensure(); const c = this.s.ctx; if (!c || !this.playing) return;
-    const out = this.out = c.createGain(); out.gain.value = 0; out.gain.linearRampToValueAtTime(.5, c.currentTime + 1.2);
+    const out = this.out = c.createGain(); out.gain.value = 0; out.gain.linearRampToValueAtTime(.5 * this.volume(), c.currentTime + 1.2);
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; out.connect(comp); comp.connect(c.destination);
     this.echo = c.createDelay(); this.echo.delayTime.value = .27; const fb = c.createGain(), ew = c.createGain(); fb.gain.value = .22; ew.gain.value = .25; this.echo.connect(fb); fb.connect(this.echo); this.echo.connect(ew); ew.connect(out);
     const S = this.S = SONGS[id]; this.beat = 60 / S.bpm; this.bar = 0; this.next = c.currentTime + .15;
@@ -94,10 +97,6 @@ export class Music {
       else if (S.drums === 'pop'){ if (k % 2 === 0) this.osc('sine', 85, at, .22, .17, { decay: .12, glide: 150 }); else this.noise(at, .1, 2200, .08); this.noise(at + b * .5, .03, 8000, .02, 'highpass'); }
       else if (S.drums === 'claps'){ if (k % 2){ this.noise(at, .05, 1500, .09); this.noise(at + .012, .07, 1300, .07); } if (k === 0) this.osc('sine', 75, at, .22, .15, { decay: .12, glide: 140 }); this.noise(at + b * .5 + this.sw(.5), .03, 7500, .02, 'highpass'); }
     }
-    if (S.amb){   /* night sounds: a gust of wind each bar, crickets in little bursts, now and then an owl */
-      this.noise(t, b * N, 260 + Math.random() * 120, .05, 'lowpass');
-      for (const k of [.5, 2.5]) if (Math.random() < .8) for (let j = 0; j < 4; j++) this.osc('sine', 4300 + Math.random() * 150, t + k * b + j * .075, .035, .009, { attack: .004, decay: .03 });
-      if (i % 4 === 2 && Math.random() < .7) [0, .42].forEach((d, j) => this.osc('sine', j ? 340 : 370, t + 3 * b + d, j ? .5 : .22, .05, { attack: .04, decay: j ? .5 : .2, glide: 400 })); }
     if (last && S.drums === 'claps') this.osc('sine', 330, t + b * (N - .5), .25, .06, { glide: 900, decay: .2 });   // a cheeky "boing" at the end of the phrase
   }
 }

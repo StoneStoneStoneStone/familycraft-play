@@ -6,7 +6,7 @@
 
 export const SONGS = {
   /* the night song (owner 2026-12-04): plays by itself while it is night on the island, never in the song chooser. Slow, low and minor,
-     with crickets, wind and an owl made by the synth (amb). A little spooky, never frightening.
+     quiet (crickets, owl and waves come from fx/ambience.js, not from the song). A little spooky, never frightening.
      Like every song, a recorded audio/bgm-night.mp3 replaces the synth version as soon as that file exists. */
   night: {
     th: 'คืนบนเกาะ', en: 'Island Night', mood: 'กลางคืน ลึกลับนิด ๆ', hidden: true, amb: true, bpm: 60, beats: 4, swing: 0,
@@ -22,6 +22,9 @@ export const SONGS = {
   // ---- recorded tracks (owner chose these on 2026-11-27); the file is audio/bgm-<id>.mp3, both CC0 from OpenGameArt (see audio/CREDITS.md)
   cider:  { th: 'แอปเปิลไซเดอร์', en: 'Apple Cider', mood: 'อบอุ่นแบบเกมฟาร์ม กีตาร์ ผิวปาก ฟลุต', file: true, by: 'Zane Little Music' },
   garden: { th: 'ป่วนในสวน', en: 'Trouble in the Garden', mood: 'กวน ๆ ซน ๆ แบบแอบย่อง', file: true, by: 'Augmentality (Brandon Morris)' },
+  /* dungeon songs (owner 2026-12-05): recorded CC0 tracks, only ever started by the dungeon room (never in the chooser) */
+  cave:      { th: 'ถ้ำคริสตัล', en: 'Crystal Cave', mood: 'น่ารักแต่ลึกลับ เดินสำรวจดันเจี้ยน', file: true, hidden: true, by: 'cynicmusic' },
+  bossfight: { th: 'ทหารของเล่น', en: 'Toy Soldiers', mood: 'สนุก เด้ง ๆ ตอนสู้บอส', file: true, hidden: true, by: 'Zane Little Music' },
   stroll: {
     th: 'เดินเล่นวันแดดดี', en: 'Sunny Stroll', mood: 'สบาย ๆ เดินเล่นสำรวจเกาะ', bpm: 92, beats: 4, swing: .12,
     lead: 'kalimba', bass: 'pluck', pad: true, drums: 'brush',

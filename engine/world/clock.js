@@ -6,6 +6,9 @@
 import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
 import { i18n } from '../core/i18n.js';
+import { SEA } from '../physics/body.js';
+import { NightSky } from './sky.js';
+import { Sea } from './sea.js';
 
 // hour, sun height (deg), sun direction (deg, 0 = north, clockwise), sky, sunlight colour, sunlight strength, fill light (0-1, floored by TUNING.clock.nightLight), fog near/far (cells; 0 = night values from TUNING)
 // last two columns: colour of the light from the sky and of the light bouncing off the ground (owner 2026-12-04: night is deep dark blue, never reddish or grey; evening is orange; 19.3 and 19.5 are dusk steps that keep the muddy middle between orange and blue very short)
@@ -25,36 +28,21 @@ i18n.add({ th: { clk_morning: 'เช้า', clk_day: 'กลางวัน', 
            en: { clk_morning: 'Morning', clk_day: 'Daytime', clk_evening: 'Evening', clk_night: 'Night' } });
 const cA = new THREE.Color(), cB = new THREE.Color();
 
-// stars and a soft round moon on a far dome that follows the camera; they fade in as night falls (fog does not touch them)
-function skyDome(){
-  const g = new THREE.Group(), n = 520, pos = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++){ const u = Math.random(), v = Math.random() * .92 + .06, th = u * Math.PI * 2, ph = Math.acos(v); pos.set([Math.sin(ph) * Math.cos(th) * 90, Math.cos(ph) * 90, Math.sin(ph) * Math.sin(th) * 90], i * 3); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const stars = new THREE.Points(geo, new THREE.PointsMaterial({ color: '#fffbe8', size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false })); g.add(stars);
-  const moon = new THREE.Group(), mm = new THREE.MeshBasicMaterial({ color: '#F4F1DE', transparent: true, opacity: 0, fog: false, depthWrite: false });
-  moon.add(new THREE.Mesh(new THREE.CircleGeometry(5, 40), mm));
-  const cm = new THREE.MeshBasicMaterial({ color: '#D9D5C0', transparent: true, opacity: 0, fog: false, depthWrite: false });
-  [[1.6, 1.2, 1.1], [-1.8, -.6, .8], [.4, -2.2, .6], [-.6, 2.2, .5]].forEach(([x, y, r]) => { const c = new THREE.Mesh(new THREE.CircleGeometry(r, 24), cm); c.position.set(x, y, .01); moon.add(c); });
-  const halo = new THREE.Mesh(new THREE.CircleGeometry(9, 40), new THREE.MeshBasicMaterial({ color: '#8FB0FF', transparent: true, opacity: 0, fog: false, depthWrite: false })); halo.position.z = -.02; moon.add(halo);
-  g.add(moon); g.renderOrder = -1; g.traverse(o => { o.frustumCulled = false; o.renderOrder = -1; });
-  return { g, stars, moon, mats: [mm, cm], halo };
-}
-
 export class Clock {
   constructor(game){ this.g = game; this.h = TUNING.clock.startHour; this.night = 0; this.dir = new THREE.Vector3(-14, 22, 10).normalize(); this.el = document.getElementById('clock'); this.phase = null; this.on = false;
-    this.sky = skyDome(); game.scene.add(this.sky.g); this.sky.g.visible = false;
+    this.sky = new NightSky(game.scene); this.sea = new Sea(game);
     this.glow = new THREE.PointLight('#bcd2ff', 0, 16, 1)   /* wide and faint: a spot of light only round the player looked odd (owner 2026-12-04), the moon lights the island evenly instead */; game.scene.add(this.glow); this.lamps = []; }
   // a lamp in the world: its glowing material brightens at night and it gets a real light (pier lanterns, later torches)
   lamp(pos, mat){ const l = new THREE.PointLight('#ffc46b', 0, 10, 1.4); l.position.copy(pos); this.g.scene.add(l); this.lamps.push({ l, mat, base: mat ? mat.emissiveIntensity : 0 }); }
   set(h){ this.h = ((+h || TUNING.clock.startHour) % 24 + 24) % 24; this.apply(); }
-  show(on){ this.lamps.forEach(L => this.g.scene.remove(L.l)); this.lamps = []; this.on = on; if (this.el) this.el.hidden = !on; if (!on) this.reset(); else this.apply(); }
+  show(on){ this.lamps.forEach(L => this.g.scene.remove(L.l)); this.lamps = []; this.on = on; if (on) this.g.scene.add(this.glow); else this.glow.removeFromParent(); if (this.el) this.el.hidden = !on; if (!on) this.reset(); else this.apply(); }
   running(){ const g = this.g; return this.on && !document.hidden && !(g.npcs && g.npcs.talking); }
   update(dt){ if (!this.running()) return; this.h = (this.h + dt * 24 / (Math.max(1, TUNING.clock.dayMinutes) * 60)) % 24; this.apply(); }
   // blend between the two moments around the current hour (wrapping past midnight)
   sample(){ const h = this.h; let i = KEYS.length - 1; for (let k = 0; k < KEYS.length; k++) if (h >= KEYS[k][0]) i = k;
     const a = KEYS[i], b = KEYS[(i + 1) % KEYS.length], span = ((b[0] - a[0]) + 24) % 24 || 24, f = (((h - a[0]) + 24) % 24) / span, s = f * f * (3 - 2 * f);
     const L = (x, y) => x + (y - x) * s, ang = (x, y) => { let d = ((y - x + 540) % 360) - 180; return x + d * s; };
-    const C = TUNING.clock, fn = v => v || C.nightFogNear, ff = v => v || C.nightFogFar;
+    const C = TUNING.clock, fn = v => v ? v * C.fogK : C.nightFogNear, ff = v => v ? v * C.fogK : C.nightFogFar;   /* fogK: daytime haze is nearer than the table (owner 2026-12-05: you could see too far) */
     return { el: L(a[1], b[1]), az: ang(a[2], b[2]), sky: cA.set(a[3]).lerp(cB.set(b[3]), s).getHex(), sun: new THREE.Color(a[4]).lerp(new THREE.Color(b[4]), s).getHex(), k: L(a[5], b[5]), fill: L(a[6], b[6]), near: L(fn(a[7]), fn(b[7])), far: L(ff(a[8]), ff(b[8])), hs: cA.set(a[9]).lerp(cB.set(b[9]), s).getHex(), hg: cA.set(a[10]).lerp(cB.set(b[10]), s).getHex() }; }
   apply(){ if (!this.on) return; const g = this.g, S = this.sample(), el = Math.max(8, S.el) * Math.PI / 180, az = S.az * Math.PI / 180;
     g.scene.background.setHex(S.sky); g.scene.fog.color.setHex(S.sky); if (g.water && g.water.material && g.water.material.color && !g.water.userData.c0) g.water.userData.c0 = g.water.material.color.getHex();
@@ -64,17 +52,17 @@ export class Clock {
     if (this.moon){ g.sun.color.set('#8fa8ff'); g.sun.intensity = moonI; } else { g.sun.color.setHex(S.sun); g.sun.intensity = sunI; }
     if (g.hemi){ g.hemi.intensity = 1.3 * Math.max(TUNING.clock.nightLight, S.fill); g.hemi.color.setHex(S.hs); g.hemi.groundColor.setHex(S.hg); }
     g.scene.fog.near = S.near; g.scene.fog.far = S.far;
-    const nt = n > .6; if (nt !== this.nt){ this.nt = nt; if (g.music && g.music.night) g.music.night(nt); }   // the night song fades in as night falls sk.g.visible = n > .02; sk.stars.material.opacity = n; sk.mats.forEach(m => m.opacity = n); sk.halo.material.opacity = n * .12;
+    const nt = n > .6; if (nt !== this.nt){ this.nt = nt; if (g.music && g.music.night) g.music.night(nt); }   /* the night song fades in as night falls; the painted night sky (engine/world/sky.js) sits at the fog's far edge */ sk.set(n, S.sky, S.far);
     if (g.water) g.water.material.color.set('#0fb0dd').lerp(cB.set('#081c4a'), n * .9);   // the sea darkens with the sky
     for (const L of this.lamps){ L.l.intensity = n * 9; if (L.mat) L.mat.emissiveIntensity = L.base + n * 2.2; }
-    this.glow.intensity = n * TUNING.clock.playerGlow * 4;
+    this.glow.intensity = n * TUNING.clock.playerGlow * 12;
     if (this.moon){ const ma = az + Math.PI, me = 48 * Math.PI / 180; this.dir.set(Math.sin(ma) * Math.cos(me), Math.sin(me), -Math.cos(ma) * Math.cos(me)); }
     else this.dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
     this.dial(); }
   // keep the star dome on the camera, the moon opposite the sun, and the soft glow on the player (called every frame)
-  follow(cam, p){ if (!this.on) return; this.sky.g.position.copy(cam.position); const az = this.sample().az * Math.PI / 180 + Math.PI;
-    this.sky.moon.position.set(Math.sin(az) * 70, 38, -Math.cos(az) * 70); this.sky.moon.lookAt(cam.position); this.glow.position.set(p.x, p.y + 1.6, p.z); }
-  reset(){ const g = this.g; this.moon = false; if (this.nt){ this.nt = false; if (g.music && g.music.night) g.music.night(false); } if (g.hemi){ g.hemi.color.set('#fff1dc'); g.hemi.groundColor.set('#7fcf9a'); } if (g.water) g.water.material.color.set('#0fb0dd'); this.night = 0; if (this.sky) this.sky.g.visible = false; if (this.glow) this.glow.intensity = 0; (this.lamps || []).forEach(L => L.l.intensity = 0); g.scene.fog.near = 36; g.scene.fog.far = 70; g.scene.background.set('#7ed2f8'); g.scene.fog.color.set('#7ed2f8'); g.sun.color.set('#ffe2b8'); g.sun.intensity = 3.4; if (g.hemi) g.hemi.intensity = 1.3; this.dir.set(-14, 22, 10).normalize(); }
+  follow(cam, p){ this.sea.update(this.on ? this.night : 0); if (!this.on) return; const az = this.sample().az * Math.PI / 180 + Math.PI;
+    this.sky.follow(cam, SEA, az); this.glow.position.set(p.x, p.y + TUNING.clock.glowHigh, p.z);   /* high above the player, so the head and the ground round them get the same soft light (just above the head it lit only the top of the head, owner 2026-12-05) */ }
+  reset(){ const g = this.g; this.moon = false; if (this.nt){ this.nt = false; if (g.music && g.music.night) g.music.night(false); } if (g.hemi){ g.hemi.color.set('#fff1dc'); g.hemi.groundColor.set('#7fcf9a'); } if (g.water) g.water.material.color.set('#0fb0dd'); this.night = 0; if (this.sky) this.sky.hide(); if (this.glow) this.glow.intensity = 0; (this.lamps || []).forEach(L => L.l.intensity = 0); g.scene.fog.near = 36; g.scene.fog.far = 70; g.scene.background.set('#7ed2f8'); g.scene.fog.color.set('#7ed2f8'); g.sun.color.set('#ffe2b8'); g.sun.intensity = 3.4; if (g.hemi) g.hemi.intensity = 1.3; this.dir.set(-14, 22, 10).normalize(); }
   dial(){ if (!this.el) return; const p = this.el.querySelector('.hand'); if (p) p.setAttribute('transform', `rotate(${this.h / 24 * 360} 24 24)`);
     let k = PHASES[PHASES.length - 1][1]; for (const [hh, key] of PHASES) if (this.h >= hh) k = key; if (this.h < 5.8) k = 'clk_night';
     if (k !== this.phase){ this.phase = k; const t = i18n.t(k); this.el.querySelector('b').textContent = t; this.el.setAttribute('aria-label', t); } }

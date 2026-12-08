@@ -32,14 +32,14 @@ export const NPCS = {
              en: { talk: 'Talk to', pick: 'Pick what to race on', subject: 'Subject', level: 'Level', next: 'Next', go: 'Challenge accepted!', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Zoomy Fox', won: 'You beat Zoomy Fox. Great job!', lost: 'So close. Challenge him again any time', right: '{a}/{b} correct' } }
   },
   // Uncle Beaver (bridge-game session request, familycraft-home/bridge/ISLAND-REQUEST.md): his bridge game opens after his workshop is fixed.
-  // Voice is on hold, so the greeting is text only. Talk -> pick the age band -> the page picks the next job itself.
+  // Voiced (ElevenLabs ToNCe, 2026-12-05): greeting music/voice/beaver/greet-N-<lang>, quest lines music/voice/beaver/quest/<id>-<lang>. Talk -> pick the age band -> the page picks the next job itself.
   beaver: {
-    id: 'beaver', file: 'models/npc-beaver.glb', size: 1.4, th: 'ลุงบีเวอร์', en: 'Uncle Beaver', bust: 'img/npc/beaver/', ext: '.webp', game: GAMES + 'bridge.html', prop: 'workshop',
+    id: 'beaver', file: 'models/npc-beaver.glb', size: 1.4, th: 'ลุงบีเวอร์', en: 'Uncle Beaver', bust: 'img/npc/beaver/', ext: '.webp', voice: 'music/voice/beaver/', game: GAMES + 'bridge.html', prop: 'workshop',
     subjects: [{ id: 'a', th: 'ง่าย (4–6 ขวบ)', en: 'Easy (age 4–6)' }, { id: 'b', th: 'ท้าทาย (7–9 ขวบ)', en: 'Harder (age 7–9)' }], levels: [],
     url: (n, band) => { const back = new URL('back.html', location.href).href; return n.def.game + '?band=' + band + '&lang=' + i18n.lang + '&back=' + encodeURIComponent(back); },
     lines: {
-      th: () => [['smug', null, 'สวัสดีจ้ะ ลุงบีเวอร์เอง ช่างสร้างสะพานประจำเกาะ'], ['point', null, 'ช่วยลุงสร้างสะพานให้แข็งแรงหน่อยไหม แต่ละงานลุงมีค่าแรงให้นะ'], ['laugh', null, 'วางชิ้นส่วน แล้วดึงคันโยกทดสอบ ถ้าลูกบอลข้ามได้ ผ่าน!']],
-      en: () => [['smug', null, "Hello there! I'm Uncle Beaver, the island's bridge builder."], ['point', null, 'Will you help me build strong bridges? Every job pays a wage.'], ['laugh', null, 'Place the parts, pull the lever to test. If the ball gets across, you pass!']]
+      th: () => [['smug', 'greet-1-th', 'สวัสดีจ้ะ ลุงบีเวอร์เอง ช่างสร้างสะพานประจำเกาะ'], ['point', 'greet-2-th', 'ช่วยลุงสร้างสะพานให้แข็งแรงหน่อยไหม แต่ละงานลุงมีค่าแรงให้นะ'], ['laugh', 'greet-3-th', 'วางชิ้นส่วน แล้วดึงคันโยกทดสอบ ถ้าลูกบอลข้ามได้ ผ่าน!']],
+      en: () => [['smug', 'greet-1-en', "Hello there! I'm Uncle Beaver, the island's bridge builder."], ['point', 'greet-2-en', 'Will you help me build strong bridges? Every job pays a wage.'], ['laugh', 'greet-3-en', 'Place the parts, pull the lever to test. If the ball gets across, you pass!']]
     },
     words: { th: { talk: 'คุยกับ', pick: 'เลือกระดับงาน', subject: 'ระดับ', level: '', next: 'ต่อไป', go: 'ไปสร้างสะพาน!', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้ลุงบีเวอร์อีกนิด', wage: 'ลุงบีเวอร์จ่ายค่าแรง {n} เหรียญ', broken: 'เพิงช่างยังพังอยู่' },
              en: { talk: 'Talk to', pick: 'Pick a level', subject: 'Level', level: '', next: 'Next', go: "Let's build!", later: 'Not now', close: 'Close', closer: 'Walk a little closer to Uncle Beaver', wage: 'Uncle Beaver paid you {n} coins', broken: 'The workshop is still broken' } }
@@ -188,7 +188,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     const n = this.talking, d = this.dlg, c = this.cards[this.ci], last = this.ci === this.cards.length - 1, p = d.querySelector('.line');
     d.querySelector('.bust').src = n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png'); d.classList.remove('picking'); d.querySelector('.pick').innerHTML = ''; d.querySelector('.note').textContent = '';
     d.querySelector('.next').textContent = last ? (c.ok || this.w(n, 'close')) : this.w(n, 'next'); const lt = d.querySelector('.later'); lt.style.visibility = last && c.later ? '' : 'hidden'; if (c.later) lt.textContent = c.later;
-    clearInterval(this.tw); const txt = this.full = c.text; let k = 0; this.fitLine(p, txt); this.note = c.note || '';
+    clearInterval(this.tw); this.voice(c.voice ? c.voice + '-' + i18n.lang : null); const txt = this.full = c.text; let k = 0; this.fitLine(p, txt); this.note = c.note || '';
     this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; d.querySelector('.note').textContent = this.note; } }, 24);
   }
   // the panel is sized to the whole line before the typewriter starts: no empty band, and no jump while the words appear
