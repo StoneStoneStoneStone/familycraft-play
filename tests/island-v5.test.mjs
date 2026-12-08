@@ -78,11 +78,63 @@ const fresh = await bench();
 const cl = A._client ? A._client() : A.createCDPSession && await A.createCDPSession();
 await cl.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 const slow = await bench();
+const walk = await run(A, `
+  const t = [], px = W.px, pz = W.pz;
+  for (let i = 0; i < 10; i++){ const s = performance.now(); W.setFocus(px + i + 1, pz); W.rebuild(); t.push(performance.now() - s); }
+  W.setFocus(px, pz); W.rebuild(); return t;`);
 await cl.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 const mSlow = median(slow), mFast = median(fresh);
 info.rebuildMsThrottled4x = slow.map(v => +v.toFixed(2)); info.rebuildMsUnthrottled = fresh.map(v => +v.toFixed(2));
 console.log('rebuild median ms  throttled x4:', mSlow.toFixed(2), ' unthrottled:', mFast.toFixed(2));
 C.rebuildCost = mSlow < 8;
+console.log('walk median ms  throttled x4:', median(walk).toFixed(2));
+
+// Compare sorted entries so duplicates count and instance order can change.
+const chunks = await run(A, `
+  const snapshot = () => Object.entries({ ...W.meshes, core: W.core }).map(([key, m]) => {
+    const a = m.instanceMatrix.array, c = m.instanceColor?.array, entries = [];
+    for (let i = 0; i < m.count; i++){
+      const j = i * 16 + 12, k = i * 3, tint = c ? [c[k].toFixed(3), c[k + 1].toFixed(3), c[k + 2].toFixed(3)] : [];
+      entries.push([a[j], a[j + 1], a[j + 2], ...tint].join(','));
+    }
+    return [key, entries.sort().join('|')];
+  });
+  const mismatch = [];
+  const check = label => {
+    W.rebuild(); const partial = snapshot(); W.rebuildFull(); const full = snapshot();
+    for (let i = 0; i < full.length; i++) if (partial[i][1] !== full[i][1]) mismatch.push(label + ': ' + full[i][0]);
+  };
+  const before = W.cells.slice(), px = W.px, pz = W.pz, hidden = W.hiddenIdx, edges = [15, 16, 31, 32];
+  let seed = 1741;
+  const pick = n => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) >>> 8) % n;
+  const leaf = W.cells.findIndex((b, i) => b === BL.leaves && !W.lock(i % W.N, Math.floor(i / W.N) % W.N));
+  if (leaf < 0) throw new Error('No editable leaf for chunk test');
+  const lx = leaf % W.N, ly = Math.floor(leaf / (W.N * W.N)), lz = Math.floor(leaf / W.N) % W.N;
+  try {
+    W.hide(lx, ly, lz); check('hide leaf'); W.hide(); check('unhide leaf');
+    if (!W.set(lx, ly, lz, 0)) throw new Error('Leaf edit failed'); check('dig leaf');
+    for (let i = 0; i < 40; i++){
+      const place = i % 2 === 0, edge = edges[(i % 8) >> 1], onZ = i >= 8 && i < 16;
+      let x, y, z;
+      // Each edge gets a place and a dig on both axes.
+      for (let attempt = 0; attempt < 1000; attempt++){
+        x = i < 8 ? edge : pick(W.N); z = onZ ? edge : pick(W.N);
+        y = W.top(x, z) - (place ? 0 : 1);
+        if (!W.lock(x, z) && W.inside(x, y, z) && (place || y > 0)) break;
+        y = -1;
+      }
+      if (!W.set(x, y, z, place ? BL.planks : 0)) throw new Error('Chunk edit failed at iteration ' + i);
+      check('edit ' + i);
+    }
+    const focus = [];
+    for (let z = 0; z < W.N; z++) for (let x = 0; x < W.N; x++) if (W.lock(x, z) && W.top(x, z)) focus.push([x, z]);
+    for (const [x, z] of [focus[0], focus[focus.length - 1]]){ W.setFocus(x, z); check('focus ' + x + ',' + z); }
+    return mismatch;
+  } finally {
+    W.cells.set(before); W.hiddenIdx = hidden; W.setFocus(px, pz); W.rebuildFull();
+  }`);
+C.chunkedMatchesFull = chunks.length === 0;
+info.chunkMismatches = chunks;
 
 // 4. carryInventoryOnRebuild: an old-island save (rv 3) is kept aside, the world starts fresh, the inventory and Fox progress carry over.
 // The old save is planted before any script runs (a reload would overwrite it on pagehide).

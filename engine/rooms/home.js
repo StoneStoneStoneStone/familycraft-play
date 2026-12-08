@@ -59,7 +59,7 @@ export default {
     // the pier's rope rails hold: on the deck you cannot step off the sides (the open south end and the boardwalk stay free)
     const W = game.world, pz = P.z + W.H0, [qx0, qx1, qz0, qz1] = ISLAND.pier; if (pz > qz0 - .4 && pz < qz1 + .6 && P.y > 2.6){ const a = W.wx(qx0) - .22, b = W.wx(qx1) + .22; if (P.x > a - .5 && P.x < b + .5) P.x = Math.max(a, Math.min(b, P.x)); }
     // protected ground shows its darker tone only around the player, so the island keeps its normal colours
-    const cx = Math.round(P.x + W.H0), cz = Math.round(P.z + W.H0); if (cx !== W.px || cz !== W.pz){ W.px = cx; W.pz = cz; W.dirty = true; }
+    const cx = Math.round(P.x + W.H0), cz = Math.round(P.z + W.H0); W.setFocus(cx, cz);
     for (const s of this.meshes){ if (!s.visible) continue; s.rotation.y = t * 1.6;
       if (Math.hypot(s.position.x - P.x, s.position.z - P.z) < .9 && Math.abs(s.position.y - P.y - .8) < 1.4) this.collect(game, s.userData.k, false); }
   },

@@ -93,7 +93,7 @@ if (KAYLOOK && typeof document !== 'undefined'){
   const L = new THREE.TextureLoader(), img = n => { const u = new URL(`../../img/kayblocks/${n}.png`, import.meta.url).href, t = L.load(u); t.userData.url = u; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
   const K = { grass_top: 'dirt_with_grass_top', grass_side: 'dirt_with_grass_side', soil: 'dirt_side', stone: 'stone_side', sand: 'sand_A_side', log_side: 'wood_side', log_top: 'wood_top',
     brick: 'bricks_B_side', gold: 'stone_with_gold_side', copper_ore: 'stone_with_copper_side', silver_ore: 'stone_with_silver_side', bedrock: 'stone_dark_side',
-    packed_trail: 'dirt_top', ochre_clay: 'bricks_B_top', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', shell_limestone: 'stone_top', chalk_sand: 'snow_top', ripple_sand: 'sand_A_side' };
+    packed_trail: 'dirt_top', ochre_clay: 'bricks_B_top', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', shell_limestone: 'stone_top', chalk_sand: 'sand_B_top', ripple_sand: 'sand_A_side' };
   for (const [k, n] of Object.entries(K)) if (T[k]) T[k] = img(n);
 }
 const tex = (k, v = 0) => Array.isArray(T[k]) ? T[k][v % VARIANTS] : T[k];
@@ -110,27 +110,51 @@ function shadeGeo(geo, grad){ const pos = geo.attributes.position, nrm = geo.att
   for (let i = 0; i < n; i++){ const k = !grad || nrm.getY(i) > .6 ? 1 : .74 + .24 * (pos.getY(i) + .5); c.set([k, k, k], i * 3); } geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo; }
 const hash = (x, y, z) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return (h ^ (h >>> 16)) >>> 0; };
 const LEAF_BAND = [1.16, 1.04, .93, .83];   // a crown is painted in bands: brightest on top, darker toward its base   // cells nobody may dig or build on read a little darker and warmer
+const CH = 16;
+const instanceList = colors => ({ count: 0, matrix: new Float32Array(0), color: colors ? new Float32Array(0) : null });
+function appendInstance(list, matrix, color){
+  const i = list.count++; if (i * 16 === list.matrix.length){
+    const cap = Math.max(16, i * 2), m = new Float32Array(cap * 16); m.set(list.matrix); list.matrix = m;
+    if (color){ const c = new Float32Array(cap * 3); c.set(list.color); list.color = c; }
+  }
+  matrix.toArray(list.matrix, i * 16); if (color) color.toArray(list.color, i * 3);
+}
 export class VoxelWorld {
   constructor(scene, { size = 32, height = 16 } = {}){
     this.N = size; this.H = height; this.H0 = (size - 1) / 2; this.cells = new Uint8Array(size * size * height);
     this.scene = scene; this.dirty = true; this.meshes = {};
+    this.chunkSide = Math.ceil(size / CH); this.dirtyChunks = new Set();
+    this.chunks = Array.from({ length: this.chunkSide ** 2 }, () => ({ meshes: {}, core: instanceList(false), coreKeys: [] }));
     // look E: softly rounded clay blocks, lighter on top and darker toward the foot (vertex colours). Phones get a lighter bevel.
     const seg = matchMedia('(pointer:coarse)').matches ? 1 : 2, round = KAYLOOK ? shadeGeo(new THREE.BoxGeometry(1, 1, 1), true) : shadeGeo(new RoundedBoxGeometry(1, 1, 1, seg, .045), true), square = shadeGeo(new THREE.BoxGeometry(1, 1, 1), false);
     this.nv = {}; this.geos = { round, square }; this.hiddenIdx = -1; this.proxyMats = {};
     this.core = new THREE.InstancedMesh(new THREE.BoxGeometry(.97, .97, .97), new THREE.MeshStandardMaterial({ color: KAYLOOK ? '#5f6b3a' : '#3B2A1E', roughness: 1 }), size * size * 3); this.core.count = 0; this.core.frustumCulled = false; this.core.receiveShadow = true; scene.add(this.core);
     BLOCKS.forEach((b, i) => { if (!b.tex) return; const nv = this.nv[i] = variantsOf(b), big = b.terrain || i === BLOCK.soil || i === BLOCK.stone || i === BLOCK.grass || i === BLOCK.sand;   // terrain kinds can fill whole islands, so they get the full-size cap (rebuild skips anything over its cap)
       for (let v = 0; v < nv; v++){ const im = new THREE.InstancedMesh(i === BLOCK.leaves ? square : round, worldMaterials(b, v), big ? size * size * 2 : 6000);   // leaves stay square so a crown reads as one painted shape
-        im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); this.meshes[i + '_' + v] = im; } });
+        im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.setColorAt(0, FREE); im.count = 0; scene.add(im); this.meshes[i + '_' + v] = im; } });
   }
   idx(x, y, z){ return (y * this.N + z) * this.N + x; }
   inside(x, y, z){ return x >= 0 && z >= 0 && y >= 0 && x < this.N && z < this.N && y < this.H; }
   get(x, y, z){ return this.inside(x, y, z) ? this.cells[this.idx(x, y, z)] : 0; }
   // lock(x, z): cells nobody may change once the room is built (islanders' plots, the pier); a room sets it after laying its terrain
-  set(x, y, z, b){ if (!this.inside(x, y, z) || (this.lock && this.lock(x, z))) return false; this.cells[this.idx(x, y, z)] = b; this.dirty = true;
+  set(x, y, z, b){ if (!this.inside(x, y, z) || (this.lock && this.lock(x, z))) return false; this.cells[this.idx(x, y, z)] = b; this.markChunk(x, z);
+    // An edit can expose a face across a chunk boundary.
+    if (x % CH === 0) this.markChunk(x - 1, z); if (x % CH === CH - 1) this.markChunk(x + 1, z);
+    if (z % CH === 0) this.markChunk(x, z - 1); if (z % CH === CH - 1) this.markChunk(x, z + 1);
     if (b && this.get(x, y - 1, z) === BLOCK.grass) this.cells[this.idx(x, y - 1, z)] = BLOCK.soil;      // grass under a block turns to soil
     return true; }
+  markChunk(x, z){ if (x >= 0 && z >= 0 && x < this.N && z < this.N) this.dirtyChunks.add(Math.floor(z / CH) * this.chunkSide + Math.floor(x / CH)); }
+  markFocus(x, z){
+    const x0 = Math.max(0, Math.ceil(x - 2)), z0 = Math.max(0, Math.ceil(z - 2)), x1 = Math.min(this.N - 1, Math.floor(x + 2)), z1 = Math.min(this.N - 1, Math.floor(z + 2));
+    if (x0 > x1 || z0 > z1) return;
+    for (let cz = Math.floor(z0 / CH); cz <= Math.floor(z1 / CH); cz++) for (let cx = Math.floor(x0 / CH); cx <= Math.floor(x1 / CH); cx++) this.dirtyChunks.add(cz * this.chunkSide + cx);
+  }
+  setFocus(cx, cz){ if (cx === this.px && cz === this.pz) return;
+    this.markFocus(this.px, this.pz); this.px = cx; this.pz = cz; this.markFocus(cx, cz); }
   // digging juice: the block being dug is hidden and drawn by a stand-in copy that can wobble and flash (player.js dig)
-  hide(x, y, z){ const i = x === undefined ? -1 : this.idx(x, y, z); if (i !== this.hiddenIdx){ this.hiddenIdx = i; this.dirty = true; } }
+  hide(x, y, z){ const i = x === undefined ? -1 : this.idx(x, y, z); if (i !== this.hiddenIdx){
+    for (const j of [this.hiddenIdx, i]) if (j >= 0 && j < this.cells.length) this.markChunk(j % this.N, Math.floor(j / this.N) % this.N);
+    this.hiddenIdx = i; } }
   proxy(x, y, z){ const b = this.get(x, y, z); if (!b || !this.nv[b] || BLOCKS[b].short) return null;
     const key = b + '_' + (this.nv[b] > 1 ? hash(x, y, z) & 3 : 0), src = this.meshes[key]; if (!src) return null;
     const mats = this.proxyMats[key] || (this.proxyMats[key] = src.material.map(m => { const c = m.clone(); c.emissive = new THREE.Color('#fff2d6'); c.emissiveIntensity = 0; return c; }));
@@ -167,24 +191,58 @@ export class VoxelWorld {
     }
     return null;
   }
-  rebuild(){
-    if (!this.dirty) return; this.dirty = false; const M = new THREE.Matrix4(), n = {}; let nc = 0; for (const k in this.meshes) n[k] = 0;
-    const N = this.N, H = this.H;
-    for (let y = 0; y < H; y++) for (let z = 0; z < N; z++) for (let x = 0; x < N; x++){
-      const b = this.get(x, y, z); if (!b || !this.nv[b] || this.idx(x, y, z) === this.hiddenIdx) continue;
-      const leafy = b2 => !b2 || b2 === BLOCK.leaves;
+  scanChunk(id, M){
+    const { meshes, core, coreKeys } = this.chunks[id], N = this.N, H = this.H;
+    for (const k in meshes) meshes[k].count = 0; core.count = 0; coreKeys.length = 0;
+    const x0 = id % this.chunkSide * CH, z0 = Math.floor(id / this.chunkSide) * CH, x1 = Math.min(x0 + CH, N), z1 = Math.min(z0 + CH, N);
+    const leafy = b2 => !b2 || b2 === BLOCK.leaves;
+    for (let y = 0; y < H; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++){
+      const i = this.idx(x, y, z), b = this.cells[i]; if (!b || !this.nv[b] || i === this.hiddenIdx) continue;
       const open = leafy(this.get(x + 1, y, z)) || leafy(this.get(x - 1, y, z)) || leafy(this.get(x, y + 1, z)) || leafy(this.get(x, y, z + 1)) || leafy(this.get(x, y, z - 1)) || (y > 0 && leafy(this.get(x, y - 1, z)));
       if (!open) continue;
-      const h = hash(x, y, z), key = b + '_' + (this.nv[b] > 1 ? h & 3 : 0), m = this.meshes[key];
-      if (n[key] < m.instanceMatrix.count){
-        // per-block tint: a small random lightness so no two blocks match, a darker warm tone on protected ground, bands on tree crowns
-        let k = 1 + ((h >>> 8 & 255) / 255 - .5) * .035;   // a very small difference only: larger made a checkerboard far away
-        if (b === BLOCK.leaves){ let up = 0; while (up < 3 && this.get(x, y + up + 1, z) === BLOCK.leaves) up++; k *= LEAF_BAND[up]; }
-        TINT.copy(this.lock && this.px !== undefined && Math.abs(x - this.px) <= 2 && Math.abs(z - this.pz) <= 2 && this.lock(x, z) ? LOCKED : FREE).multiplyScalar(k); m.setColorAt(n[key], TINT);
-        if (BLOCKS[b].short){ M.makeScale(1, .56, 1); M.setPosition(this.wx(x), y + .28, this.wx(z)); } else { M.makeTranslation(this.wx(x), y + .5, this.wx(z)); if (b !== BLOCK.leaves && nc < this.core.instanceMatrix.count) this.core.setMatrixAt(nc++, M); } m.setMatrixAt(n[key]++, M); }
+      const h = hash(x, y, z), key = b + '_' + (this.nv[b] > 1 ? h & 3 : 0), list = meshes[key] || (meshes[key] = instanceList(true));
+      // A capped mesh cannot contribute any more blocks to the core.
+      if (list.count >= this.meshes[key].instanceMatrix.count) continue;
+      let k = 1 + ((h >>> 8 & 255) / 255 - .5) * .035;
+      if (b === BLOCK.leaves){ let up = 0; while (up < 3 && this.get(x, y + up + 1, z) === BLOCK.leaves) up++; k *= LEAF_BAND[up]; }
+      TINT.copy(this.lock && this.px !== undefined && Math.abs(x - this.px) <= 2 && Math.abs(z - this.pz) <= 2 && this.lock(x, z) ? LOCKED : FREE).multiplyScalar(k);
+      if (BLOCKS[b].short){ M.makeScale(1, .56, 1); M.setPosition(this.wx(x), y + .28, this.wx(z)); }
+      else { M.makeTranslation(this.wx(x), y + .5, this.wx(z)); if (b !== BLOCK.leaves){ coreKeys.push(key); appendInstance(core, M); } }
+      appendInstance(list, M, TINT);
     }
-    this.core.count = nc; this.core.instanceMatrix.needsUpdate = true;
-    for (const k in this.meshes){ this.meshes[k].count = n[k]; this.meshes[k].instanceMatrix.needsUpdate = true; if (this.meshes[k].instanceColor) this.meshes[k].instanceColor.needsUpdate = true; }
+  }
+  rebuildFull(){ this.dirty = true; this.rebuild(); }
+  rebuild(){
+    if (!this.dirty && !this.dirtyChunks.size) return;
+    const M = new THREE.Matrix4();
+    if (this.dirty){ for (let i = 0; i < this.chunks.length; i++) this.scanChunk(i, M); }
+    else for (const i of this.dirtyChunks) this.scanChunk(i, M);
+    for (const k in this.meshes) this.meshes[k].count = 0;
+    const core = this.core, coreArray = core.instanceMatrix.array; core.count = 0;
+    for (const chunk of this.chunks){
+      let clipped;
+      for (const k in chunk.meshes){
+        const list = chunk.meshes[k], m = this.meshes[k], n = Math.min(list.count, m.instanceMatrix.count - m.count);
+        if (n < list.count) (clipped || (clipped = {}))[k] = n;
+        if (!n) continue;
+        m.instanceMatrix.array.set(list.matrix.subarray(0, n * 16), m.count * 16);
+        m.instanceColor.array.set(list.color.subarray(0, n * 3), m.count * 3); m.count += n;
+      }
+      const cap = core.instanceMatrix.count, matrices = chunk.core.matrix;
+      if (!clipped){
+        const n = Math.min(chunk.core.count, cap - core.count);
+        if (n) coreArray.set(matrices.subarray(0, n * 16), core.count * 16); core.count += n;
+      } else {
+        // Skip core entries whose block mesh ran out of space.
+        for (let i = 0; i < chunk.core.count && core.count < cap; i++){
+          const k = chunk.coreKeys[i]; if (k in clipped && clipped[k]-- <= 0) continue;
+          coreArray.set(matrices.subarray(i * 16, (i + 1) * 16), core.count++ * 16);
+        }
+      }
+    }
+    core.instanceMatrix.needsUpdate = true;
+    for (const k in this.meshes){ const m = this.meshes[k]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+    this.dirty = false; this.dirtyChunks.clear();
   }
   save(){ const out = []; let last = -1, run = 0; for (const v of this.cells){ if (v === last && run < 65535) run++; else { if (run) out.push(last, run); last = v; run = 1; } } out.push(last, run); return out; }
   load(rle){ let i = 0; for (let k = 0; k < rle.length; k += 2){ this.cells.fill(rle[k], i, i + rle[k + 1]); i += rle[k + 1]; } this.dirty = true; }
