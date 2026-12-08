@@ -176,9 +176,9 @@ let tab = (location.hash || '#weapons').slice(1); if (!TABS.some(t => t[0] === t
 const tabsEl = document.getElementById('tabs');
 TABS.forEach(([k, t]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { tab = k; location.hash = k; render(); }; b.dataset.k = k; tabsEl.appendChild(b); });
 
-function inp(path, val, step = .1, w){ const i = document.createElement('input'); i.type = 'number'; i.step = step; i.min = 0; i.value = val; if (w) i.style.width = w;
+function inp(path, val, step = .1, w){ const i = document.createElement('input'); i.type = 'number'; i.step = step; i.min = path.at(-1) === 'stack' ? 1 : 0; i.value = val; if (w) i.style.width = w;
   const def = path.reduce((o, k) => o?.[k], DEF); if (def !== undefined && +val !== +def) i.classList.add('changed');
-  i.oninput = () => { const v = parseFloat(i.value); if (!isFinite(v) || v < 0) return; let o = D; path.slice(0, -1).forEach(k => o = o[k] ??= {}); o[path.at(-1)] = v; i.classList.toggle('changed', def !== undefined && v !== +def); outs(); };
+  i.oninput = () => { const v = parseFloat(i.value); if (!isFinite(v) || v < +i.min) return; let o = D; path.slice(0, -1).forEach(k => o = o[k] ??= {}); o[path.at(-1)] = v; i.classList.toggle('changed', def !== undefined && v !== +def); outs(); };
   return i; }
 const chip = (txt, n, cls = '') => `<span class="chip ${cls}">${txt} <b>${n}</b></span>`;
 let outs = () => {};
@@ -212,9 +212,10 @@ function render(){
   }
   if (tab === 'blocks'){
     card.insertAdjacentHTML('beforeend', '<h2>บล็อก</h2><p class="lead">ความแข็งของบล็อก ยิ่งมากยิ่งต้องตีหลายที ดูผลได้ทั้งตอนใช้เครื่องมือที่ถูกและตอนใช้มือเปล่า</p>');
-    const tb = tbl(['บล็อก', 'ความแข็ง', 'เครื่องมือที่ถูก', 'ผลลัพธ์']);
+    const tb = tbl(['บล็อก', 'ความแข็ง', 'จำนวนสูงสุดต่อกอง', 'เครื่องมือที่ถูก', 'ผลลัพธ์']);
     for (const [id, o] of Object.entries(D.blocks)){ const b = blockOf(id); const tool = Object.keys(ITEMS).find(k => ITEMS[k].tool === b.tool);
-      row(tb, [`<div class="name"><b>${name(id)}</b><small>${id}</small></div>`, inp(['blocks', id, 'hard'], o.hard, .1), tool ? name(tool) : '<small>อะไรก็ได้</small>'],
+      const stack = D.items[id]?.stack;
+      row(tb, [`<div class="name"><b>${name(id)}</b><small>${id}</small></div>`, inp(['blocks', id, 'hard'], o.hard, .1), stack !== undefined ? inp(['items', id, 'stack'], stack, 1) : '–', tool ? name(tool) : '<small>อะไรก็ได้</small>'],
         () => { let h = ''; if (tool){ const r = digHits(tool, id); h += chip(name(tool), r.n + ' ที', 'good'); } const r2 = digHits('hand', id); h += r2.drop ? chip('มือเปล่า', r2.n + ' ที', 'slow') : chip('มือเปล่า', 'ไม่ได้ของ', 'no'); return h; });
     }
   }

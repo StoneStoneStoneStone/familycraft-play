@@ -93,7 +93,7 @@ if (KAYLOOK && typeof document !== 'undefined'){
   const L = new THREE.TextureLoader(), img = n => { const u = new URL(`../../img/kayblocks/${n}.png`, import.meta.url).href, t = L.load(u); t.userData.url = u; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
   const K = { grass_top: 'dirt_with_grass_top', grass_side: 'dirt_with_grass_side', soil: 'dirt_side', stone: 'stone_side', sand: 'sand_A_side', log_side: 'wood_side', log_top: 'wood_top',
     brick: 'bricks_B_side', gold: 'stone_with_gold_side', copper_ore: 'stone_with_copper_side', silver_ore: 'stone_with_silver_side', bedrock: 'stone_dark_side',
-    packed_trail: 'dirt_top', ochre_clay: 'dirt_side', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', shell_limestone: 'sand_B_side', chalk_sand: 'sand_B_side', ripple_sand: 'sand_A_side' };
+    packed_trail: 'dirt_top', ochre_clay: 'bricks_B_top', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', shell_limestone: 'stone_top', chalk_sand: 'snow_top', ripple_sand: 'sand_A_side' };
   for (const [k, n] of Object.entries(K)) if (T[k]) T[k] = img(n);
 }
 const tex = (k, v = 0) => Array.isArray(T[k]) ? T[k][v % VARIANTS] : T[k];

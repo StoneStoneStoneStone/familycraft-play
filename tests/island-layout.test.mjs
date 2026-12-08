@@ -1,7 +1,7 @@
 // Island v5 layout: pure data + terrain checks (node --test tests/island-layout.test.mjs)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LAYOUT, cellKind, topAt, columnAt, isPath, isWater, PROTECTED, locked, treeCells } from '../engine/rooms/island-layout.js';
+import { LAYOUT, cellKind, topAt, columnAt, isPath, isWater, PROTECTED, locked, treeCells, TREE_CANOPY_RADIUS } from '../engine/rooms/island-layout.js';
 
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
 const SIZE = LAYOUT.size;
@@ -45,9 +45,20 @@ test('meadowIsFlat5', () => {
 
 test('waterBeds', () => {
   const creek = cells((x, z) => cellKind(x, z) === 'creek'), pond = cells((x, z) => cellKind(x, z) === 'pond');
-  assert.ok(creek.length > 100 && pond.length === 8 * 8 );
+  assert.ok(creek.length > 100 && pond.length === 8 * 8 - 1);
   for (const [x, z] of creek) { assert.equal(topAt(x, z), 1, `creek ${x},${z}`); assert.ok(isWater(x, z)); }
   for (const [x, z] of pond) { assert.equal(topAt(x, z), 2, `pond ${x},${z}`); assert.ok(isWater(x, z)); }
+});
+
+test('pondHasExit', () => {
+  const queue = [[65, 46]], seen = new Set(['65,46']);
+  for (const [x, z] of queue) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const nx = x + dx, nz = z + dz, key = nx + ',' + nz;
+    if (seen.has(key) || Math.abs(topAt(x, z) - topAt(nx, nz)) > 1) continue;
+    if (!isWater(nx, nz) && !inRect(LAYOUT.pond, nx, nz)) return;
+    if (inRect(LAYOUT.pond, nx, nz)) { seen.add(key); queue.push([nx, nz]); }
+  }
+  assert.fail('pond bed has no route to shore with steps of at most one block');
 });
 
 test('routesAreWalkable', () => {
@@ -99,7 +110,9 @@ test('hostFloorsAreFlatLand', () => {
 });
 
 test('protectedCells', () => {
-  const L = LAYOUT, yes = [[54, 90], [37, 58], ...L.catPads, [42, 70]];
+  const L = LAYOUT, yes = [[54, 90], [37, 58], ...L.catPads, [42, 70], [26, 41], [26, 44], [19, 8]];
+  assert.equal(cellKind(19, 8), 'sea');
+  assert.equal(cellKind(20, 8), 'beach');
   for (const r of [L.hosts.sing.plot, L.hosts.beaver.plot, ...Object.values(L.sites), L.rabbitTurtle.plot]) yes.push([r[0], r[2]], [r[1], r[2]], [r[0], r[3]], [r[1], r[3]]);
   for (const [x, z] of yes) assert.ok(locked(x, z), `locked ${x},${z}`);
   assert.equal(locked(55, 68), false);
@@ -137,7 +150,13 @@ test('treesStayOff', () => {
     assert.ok(h >= 3);
     if (inRect(LAYOUT.forest, x, z)) inForest++;
   }
-  assert.ok(inForest >= 25, 'forest trees ' + inForest);
+  assert.ok(inForest >= 12, 'forest trees with canopy clearance ' + inForest);
+});
+
+test('treesLeaveHeadroom', () => {
+  for (const [x, z] of treeCells()) for (let dz = -TREE_CANOPY_RADIUS; dz <= TREE_CANOPY_RADIUS; dz++) for (let dx = -TREE_CANOPY_RADIUS; dx <= TREE_CANOPY_RADIUS; dx++) {
+    assert.ok(!isPath(x + dx, z + dz), `canopy at ${x},${z} over path at ${x + dx},${z + dz}`);
+  }
 });
 
 test('columnBlocks', () => {

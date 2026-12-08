@@ -73,7 +73,7 @@ export default {
     game.saveSoon();
   },
   applySnapshot(game, m){
-    const W = game.world; W.cells.fill(0); W.load(m.world); game.deco.clearAll();
+    game.world.load(m.world); game.deco.clearAll();
     this.got = new Set(m.stars || []); this.meshes.forEach(s => s.visible = !this.got.has(s.userData.k)); game.hud.goal(this.got.size + '/' + this.total);
     game.drops.clear(); for (const [uid, id, n, x, y, z] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false });
     for (const c of [...game.farm.crops.values()]) game.farm.remove(c); game.farm.wet.clear(); game.farm.load(m.farm);

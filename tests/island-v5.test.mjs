@@ -45,12 +45,26 @@ const marker = await run(A, `
 const hasMarker = `return W.get(...${JSON.stringify(marker)}) === BL.basalt`;
 if (await run(G, hasMarker)) throw new Error('Guest already has the snapshot marker before joining');
 const code = await run(A, `await N.make(); return N.code`);
+const ownSave = await run(G, `g.save(); return localStorage.getItem('fc-save2-home')`);
+const invalid = await run(G, `
+  const before = W.save().join(), m = N.snapshot(), size = W.N * W.N * W.H;
+  const cases = [{ N: W.N - 1 }, { saveVer: m.saveVer + 1 }, { world: [0, size - 1] }, { world: [0, size + 1] }, { world: [Object.keys(BL).length, size] }];
+  return cases.every(patch => g.applySnapshot({ ...m, ...patch }) === false && W.save().join() === before);`);
+await run(A, `const snapshot = N.snapshot.bind(N); N.snapshot = () => { const m = snapshot(); return { ...m, saveVer: m.saveVer + 1 }; }`);
+await run(G, `await N.join('${code}')`);
+await G.waitForFunction(() => window.__g.net.status === 'off');
+C.snapshotRejectsWrongVersion = invalid && await run(G, `return !g.guest && document.getElementById('hint').textContent === g.t('together_bad_snapshot') && W.save().join() === JSON.parse(localStorage.getItem('fc-save2-home')).world.join()`);
+await run(A, `delete N.snapshot`);
 await run(G, `await N.join('${code}')`); await W(4000);
 const sum = `let a = 0, c = 0; for (const v of W.cells){ a = (a * 31 + v) >>> 0; c += v; } return [W.N, W.cells.length, a, c, W.top(30,22), N.status, N.via]`;
 const hs = await run(A, sum), gs = await run(G, sum);
 info.host = hs; info.guest = gs;
 C.guestGetsV5World = gs[0] === 96 && gs[4] >= 13 && gs[5] === 'together' && hs[1] === gs[1] && hs[2] === gs[2] && hs[3] === gs[3] && await run(G, hasMarker);
-await run(G, `N.leave()`); await G.close();
+await Promise.all([G.waitForNavigation({ waitUntil: 'domcontentloaded' }), run(G, `setTimeout(() => { N.leave(); g.save(); }, 0)`)]);
+await G.waitForFunction(() => window.__g?.player?.avatar && document.getElementById('load') === null);
+const restored = await run(G, `return { solo: N.status === 'off' && !g.guest, world: W.save().join(), saved: localStorage.getItem('fc-save2-home') }`);
+C.guestLeaveKeepsOwnSave = !!ownSave && restored.solo && restored.saved === ownSave && restored.world === JSON.parse(ownSave).world.join() && !(await run(G, hasMarker));
+await G.close();
 
 // 3. rebuildCost: CPU x4, 10 rebuilds each preceded by a block change
 const bench = async () => run(A, `

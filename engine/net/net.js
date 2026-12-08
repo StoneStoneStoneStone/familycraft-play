@@ -5,7 +5,7 @@
 //
 // Messages (all small JSON, `f` = sender id):
 //   hello {name, av}            a device arrived (host answers with snap)
-//   snap  {world, trees, stars, drops, room}   the host's island for a newcomer
+//   snap  {world, farm, stars, drops, room, saveVer, N}   the host's island for a newcomer
 //   st    {x,y,z,fa,sp,ph,g,vy,a,at,h,av,nm}  player state, 10 per second
 //   blk   {x,y,z,b}             a block changed (b = 0 dug)
 //   drop  {id,i,x,y,z}          an item fell     | took {id}  someone picked it up
@@ -74,30 +74,36 @@ export class Net {
   onStatus(f){ this.listeners.push(f); }
   setStatus(s){ this.status = s; this.listeners.forEach(f => f(s)); }
   async start(code, host){
-    this.leave(); this.code = code; this.host = host; this.setStatus('connecting');
+    this.leave(); if (this.shared) return false; this.code = code; this.host = host; this.setStatus('connecting');
     this.tx = await openTransport(code, this.id, m => this.recv(m));
     if (!this.tx){ this.setStatus('fail'); return false; }
     this.via = this.tx.via; this.lan = this.tx.lan || '';
+    if (!host){ this.g.guest = true; this.joinTimer = setTimeout(() => { if (this.status === 'joining') this.setStatus('nohost'); }, 9000); }
     this.setStatus(host ? 'waiting' : 'joining'); this.send({ k: 'hello', av: this.g.player.avatar && this.g.player.avatar.id, nm: this.name() });
     this.g.track('together_start', { role: host ? 'host' : 'guest', via: this.via });
     addEventListener('pagehide', this.byeFn = () => this.send({ k: 'bye' }));
-    if (!host){ this.g.guest = true; this.joinTimer = setTimeout(() => { if (this.status === 'joining') this.setStatus('nohost'); }, 9000); }
     return true;
   }
   make(){ return this.start(rid(4), true); }
   join(code){ return this.start(code.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4), false); }
   leave(){ if (!this.tx) return; this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear();
-    if (this.started) this.g.track('together_end', { sec: Math.round((Date.now() - this.started) / 1000) }); this.started = 0; this.g.guest = false; this.setStatus('off'); }
+    clearTimeout(this.joinTimer); removeEventListener('pagehide', this.byeFn);
+    if (this.started) this.g.track('together_end', { sec: Math.round((Date.now() - this.started) / 1000) }); this.started = 0; this.setStatus('off');
+    if (this.shared){ const url = new URL(location.href); if (url.searchParams.has('join')){ url.searchParams.delete('join'); location.replace(url.href); } else location.reload(); }   // keep guest saving blocked through pagehide
+    else this.g.guest = false; }
   name(){ const a = this.g.player.avatar; return a ? a[i18n.lang] : ''; }
   send(m){ if (!this.tx) return; m.f = this.id; try{ this.tx.send(m); }catch(e){} }
   peer(id){ let r = this.remotes.get(id); if (!r){ r = new Remote(this, id); this.remotes.set(id, r); if (!this.started) this.started = Date.now(); this.setStatus('together'); this.g.sound.play('pop'); } return r; }
 
   recv(m){
-    if (!m || m.f === this.id || typeof m.k !== 'string') return; const g = this.g, W = g.world;
+    if (!this.tx || !m || m.f === this.id || typeof m.k !== 'string' || (!this.host && !this.shared && m.k !== 'snap')) return; const g = this.g, W = g.world;
     const num = v => Number.isFinite(v) ? v : 0, int = v => Number.isInteger(v) ? v : -1;
     switch (m.k){
       case 'hello': if (this.host) this.send(this.snapshot()); this.peer(m.f); this.sendT = 0; break;
-      case 'snap': if (!this.host && m.room === g.room.id){ clearTimeout(this.joinTimer); g.applySnapshot(m); this.peer(m.f); } break;
+      case 'snap': if (!this.host && !this.shared){
+        this.shared = true;
+        if (!g.applySnapshot(m)){ this.shared = false; this.leave(); g.hud.say(g.t('together_bad_snapshot'), 5000); break; }
+        clearTimeout(this.joinTimer); this.peer(m.f); } break;
       case 'st': this.peer(m.f).set({ x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till'].includes(m.a) ? m.a : null, at: num(m.at), lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16) }); break;
       case 'blk': { const x = int(m.x), y = int(m.y), z = int(m.z), b = int(m.b); if (W.inside(x, y, z) && b >= 0 && b < BLOCKS.length && BLOCKS[b].id !== 'bedrock'){ W.set(x, y, z, b); g.deco.clear(x, z); g.bus.emit(b ? 'block_place' : 'block_break', { x, y, z, b, remote: true }); } break; }
       case 'drop': if (typeof m.id === 'string' && ITEMS[m.id] && typeof m.uid === 'string') g.drops.spawn(m.id, num(m.x), num(m.y), num(m.z), { uid: m.uid, n: Math.max(1, Math.min(64, int(m.n))), remote: true }); break;
@@ -112,7 +118,7 @@ export class Net {
       case 'bye': { const r = this.remotes.get(m.f); if (r){ r.remove(); this.remotes.delete(m.f); } if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); break; }
     }
   }
-  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
+  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if ((this.sendT -= dt) <= 0){ this.sendT = .1; const a = P.action;

@@ -19,7 +19,7 @@ const REACH = 4.5, ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
 export class Player {
   constructor(game){
     this.g = game; this.body = new Body({ r: .28, h: 1.2 }); this.face = 0; this.phase = 0; this.speed = 0; this.action = null;
-    this.hp = this.maxHp = TUNING.player.hp; this.sp = this.maxSp = TUNING.player.stamina; this.sitting = false; this.restT = 0; this.safe = 0; this.wetT = 0; this.lastSafe = [0, 0]; this.stepT = 0;
+    this.hp = this.maxHp = TUNING.player.hp; this.sp = this.maxSp = TUNING.player.stamina; this.sitting = false; this.restT = 0; this.safe = 0; this.wetT = 0; this.lastSafe = null; this.stepT = 0;
     this.target = null; this.tapped = null; this.mining = false; this.mineT = 0; this.mineKey = ''; this.swingT = 0; this.swing = 0;
     this.root = new THREE.Group(); game.scene.add(this.root); this.model = null; this.avatar = null;
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 20), new THREE.MeshBasicMaterial({ color: '#3a2a1a', transparent: true, opacity: .22, depthWrite: false })); this.shadow.rotation.x = -Math.PI / 2; game.scene.add(this.shadow);
@@ -27,7 +27,7 @@ export class Player {
     this.crackTex = cracks(); this.glowTex = {}; this.crackMat = new THREE.MeshBasicMaterial({ map: this.crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); this.glowMat = new THREE.MeshBasicMaterial({ map: this.crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }); this.crack = new THREE.Mesh(new THREE.BoxGeometry(1.012, 1.012, 1.012), this.crackMat); this.crack.visible = false; game.scene.add(this.crack);
   }
   setModel(m, def){ if (this.model) this.root.remove(this.model); this.model = m; this.avatar = def; if (m){ this.root.add(m); this.body.h = def.size * .95; } }
-  spawn(x, z){ const W = this.g.world, [cx, , cz] = W.cellOf(x, 0, z); this.body.x = x; this.body.z = z; this.body.y = W.top(cx, cz) + .01; this.body.vy = 0; this.body.peak = this.body.y; this.lastSafe = [x, z]; }
+  spawn(x, z){ const W = this.g.world, [cx, , cz] = W.cellOf(x, 0, z); this.body.x = x; this.body.z = z; this.body.y = W.top(cx, cz) + .01; this.body.vy = 0; this.body.peak = this.body.y; if (!(this.g.room.isWater?.(cx, cz) ?? (this.body.y < SEA + .1))) this.lastSafe = [x, z]; }
   eye(){ return new THREE.Vector3(this.body.x, this.body.y + this.body.h * .85, this.body.z); }
   // reach is counted in cells around the body: 1 = the ring of blocks touching the player, in every direction,
   // from one below the feet to one above the head. Items may set `reach` (cells) later; default 1 (user, 2026-11-22).
@@ -232,8 +232,11 @@ export class Player {
     if (!wasGround && b.ground) g.sound.play('land');
     // footsteps sound when a foot lands (each half walk cycle), with the sound of the ground under it
     const fall = Math.floor((this.phase + .25) / Math.PI); if (b.ground && this.speed > 0 && fall !== this.lastFall){ const [fx, fy, fz] = g.world.cellOf(b.x, b.y - .05, b.z), gb = BLOCKS[g.world.get(fx, fy, fz)]; g.sound.step(gb ? gb.id : 'grass'); } this.lastFall = fall;
-    if (b.y < SEA + .1 && b.ground){ this.wetT += dt; if (this.wetT > .7){ this.wetT = 0; this.hurt(1, 'water'); this.spawn(...this.lastSafe); } }
-    else if (b.ground){ this.wetT = 0; this.lastSafe = [b.x, b.z]; }
+    const [cx, , cz] = g.world.cellOf(b.x, 0, b.z), water = g.room.isWater?.(cx, cz) ?? (b.y < SEA + .1);
+    if (b.ground){
+      if (water && b.y < (g.room.waterHeight?.(cx, cz) ?? SEA) + .1){ this.wetT += dt; if (this.wetT > .7){ this.wetT = 0; this.hurt(1, 'water'); this.spawn(...(this.lastSafe ?? g.room.spawn)); } }
+      else { this.wetT = 0; if (!water) this.lastSafe = [b.x, b.z]; }
+    }
     // recover: a little while standing still, fast while sitting
     const rec = this.sitting ? TUNING.stamina.restSit : (this.speed === 0 && !this.mining ? TUNING.stamina.restIdle : 0); if (rec && this.sp < this.maxSp){ this.sp = Math.min(this.maxSp, this.sp + rec * dt); }
     if (this.sitting){ this.restT += dt; if (this.restT > 4 && this.hp < this.maxHp && ((this.restT * 10 | 0) % 60 === 0)){ this.hp++; this.g.hud.hearts(this.hp, this.maxHp); } }

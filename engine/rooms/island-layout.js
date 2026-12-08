@@ -81,8 +81,11 @@ const KIND_OF = {
 };
 const tileChar = (x, z) => (inB(x, z) ? MAP[z >> 2][x >> 2] : '~');
 
+const [pondStepX, pondStepZ] = [64, 46];
+
 export function cellKind(x, z) {
   if (!inB(x, z) || inRect(LAYOUT.pier, x, z)) return 'sea';
+  if (x === pondStepX && z === pondStepZ) return 'land';
   return KIND_OF[tileChar(x, z)] || 'sea';
 }
 export const isWater = (x, z) => { const k = cellKind(x, z); return k === 'sea' || k === 'creek' || k === 'pond'; };
@@ -113,15 +116,17 @@ Object.values(LAYOUT.routes).forEach(pts => {
 const wetRects = [];
 for (let tz = 0; tz < MAP.length; tz++) for (let tx = 0; tx < MAP[0].length; tx++) { const k = KIND_OF[MAP[tz][tx]]; if (k === 'creek' || k === 'pond') wetRects.push([tx * 4, tx * 4 + 3, tz * 4, tz * 4 + 3]); }
 const padRect = ([x, z]) => [x - 1, x + 1, z - 1, z + 1];
+export const archFeet = ([x, z]) => [[x, z - 1], [x, z + 2]];
 export const PROTECTED = [
   LAYOUT.pier, LAYOUT.berth, ...LAYOUT.boardwalk,
   ...routeRects,
   ...Object.values(LAYOUT.hosts).flatMap(h => [h.plot, h.floor]),
   ...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot,
+  ...archFeet(LAYOUT.rabbitTurtle.arch).map(([x, z]) => [x, x, z, z]),
   LAYOUT.bridge.span, ...LAYOUT.bridge.approaches,
   ...wetRects, LAYOUT.yard.slip, ...LAYOUT.catPads.map(padRect)
 ];
-export const locked = (x, z) => PROTECTED.some(r => inRect(r, x, z));
+export const locked = (x, z) => cellKind(x, z) === 'sea' || PROTECTED.some(r => inRect(r, x, z));
 
 // ---- heights, built once ----
 const N = SIZE * SIZE;
@@ -240,6 +245,8 @@ const KIND = new Array(N);
     const t = Math.round(sum / ids.length); for (const i of ids) TOP[i] = t;
   }
 
+  TOP[idx(pondStepX, pondStepZ)] = 3;   // one step from the pond bed to the trail at top 4
+
   // ripple sand: map tiles 4, and beach within 6 cells of the creek mouth (a creek cell that touches the sea)
   const mouth = [];
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (KIND[idx(x, z)] === 'creek' && touches(x, z, k => k === 'sea')) mouth.push([x, z]);
@@ -271,6 +278,7 @@ function touchesCreek(x, z) {
 
 // ---- trees: deterministic scatter on forest, hill and land cells; never on paths, protected cells, the meadow or beaches ----
 function mulberry32(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export const TREE_CANOPY_RADIUS = 2;   // the lower leaf layers can fill every corner
 export function treeCells(seed = 7) {
   const r = mulberry32(seed), out = [], taken = new Set();
   const spawnAt = new Set(LAYOUT.spawners.map(s => s.x + ',' + s.z));
@@ -283,6 +291,8 @@ export function treeCells(seed = 7) {
     if (roll >= p) continue;
     let near = false;
     for (let dz = -1; dz <= 1 && !near; dz++) for (let dx = -1; dx <= 1; dx++) if (taken.has((x + dx) + ',' + (z + dz))) { near = true; break; }
+    if (near) continue;
+    for (let dz = -TREE_CANOPY_RADIUS; dz <= TREE_CANOPY_RADIUS && !near; dz++) for (let dx = -TREE_CANOPY_RADIUS; dx <= TREE_CANOPY_RADIUS; dx++) if (isPath(x + dx, z + dz)) { near = true; break; }
     if (near) continue;
     taken.add(x + ',' + z); out.push([x, z, hgt]);
   }

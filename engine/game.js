@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Bus, store } from './core/core.js';
 import { i18n } from './core/i18n.js';
 import { Input } from './core/input.js';
-import { VoxelWorld } from './world/voxel.js';
+import { BLOCKS, VoxelWorld } from './world/voxel.js';
 import { SEA } from './physics/body.js';
 import { FollowCamera } from './camera/follow.js';
 import { Particles, Floaters, Sound } from './fx/fx.js';
@@ -27,6 +27,8 @@ import { Coins } from './core/coins.js';
 import { Clock } from './world/clock.js';
 import { boot } from './core/boot.js';
 const SAVE = 'fc-save2-';
+i18n.add({ th: { together_bad_snapshot: 'เข้าเกาะของเพื่อนไม่ได้ ตอนนี้ยังเล่นบนเกาะของตัวเองได้' },
+  en: { together_bad_snapshot: 'Couldn’t join your friend’s island. You can keep playing on your own island.' } });
 
 export class Game {
   constructor(canvas){
@@ -91,7 +93,15 @@ export class Game {
     const m = this.cam.toggle(); if (m === 'first') this.cam.yaw = this.player.face; this.hud.view(m); this.track('setting_change', { key: 'view', value: m }); }
   saveSoon(){ this.saveT = 1.5; }
   holding(){ const s = this.inv.slots[this.inv.sel]; return s ? s.id : 'hand'; }
-  applySnapshot(m){ if (this.room.applySnapshot) this.room.applySnapshot(this, m); this.world.dirty = true; this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); }
+  applySnapshot(m){
+    const W = this.world, rle = m.world, size = W.N * W.N * W.H;
+    if (m.room !== this.room.id || m.saveVer !== this.room.saveVer || m.N !== W.N || !this.room.applySnapshot || !Array.isArray(rle) || rle.length % 2 || rle.length > 2 * size) return false;
+    let total = 0;
+    for (let i = 0; i < rle.length; i += 2){ const b = rle[i], n = rle[i + 1];
+      if (!Number.isInteger(b) || b < 0 || b >= BLOCKS.length || !Number.isSafeInteger(n) || n <= 0 || (total += n) > size) return false; }
+    if (total !== size) return false;
+    this.room.applySnapshot(this, m); this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); return true;
+  }
   save(){ if (!this.room.persist || this.guest) return;
     const P = this.player; store.set(SAVE + this.room.id, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(), player: { x: P.body.x, z: P.body.z, hp: P.hp, sp: P.sp, face: P.face }, farm: this.farm.save(), ...this.room.save(this) }); }
   loop(){

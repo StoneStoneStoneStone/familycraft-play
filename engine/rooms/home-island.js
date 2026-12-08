@@ -7,7 +7,7 @@ import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
 import { rng } from '../core/core.js';
 import { SEA } from '../physics/body.js';
-import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, treeCells } from './island-layout.js';
+import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, isWater, treeCells, archFeet } from './island-layout.js';
 export { PROTECTED, locked };
 
 // the keys other files read (size, height, save version, pier, berth, spawn, hosts, spawners, stars) come straight from the layout
@@ -66,9 +66,11 @@ export function scatter(game, seed = 9, n = 700){ const r = rng(seed), N = game.
   if (!locked(x, z) && !isPath(x, z) && cellKind(x, z) !== 'beach') game.deco.add(x, z); } }
 
 // the creek and the pond: one flat water quad per cell, just above its bed (creek bed top 1 -> water 1.6, pond bed top 2 -> water 2.6)
+const waterHeight = (x, z) => { const k = cellKind(x, z); return k === 'creek' ? 1.6 : k === 'pond' ? 2.6 : k === 'sea' ? SEA : undefined; };
 export function buildWater(game){
+  game.room.isWater = isWater; game.room.waterHeight = waterHeight;
   const W = game.world, cells = [];
-  for (let x = 0; x < W.N; x++) for (let z = 0; z < W.N; z++) { const k = cellKind(x, z); if (k === 'creek') cells.push([x, z, 1.6]); else if (k === 'pond') cells.push([x, z, 2.6]); }
+  for (let x = 0; x < W.N; x++) for (let z = 0; z < W.N; z++) { const y = waterHeight(x, z); if (y > SEA) cells.push([x, z, y]); }
   const geo = new THREE.PlaneGeometry(1.02, 1.02); geo.rotateX(-Math.PI / 2);
   const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#2ec4ec', roughness: .2, transparent: true, opacity: .85 }), Math.max(1, cells.length));
   const M = new THREE.Matrix4(); cells.forEach(([x, z, y], i) => { M.makeTranslation(W.wx(x), y, W.wx(z)); m.setMatrixAt(i, M); });
@@ -173,7 +175,7 @@ function hareShell(x, w, h){
 }
 export function buildTrailArch(game){
   const W = game.world, wx = i => W.wx(i), [ax, az] = LAYOUT.rabbitTurtle.arch, g = new THREE.Group();
-  const a = wcol(game, ax, az - 1), b = wcol(game, ax, az + 2), barY = Math.max(a.y, b.y) + 2.7;
+  const [a, b] = archFeet([ax, az]).map(p => wcol(game, ...p)), barY = Math.max(a.y, b.y) + 2.7;
   [a, b].forEach(p => { const h = barY - p.y; cyl(g, .14, h, C.oak, p.x, p.y + h / 2, p.z, 10); cyl(g, .17, .08, C.oakL, p.x, p.y + .04, p.z, 10); });
   const len = Math.abs(b.z - a.z) + .8; box(g, .24, .26, len, C.sun, a.x, barY, (a.z + b.z) / 2);
   const sw = .95, sh = .6, sy = barY - .26 - .12 - sh / 2, sz = (a.z + b.z) / 2;
