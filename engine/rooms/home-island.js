@@ -16,6 +16,20 @@ export const ISLAND = { size: LAYOUT.size, height: LAYOUT.height, ver: LAYOUT.ve
   bridge: LAYOUT.bridge, hosts: LAYOUT.hosts, spawners: LAYOUT.spawners, stars: [] };   // stars: collectible stars are out for now (owner, 2026-11-26)
 
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
+// The trading boat (owner, 2026-12-05) lies along the west side of the pier, its shop counter facing the pier. Cells, from the pier's north-west corner:
+// the deck floor is 3 x 6 cells of invisible boat_deck blocks at y 1 (deck surface y 2, one step below the pier deck), walled 2 high round the edge,
+// at the counter and at the wheelhouse; a 2-cell gangplank at y 1 joins the deck to the pier. The trader stands on cell `trader`.
+const TP = LAYOUT.pier;
+export const TRADE_BOAT = { cx: TP[0] - 4, cz: TP[2] + 3, deckY: 2, area: [TP[0] - 6, TP[0] - 1, TP[2], TP[2] + 7], plankZ: TP[2] + 4, trader: [TP[0] - 4, TP[2] + 2] };
+function tradeBoatCells(){
+  const { cx, cz, plankZ } = TRADE_BOAT, floor = [], wall = [];
+  for (let x = cx - 1; x <= cx + 1; x++) for (let z = cz - 2; z <= cz + 3; z++) floor.push([x, z]);
+  for (let z = cz - 3; z <= cz + 4; z++){ wall.push([cx - 2, z]); if (z !== plankZ) wall.push([cx + 2, z]); }
+  for (let x = cx - 1; x <= cx + 1; x++){ wall.push([x, cz - 3]); wall.push([x, cz + 4]); wall.push([x, cz + 2]); wall.push([x, cz + 3]); }
+  for (let z = cz - 2; z <= cz; z++) wall.push([cx + 1, z]);
+  [[cx + 2, plankZ], [cx + 3, plankZ]].forEach(c => floor.push(c)); wall.push([cx + 3, plankZ - 1], [cx + 3, plankZ + 1]);
+  return { floor, wall };
+}
 // surfaces a block tree may root in (grass, the forest's moss turf and the clay by the creek)
 export const TREE_GROUND = [BLOCK.grass, BLOCK.moss_turf, BLOCK.ochre_clay];
 // what lies under a surface when it is not soil: bare rock and the creek bed sit on stone, beaches on sand
@@ -109,10 +123,10 @@ const wcol = (game, x, z) => V3(game.world.wx(x), game.world.top(x, z), game.wor
 export function buildPier(game){
   const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), V = V3, [x0, x1, z0, z1] = LAYOUT.pier, [bx0, bx1, bz0, bz1] = LAYOUT.berth;
   const posts = [], zs = []; for (let z = z0; z <= z1; z += 2) zs.push(z);
-  zs.forEach(z => [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { const pile = (z - z0) % 4 === 0, X = wx(x) + dx, Z = wx(z);
+  zs.forEach(z => [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { if (x === x0 && z === TRADE_BOAT.plankZ) return; const pile = (z - z0) % 4 === 0, X = wx(x) + dx, Z = wx(z);
     if (pile){ cyl(g, .12, 2.05, C.bark, X, 2.375, Z); cyl(g, .14, .08, C.oakL, X, 3.44, Z); } else cyl(g, .06, .5, C.oak, X, 3.25, Z, 8);
     posts.push([x, X, Z]); }));
-  [x0, x1].forEach(x => { const col = posts.filter(p => p[0] === x); for (let i = 0; i < col.length - 1; i++) rope(g, V(col[i][1], 3.32, col[i][2]), V(col[i + 1][1], 3.32, col[i + 1][2])); });
+  [x0, x1].forEach(x => { const col = posts.filter(p => p[0] === x); for (let i = 0; i < col.length - 1; i++) if (col[i + 1][2] - col[i][2] < 2.5) rope(g, V(col[i][1], 3.32, col[i][2]), V(col[i + 1][1], 3.32, col[i + 1][2])); });
   [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { const l = new THREE.Group(); box(l, .2, .22, .2, C.sun, 0, .16, 0).material = new THREE.MeshStandardMaterial({ color: C.sun, emissive: '#ffb300', emissiveIntensity: .6, roughness: .5 });
     box(l, .24, .04, .24, C.bark, 0, .03, 0); box(l, .24, .04, .24, C.bark, 0, .29, 0); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => box(l, .03, .24, .03, C.bark, a * .1, .16, b * .1)); l.position.set(wx(x) + dx, 3.48, wx(z0)); g.add(l); if (game.day) game.day.lamp(new THREE.Vector3(wx(x) + dx, 3.7, wx(z0)), l.children[0].material); });
   // the boat we arrived in: rounded oak hull, two seats, teal rails, floating in the berth east of the deck with its bow to the north
@@ -123,9 +137,15 @@ export function buildPier(game){
   b.position.set(wx(bcx), SEA + .18, wx(bcz)); g.add(b); g.userData.boat = b;   // floats just above the sea plane
   rope(g, V(wx(x1) + .3, 3.32, wx(bcz + 1)), V(wx(bcx) - .5, 1.05, wx(bcz) + .3), .1, C.cream, .02);
   // the trading boat (owner, 2026-12-05): moored along the west side of the deck, its shop counter facing the pier; it bobs and smokes by itself
-  { const tz = (z0 + z1) / 2, trade = buildTradeBoat(); trade.position.set(wx(x0 - 4) + .3, 2.72, wx(tz)); g.add(trade); g.userData.trade = trade;
-    rope(g, V(wx(x0) - .3, 3.32, wx(tz - 2)), V(wx(x0 - 2) + .2, 3.45, wx(tz - 2) + .3), .12, C.cream, .025);
-    rope(g, V(wx(x0) - .3, 3.32, wx(tz + 2)), V(wx(x0 - 2) + .2, 3.45, wx(tz + 2) + .3), .12, C.cream, .025); }
+  { const T = TRADE_BOAT, trade = buildTradeBoat(), y = T.deckY + .03 - trade.userData.deckTop; trade.position.set(wx(T.cx), y, wx(T.cz)); g.add(trade); g.userData.trade = trade;
+    const { floor, wall } = tradeBoatCells(); floor.forEach(([x, z]) => W.set(x, T.deckY - 1, z, BLOCK.boat_deck)); wall.forEach(([x, z]) => { W.set(x, T.deckY, z, BLOCK.boat_deck); W.set(x, T.deckY + 1, z, BLOCK.boat_deck); });
+    const lock = W.lock; W.lock = (x, z) => inRect(T.area, x, z) || (lock ? lock(x, z) : false);
+    // the gangplank: a short plank walk with rope hand lines from the deck's edge to the pier
+    const gx0 = wx(T.cx + 2) - .45, gx1 = wx(x0) - .5, gz = wx(T.plankZ), gm = (gx0 + gx1) / 2;
+    box(g, gx1 - gx0, .08, .86, C.oak, gm, T.deckY - .02, gz); [-.3, 0, .3].forEach(d => box(g, gx1 - gx0, .012, .05, C.bark, gm, T.deckY + .025, gz + d));
+    [-.42, .42].forEach(d => { [gx0 + .05, gx1 - .1].forEach(x => cyl(g, .04, .7, C.oak, x, T.deckY + .33, gz + d, 8)); rope(g, V(gx0 + .05, T.deckY + .66, gz + d), V(gx1 - .1, T.deckY + .66, gz + d), .08, C.cream, .02); });
+    rope(g, V(wx(x0) - .3, 3.32, wx(T.cz - 2)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz - 2) + .3), .15, C.cream, .025);
+    rope(g, V(wx(x0) - .3, 3.32, wx(T.cz + 3)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz + 3) - .2), .15, C.cream, .025); }
   game.scene.add(g); return g;
 }
 // Zoomy Fox's plot: a checkered start line, cones, a tyre stack, and the banner that rises when his kart is built. Laid out from his kart cell

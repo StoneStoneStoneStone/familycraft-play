@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
 import { store } from '../core/core.js';
 import { i18n } from '../core/i18n.js';
+import { BLOCK } from './voxel.js';
 
 i18n.add({ th: { seaL: 'น้ำทะเล', seaPaint: 'ลายพู่กัน', seaLagoon: 'ลากูน' }, en: { seaL: 'Sea', seaPaint: 'Painted', seaLagoon: 'Lagoon' } });
 /* the player's pick in Settings (store key fc-sea); with no pick, TUNING.sea.style decides. ?sea=lagoon to try */
@@ -86,9 +87,9 @@ export class Sea {
   setStyle(v){ if (!(v in SEAS)) return; this.pick = v; store.set('fc-sea', v); this.sync(); }
   style(){ return this.pick ? SEAS[this.pick] : (Object.assign({}, SEA_DEFAULT, TUNING.sea || {}).style >= .5 ? 1 : 0); }
   sync(){ const s = this.style(); document.querySelectorAll('#seaStyle button').forEach(b => b.classList.toggle('on', SEAS[b.dataset.v] === s)); }
-  /* the distance-to-shore picture: land = any block above the sea floor layer; a few cheap sweeps give the distance in cells */
+  /* the distance-to-shore picture: land = any block above the sea floor layer (not the trading boat's invisible deck: the boat floats); a few cheap sweeps give the distance in cells */
   shore(){ const W = this.g.world; if (!W || !W.N) return; const N = W.N, M = N + PAD * 2, d = new Float32Array(M * M).fill(CAP);
-    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++){ let land = false; for (let y = 1; y < W.H && !land; y++) if (W.get(x, y, z)) land = true; if (land) d[(z + PAD) * M + x + PAD] = 0; }
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++){ let land = false; for (let y = 1; y < W.H && !land; y++){ const b = W.get(x, y, z); if (b && b !== BLOCK.boat_deck) land = true; } if (land) d[(z + PAD) * M + x + PAD] = 0; }
     const D = 1.4142;
     for (let z = 0; z < M; z++) for (let x = 0; x < M; x++){ const i = z * M + x; let v = d[i];
       if (x > 0) v = Math.min(v, d[i - 1] + 1); if (z > 0){ v = Math.min(v, d[i - M] + 1); if (x > 0) v = Math.min(v, d[i - M - 1] + D); if (x < M - 1) v = Math.min(v, d[i - M + 1] + D); } d[i] = v; }
