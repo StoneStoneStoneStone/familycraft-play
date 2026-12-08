@@ -15,6 +15,9 @@ import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
 import { buildBoat, boatCells } from '../world/boat.js';
 import { SEA } from '../physics/body.js';
+import { Regrow, crossed, NIGHT_HOUR, DAWN_HOUR } from '../world/regrow.js';
+import { islandTrees } from './home-island.js';
+import { columnAt } from './island-layout.js';
 
 export default {
   id: 'home', persist: true, size: ISLAND.size, height: ISLAND.height, saveVer: ISLAND.ver,   // v4: the 96 x 96 island, Layout A (island-layout.js)
@@ -28,9 +31,11 @@ export default {
   spawners: ISLAND.spawners,   // critters live in their own meadow, far from the pier and the islanders (respawn times come from KINDS)
   stars: [],   // collectible stars are out for now (owner, 2026-11-26): coins will replace them. ISLAND.stars keeps the designed spots.
 
-  terrain(game){ buildTerrain(game, this.tree); scatter(game, 7); },
+  terrain(game){ buildTerrain(game, this.tree.bind(this)); scatter(game, 7); },
   tree(W, x, z, h, r){
-    const tb = W.topBlock(x, z); if (!tb || !TREE_GROUND.includes(tb.b)) return; const y0 = tb.y + 1;
+    const tb = W.topBlock(x, z); if (!tb || !TREE_GROUND.includes(tb.b)) return; this.treeAt(W, x, tb.y + 1, z, h, r);
+  },
+  treeAt(W, x, y0, z, h, r = rng(x * 131 + z)){   /* a block tree whose trunk starts at y0 (the regrowth calls it too) */
     for (let y = 0; y < h; y++) W.set(x, y0 + y, z, BLOCK.log);
     for (let dy = -2; dy <= 1; dy++){ const rad = dy === 1 ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++){
       if (Math.abs(dx) === rad && Math.abs(dz) === rad && (dy === 1 || r() < .6)) continue; const yy = y0 + h + dy; if (!W.get(x + dx, yy, z + dz)) W.set(x + dx, yy, z + dz, BLOCK.leaves); } }
@@ -41,6 +46,10 @@ export default {
     else this.terrain(game);
     W.lock = (x, z) => locked(x, z) || (this.boatBuilt && this.deckCell(x, z));   /* islanders' plots, the pier and the green cannot be dug or built on (owner, 2026-11-26); nor can the boat deck */
     this.spawners.forEach(s => game.mobs.add(s.x, s.z, s));
+    /* felled trees grow back (owner 2026-12-08): a sapling at the sunrise after a night, the full tree a night later (engine/world/regrow.js) */
+    this.regrow = new Regrow({ world: W, trees: islandTrees(), groundTop: (x, z) => columnAt(x, z).top, B: { log: BLOCK.log, leaves: BLOCK.leaves }, ground: [...TREE_GROUND, BLOCK.soil],   /* under a trunk the grass turns to soil */
+      build: (w, x, y0, z, h) => this.treeAt(w, x, y0, z, h), tuning: TUNING.regrow, saved: saved && saved.regrow }); this.lastHour = null; this.growT = 0;
+    this.offFell?.(); this.offFell = game.bus.on('block_break', e => { if (game.room === this && !game.net.guest && this.regrow.felled(e.x, e.y, e.z)) game.saveSoon(); });   /* a guest's chop reaches the host as a blk message, which emits block_break there too */
     // the creek and the pond hold water quads just above their beds (the sea plane only reaches the island's edge)
     this.water = buildWater(game);
     this.pier = buildPier(game); this.racePlot = buildRacePlot(game);
@@ -144,7 +153,22 @@ export default {
     this.boat.rotation.z = 0; this.placeBoat(game); this.boatRing.first.hidden = true; if (this.boatRing.mesh) this.boatRing.mesh.visible = true;
     game.hud.say('ออกเรือไม่ได้ ลองอีกครั้งนะ / Could not sail, try again', 3000);
   },
+  // the night and the sunrise for the regrowth: only the host (or a lone player) decides; guests get the blocks like any block edit
+  updateRegrow(game, dt){
+    const R = this.regrow, h = game.day.h, last = this.lastHour; this.lastHour = h; if (!R || game.net.guest || last == null) return;
+    if (crossed(last, h, NIGHT_HOUR)){ R.dusk(); game.saveSoon(); }
+    if (crossed(last, h, DAWN_HOUR)){ R.dawn(); this.growT = 0; }
+    if (!R.pending.length || (this.growT -= dt) > 0) return; this.growT = 1;
+    const W = game.world, near = (p, x, z) => p && Math.abs(p.x - W.wx(x)) < 1.3 && Math.abs(p.z - W.wx(z)) < 1.3;
+    const standing = (x, z) => near(game.player.body, x, z) || [...(game.net.remotes || new Map()).values()].some(r => near(r.pos, x, z));
+    const cells = R.grow(standing); if (!cells.length) return;
+    const P = game.player.body, seen = new Set();
+    for (const [x, y, z, b] of cells){ game.deco.clear(x, z); if (game.net.on) game.net.send({ k: 'blk', x, y, z, b });
+      const k = x + ',' + z; if (b === BLOCK.log && !seen.has(k)){ seen.add(k); const p = W.center(x, y, z); if (Math.hypot(p.x - P.x, p.z - P.z) < 18) game.particles.burst(p.setY(y + 1), { color: '#9be07a', shape: 'star', n: 10, speed: 2 }); } }
+    game.saveSoon();
+  },
   update(game, dt, t){
+    this.updateRegrow(game, dt);
     if (this.boatRing && !this.sail) this.boatRing.update(dt); this.updateSail(game, dt);
     if (this.buildBtn){ const Q = game.player.body, near = !this.boatBuilt && !game.net.guest && Math.hypot(Q.x - this.boardAt.x, Q.z - this.boardAt.z) < 2.6 && Math.abs(Q.y - this.boardAt.y) < 1.5; this.buildBtn.hidden = !near; if (near) this.drawBoard(game); }
     const P = game.player.body; this.fox && this.fox.update(dt, t); this.beaver && this.beaver.update(dt, t);
@@ -178,5 +202,5 @@ export default {
   jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 1), z: W.wx(ez) + .5 }; },
   save(game){ const P = game.player;
     return { ...(this.sail && { player: { ...this.jetty(game), hp: P.hp, sp: P.sp, face: -Math.PI / 2 } }), boat: !!this.boatBuilt, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
-    dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, ores: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver) }; }
+    dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, regrow: this.regrow ? this.regrow.save() : undefined, ores: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver) }; }
 };
