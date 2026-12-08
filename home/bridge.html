@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Bridge Guild</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/css/brand.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;background:linear-gradient(#8FD0FF 0%,#C4E8FF 58%,#E9F7FF 100%);font-family:var(--fc-font-body)}
+.c-force-labels,.c-ghost-hand{position:fixed;inset:0;pointer-events:none}
+.c-force-labels span{position:absolute;box-sizing:border-box;height:25px;line-height:21px;text-align:center;font-size:16px;font-weight:700;color:#21425d;background:#fff9e9;border:2px solid #567c96;border-radius:9px;white-space:nowrap}
+.c-ghost-hand{width:39px;height:43px;z-index:10}.c-ghost-hand svg{width:100%;height:100%}
+@media (orientation:portrait){.c-force-labels,.c-ghost-hand{display:none}}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui"></div>
+<script>
+// Watchdog (classic script, runs even when the module graph fails): if a script/module errors, or the page is not up after ~8 s,
+// show one big drawn back button. Framed: posts fc-game-back to the island. Standalone: ?back (same origin), else history.back(), else '/'.
+(function () {
+  var shown = false;
+  function leave() {
+    try { if (parent && parent !== window) { parent.postMessage({ type: 'fc-game-back' }, location.origin); return; } } catch (e) {}
+    try { var b = new URLSearchParams(location.search).get('back'); if (b) { var u = new URL(b, location.href); if (u.origin === location.origin) { location.href = u.href; return; } } } catch (e) {}
+    if (history.length > 1) history.back(); else location.href = '/';
+  }
+  window.__fcBack = leave;
+  function show() {
+    if (shown || window.__bridge) return; shown = true;
+    var b = document.createElement('button'); b.id = 'bWatch'; b.type = 'button'; b.setAttribute('aria-label', 'Back');
+    b.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:120px;height:120px;border-radius:32px;border:4px solid #3A1F08;background:#FFC94D;box-shadow:0 6px 0 #3A1F08;z-index:99999;display:flex;align-items:center;justify-content:center;cursor:pointer';
+    b.innerHTML = '<svg width="72" height="72" viewBox="0 0 48 48"><path d="M30 8L14 24l16 16" fill="none" stroke="#3A1F08" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    b.onclick = leave; document.body.appendChild(b);
+  }
+  window.addEventListener('error', function (e) { var t = e && e.target; if (t && t !== window && t.tagName !== 'SCRIPT') return; setTimeout(show, 50); }, true);   // script/module failures, not a missed image
+  window.addEventListener('unhandledrejection', function () { setTimeout(show, 50); });
+  setTimeout(show, 8000);
+})();
+</script>
+<script type="module">
+// Bridge Guild page, v2 (2026-12-02, Task 5 of the v2 plan). Logic: bridge/v2/game.js (controller), rules.js, jobs.js,
+// page-logic.js. Stage: bridge/v2/scene.js. HUD: bridge/v2/ui.js. Uncle Beaver: bridge/beaver.js + lines.js (shared with v1).
+// Flow: build (tap cell = place, tap piece = take it back into the bag; the eraser crate = eraser mode; undo = last place /
+// take-back undone, exact refunds by the controller) -> hammer "เสร็จแล้ว" welds -> lever + edit -> the show -> pass card
+// (each star got / missed with its reason), or "สร้างใหม่" (endTest: the pre-test build comes back unwelded) with the next hint.
+// v3 (2026-12-04, Task 5): star strip in the HUD and on the job card (ctl.starGoals), sticker album (fc-bridge2-album) from the
+// Job and pass cards, plus Uncle Beaver's dialogue.
+// URL: ?band=a|b|c, ?job=1..8|daily, ?lang=th|en, ?back=<same-origin url when not framed>.
+import { startC } from './bridge/c/page.js';
+import { createSfx } from './bridge/sfx.js';
+import { startGame } from '/engine/rooms/quest/vendor/shell.js';
+import { setTuning, tuning } from './bridge/v2/rules.js';
+import { createGame, startBridgeShell, loadProgress, nextJob, unlockedTray } from './bridge/v2/game.js';
+import { heaviest, sketchFor, metricOf } from './bridge/v2/jobs.js';
+import { pickBand, pickLang, pickJob, dayKeyOf, wageDue, rampSpot, pieceAt, newItems, markSeen, nextAttempt, ideaLine, weakLine, failLine, fitX, albumOf, addSticker, replaySearch } from './bridge/v2/page-logic.js';
+import { createScene } from './bridge/v2/scene.js';
+import { createUI } from './bridge/v2/ui.js';
+import { createBeaver } from './bridge/beaver.js';
+
+const QS = new URLSearchParams(location.search);
+const framed = parent && parent !== window;
+// Optional island numbers: TUNING.bridge (+ the wage TUNING.coins.bridgeJob) when the engine has them (raced against 1.5 s).
+try {
+  const m = await Promise.race([import('/engine/data/tuning.js'), new Promise((_, no) => setTimeout(() => no(new Error('tuning timeout')), 1500))]);
+  const tb = m.TUNING && m.TUNING.bridge, wage = m.TUNING && m.TUNING.coins && m.TUNING.coins.bridgeJob;
+  if (tb || wage != null) setTuning({ ...(tb || {}), ...(wage != null ? { wage } : {}) });
+} catch (e) { /* standalone: rules.js DEFAULTS */ }
+
+const store = { getItem(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, setItem(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const { band } = pickBand(QS, store);
+const lang = pickLang(QS, store);
+document.documentElement.lang = lang;
+const { progress } = loadProgress();
+const { job, index, daily } = pickJob({ band, jobParam: QS.get('job'), progress });
+const prevBest = (((progress[{ a: 0, b: 1, c: 2 }[band]] || {}).best || {})[index]) || 0;   // for the wage line (story jobs pay on the first pass)
+if (band === 'c') {
+  startC({ job, index, daily, lang, shell: startBridgeShell(startGame, { band }), store, prevBest });
+} else {
+const PAID_KEY = 'fc-bridge-daily-paid', dayKey = dayKeyOf();
+const attempt = nextAttempt(job.id, store);   // the ball is drawn from job id + attempt: same for every retry this visit
+const shell = startBridgeShell(startGame, { band });
+const ctl = createGame({ band, job, attempt, shell, index });
+const tray = daily ? job.tray.slice() : unlockedTray(band, index + 1).filter(m => job.tray.includes(m));
+const firstBall = () => (ctl.balls ? ctl.balls[0] : heaviest(job));   // mystery: the chute holds a covered stand-in until the lever
+
+const muted = store.getItem('fc-bridge-mute') === '1';
+const sfx = createSfx({ muted });
+sfx.music(true);
+const unlockAudio = e => { if (e.isTrusted) sfx.unlock(); };
+addEventListener('pointerdown', unlockAudio, true);
+// Touch Safari grants activation on release.
+addEventListener('pointerup', unlockAudio, true);
+addEventListener('keydown', unlockAudio, true);
+
+const canvas = document.getElementById('c');
+const scene = createScene(canvas, job.cfg, { band, ball: firstBall(), secret: job.secret, sound: sfx.play });
+if (ctl.mystery) scene.hideChuteBall(true);
+let mode = 'build', looseIds = [], passMsg = null, posted = false;
+const ui = createUI(document.getElementById('ui'), {
+  band, lang, job, jobNo: index + 1, daily, tray, prices: tuning().price, muted, sound: sfx.play, ball: ctl.ballShown,
+  goals: ctl.starGoals, album: () => albumOf(store),
+  onPick() {}, onHammer: hammer, onLever: lever, onEdit: edit, onAgain: again, onHint: showHint, onUndo: undo,
+  onMute(on) { sfx.setMuted(on); beaver.setMuted(on); },
+  onBand(b) { store.setItem('fc-band', b); const q = new URLSearchParams(location.search); q.set('band', b); q.delete('job'); location.search = q.toString(); },
+  onReplay() { location.search = replaySearch(location.search, index + 1, daily); },   // v4 board "play again": this job again (a mystery job draws its next ball)
+  onBack: goodbye, onNext(n) { const q = new URLSearchParams(location.search); q.set('job', String(n)); location.search = q.toString(); },
+});
+const beaver = createBeaver({
+  root: document.getElementById('bui'), lang, scene, sfx, band,
+  safeRect: () => ui.safeRect(),
+});
+
+function refresh() {
+  ui.setCounter(ctl.left, ctl.stockLeft); ui.setMode(mode); ui.setUndo(mode === 'build' && ctl.canUndo);
+  const goals = ctl.starGoals, rs = ctl.starReasons;
+  if (goals.length) ui.setStars({ got: rs && mode === 'passed' ? rs.map(r => r.got) : null, over: metricOf(job, ctl.pieces) > job.par, capped });
+}
+let capped = false;   // the answer sketch (hint 3 with capStar2) was shown: star 3 is off for this run
+function draw(animate = false) { scene.setPieces(ctl.pieces, { welded: ctl.welded, loose: ctl.welded ? looseIds : [], animate }); }
+// keep the stage inside the HUD-free rect (load, every resize, fonts in): cells stay >= 40 css px
+function fit() { ui.layout(); scene.setSafeRect(ui.safeRect()); beaver.relayout(); }
+refresh(); draw(); fit();
+addEventListener('resize', () => requestAnimationFrame(fit));
+document.fonts && document.fonts.ready.then(fit);
+scene.ready.then(fit);
+
+// ---- job card -> new items -> build ----
+const duckLane = !!job.cfg.CH?.length;
+ui.showIntro(() => {
+  const fresh = newItems(band, tray, store);
+  if (!fresh.length) return startBuild(false);
+  ui.showNew(fresh, () => { markSeen(band, fresh, store); startBuild(true); });
+});
+function startBuild(newItemsShown) {
+  beaver.say(daily && !duckLane ? 'd1' : 'g2');
+  const queued = { queue: true };
+  if (duckLane) beaver.say('j2', queued);
+  if (newItemsShown) beaver.say('n1', queued);
+  if (job.secret) beaver.say('c1', queued);
+  if (ctl.mystery) beaver.say('m1', queued);
+  if (!job.secret) beaver.say('b0', queued);
+  fit();
+}
+
+// ---- tap to place / remove ----
+let down = null;
+canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 14) { down = null; return; }
+  down = null; tap(e.clientX, e.clientY);
+});
+function tap(cx, cy) {
+  if (ui.modalOpen() || mode === 'passed') return null;
+  const br = scene.beaverSpot()?.rect;
+  if (br && cx >= br.l && cx <= br.r && cy >= br.t && cy <= br.b) {
+    beaver.replay();
+    return null;
+  }
+  if (scene.busy || mode === 'testing') return null;
+  if (!ctl.secretFound && scene.snailHit(cx, cy)) return findCritter();
+  const c = scene.cellAt(cx, cy); if (!c) return null;
+  return placeAt(c.x, c.y);
+}
+// the hidden critter: a sticker for the album (not a star)
+function findCritter() {
+  sfx.play('ui-pop');
+  ctl.findSecret(); scene.snailFound();
+  const id = ctl.sticker, r = addSticker(id, store);
+  if (r.added) sfx.play('pickup-wood');
+  beaver.say('s1');
+  ui.toast(`<span class="gi"><img alt="" src="${new URL('./art/bridge-v3/sticker-' + id + '.webp', location.href).href}"></span><span>${lang === 'en' ? 'New sticker!' : 'ได้สติกเกอร์ใหม่!'}</span>`, 2600);
+  return { secret: true, sticker: id, added: r.added };
+}
+let flashCells = [];
+const BLOCKED = { occupied: 'blocked', outside: 'blocked' };   // a creek rock, a taken cell, off the grid: a small icon toast
+function placeAt(x, y, m = ui.selected, dir = ui.dirOf(m)) {
+  if (mode === 'result') { ui.refuse('again'); return { ok: false, reason: 'again' }; }
+  if (mode !== 'build') { ui.refuse('welded'); return { ok: false, reason: 'welded' }; }
+  const hit = pieceAt(ctl.pieces, x, y);
+  if (hit) {
+    // eraser mode: one tap takes it back. Otherwise the first tap only marks the block (teal + "tap again") so a stray
+    // tap never undoes a child's work; a second tap on the same block within 3 s takes it back (fix 2026-12-04)
+    if (m === 'eraser' || (armed && armed.id === hit.id && Date.now() - armed.t < 3000)) { disarm(); return takeBack(hit); }
+    armed = { id: hit.id, t: Date.now() };
+    const cs = pieceCells(hit);
+    scene.flash([...flashCells, ...cs.map(c => ({ ...c, colour: 'teal' }))], 'red', 0); clearTimeout(armTimer);
+    armTimer = setTimeout(disarm, 3000);
+    ui.refuse('tap2', null, hit.m);
+    return { ok: false, reason: 'tap-again', armed: hit.id };
+  }
+  disarm();
+  if (m === 'eraser') { ui.refuse('erase'); return { ok: false, reason: 'erase-empty' }; }
+  let px = fitX(m, x, job.cfg), py = y, snapped = false;   // a plank / long ramp tapped in the last column shifts left
+  if (m === 'rampS' || m === 'rampL') {
+    const s = rampSpot(ctl.pieces, job.cfg, x, y, m, dir);
+    if (!s.ok) { ui.refuse(BLOCKED[s.reason] || s.reason, null, m); return s; }
+    px = s.x; py = s.y; snapped = s.snapped;
+  }
+  const r = ctl.place(px, py, m, dir);
+  if (!r.ok) { ui.refuse(BLOCKED[r.reason] || r.reason, r.limit, r.material || m); if (r.limit === 'budget') beaver.say('h5'); else if (r.limit === 'bag') beaver.say('bg0'); return r; }
+  sfx.play('place');
+  const p = ctl.pieces.find(q => q.id === r.id); unflash(p);
+  draw(); refresh();
+  if (snapped) { scene.flash([...flashCells, { x: px, y: py }], 'teal', 700); setTimeout(() => scene.flash(flashCells, 'red', 0), 720); }
+  return { ...r, x: px, y: py, snapped };
+}
+let armed = null, armTimer = 0;   // the block marked by a first tap outside eraser mode
+function disarm() { if (!armed) return; armed = null; clearTimeout(armTimer); scene.flash(flashCells, 'red', 0); }
+const pieceCells = (p) => ((p.m === 'plank' || p.m === 'rampL') ? [[p.x, p.y], [p.x + 1, p.y]] : [[p.x, p.y]]).map(([x, y]) => ({ x, y }));
+function unflash(p) {
+  if (!p || !flashCells.length) return;
+  const cs = pieceCells(p).map(c => [c.x, c.y]);
+  const n = flashCells.length; flashCells = flashCells.filter(f => !cs.some(([x, y]) => f.x === x && f.y === y));
+  if (flashCells.length !== n) scene.flash(flashCells, 'red', 0);
+}
+
+// take a placed piece back: it pops into the bag (band a) / the coins (band b); the controller refunds exactly
+function cellCentre(p) {
+  const w = (p.m === 'plank' || p.m === 'rampL') ? .5 : 0, s = scene.worldToScreen(p.x + w, p.y);
+  return s;
+}
+function takeBack(hit) {
+  const r = ctl.erase(hit.id);
+  if (!r.ok) return { ok: false, reason: r.reason };
+  const at = cellCentre(hit);
+  unflash(hit); draw(); refresh(); ui.popBack(at.x, at.y, hit.m);
+  return { ok: true, removed: hit.id, refund: r.refund };
+}
+function undo() {
+  if (mode !== 'build' || scene.busy) return { ok: false };
+  disarm();
+  const before = ctl.pieces, r = ctl.undo();
+  if (!r.ok) { sfx.play('refuse'); return r; }
+  if (r.undid !== 'place') sfx.play('place');
+  if (r.undid === 'place') { const p = before.find(q => q.id === r.id); if (p) { const at = cellCentre(p); ui.popBack(at.x, at.y, p.m); } }
+  draw(); refresh(); return r;
+}
+
+// ---- hammer, edit, lever, rebuild ----
+function hammer() {
+  if (mode !== 'build' || scene.busy) return null;
+  if (!ctl.pieces.length) { ui.refuse('empty'); return null; }
+  const w = ctl.weld(); if (!w) return null;
+  ui.clearToast();   // no stale hint / eraser toast over the welded build
+  disarm();
+  looseIds = w.loose; mode = 'welded';
+  flashCells = []; scene.flash([]); draw(true); refresh();
+  if (looseIds.length) ui.refuse('loose');
+  if (looseIds.length) beaver.say('w2'); else beaver.say('w1');
+  return w;
+}
+function edit() {
+  if (mode !== 'welded' || !ctl.edit()) return false;
+  mode = 'build'; looseIds = []; draw(); refresh(); return true;
+}
+function lever() {
+  if (mode !== 'welded' || scene.busy) return null;
+  const res = ctl.lever(); if (!res) return null;
+  mode = 'testing'; refresh(); ui.clearToast();
+  flashCells = []; scene.flash([]); scene.sketch(null);
+  if (res.passed) passMsg = ctl.finish();   // finish right after the pass (posts once, saves); the lever stays locked
+  if (ctl.mystery) setTimeout(() => {
+    ui.setBall(ctl.ballShown);
+    if (mode === 'testing') beaver.say('m2');
+  }, 700);
+  // lines at the moment itself (scene onMoment): "go!" as the ball leaves the chute, k1 exactly at the duck's bonk,
+  // the fail line at the crack / the stop at a wall / the drop into a hole. The hint and "สร้างใหม่" wait for the show's end.
+  const onMoment = (kind) => {
+    if (kind === 'roll') { if (res.outcome !== 'boat') beaver.say('g5'); return; }
+    const line = kind === 'pass' ? 'p2' : kind === 'bonk' ? 'k1' : failLine(res);
+    if (line) beaver.say(line, { big: false });
+  };
+  return new Promise(resolve => scene.play(res, (info) => { afterShow(res); resolve({ ...info, passed: res.passed }); }, onMoment));
+}
+function afterShow(res) {
+  if (res.passed) {
+    mode = 'passed'; refresh();
+    sfx.play('levelup');
+    if (framed && !posted && passMsg) { posted = true; try { parent.postMessage(passMsg, location.origin); } catch (e) {} }
+    const paid = wageDue({ daily, prevBest, paidDay: store.getItem(PAID_KEY), dayKey });
+    if (paid && daily) store.setItem(PAID_KEY, dayKey);
+    beaver.say(passMsg.stars === 3 ? 'st3' : 'st1', {
+      queue: true,
+      onClose: () => ui.showResult(passMsg, { next: daily ? null : nextJob(band, index + 1), paid, reasons: ctl.starReasons }),
+    });
+    return;
+  }
+  mode = 'result'; refresh();
+  applyHint(ctl.hint, 'queue');
+}
+function again() {
+  if (mode !== 'result') return false;
+  beaver.stop();
+  ctl.endTest(); mode = 'build'; looseIds = [];
+  scene.setBall(firstBall()); scene.hideChuteBall(false);
+  draw(); refresh(); scene.flash(flashCells, 'red', 0);
+  return true;
+}
+// Reveal the hint on failure and speak it when the child asks.
+function applyHint(h, speak) {
+  if (!h) return;
+  const q = { queue: speak === 'queue', big: speak === true };
+  if (h.step === 'weak') {
+    flashCells = h.cells.map(c => ({ x: c.x, y: c.y }));
+    scene.flash(flashCells, 'red', 0);
+    if (speak) beaver.say(weakLine(h, tray), q);
+  } else if (h.step === 'idea') {
+    if (speak) beaver.say(ideaLine(h, tray) || 'f3', q);
+  } else {
+    scene.sketch(h.cells);
+    if (speak) beaver.say('h3', q);
+  }
+  if (!speak) ui.say(h.line[lang] || h.line.th, h.step === 'idea' ? 5200 : 3800);
+  if (h.capStar2) { capped = true; refresh(); }
+}
+function showHint() {
+  if (scene.busy || mode === 'testing' || mode === 'passed') return;
+  const h = ctl.hint;
+  if (!h) { beaver.say(mode === 'welded' ? 'w1' : 'b0'); return; }
+  applyHint(h, true);
+}
+
+// goodbye line first, then leave (about 2.5 s so it is not cut; at once when muted)
+function goodbye() { if (beaver.muted) return back(); beaver.say('e1'); setTimeout(back, 2500); }
+function back() {
+  // leaving during the pass show: the island still gets the pass (exactly once)
+  if (framed && !posted && passMsg) { posted = true; try { parent.postMessage(passMsg, location.origin); } catch (e) {} }
+  try { shell.exit(); } catch (e) {}
+  if (window.__fcBack) return window.__fcBack();
+  if (framed) { try { parent.postMessage({ type: 'fc-game-back' }, location.origin); } catch (e) {} }
+}
+
+// test hooks (tests/v2-page-shots.mjs). Setting window.__bridge also tells the watchdog the page is up.
+window.__bridge = {
+  ctl, scene, ui, beaver, job, band, index, daily, attempt, tray,
+  place: (x, y, m, dir) => placeAt(x, y, m || ui.selected, dir || ui.dirOf(m || ui.selected)),
+  weld: hammer, edit, lever, restart: again, hint: showHint, tap, undo, findCritter,
+  start() { const b = document.querySelector('#bui .bmodal .bgo'); if (b) b.click(); return ui.modalOpen(); },   // closes the open card (one per call)
+  solution: (ball) => sketchFor(job, ball || firstBall()),
+  state: () => ({ mode, pieces: ctl.pieces, left: ctl.left, stockLeft: ctl.stockLeft, welded: ctl.welded, testing: ctl.testing, ballShown: ctl.ballShown,
+    hint: ctl.hint, busy: scene.busy, modal: ui.modalOpen(), cellPx: scene.cellPx(), safe: ui.safeRect(), hud: ui.hudBoxes(), snail: scene.snailPoint(), loose: looseIds.slice() }),
+};
+}
+</script>
+</body>
+</html>
