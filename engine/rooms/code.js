@@ -7,6 +7,7 @@ import { startQuest, saveQuest } from './quest/use-shell.js';
 import { DUO_LEVELS, makeDuoLevel } from './quest/duo-levels.js';
 import { predictedRight, runDuoCases, starsForCases, validateDuo } from './quest/duo-logic.js';
 import { countCmds, duoFrames } from './quest/code-logic.js';
+import { createCodeFps } from './quest/code-fps.js';
 import { createCodePanel } from './quest/code-panel.js';
 import { updateWorkshopPuff, workshopBoard, workshopColors, workshopContact, workshopMat, workshopPuff } from './quest/code-scene.js';
 
@@ -114,6 +115,7 @@ export default {
       onDemo:() => this.showDemo()
     });
     this.setupScene();
+    this.fps = createCodeFps();
     const levels = DUO_LEVELS[this.band], unfinished = levels.findIndex((_,index) => !this.quest.progress.best(index));
     this.startLevel(unfinished < 0 ? levels.length-1 : unfinished);
     if (unfinished < 0){
@@ -257,9 +259,12 @@ export default {
       } catch (error){ console.warn('Workshop model unavailable',owner,error); }
     }));
     this.cameraUpdate = game.cam.update;
-    game.cam.update = () => this.placeCamera();
-    this.onResize = () => { this.frameBoard(); this.syncControls(); };
-    addEventListener('resize',this.onResize);
+    game.cam.update = () => {};
+  },
+  onViewportFit(){
+    if (!this.view || this.destroyed) return;
+    this.frameBoard();
+    this.syncControls();
   },
   playClip(owner,name){
     const actor = this.robots[owner];
@@ -275,8 +280,10 @@ export default {
     if (!cycle && name !== 'win' && name !== 'sleep') action.setDuration(seconds());
     action.play();
     actor.mixer.update(0);
+    this.renderDirty = true;
   },
   drawBoard(grid,plateHeld,fault){
+    this.renderDirty = true;
     this.board.removeFromParent();
     dispose(this.board);
     this.board = new THREE.Group();
@@ -286,6 +293,7 @@ export default {
     this.puff = fault?.error === 'splash' && fault.cell ? workshopPuff(this.board,...fault.cell) : null;
   },
   paintGuesses(){
+    this.renderDirty = true;
     const layer = this.guessLayer, q = TUNING.quest;
     dispose(layer); layer.clear();
     for (const owner of OWNERS){
@@ -321,6 +329,7 @@ export default {
     const center = (top+bottom+(above-below)*cellPx)/2;
     this.view = {cellPx,x:(width-1)/2,z:(rows-1)/2,center};
     this.placeCamera();
+    this.renderDirty = true;
   },
   frameLights(width,depth){
     const {renderer,look} = this.game;
@@ -510,17 +519,28 @@ export default {
       this.panel.showDialogue(dialogue[this.frameState.fault?.error] ?? dialogue.retry);
     }
   },
+  shouldRender(){
+    if (this.destroyed || !this.renderDirty) return false;
+    this.renderDirty = false;
+    return true;
+  },
   update(game,dt){
+    this.fps?.sample();
     game.player.root.visible = false;
     if (game.player.shadow) game.player.shadow.visible = false;
     if (portrait() || this.destroyed) return;
     this.stepRun(dt);
+    const duration = seconds();
     for (const owner of OWNERS){
       const actor = this.robots[owner], motion = actor.motion;
-      actor.mixer?.update(dt);
-      if (!motion) continue;
-      motion.time = Math.min(seconds(),motion.time+dt);
-      const ratio = motion.time/seconds(), {from,to} = motion;
+      if (actor.action?.isRunning()){
+        actor.mixer.update(dt);
+        this.renderDirty = true;
+      }
+      if (!motion || motion.time >= duration) continue;
+      this.renderDirty = true;
+      motion.time = Math.min(duration,motion.time+dt);
+      const ratio = motion.time/duration, {from,to} = motion;
       actor.root.position.set(THREE.MathUtils.lerp(from.x,to.x,ratio),0,THREE.MathUtils.lerp(from.z,to.z,ratio));
       if (this.puff && this.frameState.fault?.robot === owner){
         updateWorkshopPuff(this.puff,this.reduceMotion ? 1 : ratio);
@@ -530,7 +550,7 @@ export default {
       const x = Math.round(actor.root.position.x), z = Math.round(actor.root.position.z);
       actor.contact.visible = this.frameState.grid[z]?.[x] !== '~';
     }
-    if (this.playWin && OWNERS.every(owner => this.robots[owner].motion.time >= seconds())){
+    if (this.playWin && this.robots.rabbit.motion.time >= duration && this.robots.turtle.motion.time >= duration){
       this.playWin = false;
       for (const owner of OWNERS) this.playClip(owner,'win');
     }
@@ -540,7 +560,7 @@ export default {
     this.destroyed = true;
     removeEventListener('pagehide',this.onPageHide);
     this.timeline = null;
-    removeEventListener('resize',this.onResize);
+    this.fps?.destroy();
     this.game.canvas.removeEventListener('click',this.onBoardClick);
     this.game.water.visible = this.waterVisible;
     this.game.seabed.visible = this.bedVisible;

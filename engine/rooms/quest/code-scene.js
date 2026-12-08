@@ -90,23 +90,25 @@ function sculpt(group){
   };
 }
 
-// Static stitching and board markings share geometry and use one draw per batch.
+// Repeated opaque board pieces share one draw per geometry, material and shadow mode.
 function batchBoardDetails(group){
   const batches = new Map();
   for (const mesh of group.children){
-    if (!mesh.material?.isMeshBasicMaterial) continue;
-    const key = mesh.geometry.id + '/' + mesh.material.id;
+    if (!mesh.material || mesh.material.transparent) continue;
+    const key = [mesh.geometry.id,mesh.material.id,mesh.castShadow,mesh.receiveShadow].join('/');
     if (!batches.has(key)) batches.set(key,[]);
     batches.get(key).push(mesh);
   }
   for (const meshes of batches.values()){
     if (meshes.length < 2) continue;
-    const {geometry,material} = meshes[0];
+    const {geometry,material,castShadow,receiveShadow} = meshes[0];
     const batch = new THREE.InstancedMesh(geometry,material,meshes.length);
     meshes.forEach((mesh,i) => {
       mesh.updateMatrix();
       batch.setMatrixAt(i,mesh.matrix);
     });
+    batch.castShadow = castShadow;
+    batch.receiveShadow = receiveShadow;
     group.remove(...meshes);
     group.add(batch);
   }
@@ -120,7 +122,11 @@ function softDecal(size,color,opacity){
       varying vec2 point;
       void main(){
         point = uv * 2. - 1.;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+        vec4 local = vec4(position,1.);
+        #ifdef USE_INSTANCING
+          local = instanceMatrix * local;
+        #endif
+        gl_Position = projectionMatrix * modelViewMatrix * local;
       }`,
     fragmentShader:`
       varying vec2 point;
@@ -148,23 +154,50 @@ function sprout({oval},x,y,z){
   oval(x+.079,y+.113,z,.066,.176,.046,'#93c84c').rotation.z = -.61;
 }
 
-function grassDetail({oval},c,x,y,z,rand){
-  // Keep the plants low and on the far edge, clear of the robot path.
-  const side = (x+z)%2 ? 1 : -1;
-  const px = x+side*(.22+rand()*.10), pz = z-.32-rand()*.05;
-  for (let i = -1; i <= 1; i++){
-    const blade = oval(px+i*.032,y+.028,pz,.024,.049+rand()*.026,.019,
-      i ? c['leaf-dark'] : c['leaf-light'],'moss');
-    blade.rotation.z = -.48*i;
-  }
-  if (rand() < TUNING.robotArt.flowerChance){
-    for (let i = 0; i < 4; i++){
-      const angle = i*Math.PI/2;
-      oval(px+Math.cos(angle)*.027,y+.071,pz+Math.sin(angle)*.027,.023,.013,.023,
-        side > 0 ? c.paper : c.sun,'moss');
+function addInstances(group,geometry,material,transforms,receiveShadow = false){
+  if (!transforms.length){ geometry.dispose(); material.dispose(); return; }
+  const batch = new THREE.InstancedMesh(geometry,material,transforms.length);
+  const dummy = new THREE.Object3D(), tint = new THREE.Color();
+  transforms.forEach(([x,y,z,w,h,d,rx,ry,rz,color],i) => {
+    dummy.position.set(x,y,z);
+    dummy.scale.set(w,h,d);
+    dummy.rotation.set(rx,ry,rz,'YXZ');
+    dummy.updateMatrix();
+    batch.setMatrixAt(i,dummy.matrix);
+    if (color) batch.setColorAt(i,tint.set(color));
+  });
+  batch.receiveShadow = receiveShadow;
+  group.add(batch);
+}
+
+function grassDetail({blades,flowers,highlights},c,x,y,z,rand){
+  const art = TUNING.robotArt, baseCount = Math.max(0,Math.round(art.tuftCount));
+  const count = baseCount ? Math.max(1,baseCount-1+Math.floor(rand()*4)) : 0;
+  const phase = rand()*Math.PI*2;
+  for (let tuft = 0; tuft < count; tuft++){
+    const angle = phase + (tuft+rand()*.35)*Math.PI*2/count;
+    // Distribute clumps around the rim, leaving the middle open for robots and props.
+    const rim = (.33+rand()*.035)/Math.max(Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle)));
+    const px = x+Math.cos(angle)*rim, pz = z+Math.sin(angle)*rim;
+    const heading = rand()*Math.PI*2, scale = .72+rand()*.46;
+    for (let blade = -1; blade <= 1; blade++){
+      const offset = blade*.031*scale;
+      blades.push([px+Math.cos(heading)*offset,y+.023*scale,pz-Math.sin(heading)*offset,
+        .024*scale,(blade ? .043 : .057)*scale,.020*scale,0,heading,-blade*.5,
+        blade < 0 ? '#407c34' : blade ? '#629f37' : '#87b747']);
     }
-    oval(px,y+.083,pz,.017,.012,.017,side > 0 ? c.sun : c['oak-dark'],'moss');
   }
+  highlights.push([x+(rand()-.5)*.22,y+.002,z+(rand()-.5)*.22,
+    .68+rand()*.12,.46+rand()*.14,1,-Math.PI/2,phase,0]);
+  if (rand() >= art.flowerChance) return;
+  const px = x+(rand()-.5)*.46, pz = z+(rand() < .5 ? -.34 : .34);
+  const white = rand() < .5;
+  for (let i = 0; i < 4; i++){
+    const angle = phase+i*Math.PI/2;
+    flowers.push([px+Math.cos(angle)*.022,y+.034,pz+Math.sin(angle)*.022,
+      .021,.014,.021,0,0,0,white ? c.paper : c.sun]);
+  }
+  flowers.push([px,y+.045,pz,.016,.013,.016,0,0,0,white ? c.sun : c['oak-dark']]);
 }
 
 function gapOutline(color,glow){
@@ -175,7 +208,11 @@ function gapOutline(color,glow){
       varying vec2 point;
       void main(){
         point = uv - .5;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+        vec4 local = vec4(position,1.);
+        #ifdef USE_INSTANCING
+          local = instanceMatrix * local;
+        #endif
+        gl_Position = projectionMatrix * modelViewMatrix * local;
       }`,
     fragmentShader:`
       varying vec2 point;
@@ -190,17 +227,15 @@ function gapOutline(color,glow){
           ? .32 + atan(corner.x,max(corner.y,.00001)) * .06
           : (p.y > p.x ? p.x : .73425 - p.y);
         float dash = (abs(fract(run * 8.2 + .5) - .5) - .32) / 8.2;
-        float distance = max(abs(edge) - .019,dash);
+        float distance = max(abs(edge) - .024,dash);
         float aa = max(fwidth(edge),.001);
         float line = 1. - smoothstep(-aa*.45,aa*.55,distance);
-        float halo = (1. - smoothstep(0.,.055,distance)) * glow * .48;
+        float halo = (1. - smoothstep(0.,.045,distance)) * glow * .40;
         gl_FragColor = vec4(tint,mix(halo,1.,line));
         #include <colorspace_fragment>
       }`
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),material);
-  mesh.rotation.x = -Math.PI/2;
-  return mesh;
+  return material;
 }
 
 const matY = -.48;
@@ -288,11 +323,11 @@ export function workshopPuff(group,x,z){
 
 export function updateWorkshopPuff(puff,progress){
   const t = Math.max(0,(progress-.17)/.83);
-  puff.children.forEach((piece,i) => {
+  for (let i = 0; i < puff.children.length; i++){
     const a = i*Math.PI*2/puff.children.length;
     const spread = t*(.24 + (i%3)*.07);
-    piece.position.set(Math.cos(a)*spread,.54*t-.29*t*t,Math.sin(a)*spread);
-  });
+    puff.children[i].position.set(Math.cos(a)*spread,.54*t-.29*t*t,Math.sin(a)*spread);
+  }
   puff.children[0].material.opacity = t > 0 ? Math.sin(Math.PI*t)*.85 : 0;
 }
 
@@ -307,7 +342,7 @@ export function workshopBoard(group,c,grid,original,plateHeld,fault){
   const wallStone = ['#8c8d87','#7e817b','#989893'];
   const cap = Math.min(base,Math.max(.02,base-art.soilBand));
   const gapLine = new THREE.Color(c.teal).lerp(new THREE.Color('#baffef'),.76);
-  const outlines = new Map();
+  const outlines = new Map(), grassDetails = {blades:[],flowers:[],highlights:[]};
   planMarks(tools,c,mx,mz,width+.92,depth+.92);
   const frameX = mx+(width+rail)/2, frameZ = mz+(depth+rail)/2;
   for (const side of [-1,1]){
@@ -345,10 +380,10 @@ export function workshopBoard(group,c,grid,original,plateHeld,fault){
     const faulted = fault?.cell?.[0] === x && fault.cell[1] === z;
     if (cell === '~'){
       const color = faulted ? c.berry : gapLine;
-      if (!outlines.has(color)) outlines.set(color,gapOutline(color,art.gapGlow));
-      const outline = outlines.get(color).clone();
-      outline.position.set(x,matY+.022,z);
-      group.add(outline);
+      if (!outlines.has(color)) outlines.set(color,[]);
+      // The shader's stroke ends at .404 of the quad from its center.
+      const span = (1-2*THREE.MathUtils.clamp(art.gapInset,.05,.35))/.808;
+      outlines.get(color).push([x,matY+.022,z,span,span,1,-Math.PI/2,0,0]);
       return;
     }
     const filled = original[z]?.[x] === '~';
@@ -368,7 +403,7 @@ export function workshopBoard(group,c,grid,original,plateHeld,fault){
       box(inset*.985,soil,inset*.985,art.soilColor,x,-base+soil/2,z).castShadow = false;
     }
     box(inset,top,inset,color,x,surface-top/2,z,grass ? 'grass' : 'clay').castShadow = false;
-    if (grass && cell === '.') grassDetail(tools,c,x,surface,z,random(301+x*677+z*5011));
+    if (grass && !faulted) grassDetail(grassDetails,c,x,surface,z,random(301+x*677+z*5011));
     const grounded = span => {
       contact ??= workshopContact(1);
       const shadow = contact.clone();
@@ -429,4 +464,13 @@ export function workshopBoard(group,c,grid,original,plateHeld,fault){
     }
   }));
   batchBoardDetails(group);
+  for (const [color,transforms] of outlines){
+    addInstances(group,new THREE.PlaneGeometry(1,1),gapOutline(color,art.gapGlow),transforms);
+  }
+  for (const transforms of [grassDetails.blades,grassDetails.flowers]){
+    addInstances(group,new THREE.SphereGeometry(1,8,5),
+      new THREE.MeshStandardMaterial({roughness:.82}),transforms,true);
+  }
+  const highlight = softDecal(1,'#b2da78',.27);
+  addInstances(group,highlight.geometry,highlight.material,grassDetails.highlights);
 }

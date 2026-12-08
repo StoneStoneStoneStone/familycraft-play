@@ -48,7 +48,7 @@ export class Game {
     this.clock = new THREE.Clock(); this.saveT = 0;
     this.avatarIdx = Math.max(0, CHARACTERS.findIndex(c => c.id === store.get('fc-avatar', 'boy')));
   }
-  fit(){ const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 56 : 42; this.camera.updateProjectionMatrix(); if (this.look) this.look.resize(); }
+  fit(){ const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 56 : 42; this.camera.updateProjectionMatrix(); if (this.look) this.look.resize(); this.room?.onViewportFit?.(); }
   track(type, data){ this.telemetry.track(type, data); }
 
   async enter(room){
@@ -75,7 +75,7 @@ export class Game {
     addEventListener('pagehide', () => this.save());
     await this.setAvatar(this.avatarIdx, false);
     this.track('room_enter', { room: room.id, mode: 'solo' }); this.roomTime = 0; i18n.apply();
-    this.loop(); boot.play();
+    this.frame = this.loop.bind(this); this.frame(); boot.play();
   }
   async setAvatar(i, track = true){
     this.avatarIdx = (i + CHARACTERS.length) % CHARACTERS.length; const def = CHARACTERS[this.avatarIdx];
@@ -106,6 +106,10 @@ export class Game {
     this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;
     this.day.update(dt); this.ambience.update(dt); const p = this.player.body, D = this.day.dir; this.day.follow(this.camera, p); this.sun.position.set(p.x + D.x * 27, D.y * 27, p.z + D.z * 27); this.sun.target.position.set(p.x, 0, p.z);
     this.telemetry.tick(dt); if (this.saveT > 0 && (this.saveT -= dt) <= 0) this.save();
-    if (this.look.on) this.look.render(t); else this.renderer.render(this.scene, this.camera); this.cam.renderHand(this.renderer); requestAnimationFrame(() => this.loop());
+    if (!this.room.shouldRender || this.room.shouldRender()){
+      if (this.look.on) this.look.render(t); else this.renderer.render(this.scene, this.camera);
+      this.cam.renderHand(this.renderer);
+    }
+    requestAnimationFrame(this.frame);
   }
 }
