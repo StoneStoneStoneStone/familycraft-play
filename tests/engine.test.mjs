@@ -32,9 +32,9 @@ C.v5InlandWaterRescue = await run(`const x=W.wx(63), z=W.wx(46);
     if (B.x!==x || B.z!==z || P.hp!==P.maxHp-1) return false;
   }
   P.hp=P.maxHp; P.safe=0; g.hud.hearts(P.hp,P.maxHp); return true`);
-C.v5SeaAndArchLocked = await run(`put('planks',5); hold('planks'); const n=I.count('planks');
-  P.target={x:20,y:2,z:8,n:[-1,0,0]}; P.use();
-  return W.lock(26,44) && W.lock(19,8) && W.get(19,2,8)===0 && I.count('planks')===n`);
+C.v5SeaBuildArchLocked = await run(`put('planks',5); hold('planks'); const n=I.count('planks');
+  P.target={x:20,y:2,z:8,n:[-1,0,0]}; P.use(); const ok = W.get(19,2,8)===BL.planks && I.count('planks')===n-1; W.set(19,2,8,0);
+  return ok && W.lock(26,44) && !W.lock(19,8)`);
 C.hotbarSix = await run(`return document.querySelectorAll('#bar .slot:not(.bagbtn)').length===8`);   // 8 shortcut slots since 2026-11-27
 C.startKit = await run(`return ['pickaxe','axe','shovel','sword','hoe','can','seeds'].every(id=>I.count(id)>0)`);
 // movement

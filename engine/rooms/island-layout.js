@@ -126,7 +126,7 @@ export const PROTECTED = [
   LAYOUT.bridge.span, ...LAYOUT.bridge.approaches,
   ...wetRects, LAYOUT.yard.slip, ...LAYOUT.catPads.map(padRect)
 ];
-export const locked = (x, z) => cellKind(x, z) === 'sea' || PROTECTED.some(r => inRect(r, x, z));
+export const locked = (x, z) => PROTECTED.some(r => inRect(r, x, z));   // the open sea is free to build in (owner 2026-12-08); paths and key places stay protected
 
 // ---- heights, built once ----
 const N = SIZE * SIZE;

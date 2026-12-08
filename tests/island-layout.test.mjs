@@ -110,12 +110,13 @@ test('hostFloorsAreFlatLand', () => {
 });
 
 test('protectedCells', () => {
-  const L = LAYOUT, yes = [[54, 90], [37, 58], ...L.catPads, [42, 70], [26, 41], [26, 44], [19, 8]];
+  const L = LAYOUT, yes = [[54, 90], [37, 58], ...L.catPads, [42, 70], [26, 41], [26, 44]];
   assert.equal(cellKind(19, 8), 'sea');
   assert.equal(cellKind(20, 8), 'beach');
   for (const r of [L.hosts.sing.plot, L.hosts.beaver.plot, ...Object.values(L.sites), L.rabbitTurtle.plot]) yes.push([r[0], r[2]], [r[1], r[2]], [r[0], r[3]], [r[1], r[3]]);
   for (const [x, z] of yes) assert.ok(locked(x, z), `locked ${x},${z}`);
   assert.equal(locked(55, 68), false);
+  assert.equal(locked(19, 8), false, 'open sea is buildable');
   assert.ok(Array.isArray(PROTECTED) && PROTECTED.every(r => r.length === 4));
 });
 
