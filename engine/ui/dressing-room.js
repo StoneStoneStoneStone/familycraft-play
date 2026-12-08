@@ -29,6 +29,12 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const IC = k => `img/dress/ic-${k}.png`;
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tune = () => TUNING.dress || {};
+let SND = null;   /* the game's Sound (engine/fx/fx.js), set by mountStart */
+// two kinds of wearables are planned (owner 2026-12-08): gear and armour from bosses and quests ('gear'), and fashion outfits bought with
+// coins in the dressing room ('fashion'). Today's hats have no kind yet; the panel already tags each cell so the two can be shown apart later.
+const itemKind = w => w.kind || (TUNING.gearItems && TUNING.gearItems[w.id] && w.slot !== 'hat' ? 'gear' : 'fashion');
+// which camera shot and which reaction each category gets
+const SHOT = { body: 'body', name: 'body', hat: 'head', glasses: 'head', shoes: 'feet' }, REACT = { hat: ['wave', 1.6, 'head'], glasses: ['wave', 1.6, 'head'], top: ['wave', 1.8, 'body'], shoes: ['foottap', 1.6, 'feet'] };
 
 // ---------------------------------------------------------------- the 3D stage
 // The room picture is drawn by CSS. The character is drawn on a clear canvas over it, with an orthographic camera placed so its
@@ -39,29 +45,32 @@ class Stage {
     this.root = root; this.cv = root.querySelector('.dr-cv');
     const R = this.r = new THREE.WebGLRenderer({ canvas: this.cv, antialias: true, alpha: true }); R.setClearColor(0, 0); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
     const S = this.scene = new THREE.Scene();
-    // light to match the picture: warm lamp from above and a little behind, warm room fill from the front, cool window light from the right
-    this.hemi = new THREE.HemisphereLight('#fff1dc', '#c8915a', 1.25); S.add(this.hemi);
-    const key = this.key = new THREE.DirectionalLight('#ffe3b5', 1.6); key.position.set(-.4, 5, -1.2); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 6; key.shadow.bias = -.0008; key.shadow.normalBias = .02;
-    Object.assign(key.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: .5, far: 12 }); S.add(key, key.target);
-    this.fill = new THREE.DirectionalLight('#fff0dc', 1.9); this.fill.position.set(-1.2, 2.4, 4); S.add(this.fill);
-    this.rim = new THREE.DirectionalLight('#d8ecff', .9); this.rim.position.set(3.5, 2.6, -2.5); S.add(this.rim);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ color: '#5a3414', opacity: .32 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor);
+    // light to match the picture (owner 2026-12-08, reference rooms): a warm low sun from the window on the right throws a long soft shadow
+    // across the rug to the left; warm room fill from the front; a faint warm bounce from the left keeps the shadow side soft
+    this.hemi = new THREE.HemisphereLight('#fff1dc', '#c8915a', 1.15); S.add(this.hemi);
+    const key = this.key = new THREE.DirectionalLight('#ffd9a0', 2.1); key.position.set(4.2, 2.3, -1.1); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 9; key.shadow.blurSamples = 16; key.shadow.bias = -.0008; key.shadow.normalBias = .02;
+    Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .5, far: 14 }); S.add(key, key.target);
+    this.fill = new THREE.DirectionalLight('#fff0dc', 1.7); this.fill.position.set(-1.2, 2.4, 4); S.add(this.fill);
+    this.rim = new THREE.DirectionalLight('#ffe6c4', .6); this.rim.position.set(-3.5, 2.6, -2.5); S.add(this.rim);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ color: '#5a3414', opacity: .38 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor);
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
     gr.addColorStop(0, 'rgba(70,35,8,.55)'); gr.addColorStop(.55, 'rgba(70,35,8,.22)'); gr.addColorStop(1, 'rgba(70,35,8,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); this.blob.rotation.x = -Math.PI / 2; this.blob.position.y = .004; S.add(this.blob);
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 40); const el = 11 * Math.PI / 180; this.cam.position.set(0, Math.sin(el) * 20, Math.cos(el) * 20); this.cam.lookAt(0, 0, 0);
     this.turn = new THREE.Group(); S.add(this.turn); this.anim = new Animator(S);
-    this.model = null; this.def = null; this.yaw = -.35; this.goal = null; this.act = null; this.token = 0; this.on = false; this.last = 0; this.idleT = 0;
+    this.model = null; this.def = null; this.yaw = -.35; this.goal = null; this.act = null; this.token = 0; this.on = false; this.last = 0; this.idleT = 0; this.hgt = 1.4;
+    this.shot = 'body'; this.v = null;
+    // warm light motes drifting in front of the room, and the puff shown when an item is swapped
+    this.cv.insertAdjacentHTML('afterend', '<div class="dr-motes" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div><div class="dr-puff" aria-hidden="true">' + '<i></i>'.repeat(8) + '</div>');
     this.fit(); addEventListener('resize', () => this.on && this.fit());
   }
   fit(){
     const w = innerWidth, h = innerHeight, rail = 84, panel = Math.min(300, w * .36), cx = (rail + (w - panel - 12)) / 2;
     const k = Math.max(w / MAT.imgW, h / MAT.imgH) * 1.12, iw = MAT.imgW * k, ih = MAT.imgH * k;
     const ox = Math.max(w - iw, Math.min(0, cx - MAT.x * k)), oy = h - ih;
-    this.root.style.backgroundSize = `${iw}px ${ih}px`; this.root.style.backgroundPosition = `${ox}px ${oy}px`;
-    this.fx = MAT.x * k + ox; this.fy = MAT.y * k + oy; this.ppu = MAT.w * k * (tune().charSize ?? .36);
+    this.b = { w, h, iw, ih, ox, oy, fx: MAT.x * k + ox, fy: MAT.y * k + oy, ppu: MAT.w * k * (tune().charSize ?? .36) };
     const dpr = Math.min(devicePixelRatio || 1, 1.5); this.r.setPixelRatio(dpr); this.r.setSize(w, h, false);
-    const C = this.cam; C.left = -this.fx / this.ppu; C.right = (w - this.fx) / this.ppu; C.top = this.fy / this.ppu; C.bottom = -(h - this.fy) / this.ppu; C.updateProjectionMatrix();
+    if (!this.v) this.v = this.goalShot(); this.apply();
     const kid = this.def ? this.def.size : 1.45; this.blob.scale.set(kid * .62, kid * .3, 1);
   }
   async show(baseId, hat){
@@ -71,9 +80,25 @@ class Stage {
     this.root.classList.remove('busy');
     if (!m){ this.root.classList.add('fail'); return false; }
     if (this.model) this.turn.remove(this.model);
-    this.model = m; this.def = def; this.turn.add(m); this.fit(); this.wear(hat); this.anim.held = {}; return true;
+    this.model = m; this.def = def; this.turn.add(m); const bx = new THREE.Box3().setFromObject(m); this.hgt = Math.max(.6, bx.max.y - Math.max(0, bx.min.y));
+    this.fit(); this.wear(hat); this.anim.held = {}; return true;
   }
   wear(hat){ if (this.model) wear(this.model, this.model.userData.bones, hat || null); }
+  // camera shots per category (owner 2026-12-08): the whole body for the character and clothes, head and shoulders for hats and glasses,
+  // low and close for shoes. A shot is a zoom z around a focus point (screen y fy, before zooming) that moves to screen y ay; the room
+  // picture zooms with the character, so it reads as the camera moving. Eased over about 0.4 s in frame().
+  goalShot(){ const b = this.b, T = tune(), S = { body: [1, 0, null], head: [T.headZoom ?? 1.4, .68, .62], feet: [T.feetZoom ?? 1.7, .1, .74] }[this.shot] || [1, 0, null];
+    const fy = b.fy - S[1] * this.hgt * b.ppu; return { z: S[0], fy, ay: S[2] === null ? fy : S[2] * b.h }; }
+  view(shot){ this.shot = shot; if (reduced() && this.b){ this.v = this.goalShot(); this.apply(); } }
+  apply(){ const b = this.b, v = this.v, z = v.z; if (!b || !v) return;
+    this.root.style.backgroundSize = `${b.iw * z}px ${b.ih * z}px`; this.root.style.backgroundPosition = `${b.fx + z * (b.ox - b.fx)}px ${v.ay + z * (b.oy - v.fy)}px`;
+    this.fx = b.fx; this.fy = v.ay + z * (b.fy - v.fy); this.ppu = b.ppu * z;
+    const C = this.cam; C.left = -this.fx / this.ppu; C.right = (b.w - this.fx) / this.ppu; C.top = this.fy / this.ppu; C.bottom = -(b.h - this.fy) / this.ppu; C.updateProjectionMatrix(); }
+  // a quick puff of cream dust around the part that changed, and a soft pop
+  puff(at = 'head'){ const n = this.root.querySelector('.dr-puff'); if (!n || !this.model) return;
+    const y = { head: this.hgt * .95, body: this.hgt * .5, feet: .08 }[at] ?? this.hgt * .5, p = new THREE.Vector3(0, y, 0).project(this.cam), b = this.b;
+    n.style.left = ((p.x + 1) / 2 * b.w) + 'px'; n.style.top = ((1 - p.y) / 2 * b.h) + 'px'; n.classList.remove('go'); void n.offsetWidth; n.classList.add('go');
+    if (SND){ SND.ensure && SND.ensure(); SND.one('ui-pop', .7, 1.1) || SND.tone && SND.tone(520, 880, .08, 'sine', .25); } }
   react(type = 'cheer', dur = 1.6){ if (reduced()) return; this.act = { type, t: 0, dur, t0: performance.now() }; }
   spin(d){ this.goal = (this.goal ?? this.yaw) + d; }
   start(){ if (this.on) return; this.on = true; this.fit(); this.last = performance.now(); const loop = now => { if (!this.on) return; this.frame(now); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
@@ -81,7 +106,10 @@ class Stage {
   frame(now){
     const dt = Math.min(.05, (now - this.last) / 1000); this.last = now;
     if (this.goal !== null){ this.yaw += (this.goal - this.yaw) * Math.min(1, dt * 9); if (Math.abs(this.goal - this.yaw) < .002){ this.yaw = this.goal; this.goal = null; } }
-    this.turn.rotation.y = this.yaw;
+    // never quite still (owner 2026-12-08): a slow sway and a little look around on top of the idle clip
+    const tt = now / 1000, calm = this.act || this.goal !== null || reduced() ? 0 : 1; this.sw = (this.sw ?? 1) + (calm - (this.sw ?? 1)) * Math.min(1, dt * 3);
+    this.turn.rotation.y = this.yaw + Math.sin(tt * .55) * .09 * this.sw; this.turn.rotation.z = Math.sin(tt * 1.15) * .022 * this.sw;
+    if (this.b && this.v){ const g = this.goalShot(), e = 1 - Math.exp(-dt * 9), v = this.v; if (Math.abs(g.z - v.z) + Math.abs(g.fy - v.fy) + Math.abs(g.ay - v.ay) > .01){ v.z += (g.z - v.z) * e; v.fy += (g.fy - v.fy) * e; v.ay += (g.ay - v.ay) * e; this.apply(); } }
     if (this.act){ this.act.t += dt; if (this.act.t >= this.act.dur) this.act = null; }
     if (this.model) this.anim.update(dt, { model: this.model, speed: 0, phase: 0, ground: true, vy: 0, action: this.act, hold: 'hand', face: 0, t: now / 1000 });
     this.r.render(this.scene, this.cam);
@@ -183,7 +211,7 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
   const R = shell(), RM = R.querySelector('.dr-room'); R.hidden = false; R.querySelector('.dr-pick').hidden = true; RM.hidden = false;
   R.classList.toggle('ingame', from === 'game');
   if (!STAGE) STAGE = new Stage(RM);
-  STAGE.yaw = -.35; STAGE.goal = null; STAGE.act = null;
+  STAGE.yaw = -.35; STAGE.goal = null; STAGE.act = null; STAGE.shot = isNew ? 'body' : 'head'; STAGE.v = null;
   const draft = JSON.parse(JSON.stringify(profile)); let cat = isNew ? 'body' : 'hat', tried = null;
   const mine = new Set([...store.get('fc-owned', []), ...(profile.wear.hat ? [profile.wear.hat] : [])]), hats = WARDROBE.filter(w => w.slot === 'hat'), unseen = new Set(profiles.unseen(profile.id));
   if (!isNew) RM.classList.add('ready'); else RM.classList.remove('ready');
@@ -198,7 +226,7 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
       const n = RM.querySelector('.dr-rail');
       n.innerHTML = cats.map(c => `<button class="dr-cat${c.id === cat ? ' on' : ''}" type="button" role="tab" aria-selected="${c.id === cat}" aria-label="${t(c.label)}" data-c="${c.id}">${gemIcon(c.id)}${c.dot && c.dot() ? '<i class="dr-dot"></i>' : ''}</button>`).join('')
         + `<button class="dr-cat dr-done" type="button" aria-label="${t('done')}">${gemIcon('done')}<span class="dr-donel">${t('done')}</span></button>`;
-      n.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { cat = b.dataset.c; tried = null; STAGE.wear(curHat()); rail(); panel(); };
+      n.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { cat = b.dataset.c; tried = null; STAGE.wear(curHat()); STAGE.view(SHOT[cat] || 'body'); rail(); panel(); };
         b.onpointerenter = () => label(b); b.onfocus = () => label(b); b.onpointerleave = () => label(null); });
       n.querySelector('.dr-done').onclick = finish;
     };
@@ -220,12 +248,12 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
         const cur = curHat(), have = hats.filter(h => mine.has(h.id)).length;
         sm.textContent = `${have}/${hats.length}`;
         body.innerHTML = `<div class="dr-grid"><button class="dr-opt cell${!cur ? ' on' : ''}" type="button" data-h="">${BARE}<span>${t('bare')}</span><i class="tk">${TICK}</i></button>`
-          + hats.map(h => { const ok = mine.has(h.id); return `<button class="dr-opt cell${cur === h.id ? ' on' : ''}${ok ? '' : ' lock'}" type="button" data-h="${h.id}" ${ok ? '' : 'aria-disabled="true"'}>${HAT(h.swatch)}<span>${esc(h[i18n.lang] || h.th)}</span>${ok ? `<i class="tk">${TICK}</i>` : `<i class="lk">${LOCK}</i>`}${unseen.has(h.id) ? `<i class="dr-new">${t('isNew')}</i>` : ''}</button>`; }).join('') + '</div>'
+          + hats.map(h => { const ok = mine.has(h.id); return `<button class="dr-opt cell${cur === h.id ? ' on' : ''}${ok ? '' : ' lock'}" type="button" data-h="${h.id}" data-kind="${itemKind(h)}" ${ok ? '' : 'aria-disabled="true"'}>${HAT(h.swatch)}<span>${esc(h[i18n.lang] || h.th)}</span>${ok ? `<i class="tk">${TICK}</i>` : `<i class="lk">${LOCK}</i>`}${unseen.has(h.id) ? `<i class="dr-new">${t('isNew')}</i>` : ''}</button>`; }).join('') + '</div>'
           + (have ? '' : `<p class="dr-soon">${t('hatsNote')}</p>`);
         body.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const id = b.dataset.h || null;
           if (id && !mine.has(id)){ toast(t('locked')); return; }
           if (id && unseen.has(id)){ unseen.delete(id); profiles.seen(profile.id, id); rail(); }
-          draft.wear = id ? { hat: id } : {}; tried = null; STAGE.wear(id); STAGE.react('cheer', tune().cheerSec ?? 1.4); panel(); });
+          draft.wear = id ? { hat: id } : {}; tried = null; STAGE.wear(id); STAGE.puff('head'); const r = id ? REACT.hat : ['cheer', tune().cheerSec ?? 1.4]; STAGE.react(r[0], r[1]); panel(); });
       }
     };
     const nameStep = () => new Promise(res => {
@@ -266,7 +294,7 @@ export async function applyToGame(game, p){
   game.hud && game.hud.who();
 }
 export function mountStart(game, ready){
-  game.dressing = true;
+  SND = game.sound || null; game.dressing = true;
   choosePlayer().then(async p => { game.track && game.track('profile_play', { role: p.role }); await ready; game.dressing = false; await applyToGame(game, p); });
   game.openDress = async () => {
     if (game.dressing) return; let p = profiles.active();

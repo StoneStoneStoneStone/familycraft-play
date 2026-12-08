@@ -121,3 +121,17 @@
 #dressBtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
 #dressBtn[hidden]{display:none}
 @media (prefers-reduced-motion:reduce){.dr *{animation:none!important;transition:none!important}}
+/* light motes drifting in front of the room and the swap puff (owner 2026-12-08, reference rooms) */
+.dr-motes{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.dr-motes i{position:absolute;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle,#fff7dc 0,rgba(255,214,140,.75) 45%,rgba(255,214,140,0) 72%);opacity:0;animation:drMote 11s linear infinite}
+.dr-motes i:nth-child(1){left:22%;top:62%;animation-delay:0s}.dr-motes i:nth-child(2){left:31%;top:40%;animation-delay:-2s;transform:scale(1.4)}
+.dr-motes i:nth-child(3){left:44%;top:70%;animation-delay:-4s}.dr-motes i:nth-child(4){left:52%;top:30%;animation-delay:-6s}
+.dr-motes i:nth-child(5){left:60%;top:58%;animation-delay:-7.5s}.dr-motes i:nth-child(6){left:38%;top:22%;animation-delay:-9s}.dr-motes i:nth-child(7){left:27%;top:80%;animation-delay:-3s}
+@keyframes drMote{0%{opacity:0;translate:0 0}15%{opacity:.85}50%{translate:18px -34px}85%{opacity:.7}100%{opacity:0;translate:-6px -70px}}
+.dr-puff{position:absolute;width:0;height:0;pointer-events:none}
+.dr-puff i{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;background:#fff8ec;border:2px solid rgba(58,31,8,.18);opacity:0}
+.dr-puff.go i{animation:drPuff .5s cubic-bezier(.2,.8,.3,1) forwards}
+.dr-puff i:nth-child(1){--dx:-80px;--dy:-14px}.dr-puff i:nth-child(2){--dx:80px;--dy:-10px}.dr-puff i:nth-child(3){--dx:-52px;--dy:-60px}.dr-puff i:nth-child(4){--dx:54px;--dy:-58px}
+.dr-puff i:nth-child(5){--dx:0;--dy:-78px}.dr-puff i:nth-child(6){--dx:-66px;--dy:34px}.dr-puff i:nth-child(7){--dx:66px;--dy:32px}.dr-puff i:nth-child(8){--dx:0;--dy:44px}
+@keyframes drPuff{0%{opacity:.95;transform:translate(0,0) scale(.4)}60%{opacity:.8}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.5)}}
+@media (prefers-reduced-motion:reduce){.dr-motes{display:none}.dr-puff.go i{animation-duration:.01s}}

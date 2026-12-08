@@ -30,7 +30,7 @@ export const TUNING = {
   pickup: { magnet: 1.8, streakWindow: 1.2 },
   coins: { start: 0, bridgeJob: 10 },
   shop: { hatSand: 0, hatFern: 15, hatSky: 20 },   // dress-up shop prices in coins (0 = free starter item)
-  dress: { charSize: .36, cheerSec: 1.4 },   // dressing room: character height vs the rug, cheer length when an item goes on
+  dress: { charSize: .36, cheerSec: 1.4, headZoom: 1.4, feetZoom: 1.7 },   /* dressing room: character height vs the rug, cheer length when an item goes on, how close the camera comes for hats and glasses (head) and for shoes (feet) */
   // Uncle Beaver's bridge game (familycraft-home/bridge, spec docs/superpowers/specs/2026-11-26-bridge-guild-design.md); nested like bridge/rules.js DEFAULTS.
   // After changing cap, ball, price, spanStep or ropeStep run node familycraft-home/bridge/tests/jobs.test.mjs (a change can make a story job unsolvable).
   bridge: { cap: { straw: 1, wood: 4, stone: 8, rope: 6, iron: 12 }, ball: { beach: { w: 1, d: 2 }, marble: { w: .5, d: .5 }, wood: { w: 3, d: 1 }, stone: { w: 6, d: 1 }, iron: { w: 10, d: 1 } },

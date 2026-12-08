@@ -422,6 +422,8 @@ export class Animator {
     const beat = A && A.type === 'mine' && U.kay.cur && DIG_BEAT[clip];
     if (beat){ const S = TUNING.dig.chopSec || .5, u = A.phase ?? (A.t / S) % 1; U.kay.cur.timeScale = 0; U.kay.cur.time = beatTime(beat, u); }
     U.kay.update(dt); swayWear(m, s.t || 0);
+    /* dressing room reaction (owner 2026-12-08): 'foottap' looks down and taps a foot (for shoes, once shoes exist) */
+    if (A && A.type === 'foottap'){ const w = Math.sin(Math.PI * Math.min(1, A.t / A.dur)); if (B.head) B.head.b.rotateX(.35 * w); if (B.legR) B.legR.b.rotateX(-Math.max(0, Math.sin(A.t * 14)) * .25 * w); }
     if (A && A.type === 'eat'){   /* KayKit has no eating move: on top of Use_Item, bend the arm up so the food reaches the chin, and dip the head (owner 2026-12-02) */
       const w = Math.sin(Math.PI * Math.min(1, A.t / A.dur)); B.armR.b.rotateX(-1.1 * w); B.foreR.b.rotateX(-1.2 * w); if (B.head) B.head.b.rotateX(.18 * w); }
     /* walking or running with something in the fist: the right arm stays low as when standing (pose taken from Idle_A), so the tool head never swings across the big chibi face (seen in game 2026-12-05) */
