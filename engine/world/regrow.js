@@ -10,6 +10,14 @@ export const NIGHT_HOUR = 19.5, DAWN_HOUR = 6;   // the clock's night and mornin
 // did the hour pass `mark` going forwards from a to b? (the clock only moves forwards; a jump of half a day or more, like a load, is not a passing)
 export function crossed(a, b, mark){ const step = ((b - a) + 24) % 24; if (!step || step >= 12) return false; return ((mark - a) + 24) % 24 < step || ((mark - a) + 24) % 24 === 0; }
 
+// were blocks built on or right beside a tree's foot? A block counts as built when it is not leaves or a log and sits at or above its own
+// cell's natural ground (on a slope the uphill neighbour's ground is higher than the trunk's foot, and that is not building)
+function built({ W, groundTop, B }, x, z, y0){
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++){ const g = groundTop(x + dx, z + dz);
+    for (let dy = 0; dy <= 1; dy++){ const y = y0 + dy, b = W.get(x + dx, y, z + dz); if (b && b !== B.leaves && b !== B.log && y >= g) return true; } }
+  return false;
+}
+
 export class Regrow {
   // trees: [[x, z, h]] island tree spots; groundTop(x, z) = the layout's ground height (the first air cell above the ground);
   // B: block ids { log, leaves }; ground: block ids a tree may root in; build(W, x, y0, z, h): the island's own full-tree builder, trunk from y0
@@ -25,8 +33,8 @@ export class Regrow {
   look(x, z){
     const W = this.W, y0 = this.base(x, z), { log, leaves } = this.B;
     if (!this.ground.includes(W.get(x, y0 - 1, z))) return 'blocked';
-    const at = (dx, dy, dz) => W.get(x + dx, y0 + dy, z + dz), natural = b => !b || b === leaves || b === log;
-    for (let dy = 0; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (!natural(at(dx, dy, dz))) return 'blocked';
+    const at = (dx, dy, dz) => W.get(x + dx, y0 + dy, z + dz);
+    if (built(this, x, z, y0)) return 'blocked';
     if (at(0, 0, 0) === log) return at(0, 1, 0) === leaves && at(0, 2, 0) !== log ? 'sapling' : 'tree';
     return 'empty';
   }
@@ -78,4 +86,24 @@ export class Regrow {
     });
     return out;
   }
+}
+
+// Taller trunks on an island saved before them (owner 2026-12-08: +2 so the trunks show from a high camera). Each whole tree (trunk of the old
+// height, untouched ground round its foot, no sapling or felled spot) loses its crown and is built again by the island's builder at the new height.
+// A crown that hangs over a felled or skipped spot is left alone there, and the trunk column must be free (air, leaves or log) up to the new top.
+// Returns how many trees grew. `oldH(h)` / `newH(h)` give the old and new trunk heights for a layout height h; build gets the layout height.
+export function liftTrees({ world: W, trees, groundTop, B, ground, build, oldH, newH, skip = new Set() }){
+  const { log, leaves } = B, crown = (x, z, y0, h, f) => { for (let dy = -2; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) f(x + dx, y0 + h + dy, z + dz); };
+  const whole = [], keep = new Set();
+  for (const [x, z, h] of trees){
+    const y0 = groundTop(x, z), ho = oldH(h), hn = newH(h); let ok = !skip.has(x + ',' + z) && hn > ho && ground.includes(W.get(x, y0 - 1, z));
+    for (let y = 0; ok && y < ho; y++) if (W.get(x, y0 + y, z) !== log) ok = false;
+    if (ok && W.get(x, y0 + ho, z) !== leaves) ok = false;
+    if (ok && built({ W, groundTop, B }, x, z, y0)) ok = false;
+    for (let y = ho; ok && y < hn + 2; y++){ const b = W.get(x, y0 + y, z); if (b && b !== log && b !== leaves) ok = false; }
+    if (ok) whole.push([x, z, h, y0, ho]); else crown(x, z, y0, ho, (a, b, c) => keep.add(a + ',' + b + ',' + c));
+  }
+  for (const [x, z, , y0, ho] of whole) crown(x, z, y0, ho, (a, b, c) => { if (W.get(a, b, c) === leaves && !keep.has(a + ',' + b + ',' + c)) W.set(a, b, c, 0); });
+  for (const [x, z, h, y0] of whole) build(W, x, y0, z, h);
+  return whole.length;
 }
