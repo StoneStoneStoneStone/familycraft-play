@@ -269,7 +269,7 @@ function render(){
     const tb = tbl(['ค่า', 'ตัวเลข', 'ผลลัพธ์']);
     const flat = (o, path) => Object.entries(o).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, [...path, k]) : [[[...path, k], v]]);   // nested groups (bridge.cap.wood) show as one row each
     for (const [path, v] of flat(D.tuning, [])){ const g = path[0], f = path.at(-1), th = k => (g === 'swing' && SWING_TH[k]) || TUNE_TH[k] || k, label = path.length > 2 ? path.slice(1).map(th).join(' · ') : th(f);
-      row(tb, [`<div class="name"><b>${label}</b><small>${TUNE_TH[g] || g} · ${path.slice(1).join('.')}</small></div>`, inp(['tuning', ...path], v, g === 'swing' ? .001 : g === 'pier' ? .01 : .1)], () => {
+      row(tb, [`<div class="name"><b>${label}</b><small>${TUNE_TH[g] || g} · ${path.slice(1).join('.')}</small></div>`, inp(['tuning', ...path], v, g === 'swing' ? .001 : g === 'pier' || g === 'fishing' ? .01 : .1)], () => {
         const T = D.tuning; if (g === 'player' && f === 'hp') return chip('หัวใจ', (T.player.hp / 2) + ' ดวง');
         if (g === 'stamina' && f === 'hit') return chip('ตีได้ก่อนหมดแรง', Math.floor(T.player.stamina / Math.max(.01, v)) + ' ที');
         if (g === 'stamina' && f === 'runPerSec') return chip('วิ่งได้นาน', Math.round(T.player.stamina / Math.max(.01, v)) + ' วิ');
