@@ -59,22 +59,13 @@ export function bobber(){
 }
 
 const ROD = { wood: '#b07a45', stone: '#9a9a9a', iron: '#b8bec4', copper: '#d9824a', silver: '#e3e8ee', gold: '#ffc94d', diamond: '#5fdcf0' };
-/* thicken a rod's shaft about its own (bent) centre line, leaving its length and bend as modelled: the centre at each height is the middle of
-   the vertices at that height (the shaft is a ring of vertices per height step) */
-function thickenShaft(geo, k){ const pa = geo.attributes.position, rows = new Map(), key = y => Math.round(y * 200);
-  for (let i = 0; i < pa.count; i++){ const r = rows.get(key(pa.getY(i))) || { x: 0, z: 0, n: 0 }; r.x += pa.getX(i); r.z += pa.getZ(i); r.n++; rows.set(key(pa.getY(i)), r); }
-  for (let i = 0; i < pa.count; i++){ const r = rows.get(key(pa.getY(i))), cx = r.x / r.n, cz = r.z / r.n; pa.setX(i, cx + (pa.getX(i) - cx) * k); pa.setZ(i, cz + (pa.getZ(i) - cz) * k); }
-  pa.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); }
-/* a rod held in the hand: handle at the origin, tip along +y (lean it in the caller). thick: how much fatter the shaft is drawn than modelled
-   (the held rod, Task 10: at phone size the modelled shaft read as a thread, owner review 2026-12-10) */
-export function rodModel(mat = 'wood', thick = 1){
+/* a rod held in the hand: handle at the origin, tip along +y (lean it in the caller) */
+export function rodModel(mat = 'wood'){
   const g = new THREE.Group(), c = ROD[mat] || ROD.wood; g.name = 'rod ' + mat;
   g.add(mesh(new THREE.CylinderGeometry(.03, .04, .3, 6), '#6b4426', 0, .1, 0));
   const shaft = mesh(new THREE.CylinderGeometry(.012, .03, 1.1, 6), c, 0, .8, 0); shaft.rotation.z = -.12; g.add(shaft);
   g.add(mesh(new THREE.CylinderGeometry(.05, .05, .06, 8), '#555a60', .03, .3, .05));
-  return swapIn(g, 'rods', 'rod_' + (ROD[mat] ? mat : 'wood'), c => { c.position.y = .06; if (thick !== 1) c.traverse(o => { if (!o.isMesh || !/_shaft$/.test(o.name)) return; thickenShaft(o.geometry, thick);
-    /* every tier's shaft is modelled in the same bamboo colour (only reel and rings differ): in the hand the shaft takes on the tier colour so wood..diamond tell apart */
-    const ca = o.geometry.attributes.color; if (ca && mat !== 'wood' && ROD[mat]){ const t = new THREE.Color(ROD[mat]), v = new THREE.Color(); for (let i = 0; i < ca.count; i++){ v.setRGB(ca.getX(i), ca.getY(i), ca.getZ(i)).lerp(t, .6); ca.setXYZ(i, v.r, v.g, v.b); } ca.needsUpdate = true; } }); });   /* the model's root is the grip middle: lift it to where the fist closes (userData.g .06) */
+  return swapIn(g, 'rods', 'rod_' + (ROD[mat] ? mat : 'wood'), c => { c.position.y = .06; });   /* the model's root is the grip middle: lift it to where the fist closes (userData.g .06) */
 }
 
 /* the caught animal as a coloured low-poly stand-in: body ellipsoid, tail cone, eye; head along +x, root at the body centre */

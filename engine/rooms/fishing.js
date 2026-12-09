@@ -13,7 +13,8 @@ import { FishBook, fishSnapshot } from '../ui/fishbook.js';
 
 /* the player's rod clips (assets/anim/FC_Fish.glb, keyed in Blender at 24 fps, Task 10): seconds each one-shot runs, and when in the cast the
    rod whips forward and lets the bobber go (frame 5 of FC_Cast); until then the bobber rides on the rod tip */
-const CLIP_SEC = { cast: 14 / 24, reel: 12 / 24, holdup: 22 / 24 }, CAST_RELEASE = 5 / 24, _tip = new THREE.Vector3();
+const LINE_R = .016;   // fishing line radius in blocks: reads as a thin bright thread at 844x390
+const CLIP_SEC = { cast: 14 / 24, reel: 12 / 24, holdup: 22 / 24 }, CAST_RELEASE = 5 / 24, _tip = new THREE.Vector3(), _end = new THREE.Vector3();
 const BAIT_ORDER = ['glow', 'shrimp', 'worm'];   // the best bait in the bag goes on the hook
 const WORDS = {
   th: { fish_far: 'เดินไปที่เสาตกปลาก่อนนะ', fish_scared: 'เร็วไปนิด ปลาตกใจหนีไปแล้ว ลองใหม่นะ', fish_miss: 'ช้าไปนิด ปลาว่ายหนีไปแล้ว', fish_full: 'กระเป๋าเต็ม ปล่อยปลากลับน้ำไปแล้ว', fish_new: 'ตัวใหม่ในสมุดปลา!', fish_count: 'จับได้ {n} ตัว', fish_bite: 'กดเลย!' },
@@ -29,7 +30,9 @@ export class Fishing {
     const ringMat = new THREE.MeshBasicMaterial({ color: '#fff6dc', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
     const geo = new THREE.RingGeometry(.42, .5, 40); geo.rotateX(-Math.PI / 2);
     this.ring = new THREE.Mesh(geo, ringMat); this.ring.visible = false; this.ring.name = 'fishing ring'; game.scene.add(this.ring);
-    this.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#fff6e8', transparent: true, opacity: .8 }));
+    /* the line is a thin 5-sided tube stretched each frame from the rod tip to the bobber (a GL line is 1 px and vanished on phones, Task 10 fix) */
+    const lg = new THREE.CylinderGeometry(LINE_R, LINE_R, 1, 5, 1, true); lg.translate(0, .5, 0); lg.rotateX(Math.PI / 2);
+    this.line = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: '#fffaf0' })); this.line.name = 'fishing line';
     this.line.visible = false; this.line.frustumCulled = false; game.scene.add(this.line);
     this.pops = []; this.remotes = new Map(); this.lastCatch = new Map();   /* other players' bobbers, keyed by their net id (Task 7) */
     this.bookUI = new FishBook(game, this);   /* the 4x3 fish book (opened from the bag panel); it counts as an open panel */
@@ -96,7 +99,7 @@ export class Fishing {
     const F = TUNING.fishing; this.t += dt;
     if (this.state === 'cast'){   /* the bobber rides the rod tip through the wind-up, then flies from where the tip let it go; it still lands at castTravel */
       if (this.t < CAST_RELEASE){ this.tip(this.from); this.bob.position.copy(this.from); }
-      else { const k = Math.min(1, (this.t - CAST_RELEASE) / Math.max(.05, F.castTravel - CAST_RELEASE)); this.bob.position.lerpVectors(this.from, this.to, k); this.bob.position.y += Math.sin(k * Math.PI) * F.castArc; }
+      else { const fly = Math.min(1, (this.t - CAST_RELEASE) / Math.max(.05, F.castTravel - CAST_RELEASE)); this.bob.position.lerpVectors(this.from, this.to, fly); this.bob.position.y += Math.sin(fly * Math.PI) * F.castArc; }
       const k = Math.min(1, this.t / F.castTravel);
       if (k >= 1){ this.state = 'wait'; this.t = 0; this.splash(.6, 4); }
     } else if (this.state === 'wait'){
@@ -112,7 +115,8 @@ export class Fishing {
       if (biting) this.ring.scale.setScalar(1.6 + Math.sin(this.t * 14) * .2); else this.ring.scale.setScalar(.55 + (.4 - this.nibT) * .6);
       this.ring.material.color.set(biting ? '#ffc94d' : '#fff6dc');
     }
-    if (this.line.visible){ const P = this.g.player.body, a = this.line.geometry.attributes.position; this.tip(_tip); a.setXYZ(0, _tip.x, _tip.y, _tip.z); a.setXYZ(1, this.bob.position.x, this.bob.position.y + .12, this.bob.position.z); a.needsUpdate = true; }
+    if (this.line.visible){ this.tip(_tip); _end.set(this.bob.position.x, this.bob.position.y + .12, this.bob.position.z); const L = this.line, d = _tip.distanceTo(_end);   /* stretch the line tube from the rod tip to the bobber */
+      L.position.copy(_tip); L.scale.set(1, 1, Math.max(d, 1e-3)); L.lookAt(_end); }
   }
   bite(){
     const g = this.g; if (this.bait !== 'none' && g.inv.count('bait_' + this.bait) < 1) this.bait = BAIT_ORDER.find(k => g.inv.count('bait_' + k) > 0) || 'none';   /* the cast's bait left the bag during the wait: the best bait still there, or none */

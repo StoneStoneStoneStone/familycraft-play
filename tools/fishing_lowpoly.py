@@ -563,21 +563,24 @@ def build_mudcrab():
 
 # ------------------------------------------------------------------ rods, baits, props
 TIER = {'wood': ('#B57A4E', '#D49A56'), 'stone': ('#65727D', '#A4A8A5'), 'iron': ('#424D57', '#81939F'), 'copper': ('#B76D48', '#E39B69'),
-        'silver': ('#AABCC6', '#DAE4EA'), 'gold': ('#C99031', '#FFC94D'), 'diamond': ('#2FB39E', '#A7D8FF')}
+        'silver': ('#AABCC6', '#DAE4EA'), 'gold': ('#F0B323', '#FFE15C'), 'diamond': ('#2FB39E', '#A7D8FF')}
+# the pole colour per tier (Task 10 fix, 2026-12-10): the held rod is mostly pole, so the tier must read on the pole too, not only on the grip
+POLES = {'wood': '#DDA562', 'stone': '#A3A9AB', 'iron': '#76848E', 'copper': '#D98B5C', 'silver': '#D3DEE4', 'gold': '#FFD23A', 'diamond': '#86DCEB'}
 OAK, INK, POLE = '#B57A4E', '#3A1F08', '#DDA562'
 def build_rod(mat, root_name=None, root=None):
     """one shared chunky pole (lp-rods-bait-stall.png): grip middle at the origin, rod up +Z, curving strongly toward +X.
     Tier colour on the square grip blocks, collar, round reel, the pole's last section and the tip eyelet; light oak pole."""
     d, l = TIER[mat]; r = root or empty(root_name or 'rod_' + mat)
     # square grip blocks (4-sided loft along X, stood up along Z): tier block, ink wrap seam, tier block, flared light collar
-    st = [(-.19, .056, .056, 0), (.02, .052, .052, 0), (.045, .052, .052, 0), (.15, .052, .052, 0), (.21, .066, .066, 0)]
+    st = [(-.19, .056, .056, 0), (.02, .052, .052, 0), (.045, .052, .052, 0), (.15, .052, .052, 0), (.21, .08, .08, 0)]
     band = [d, INK, d, l]
     g = loft(r.name + '_grip', st, [45, -45], lambda x, a, i, side: band[i] if 0 <= i < 4 else (d if i < 0 else l), r, smooth=False, origin=(0, 0, 0))
     g.data.transform(Matrix.Rotation(radians(-90), 4, 'Y')); g.data.update()
     # thick tapered pole with a strong bend toward +X; a tier wrap ring low on the pole and the last section in the tier colour
     pth = [(0, 0, .2), (.012, 0, .48), (.02, 0, .53), (.09, 0, .86), (.24, 0, 1.13), (.36, 0, 1.24)]
-    seg = [POLE, l, POLE, POLE, l]
-    tube(r.name + '_shaft', pth, [.052, .045, .044, .035, .026, .02], 4, lambda i, a, s: seg[i], r, smooth=False, phase=pi / 4)
+    # Task 10 fix: the pole is 1.45x thicker than Task 9 (it read as a thread in the hand at phone size); the collar grew to match
+    P = POLES[mat]; seg = [P, l, P, P, l]
+    tube(r.name + '_shaft', pth, [.075, .065, .064, .051, .038, .029], 4, lambda i, a, s: seg[i], r, smooth=False, phase=pi / 4)
     # tip eyelet: a round-ish ring in the tier colour at the end of the pole (the line attaches at its opening)
     tp = Vector(pth[-1]); ring = []
     for k in range(5):

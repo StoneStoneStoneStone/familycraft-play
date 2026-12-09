@@ -160,7 +160,7 @@ const HOLD_LEAN = .5;
 /* the held fishing rod (Task 10, owner review 2026-12-10: too thin, tiers alike, reel hidden behind the fist): its size on the slot, how much fatter
    its shaft is drawn, and (HOLD_TURN.rod) the tip raised forward-up and the rod turned so the reel hangs below the rod on the outer side, clear of the fist */
 const FISH_CLIP = { cast: 'FC_Cast', fishwait: 'FC_FishWait', reel: 'FC_Reel', holdup: 'FC_HoldUp' };   /* player action type -> clip in assets/anim/FC_Fish.glb */
-const ROD_HOLD = { scale: .75, thick: 1.8, grip: -.12 };
+const ROD_HOLD = { scale: .75, grip: -.12 };
 /* during the thrust the blade tips this far along the swing grip toward the forearm line (1 = the charge grip), so the point leads */
 const STAB_TIP = 1.1;
 /* how far up the shaft from KayKit's grip (by the blade) the shovel is carried, in model units (owner 2026-12-04: he held it by the blade) */
@@ -212,7 +212,7 @@ export function heldMesh(id){
     g.userData.g = GRIP.sword;
     return shadowAll(g);
   }
-  if (it && it.kind === 'rod'){ const r = rodModel(it.mat, ROD_HOLD.thick); r.scale.setScalar(ROD_HOLD.scale); g.add(r); g.userData.g = ROD_HOLD.grip; g.rotation.order = 'ZYX'; return shadowAll(g); }   /* fishing rod (models/rods.glb): drawn bigger with a fatter shaft than modelled so the tier colour reads at phone size (ROD_HOLD) */
+  if (it && it.kind === 'rod'){ const r = rodModel(it.mat); r.scale.setScalar(ROD_HOLD.scale); g.add(r); g.userData.g = ROD_HOLD.grip; g.rotation.order = 'ZYX'; return shadowAll(g); }   /* fishing rod (models/rods.glb): drawn at ROD_HOLD.scale with the pole thickness and tier pole colour modelled in tools/fishing_lowpoly.py */
   const fm = freeMesh(base); if (fm) return shadowAll(tierTint(fm, it));
   const tm = toolMesh(base, base === 'can' ? it.mat : undefined); if (tm) return shadowAll(tierTint(tm, it));
   if (it && (it.place ?? it.look) !== undefined){ const m = new THREE.Mesh(new THREE.BoxGeometry(.28, .28, .28), blockMaterials[it.place ?? it.look]); m.position.y = .1; g.add(m); }
