@@ -156,6 +156,30 @@ export default {
       this.setZoom(pinchZoom(this.pinchStart.distance,distance,this.pinchStart.zoomed));
     };
     for (const type of ['touchstart','touchmove','touchend','touchcancel']) game.canvas.addEventListener(type,this.onPinch,{passive:false});
+    // owner 2026-12-09: drag the board area with one finger (or the mouse) to turn and tilt the view, within limits; double-tap to straighten
+    this.orbit = {yaw:0,tilt:0};
+    this.onOrbit = event => {
+      const q = TUNING.quest;
+      if (event.type === 'pointerdown'){
+        if (!event.isPrimary) { this.orbitDrag = null; return; }
+        this.orbitDrag = {x:event.clientX,y:event.clientY,yaw:this.orbit.yaw,tilt:this.orbit.tilt,moved:false};
+        return;
+      }
+      const drag = this.orbitDrag;
+      if (event.type !== 'pointermove'){ this.orbitDrag = null; return; }
+      if (!drag || this.pinchStart || !event.buttons && event.pointerType === 'mouse') return;
+      const dx = event.clientX-drag.x, dy = event.clientY-drag.y;
+      if (!drag.moved && Math.hypot(dx,dy) < 8) return;
+      drag.moved = true;
+      this.ignoreBoardClickUntil = performance.now()+300;
+      const maxTilt = q.robotPitchMax-q.robotCameraPitch, minTilt = q.robotPitchMin-q.robotCameraPitch;
+      this.orbit.yaw = THREE.MathUtils.clamp(drag.yaw-dx*q.robotOrbitSpeed,-q.robotOrbitYaw,q.robotOrbitYaw);
+      this.orbit.tilt = THREE.MathUtils.clamp(drag.tilt+dy*q.robotOrbitSpeed,minTilt,maxTilt);
+      this.frameBoard();
+    };
+    this.onOrbitReset = () => { this.orbit = {yaw:0,tilt:0}; this.frameBoard(); };
+    for (const type of ['pointerdown','pointermove','pointerup','pointercancel']) game.canvas.addEventListener(type,this.onOrbit);
+    game.canvas.addEventListener('dblclick',this.onOrbitReset);
     i18n.onChange(() => {
       if (this.destroyed) return;
       this.panel.localizeGoal();
@@ -348,10 +372,11 @@ export default {
     const top = status.bottom;
     const bottom = controls.top;
     const padding = q.robotBoardPadding;
-    const pitch = q.robotCameraPitch, azimuth = q.robotCameraAzimuth;
+    const {pitch,azimuth} = this.cameraAngles();
     const w = width+padding, d = rows+padding;
-    const projectedWidth = w*Math.cos(azimuth)+d*Math.sin(azimuth);
-    const groundHeight = (d*Math.cos(azimuth)+w*Math.sin(azimuth))*Math.sin(pitch);
+    const turn = Math.abs(azimuth);
+    const projectedWidth = w*Math.cos(turn)+d*Math.sin(turn);
+    const groundHeight = (d*Math.cos(turn)+w*Math.sin(turn))*Math.sin(pitch);
     const above = Math.max(q.robotWallHeight,q.robotBlockHeight,q.robotModelScale)*Math.cos(pitch);
     const below = q.robotBoardDepth*2*Math.cos(pitch);
     const projectedHeight = groundHeight+above+below;
@@ -367,8 +392,10 @@ export default {
   },
   frameLights(width,depth){
     const {renderer,look} = this.game;
+    // owner 2026-12-09: phones lost the fluffy grass at pixel ratio 1; this room redraws only on change, so phones get 2x too.
+    // Only an explicit Low quality setting drops sharpness; auto on touch keeps the smaller shadow map.
     const low = look.quality() === 'low' || look.q === 'auto' && matchMedia('(pointer: coarse)').matches;
-    const pixelRatio = low ? 1 : Math.min(devicePixelRatio,2);
+    const pixelRatio = look.q === 'low' ? 1 : Math.min(devicePixelRatio,2);
     if (renderer.getPixelRatio() !== pixelRatio) renderer.setPixelRatio(pixelRatio);
     const key = this.keyLight, shadow = key.shadow, mapSize = low ? 512 : 1024;
     if (shadow.mapSize.x !== mapSize){
@@ -390,11 +417,15 @@ export default {
     if (this.state.running || this.state.result?.passed || this.zoomed === on) return;
     this.zoomed = on; this.panel.setZoom(on); this.placeCamera(); this.renderDirty = true;
   },
+  cameraAngles(){
+    const q = TUNING.quest, o = this.orbit ?? {yaw:0,tilt:0};
+    return {pitch:q.robotCameraPitch+o.tilt,azimuth:q.robotCameraAzimuth+o.yaw};
+  },
   placeCamera(){
     if (!this.view || this.destroyed) return;
     const {camera,cam} = this.game, q = TUNING.quest, v = this.view;
-    const d = q.robotCameraDistance, pitch = q.robotCameraPitch;
-    const reach = Math.cos(pitch)*d, azimuth = q.robotCameraAzimuth;
+    const d = q.robotCameraDistance, {pitch,azimuth} = this.cameraAngles();
+    const reach = Math.cos(pitch)*d;
     const push = this.reduceMotion ? 0 : this.winTime != null ? Math.min(1,this.winTime/.64) : Math.max(0,this.anticipation ?? 0);
     const x = v.x + (this.winCell ? (this.winCell[0]-v.x)*push*.075 : 0);
     const z = v.z + (this.winCell ? (this.winCell[1]-v.z)*push*.075 : 0);
@@ -744,6 +775,8 @@ export default {
     this.fps?.destroy();
     this.game.canvas.removeEventListener('click',this.onBoardClick);
     for (const type of ['touchstart','touchmove','touchend','touchcancel']) this.game.canvas.removeEventListener(type,this.onPinch);
+    for (const type of ['pointerdown','pointermove','pointerup','pointercancel']) this.game.canvas.removeEventListener(type,this.onOrbit);
+    this.game.canvas.removeEventListener('dblclick',this.onOrbitReset);
     this.audio.destroy();
     this.game.water.visible = this.waterVisible;
     this.game.seabed.visible = this.bedVisible;

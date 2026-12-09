@@ -27,6 +27,26 @@ export function createCodeSound(sound){
     });
     lastVoice = c.currentTime + (notes.length === 1 ? .045 : (notes.length-1)*.11+.08);
   }
+  // owner 2026-12-09: each robot sounds like a machine of its own. Robobit = light tin feet and a quick high servo;
+  // TurBot = oak-block feet and a slow low motor. Both wind their key (ratchet clicks) when a run starts.
+  const mech = () => config.effectsVolume * config.mechVolume;
+  const click = (at,freq,vol) => sound.noiseAt?.(at,.012,freq,vol);
+  function ratchet(owner,delay){
+    const c = sound.ctx;
+    if (!sound.on || c?.state !== 'running' || !(mech() > 0)) return;
+    const high = owner === 'rabbit', clicks = high ? 6 : 4, gap = high ? .055 : .1;
+    for (let i = 0; i < clicks; i++){
+      const at = c.currentTime + delay + i*gap;
+      click(at,high ? 3400 : 1700,mech()*(high ? .5 : .62));
+      tone(high ? 2100 : 900,high ? 1800 : 760,.018,'square',mech()*.05,delay+i*gap);
+    }
+    tone(high ? 1200 : 420,high ? 1700 : 560,.09,'triangle',mech()*.16,delay+clicks*gap);   // spring lets go
+  }
+  function servo(owner,rise){
+    const high = owner === 'rabbit';
+    if (high) tone(rise ? 980 : 1320,rise ? 1420 : 940,.06,'sawtooth',mech()*.035);
+    else tone(rise ? 150 : 210,rise ? 205 : 140,.13,'sawtooth',mech()*.05);
+  }
   return {
     ambient(duck){
       const c = sound.ctx;
@@ -66,6 +86,8 @@ export function createCodeSound(sound){
     start(){
       fx('ui-pop',.35,1,.08);
       [880,740,650,360,280].forEach((hz,i) => tone(hz,hz*.64,.045,'triangle',config.effectsVolume*.22,i*.047));
+      ratchet('rabbit',.12);
+      ratchet('turtle',.5);
     },
     voice(owner,emotion){
       if (sound.on && sound.ctx?.state !== 'running') pendingVoice = [owner,emotion];
@@ -80,10 +102,12 @@ export function createCodeSound(sound){
       const high = owner === 'rabbit';
       switch (name){
         case 'step':
-          fx('step-grass',high ? .36 : .53,high ? 1.38 : .76,.13);
-          tone(high ? 790 : 280,high ? 660 : 205,.053,'triangle',config.effectsVolume*.13);
+          fx('step-grass',high ? .26 : .4,high ? 1.38 : .76,.13);
+          if (high) fx('pickup-metal',.2*config.mechVolume,1.9,.06);   // tin foot
+          else fx('step-wood',.42*config.mechVolume,.72,.1);           // oak block foot
+          servo(owner,true);
           break;
-        case 'turn': fx('spin',.4,high ? 1.4 : .93,.12); break;
+        case 'turn': fx('spin',.4,high ? 1.4 : .93,.12); servo(owner,false); break;
         case 'hop': fx('jump',.48); break;
         case 'push': sound.noise(.14,480,config.effectsVolume*.28); fx('slam',.23,.89,.13,.12); break;
         case 'fill': fx('place',.38,.7); fx('ting',.28,1,.13,.075); break;

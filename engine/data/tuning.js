@@ -56,7 +56,7 @@ export const TUNING = {
   audio: { musicVol: .45, sfxVol: 1 },   /* starting volume 0-1 of the music and of sound effects (with the sounds of the place) before a player moves the sliders in Settings; music sits under the effects (owner 2026-12-05) */
   ambience: { volume: .6, seaRange: 7, forestRange: 6 },   /* sounds of the place (engine/fx/ambience.js): loudness 0-1 (0 = off), how many cells away you still hear the sea, and the trees */
   minimap: { radius: 14, phoneSize: 112, deskSize: 176, fps: 10, repaintSec: 4, critters: 1 },   // corner map (engine/ui/minimap.js): cells shown each side, width in px, redraws a second, safety repaint, critters 1 show / 0 hide
-  robotFeedback: { tickA: 600, tickB: 500, tickC: 420, effectsVolume: .55, voiceVolume: .095, ambientVolume: .024, zoom: .12, facePopMs: 1800 },
+  robotFeedback: { tickA: 600, tickB: 500, tickC: 420, effectsVolume: .55, voiceVolume: .095, ambientVolume: .024, zoom: .12, facePopMs: 1800, mechVolume: .8 },
   robotArt: {
     boardWidth: .51, frameClearance: 1.55, frameHeight: .59, bevel: .10,
     grassColor: '#91c94d', soilColor: '#80512e', soilBand: .075, grassRoughness: .46,
@@ -65,7 +65,7 @@ export const TUNING = {
     matTop: '#1e4c86', matBottom: '#173e70', matGrid: '#78cbd7', matGridSize: .24, gapGlow: .75, gapInset: .14
   },
   quest: { robotStepMs: 500, robotMaxBeats: 200, robotMinCellPx: 40, robotCountdownBeats: 3,
-    robotCameraPitch: .98, robotCameraAzimuth: .035, robotCameraDistance: 12, robotBoardPadding: .65, robotBoardDepth: .24,
+    robotCameraPitch: .98, robotCameraAzimuth: .035, robotOrbitYaw: .7, robotPitchMin: .62, robotPitchMax: 1.3, robotOrbitSpeed: .007, robotCameraDistance: 12, robotBoardPadding: .65, robotBoardDepth: .24,
     robotModelScale: .76, robotWallHeight: .69, robotBlockHeight: .87, robotMarkerSize: .34,
     robotTileGap: .04, robotPropSize: .58, robotGuessOpacity: .72, levels: 4, stars: 3, hintRungs: 3, sinkDelay: .6, codeStepMs: 450, codeMaxSteps: 200, digLayers: 5, peekMs: 3000,
     codeMaxLoop: 9, codeFreeA: 4, codeFreeB: 5, codeFreeC: 6, blueprintFree: 6, digMaxPerEra: 2, digFree: 3, escapeFree: 3, escapeHit: .55 },   // quest mini-game rooms
