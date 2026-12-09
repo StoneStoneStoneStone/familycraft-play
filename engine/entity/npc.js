@@ -9,6 +9,7 @@ import { i18n } from '../core/i18n.js';
 import { TUNING } from '../data/tuning.js';
 import { TALK_SONGS } from '../fx/songs.js';
 import { boot } from '../core/boot.js';
+import { kradokModel, basketStall } from '../rooms/fishing-look.js';
 
 // Where the mini-games live. In dev serve.mjs mounts ../familycraft-home at /home/; in production deploy it at the same path.
 const GAMES = 'home/';
@@ -43,6 +44,17 @@ export const NPCS = {
     },
     words: { th: { talk: 'คุยกับ', pick: 'เลือกระดับงาน', subject: 'ระดับ', level: '', next: 'ต่อไป', go: 'ไปสร้างสะพาน!', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้ลุงบีเวอร์อีกนิด', wage: 'ลุงบีเวอร์จ่ายค่าแรง {n} เหรียญ', broken: 'เพิงช่างยังพังอยู่' },
              en: { talk: 'Talk to', pick: 'Pick a level', subject: 'Level', level: '', next: 'Next', go: "Let's build!", later: 'Not now', close: 'Close', closer: 'Walk a little closer to Uncle Beaver', wage: 'Uncle Beaver paid you {n} coins', broken: 'The workshop is still broken' } }
+  },
+  // Kradok (กระดก, fishing design 2026-12-10): the bamboo-basket fisher cat. He carries his basket stall to the next fishing stop at each dawn,
+  // gives each player one wood rod (once), sells bait and buys fish (engine/rooms/kradok.js). His talk is cards from KradokShop.script().
+  // ready:false = no GLB yet (Task 10): the low-poly stand-in (standIn) is used and no file is fetched. bustOne: one bust picture for every face.
+  // No bust art yet: bust stays null (no request, the card shows no picture) until it is set to 'img/npc/kradok/bust.webp'; a picture that fails to load is hidden, never shown broken.
+  kradok: {
+    id: 'kradok', file: 'models/npc-kradok.glb', ready: false, standIn: kradokModel, size: 1.45, th: 'กระดก', en: 'Kradok', bust: null, bustOne: true, voice: 'music/voice/kradok/',
+    prop: 'basketStall', propR: .85, subjects: [], levels: [],
+    lines: { th: () => [['smug', null, 'สวัสดี ฉันกระดก แมวตกปลา']], en: () => [['smug', null, "Hi, I'm Kradok the fishing cat."]] },
+    words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้กระดกอีกนิดนะ', shop: 'ร้าน / Shop' },
+             en: { talk: 'Talk to', next: 'Next', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Kradok', shop: 'Shop / ร้าน' } }
   }
 };
 
@@ -105,7 +117,7 @@ export function workshop(){
   const sign = box(1, .36, .06, sun, 0, 1.9, .92); sign.rotation.x = -.1;                                              // sign board
   g.scale.setScalar(.75); return g;
 }
-const PROPS = { kart: crateKart, workshop };
+const PROPS = { kart: crateKart, workshop, basketStall };
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
 export class Npcs {
@@ -123,7 +135,7 @@ export class Npcs {
   async add(id, x, z, { face = 0, prop = null, propFace } = {}){
     const def = NPCS[id], W = this.g.world; if (!def) return null;
     await boot.later();   /* helpers load after the island is playing, one at a time (start-up speed, 2026-12-02) */
-    const m = await loadCharacter(def); if (!m) return null;
+    const m = (def.ready === false ? null : await loadCharacter(def)) || (def.standIn ? def.standIn(def.size) : null); if (!m) return null;   /* no GLB yet, or it failed: the stand-in */
     const p = new THREE.Vector3(W.wx(x), Math.max(W.top(x, z), 1), W.wx(z)); m.position.copy(p); m.rotation.y = face; this.g.scene.add(m);
     const n = { def, m, p, home: face, face, anim: new Animator(this.g.scene), tag: el('button', 'npc-tag'), t: 0 }; n.tag.onclick = () => this.talking || this.tryTalk(n);
 if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.position.set(W.wx(c[0]), Math.max(W.top(c[0], c[1]), 1), W.wx(c[1])); k.rotation.y = (propFace ?? face) + Math.PI; this.g.scene.add(k); n.prop = k; }   // the kart's nose is its -z end
@@ -142,7 +154,8 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
       if (d < .62 && d > 1e-4){ P.x = n.p.x + dx / d * .62; P.z = n.p.z + dz / d * .62; }
       if (n.prop){ const kx = P.x - n.prop.position.x, kz = P.z - n.prop.position.z, kd = Math.hypot(kx, kz), R = n.def.propR || .8; if (kd < R && kd > 1e-4){ P.x = n.prop.position.x + kx / kd * R; P.z = n.prop.position.z + kz / kd * R; } }
       n.t += dt; const wave = d < TUNING.npc.noticeRange && !this.talking;
-      n.anim.update(dt, { model: n.m, speed: 0, phase: 0, ground: true, vy: 0, action: wave ? { type: 'wave', t: n.t, dur: 99 } : null, hold: null, plainHands: true, face: n.face, t });
+      if (n.m.userData.standIn){ const b = n.m.children[0]; if (b) b.position.y = n.walking ? Math.abs(Math.sin(n.t * 9)) * .05 : Math.sin(n.t * 2) * .012; }   /* the stand-in has no bones: a hop while walking, a breath while standing */
+      else n.anim.update(dt, { model: n.m, speed: 0, phase: 0, ground: true, vy: 0, action: wave ? { type: 'wave', t: n.t, dur: 99 } : null, hold: null, plainHands: true, face: n.face, t });
       if (close && (!near || d < near.d)) near = { n, d };
       v.set(n.p.x, n.p.y + n.def.size + .45, n.p.z).project(this.g.camera); const on = v.z < 1 && !this.talking && d < 14;
       n.tag.style.display = on ? '' : 'none'; if (on){ const key = n.def[i18n.lang] + (close ? 1 : 0); if (n.tagKey !== key){ n.tagKey = key; n.tag.innerHTML = '<i></i><span>' + n.def[i18n.lang] + '</span>'; n.tag.classList.toggle('near', close); } n.tag.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; }
@@ -168,6 +181,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     this.cam0 = g.camera.position.clone(); this.camP = g.camera.position.clone(); this.camAt = new THREE.Vector3(g.player.body.x, g.player.body.y + 1, g.player.body.z);
     this.pick = { s: 0, l: 0 }; document.body.classList.add('talking'); g.music && g.music.theme && g.music.theme(TALK_SONGS[n.def.id]);   // the islander's own song while you talk g.player.mineUp && g.player.mineUp(); g.sound.play('pop'); g.track('npc_talk', { npc: n.def.id });
     const d = this.dlg = el('div', 'npc-dlg', `<img class="bust" alt=""><div class="card"><b class="who"></b><p class="line"></p><small class="note"></small><div class="pick"></div><div class="row"><button class="later"></button><button class="next"></button></div></div>`);
+    const bust = d.querySelector('.bust'); bust.onerror = () => { bust.style.visibility = 'hidden'; }; bust.onload = () => { bust.style.visibility = ''; };   /* a missing face picture is hidden, never a broken image */
     d.querySelector('.who').textContent = n.def[i18n.lang]; d.querySelector('.later').textContent = this.w(n, 'later'); d.querySelector('.later').onclick = () => { const c = this.cards && this.cards[this.ci]; this.end(); c && c.onLater && c.onLater(); };
     d.querySelector('.next').onclick = () => this.next(); document.body.appendChild(d); this.show();
   }
@@ -186,7 +200,8 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   }
   showCard(){
     const n = this.talking, d = this.dlg, c = this.cards[this.ci], last = this.ci === this.cards.length - 1, p = d.querySelector('.line');
-    d.querySelector('.bust').src = n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png'); d.classList.remove('picking'); d.querySelector('.pick').innerHTML = ''; d.querySelector('.note').textContent = '';
+    const src = !n.def.bust ? '' : n.def.bustOne ? n.def.bust : n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png'), bi = d.querySelector('.bust');
+    if (!src){ bi.removeAttribute('src'); bi.style.visibility = 'hidden'; } else if (bi.getAttribute('src') !== src) bi.src = src; d.classList.remove('picking'); d.querySelector('.pick').innerHTML = ''; d.querySelector('.note').textContent = '';
     d.querySelector('.next').textContent = last ? (c.ok || this.w(n, 'close')) : this.w(n, 'next'); const lt = d.querySelector('.later'); lt.style.visibility = last && c.later ? '' : 'hidden'; if (c.later) lt.textContent = c.later;
     clearInterval(this.tw); this.voice(c.voice ? c.voice + '-' + i18n.lang : null); const txt = this.full = c.text; let k = 0; this.fitLine(p, txt); this.note = c.note || '';
     this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; d.querySelector('.note').textContent = this.note; } }, 24);

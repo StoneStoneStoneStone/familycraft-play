@@ -51,3 +51,45 @@ export function fishModel(id){
   g.add(mesh(new THREE.SphereGeometry(.05, 6, 5), '#1c1c1c', .34, .08, .13)); g.add(mesh(new THREE.SphereGeometry(.05, 6, 5), '#1c1c1c', .34, .08, -.13));
   return g;
 }
+
+/* Kradok (Task 6 stand-in until models/npc-kradok.glb, Task 10): a blocky ginger tabby cat in a straw brim hat with a teal band,
+   cream shirt, teal apron with a cream pocket, a little woven basket at the hip and a hooked J tail. Feet at y=0, faces +z, height `size`.
+   userData.standIn tells Npcs to skip the bone animator (it gives him a small idle bob instead). */
+export function kradokModel(size = 1.45){
+  const g = new THREE.Group(), body = new THREE.Group(); g.name = 'kradok'; g.add(body); body.name = 'kradok body';
+  const B = (w, h, d, c, x, y, z) => body.add(mesh(new THREE.BoxGeometry(w, h, d), c, x, y, z));
+  const fur = '#D9822B', furD = '#A85A1E', cream = '#F3E2C4', teal = '#2A8F80', tealD = '#1E6B60', straw = '#E8C25A', ink = '#3A1F08';
+  [-.13, .13].forEach(x => { B(.2, .14, .26, fur, x, .07, .02); B(.18, .18, .2, tealD, x, .23, 0); });          /* feet and short teal trousers */
+  B(.5, .44, .34, cream, 0, .53, 0);                                                                             /* shirt */
+  B(.44, .4, .04, teal, 0, .5, .19); B(.2, .1, .02, cream, 0, .44, .215);                                        /* apron and its pocket */
+  [-.15, .15].forEach(x => B(.06, .2, .04, teal, x, .78, .17)); B(.52, .06, .36, '#7A4A22', 0, .4, 0);          /* straps, belt */
+  B(.16, .14, .12, straw, .28, .4, .1);                                                                          /* the hip basket */
+  [-1, 1].forEach(s => { B(.14, .14, .2, cream, s * .32, .68, 0); B(.13, .3, .16, fur, s * .32, .5, .02); });    /* sleeves and arms */
+  B(.62, .48, .5, fur, 0, 1.0, 0); B(.36, .18, .06, cream, 0, .9, .26); B(.08, .05, .04, ink, 0, .97, .295);    /* head, muzzle, nose */
+  [-.14, .14].forEach(x => { B(.1, .05, .03, ink, x, 1.06, .26); B(.12, .03, .03, furD, x, 1.11, .26); });      /* sleepy half-closed eyes and brows */
+  [-1, 1].forEach(s => { B(.03, .05, .2, furD, s * .315, 1.0, 0); B(.03, .05, .2, furD, s * .315, .9, 0); });   /* tabby stripes */
+  B(.1, .1, .3, fur, 0, .42, -.3); B(.1, .3, .1, fur, 0, .62, -.42); B(.1, .1, .14, fur, 0, .72, -.37);          /* the hooked J tail */
+  const brim = mesh(new THREE.CylinderGeometry(.5, .54, .05, 10), straw, 0, 1.27, 0), crown = mesh(new THREE.CylinderGeometry(.27, .32, .2, 10), straw, 0, 1.39, 0), band = mesh(new THREE.CylinderGeometry(.33, .33, .06, 10), teal, 0, 1.32, 0);
+  body.add(brim, crown, band);
+  [-1, 1].forEach(s => { const e = mesh(new THREE.ConeGeometry(.1, .24, 4), fur, s * .36, 1.36, 0); e.rotation.set(0, Math.PI / 4, -s * .25); body.add(e); });   /* ears poke up through the brim beside the crown */
+  body.scale.setScalar(size / 1.49); g.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
+  g.userData = { standIn: true, bones: {}, def: null, headHW: .31 }; return g;
+}
+
+/* Kradok's basket stall (stand-in, Task 9 swaps the GLB): a low bamboo table, two woven baskets (one of bait tubes), a fish sign on a pole. Front is +z. */
+export function basketStall(){
+  const g = new THREE.Group(); g.name = 'basket stall';
+  const bamboo = '#C9A45A', straw = '#E8C25A', strawD = '#B98F38', B = (w, h, d, c, x, y, z) => g.add(mesh(new THREE.BoxGeometry(w, h, d), c, x, y, z));
+  B(1.1, .08, .66, straw, 0, .56, 0); B(1.14, .05, .05, strawD, 0, .6, .33); B(1.14, .05, .05, strawD, 0, .6, -.33);
+  [[-.5, -.28], [.5, -.28], [-.5, .28], [.5, .28]].forEach(([x, z]) => g.add(mesh(new THREE.CylinderGeometry(.04, .04, .56, 6), bamboo, x, .28, z)));
+  B(1, .05, .56, strawD, 0, .16, 0);                                                                             /* the lower shelf */
+  g.add(mesh(new THREE.CylinderGeometry(.2, .16, .2, 8, 1, true), straw, -.28, .7, 0, { side: THREE.DoubleSide }));   /* basket of worms */
+  g.add(mesh(new THREE.CylinderGeometry(.18, .18, .02, 8), '#8a5a34', -.28, .64, 0));
+  B(.4, .16, .3, strawD, .26, .68, .02); ['#e5484d', '#ffc94d', '#2fb39e'].forEach((c, i) => g.add(mesh(new THREE.CylinderGeometry(.04, .04, .14, 6), c, .14 + i * .12, .8, .02)));   /* bait box with tubes */
+  g.add(mesh(new THREE.CylinderGeometry(.18, .14, .16, 8, 1, true), straw, .3, .24, 0, { side: THREE.DoubleSide }));   /* a basket on the shelf */
+  g.add(mesh(new THREE.CylinderGeometry(.03, .03, 1.3, 5), bamboo, -.55, 1.2, -.3));
+  B(.5, .3, .04, '#f3e9d2', -.3, 1.62, -.3);
+  const f = mesh(new THREE.ConeGeometry(.08, .24, 4), '#2aa6c8', -.32, 1.62, -.27); f.rotation.z = Math.PI / 2; g.add(f);
+  const t = mesh(new THREE.ConeGeometry(.07, .1, 3), '#2aa6c8', -.18, 1.62, -.27); t.rotation.z = -Math.PI / 2; g.add(t);
+  g.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); return g;
+}

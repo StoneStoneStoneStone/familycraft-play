@@ -28,8 +28,9 @@ i18n.add({ th: { clk_morning: 'เช้า', clk_day: 'กลางวัน', 
            en: { clk_morning: 'Morning', clk_day: 'Daytime', clk_evening: 'Evening', clk_night: 'Night' } });
 const cA = new THREE.Color(), cB = new THREE.Color();
 
+const DAWN = 5;   // a new island day starts at dawn (the end of night, TUNING.fishing.nightTo): the day count goes up and Kradok moves his stall
 export class Clock {
-  constructor(game){ this.g = game; this.h = TUNING.clock.startHour; this.night = 0; this.dir = new THREE.Vector3(-14, 22, 10).normalize(); this.el = document.getElementById('clock'); this.phase = null; this.on = false;
+  constructor(game){ this.g = game; this.h = TUNING.clock.startHour; this.d = 0;   /* d: island days since the island began, counted at each dawn (saved by the home room) */ this.night = 0; this.dir = new THREE.Vector3(-14, 22, 10).normalize(); this.el = document.getElementById('clock'); this.phase = null; this.on = false;
     this.sky = new NightSky(game.scene); this.sea = new Sea(game);
     this.glow = new THREE.PointLight('#bcd2ff', 0, 16, 1)   /* wide and faint: a spot of light only round the player looked odd (owner 2026-12-04), the moon lights the island evenly instead */; game.scene.add(this.glow); this.lamps = []; }
   // a lamp in the world: its glowing material brightens at night and it gets a real light (pier lanterns, later torches)
@@ -37,7 +38,8 @@ export class Clock {
   set(h){ this.h = ((+h || TUNING.clock.startHour) % 24 + 24) % 24; this.apply(); }
   show(on){ this.lamps.forEach(L => this.g.scene.remove(L.l)); this.lamps = []; this.on = on; if (on) this.g.scene.add(this.glow); else this.glow.removeFromParent(); if (this.el) this.el.hidden = !on; if (!on) this.reset(); else this.apply(); }
   running(){ const g = this.g; return this.on && !document.hidden && !(g.npcs && g.npcs.talking); }
-  update(dt){ if (!this.running()) return; this.h = (this.h + dt * 24 / (Math.max(1, TUNING.clock.dayMinutes) * 60)) % 24; this.apply(); }
+  update(dt){ if (!this.running()) return; const h0 = this.h; this.h = (this.h + dt * 24 / (Math.max(1, TUNING.clock.dayMinutes) * 60)) % 24;
+    if (h0 <= this.h ? h0 < DAWN && this.h >= DAWN : h0 < DAWN || this.h >= DAWN) this.d++; this.apply(); }
   // blend between the two moments around the current hour (wrapping past midnight)
   sample(){ const h = this.h; let i = KEYS.length - 1; for (let k = 0; k < KEYS.length; k++) if (h >= KEYS[k][0]) i = k;
     const a = KEYS[i], b = KEYS[(i + 1) % KEYS.length], span = ((b[0] - a[0]) + 24) % 24 || 24, f = (((h - a[0]) + 24) % 24) / span, s = f * f * (3 - 2 * f);

@@ -28,7 +28,53 @@
 #fishBookP .fbFact.hint{opacity:.7}
 #fishBookP .fbN{font-style:normal;font-weight:700;font-size:13px;color:var(--fc-oak-dark)}
 /* catch card: the fish render on the left, the words on the right */
+#fishCard[hidden]{display:none}   /* the catch card hid only in name: display:flex beat the hidden attribute (found in Task 6) */
 #fishCard{display:flex;align-items:center;gap:14px;width:min(86vw,470px)!important;box-sizing:border-box;text-align:left!important}
 #fishCard .fcImg{flex:none;width:clamp(96px,26vw,150px);aspect-ratio:8/5;object-fit:contain;filter:drop-shadow(0 3px 0 rgba(60,30,5,.35))}
 #fishCard .fcTx{flex:1;min-width:0;overflow-wrap:anywhere}
 #fishCard h3{font-family:var(--fc-font-head)}
+/* Kradok's stall panel (Task 6): the dress-up shop's frame (wood panel, ink edge, cream cards, sun tabs, coin pill) at in-game size. Landscape phones 844x390 up. */
+#kradokP{position:fixed;inset:0;z-index:8;display:none;place-items:center;background:rgba(40,22,8,.55);font-family:var(--fc-font-body);color:var(--fc-ink)}
+#kradokP.on{display:grid}
+#kradokP .kCard{box-sizing:border-box;width:min(96vw,820px);height:min(94vh,540px);display:flex;flex-direction:column;gap:8px;padding:10px 14px 10px;border:3px solid var(--fc-ink);border-radius:var(--fc-r-lg);background:var(--fc-wood);box-shadow:var(--fc-drop)}
+#kradokP .kHead{display:flex;align-items:center;gap:10px;flex:none;min-height:38px}
+#kradokP h2{flex:1;min-width:0;margin:0;font:700 clamp(19px,3.6vh,26px)/1.15 var(--fc-font-head);color:var(--fc-paper);text-shadow:0 2px 0 var(--fc-ink);white-space:nowrap}
+#kradokP .kPurse{flex:none;display:flex;align-items:center;gap:5px;background:var(--fc-paper);border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);padding:2px 14px 2px 5px;font:700 20px/1.2 var(--fc-font-head)}
+#kradokP .kPurse .kCoin{width:26px;height:26px}
+#kradokP .kPurse.short{animation:kNo .4s}#kradokP .kPurse.pop{animation:kPop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes kNo{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}@keyframes kPop{40%{transform:scale(1.15)}}
+#kradokP .kX{flex:none;border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);background:var(--fc-paper);color:var(--fc-ink);font:700 15px/1.2 var(--fc-font-head);padding:5px 16px;box-shadow:0 3px 0 var(--fc-ink);cursor:pointer}
+#kradokP .kTabs{display:flex;gap:6px;flex:none}
+#kradokP .kTabs button{flex:1;font:700 15px/1.25 var(--fc-font-head);padding:6px 4px;border-radius:var(--fc-r-md);border:3px solid var(--fc-ink);background:var(--fc-cream);color:var(--fc-ink);cursor:pointer}
+#kradokP .kTabs button.on{background:var(--fc-sun)}
+#kradokP .kList{flex:1;min-height:0;overflow:auto;display:grid;gap:8px;align-content:start;padding:2px}
+#kradokP .kList.bait{grid-template-columns:repeat(3,minmax(0,1fr));align-content:stretch}
+#kradokP .kList.sell{grid-template-columns:repeat(2,minmax(0,1fr))}
+#kradokP .kList.bait .kItem{align-content:space-evenly;padding:8px 12px}
+#kradokP .kList.bait .kIc{width:clamp(52px,15vh,88px);height:clamp(52px,15vh,88px)}
+#kradokP .kList.bait .kMeter{width:clamp(74px,20vh,112px);height:auto}
+#kradokP .kList.bait .kMeterRow{font-size:clamp(12px,2.6vh,15px)}
+#kradokP .kList.sell .kItem{grid-template-columns:auto minmax(0,1fr) auto;padding:4px 8px}
+#kradokP .kList.sell .kIc{width:clamp(38px,9vh,52px);height:clamp(38px,9vh,52px)}
+#kradokP .kList.sell .kRow{grid-column:auto;flex-wrap:nowrap}
+#kradokP .kItem{box-sizing:border-box;min-width:0;border:3px solid var(--fc-ink);border-radius:var(--fc-r-md);background:var(--fc-paper);padding:6px 8px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 8px}
+#kradokP .kIc{width:clamp(40px,10vh,60px);height:clamp(40px,10vh,60px);object-fit:contain;filter:drop-shadow(0 2px 0 rgba(60,30,5,.3))}
+#kradokP .kTx{min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere;line-height:1.3}
+#kradokP .kTx b{font:700 clamp(14px,3vh,18px)/1.25 var(--fc-font-head)}
+#kradokP .kTx small{font:600 13px/1.35 var(--fc-font-body);color:var(--fc-oak-dark);display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+#kradokP .kCoin{width:18px;height:18px;flex:none;vertical-align:middle}
+#kradokP .kMeterRow{grid-column:1/-1;display:flex;align-items:center;gap:6px;font:600 12px/1.3 var(--fc-font-body);color:var(--fc-oak-dark)}
+#kradokP .kMeter{width:66px;height:13px;flex:none}
+#kradokP .kRow{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+#kradokP .kHave{flex:1;min-width:0;font:700 13px/1.3 var(--fc-font-head);font-style:normal;color:var(--fc-bark)}
+#kradokP .kRow button{display:flex;align-items:center;gap:4px;border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);font:700 15px/1.2 var(--fc-font-head);padding:4px 10px;min-height:34px;cursor:pointer;color:var(--fc-ink);box-shadow:0 3px 0 var(--fc-ink);white-space:nowrap}
+#kradokP .kRow button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
+#kradokP .kBuy,#kradokP .kAll{background:var(--fc-sun)}
+#kradokP .kOne{background:var(--fc-cream)}
+#kradokP .kEmpty{grid-column:1/-1;margin:16px 0;text-align:center;color:var(--fc-paper);font:600 17px/1.4 var(--fc-font-head);text-shadow:0 2px 0 var(--fc-ink)}
+#kradokP .kFoot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:24px;color:var(--fc-paper);font:600 14px/1.3 var(--fc-font-head);text-shadow:0 1.5px 0 var(--fc-ink)}
+#kradokP .kMsg{flex:1;min-width:0}
+#kradokP .kTotal{display:flex;align-items:center;gap:4px;text-align:right}
+#kradokP .kTotal b{font-size:17px}
+@media (max-height:500px){#kradokP .kCard{padding:8px 12px;gap:6px}#kradokP .kHead{min-height:34px}#kradokP .kPurse{font-size:17px;padding:1px 12px 1px 4px}#kradokP .kPurse .kCoin{width:22px;height:22px}
+  #kradokP .kTabs button{font-size:14px;padding:4px}#kradokP .kRow button{min-height:30px;font-size:14px;padding:2px 8px}#kradokP .kItem{padding:5px 7px}}

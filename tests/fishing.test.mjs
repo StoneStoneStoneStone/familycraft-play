@@ -137,6 +137,87 @@ try {
   C.cardInside844 = await p.evaluate(() => { const c = window.__g.room.fishing.card, r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && [...c.querySelectorAll('*')].every(e => e.scrollWidth <= e.clientWidth + 1); });
   await vp(1180, 560);
   await p.evaluate(rb => { const F = T.F(); F.bookData = JSON.parse(rb); F.card.hidden = true; T.reset(); }, realBook);
+  /* ---- Task 6: Kradok the fisher cat. His stall stands on today's pad (day % 5), he moves at dawn, walks a short dry loop; free rod once; bait shop; fish buyer ---- */
+  await p.waitForFunction(() => window.__g.room.kradok && window.__g.room.kradokShop, { timeout: 30000 });
+  await p.evaluate(() => { window.K = { k: () => window.__g.room.kradok, s: () => window.__g.room.kradokShop,
+    inPad(c, i){ const L = [[50, 86], [38, 50], [62, 46], [34, 74], [85, 70]][i]; return Math.abs(c[0] - L[0]) <= 1 && Math.abs(c[1] - L[1]) <= 1; },
+    cell(v){ const W = window.__g.world; return [Math.round(v.x + W.H0), Math.round(v.z + W.H0)]; },
+    dry(c){ const R = window.__g.room; return !R.isWater(c[0], c[1]) && !R.fishBlocked(c[0], c[1]); } }; });
+  C.kradokAtPad = await p.evaluate(() => { const g = window.__g, k = K.k(), i = g.day.d % 5, n = k.npc, stall = K.cell(n.prop.position), me = K.cell(n.p), L = [[50, 86], [38, 50], [62, 46], [34, 74], [85, 70]][i];
+    return k.pad === i && K.inPad(stall, i) && Math.max(Math.abs(me[0] - L[0]), Math.abs(me[1] - L[1])) <= 3 && k.loop.length === 8 && k.loop.every(K.dry) && n.def.th === 'กระดก' && n.def.en === 'Kradok' && n.prop.name === 'basket stall'; });
+  /* the loop: he walks waypoint to waypoint, pauses 3 s at each, never stands on water, the berth or the trade boat */
+  C.dryLoop = await p.evaluate(() => { const g = window.__g, k = K.k(), n = k.npc, B = g.player.body, keep = [B.x, B.z]; B.x += 40; let wet = 0, moved = 0, paused = 0; const p0 = n.p.clone();
+    for (let s = 0; s < 600; s++){ k.update(.05); if (!K.dry(K.cell(n.p))) wet++; if (n.p.distanceTo(p0) > .5) moved = 1; if (k.wait > 0) paused++; }
+    B.x = keep[0]; B.z = keep[1]; return wet === 0 && moved === 1 && paused > 100 && Math.abs(k.pauseSec - 3) < 1e-6; });
+  /* every one of the 5 stops: the stall on its pad, 8 dry stops, a walk that never touches water */
+  C.allPadsDry = await p.evaluate(() => { const g = window.__g, k = K.k(), n = k.npc, B = g.player.body, keep = [B.x, B.z], bad = []; B.x += 60;
+    for (let i = 0; i < 5; i++){ k.place(i); let wet = 0; for (let s = 0; s < 500; s++){ k.update(.05); if (!K.dry(K.cell(n.p))) wet++; } if (wet || k.loop.length !== 8 || !k.loop.every(K.dry) || !K.inPad(k.stall, i)) bad.push(i); }
+    k.place(g.day.d % 5); B.x = keep[0]; B.z = keep[1]; if (bad.length) console.log('bad pads', bad); return bad.length === 0; });
+  C.movesNextDay = await p.evaluate(() => { const g = window.__g, k = K.k(), d0 = g.day.d; g.day.set(4.995); g.day.update(1); const d1 = g.day.d; g.room.update(g, .016, 1); const i = d1 % 5;
+    const ok = d1 === d0 + 1 && k.pad === i && K.inPad(K.cell(k.npc.prop.position), i) && k.loop.every(K.dry);
+    g.day.d = d0; g.day.set(12); g.room.update(g, .016, 1); return ok && k.pad === d0 % 5; });
+  /* talking: first talk gives one wood rod (once per player), the last card opens his shop */
+  C.freeRodOnce = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv, n = K.k().npc, tick = () => new Promise(r => setTimeout(r, 60)); T.reset(); F.freeRod = false; const r0 = I.count('rod_wood'), tr = [], gt = g.track; g.track = (e, d) => { tr.push(e); gt.call(g, e, d); };
+    g.npcs.talk(n); await tick(); const got = I.count('rod_wood') === r0 + 1 && F.freeRod === true && F.save().freeRod === true; g.npcs.end();
+    g.npcs.talk(n); await tick(); const again = I.count('rod_wood') === r0 + 1; g.npcs.end(); g.track = gt; return got && again && tr.filter(e => e === 'kradok_free_rod').length === 1; });
+  C.freeRodBagFull = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv, n = K.k().npc; T.reset(); F.freeRod = false; const keep = JSON.stringify(I.slots);
+    for (let i = 0; i < I.slots.length; i++) if (!I.slots[i]) I.slots[i] = { id: 'planks', n: 64 }; const r0 = I.count('rod_wood');
+    g.npcs.talk(n); await new Promise(r => setTimeout(r, 60)); const txt = g.npcs.cards.map(c => c.text).join(' ');
+    const ok = I.count('rod_wood') === r0 && F.freeRod === false && /กระเป๋าเต็ม/.test(txt); g.npcs.end(); I.slots = JSON.parse(keep); F.freeRod = true; return ok; });
+  C.talkOpensShop = await p.evaluate(async () => { const g = window.__g, n = K.k().npc; g.npcs.talk(n); await new Promise(r => setTimeout(r, 600));
+    const b = document.querySelector('.npc-dlg .bust'); window.__bustOk = !!b && (b.naturalWidth > 0 || getComputedStyle(b).visibility === 'hidden'); for (let k = 0; k < 12 && g.npcs.talking; k++){ g.npcs.next(); g.npcs.next(); }
+    const P = document.getElementById('kradokP'), open = !!P && P.classList.contains('on') && !g.npcs.talking; K.s().close(); return open && !P.classList.contains('on') && window.__bustOk; });
+  /* bait: coins down by the TUNING price, +1 bait; refused when short, nothing changes */
+  C.buyBait = await p.evaluate(() => { const g = window.__g, I = g.inv, S = K.s(); T.reset(); g.coins.n = 5; g.coins.save();
+    const P = { worm: 1, shrimp: 3, glow: 6 }, w0 = I.count('bait_worm'), ok1 = S.buy('worm') === true && g.coins.get() === 5 - P.worm && I.count('bait_worm') === w0 + 1;
+    const c = g.coins.get(), g0 = I.count('bait_glow'), no = S.buy('glow') === false && g.coins.get() === c && I.count('bait_glow') === g0;
+    return ok1 && no; });
+  C.buyBagFull = await p.evaluate(() => { const g = window.__g, I = g.inv, S = K.s(); T.reset(); const keep = JSON.stringify(I.slots); g.coins.n = 20; for (let i = 0; i < I.slots.length; i++) if (!I.slots[i]) I.slots[i] = { id: 'planks', n: 64 };
+    const ok = S.buy('shrimp') === false && g.coins.get() === 20 && I.count('bait_shrimp') === 0; I.slots = JSON.parse(keep); return ok; });
+  /* fish: coins up by the TUNING sell price, fish removed; never more than owned */
+  C.sellFish = await p.evaluate(async () => { const { TUNING } = await import(new URL('engine/data/tuning.js', location.href).href); const g = window.__g, I = g.inv, S = K.s(); T.reset(); g.coins.n = 0; I.add('fish_squid', 2, true); I.add('fish_tilapia', 3, true);
+    const a = S.sell('squid', 1) === 1 && g.coins.get() === TUNING.fishing.sellSquid && I.count('fish_squid') === 1;
+    const b = S.sell('squid', 5) === 1 && g.coins.get() === 2 * TUNING.fishing.sellSquid && I.count('fish_squid') === 0 && S.sell('squid', 1) === 0;
+    return a && b; });
+  C.shopTelemetry = await p.evaluate(() => { const g = window.__g, I = g.inv, S = K.s(), got = [], gt = g.track; g.track = (e, d) => { got.push([e, d]); gt.call(g, e, d); }; g.coins.n = 9; S.buy('worm'); S.sell('tilapia', 1); g.track = gt;
+    const b = got.find(x => x[0] === 'kradok_buy'), s = got.find(x => x[0] === 'kradok_sell'); return !!b && b[1].bait === 'worm' && b[1].price === 1 && !!s && s[1].fish === 'tilapia' && s[1].n === 1; });
+  /* the shop is an open panel: a line in the water reels in for free */
+  C.shopReelsIn = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv, S = K.s(); T.reset(); T.rod(30); T.place(0); I.add('bait_worm', 1, true); F.press(); T.toBite(); const bite = F.state === 'bite';
+    S.open(); await new Promise(r => setTimeout(r, 150)); const idle = F.state === 'idle' && F.press() === false; S.close(); return bite && idle && I.count('bait_worm') === 1 && T.d() === 30; });
+  /* the panel at phone and tablet size: nothing clipped or overlapping, painted icons, a drawn meter per bait */
+  const kNoClip = () => p.evaluate(() => { const P = document.getElementById('kradokP'), card = P.querySelector('.kCard'), r = card.getBoundingClientRect(), bad = [];
+    for (const e of P.querySelectorAll('.kCard *')){ if (e instanceof SVGElement || e.clientWidth === 0 || getComputedStyle(e).overflowY === 'auto') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className + ':' + e.textContent.slice(0, 14) + ' ' + e.scrollWidth + '/' + e.clientWidth + ' ' + e.scrollHeight + '/' + e.clientHeight); }
+    const boxes = [...P.querySelectorAll('.kItem')].map(e => e.getBoundingClientRect()), list = P.querySelector('.kList').getBoundingClientRect();
+    const overlap = boxes.some((a, i) => boxes.some((b, j) => j > i && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
+    const inside = boxes.every(b => b.left >= list.left - 1 && b.right <= list.right + 1);
+    return { ok: bad.length === 0 && !overlap && inside && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, bad, overlap, inside }; });
+  const kOut = f => new URL('./out/' + f, import.meta.url).pathname;
+  await p.evaluate(() => { const g = window.__g, I = g.inv; T.reset(); g.coins.n = 23; g.coins.save(); I.add('bait_worm', 3, true); I.add('fish_squid', 2, true); I.add('fish_mackerel', 4, true); I.add('fish_tilapia', 1, true); I.add('fish_mudcrab', 1, true); I.add('fish_eel', 2, true); K.s().open('bait'); });
+  await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2 }); await W(600);
+  C.baitTab = await p.evaluate(() => { const P = document.getElementById('kradokP'), it = [...P.querySelectorAll('.kItem')];
+    return it.length === 3 && it.every(e => e.querySelector('img.kIc') && /img\/items\/bait_/.test(e.querySelector('img.kIc').src) && e.querySelector('img.kIc').naturalWidth > 0 && e.querySelector('svg.kMeter')) && !/[\u{1F300}-\u{1FAFF}☀-➿]/u.test(P.textContent)
+      && it.map(e => e.querySelectorAll('svg.kMeter .on').length).join() === '2,3,4' && P.textContent.includes('กระดก') && P.querySelector('.kPurse').textContent.includes('23'); });
+  const nb = await kNoClip(); C.panelNoClip = nb.ok; if (!nb.ok) console.log('bait 844', nb); await p.screenshot({ path: kOut('kradok-shop-bait.jpg'), type: 'jpeg', quality: 88 });
+  await p.evaluate(() => K.s().tab('sell')); await W(400);
+  C.sellTab = await p.evaluate(async () => { const { TUNING } = await import(new URL('engine/data/tuning.js', location.href).href); const P = document.getElementById('kradokP'), it = [...P.querySelectorAll('.kItem')], sq = P.querySelector('.kItem[data-id="squid"]');
+    return it.length === 5 && !!sq && sq.textContent.includes('2') && sq.textContent.includes(String(TUNING.fishing.sellSquid)) && sq.querySelectorAll('button').length === 2 && /img\/items\/fish_squid/.test(sq.querySelector('img.kIc').src) && P.querySelector('.kTotal').textContent.includes(String(2 * 10 + 4 * 1 + 2 + 10 + 2 * 6)); });
+  const ns = await kNoClip(); C.panelNoClip = C.panelNoClip && ns.ok; if (!ns.ok) console.log('sell 844', ns); await p.screenshot({ path: kOut('kradok-shop-sell.jpg'), type: 'jpeg', quality: 88 });
+  C.sellButtons = await p.evaluate(() => { const g = window.__g, I = g.inv, P = document.getElementById('kradokP'), c0 = g.coins.get(); P.querySelector('.kItem[data-id="mackerel"] .kOne').click(); const one = I.count('fish_mackerel') === 3 && g.coins.get() === c0 + 1;
+    P.querySelector('.kItem[data-id="mackerel"] .kAll').click(); return one && I.count('fish_mackerel') === 0 && g.coins.get() === c0 + 4 && !P.querySelector('.kItem[data-id="mackerel"]') && P.querySelector('.kPurse').textContent.includes(String(c0 + 4)); });
+  await p.evaluate(() => { window.__g.inv.add('fish_mackerel', 4, true); K.s().tab('bait'); });
+  await p.setViewport({ width: 1180, height: 560, deviceScaleFactor: 1.5 }); await W(600);
+  const n1 = await kNoClip(); await p.evaluate(() => K.s().tab('sell')); await W(300); const n2 = await kNoClip(); C.panelNoClip = C.panelNoClip && n1.ok && n2.ok; if (!n1.ok || !n2.ok) console.log('1180', n1, n2);
+  await p.evaluate(() => K.s().tab('bait')); await W(300); await p.screenshot({ path: kOut('kradok-shop-1180.jpg'), type: 'jpeg', quality: 88 });
+  await lang('en'); await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2 }); await W(400); const ne = await kNoClip(); await p.evaluate(() => K.s().tab('sell')); await W(300); const ne2 = await kNoClip();
+  C.panelNoClipEn = ne.ok && ne2.ok && await p.evaluate(() => document.getElementById('kradokP').textContent.includes('Kradok')); if (!ne.ok || !ne2.ok) console.log('en', ne, ne2); await lang('th');
+  await p.evaluate(() => { K.s().close(); T.reset(); }); await p.setViewport({ width: 1180, height: 560, deviceScaleFactor: 1.5 });
+  /* him and his stall at the Sea Pier pad, in the game view */
+  await p.evaluate(() => { const g = window.__g, k = K.k(); k.place(0); const W = g.world, B = g.player.body, x = 53, z = 84; B.x = W.wx(x); B.z = W.wx(z); B.y = W.top(x, z) + .01; g.player.model.visible = false; k.npc.p.copy(k.npc.prop.position).add(new (k.npc.p.constructor)(-1, 0, 0)); k.npc.p.y = W.top(K.cell(k.npc.p)[0], K.cell(k.npc.p)[1]); k.npc.m.position.copy(k.npc.p); k.hold = 99;
+    g.cam.pitch = .32; const F = T.F(); if (F.card) F.card.hidden = true; });
+  { let best = 0, bestD = 9; for (let j = 0; j < 16; j++){ const yaw = j * Math.PI / 8, d = await p.evaluate(async yaw => { const g = window.__g; g.cam.yaw = yaw; await new Promise(r => setTimeout(r, 250)); const v = K.k().npc.prop.position.clone().project(g.camera); return v.z > 1 ? 9 : Math.abs(v.x) + Math.abs(v.y + .15); }, yaw); if (d < bestD){ bestD = d; best = yaw; } }
+    await p.evaluate(yaw => { window.__g.cam.yaw = yaw; }, best); }
+  await W(1500); await p.screenshot({ path: kOut('kradok-stall.jpg'), type: 'jpeg', quality: 88 });
+  C.stallInView = await p.evaluate(() => { const g = window.__g, v = K.k().npc.prop.position.clone().project(g.camera), u = K.k().npc.p.clone().project(g.camera); g.player.model.visible = true; K.k().hold = 0; return v.z < 1 && Math.abs(v.x) < .8 && Math.abs(v.y) < .8 && u.z < 1 && Math.abs(u.x) < .9; });
   /* two shots: stand near a marker, hide the player, turn the camera until the marker is nearest the middle of the screen */
   const shot = async (i, dx, dz, file, pitch = .3) => {
     await p.evaluate((i, dx, dz, pitch) => { const g = window.__g, W = g.world, s = g.room.fishSpots[i], B = g.player.body, x = s.stand[0] + dx, z = s.stand[1] + dz; B.x = W.wx(x); B.z = W.wx(z); B.y = W.top(x, z) + .01; g.cam.pitch = pitch; g.player.model.visible = false; }, i, dx, dz, pitch);

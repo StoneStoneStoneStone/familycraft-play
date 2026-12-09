@@ -30,6 +30,9 @@ export const EVENTS = {
   craft:          'crafted an item (d: item, n)',
   rest:           'sat down or slept to recover (d: kind sit|sleep, sec)',
   farm:           'a farming step (d: action till|plant|water|harvest, crop)',
+  kradok_buy:     'bought bait at Kradok the fishing cat (d: bait, price, coins)',
+  kradok_sell:    'sold fish to Kradok (d: fish, n, coins)',
+  kradok_free_rod:'Kradok gave the free wood rod, once per player (d: guest)',
   // quest mini-games (sub-games shell)
   level_start:    'a quest level began (d: room, level, age band)',
   level_complete: 'a quest level was finished (d: room, level, stars, seconds, hints)',
