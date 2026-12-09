@@ -26,7 +26,7 @@ function raceResult(doc,card,source,lang){
   return true;
 }
 
-function bridgeResult(card,source,lang,onStar,resume){
+export function bridgeResult(card,source,lang,onStar,resume){
   const title = source.querySelector('.bribbon')?.textContent.trim();
   const rows = [...source.querySelectorAll('.bres .rs')];
   const replay = control(source.querySelector('.breplay'));
@@ -66,7 +66,6 @@ export function attachHostResults(frame,host,lang,onStar){
     css.href = new URL('../../css/result-card.css',import.meta.url).href;
     doc.head.append(css);
     const root = doc.createElement('div');
-    if (!race) root.className = 'bridgeResultOverlay';
     doc.body.append(root);
     const card = createResultCard(root);
     let shown, albumOpen;

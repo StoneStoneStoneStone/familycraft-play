@@ -18,6 +18,27 @@ await check('result card titles use earned stars and preserve titles without sta
   }
 });
 
+await check('Beaver checklist awards drive the shared result title', async () => {
+  const { bridgeResult } = await import('../engine/ui/host-results.js');
+  const { resultCardTitle } = await import('../engine/ui/result-card.js');
+  const button = {getAttribute:() => null,textContent:'Action'};
+  const elements = {'.bribbon':{textContent:'ผ่านแล้ว!'},'.breplay':button,'.bisl':button};
+  for (const [index, expected] of ['ผ่านแล้ว!', 'เก่งมาก!', 'สุดยอด!'].entries()){
+    const rows = [2,0,1].map(rank => ({
+      classList:{contains:name => name === (rank <= index ? 'got' : 'miss')},
+      querySelector:() => ({textContent:'Bridge objective'})
+    }));
+    const source = {
+      querySelector:selector => elements[selector],
+      querySelectorAll:selector => selector === '.bres .rs' ? rows : []
+    };
+    let options;
+    assert.equal(bridgeResult({show:result => { options = result; }},source,'th'),true);
+    assert.equal(options.stars.filter(star => star.earned).length,index+1);
+    assert.equal(resultCardTitle(options.title,options.lang,options.stars),expected);
+  }
+});
+
 await check('common.js: getBand / seeded / QUEST_DEFAULTS', async () => {
   const { getBand, seeded, QUEST_DEFAULTS } = await import('../engine/rooms/quest/common.js');
   assert.equal(getBand('?band=a', null), 'a');

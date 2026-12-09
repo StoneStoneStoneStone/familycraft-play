@@ -503,7 +503,7 @@ export function createCodePanel(options){
         reward:{label:local(['แครอท +1','Carrot +1']),icon:carrot},
         primary:hasNext ? {label:local(['ด่านถัดไป','Next level']),run:onNext} : back,
         back:hasNext ? back : null,
-        extra:[{label:local(['เล่นด่านนี้อีกครั้ง','Replay level']),icon:ICONS.RESET,run:onReset}],
+        extra:[{label:local(['เล่นอีกครั้ง','Replay']),run:onReset}],
         animate,
         onStar:index => options.audio.star(index)
       });
