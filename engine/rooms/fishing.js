@@ -109,7 +109,7 @@ export class Fishing {
     this.fish = pickAnimal(this.spot.habitat, g.day.h, this.bait, () => this.rnd());   /* rolled now, from the hour at the bite (night may have started while waiting) */
     this.window = tapWindow(this.power, this.fish.diff); this.state = 'bite'; this.t = 0;
     this.splash(1, 6); g.sound.play('water'); this.pulse(true); g.hud.say(g.t('fish_bite'), Math.round(this.window * 1000) + 300);
-    g.bus.emit('fish_bite', { id: this.fish.id, spot: this.spot.i }); this.tell('bite', this.to.x, this.to.z);
+    g.bus.emit('fish_bite', { id: this.fish.id, spot: this.spot.i }); this.track('bite', { id: this.fish.id, window: Math.round(this.window * 100) / 100 }); this.tell('bite', this.to.x, this.to.z);
   }
   /* a real bite ends: caught (tapped in the window) or lost. Order: the fish into the bag, then bait, then the rod's use, so a rod breaking on this bite still lands the catch */
   resolve(caught){
