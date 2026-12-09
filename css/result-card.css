@@ -14,7 +14,7 @@
   text-align: center;
   font: 700 calc(4.5 * var(--unit))/1.25 Mitr, Prompt, sans-serif;
 }
-.resultCard:lang(en) { font-family: Fredoka, system-ui, sans-serif; }
+.resultCard:lang(en) { --unit: min(.90dvh, 1.15vw, 5.58px); font-family: Fredoka, system-ui, sans-serif; }
 .resultCard::backdrop { background: #001a35b8; }
 .resultCardFrame {
   isolation: isolate;
@@ -191,7 +191,7 @@
   max-height: 37dvh;
   overflow: auto;
 }
-.resultCardFooter button { min-height: 44px; }
+.resultCardFooter button { min-height: 44px; flex-shrink: 0; white-space: nowrap; }
 .resultCardFooter .resultCardExtra { min-width: 44px; display: grid; place-items: center; }
 .resultCardReplaced { display: none !important; }
 .resultCardRaceDetails > img:first-child { max-width: 20%; max-height: 20dvh; }
