@@ -55,11 +55,12 @@ export async function loadCharacter(def){
 import { blockMaterials, BLOCK } from '../world/voxel.js';
 import { ITEMS, MATS } from '../items/items.js';
 import { kayLibrary, KayRetarget } from './kayanim.js';
+import { rodModel } from '../rooms/fishing-look.js';
 import { swingSampleTime } from './charge.js';
 let KAYLIB = null; kayLibrary().then(lib => { KAYLIB = lib; });   // KayKit skeleton + clips, loaded once at start
 const handle = (len = .5) => { const h = new THREE.Mesh(new THREE.CylinderGeometry(.03, .035, len, 8), clay('#a8693c')); h.position.y = len / 2 - .08; return h; };
 // only weapons and tools are carried in the hand; blocks, food and seeds stay in the bag (user's call, 2026-11-22)
-export const inHand = id => { const it = ITEMS[id]; return !!(it && (it.melee || it.tool || it.farm === 'water' || it.food)); };   // food is held too, so eating shows (owner 2026-11-27)
+export const inHand = id => { const it = ITEMS[id]; return !!(it && (it.melee || it.tool || it.farm === 'water' || it.food || it.kind === 'rod')); };   // food is held too, so eating shows (owner 2026-11-27)
 // Hand tools built to design/weapons/weapons-spec.md (drafted with Codex): origin at the handle bottom, +Y up the
 // handle, +X toward the working edge. userData.g = grip height (where the fist closes). Tier colours: H handle,
 // A head, B trim, D detail.
@@ -207,6 +208,7 @@ export function heldMesh(id){
     g.userData.g = GRIP.sword;
     return shadowAll(g);
   }
+  if (it && it.kind === 'rod'){ const r = rodModel(it.mat); r.scale.setScalar(.6); g.add(r); g.userData.g = .06; return shadowAll(g); }   /* fishing rod: the stand-in from fishing-look.js until its model lands (Task 9) */
   const fm = freeMesh(base); if (fm) return shadowAll(tierTint(fm, it));
   const tm = toolMesh(base, base === 'can' ? it.mat : undefined); if (tm) return shadowAll(tierTint(tm, it));
   if (it && (it.place ?? it.look) !== undefined){ const m = new THREE.Mesh(new THREE.BoxGeometry(.28, .28, .28), blockMaterials[it.place ?? it.look]); m.position.y = .1; g.add(m); }

@@ -1,0 +1,145 @@
+// Fishing (owner 2026-12-09): the loop at the island's 5 fishing spots, driven by the home room like FoxQuest / BeaverQuest.
+// idle -> cast (bobber flies castTravel s) -> wait (rollWait: 1-3 false nibbles, a tap scares the fish, bait kept)
+// -> bite (big ring + plop + the main button pulses, open for tapWindow s) -> catch (card, bag, book) or miss (splash).
+// Every real bite costs the rod one use and the bait one piece; leaving the spot, switching item or opening a panel reels in for free.
+import * as THREE from 'three';
+import { TUNING } from '../data/tuning.js';
+import { ITEMS } from '../items/items.js';
+import { i18n } from '../core/i18n.js';
+import { SEA } from '../physics/body.js';
+import { ROD_POWER, tapWindow, pickAnimal, rollWait } from './fishing-rules.js';
+import { bobber, fishModel } from './fishing-look.js';
+
+const BAIT_ORDER = ['glow', 'shrimp', 'worm'];   // the best bait in the bag goes on the hook
+const WORDS = {
+  th: { fish_far: 'เดินไปที่เสาตกปลาก่อนนะ', fish_scared: 'เร็วไปนิด ปลาตกใจหนีไปแล้ว ลองใหม่นะ', fish_miss: 'ช้าไปนิด ปลาว่ายหนีไปแล้ว', fish_full: 'กระเป๋าเต็ม ปล่อยปลากลับน้ำไปแล้ว', fish_new: 'ตัวใหม่ในสมุดปลา!', fish_count: 'จับได้ {n} ตัว', fish_bite: 'กดเลย!' },
+  en: { fish_far: 'Walk to a fishing post first', fish_scared: 'Too early, the fish got scared. Try again', fish_miss: 'Too late, it swam away', fish_full: 'Bag full, so it swam free', fish_new: 'New in your fish book!', fish_count: 'Caught {n}', fish_bite: 'Now!' },
+};
+
+export class Fishing {
+  constructor(game, saved, pads){
+    this.g = game; this.pads = pads; i18n.add(WORDS);
+    this.bookData = { ...(saved && saved.book || {}) }; this.freeRod = !!(saved && saved.freeRod);
+    this.state = 'idle'; this.t = 0; this.debugRnd = null; this.manual = false;   /* tests: debugRnd replaces Math.random, manual stops real time so only step()/skip() move the loop */
+    this.bob = bobber(); this.bob.visible = false; game.scene.add(this.bob);
+    const ringMat = new THREE.MeshBasicMaterial({ color: '#fff6dc', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
+    const geo = new THREE.RingGeometry(.42, .5, 40); geo.rotateX(-Math.PI / 2);
+    this.ring = new THREE.Mesh(geo, ringMat); this.ring.visible = false; this.ring.name = 'fishing ring'; game.scene.add(this.ring);
+    this.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#fff6e8', transparent: true, opacity: .8 }));
+    this.line.visible = false; this.line.frustumCulled = false; game.scene.add(this.line);
+    this.pops = [];
+  }
+  rnd(){ return (this.debugRnd || Math.random)(); }
+  book(){ return { ...this.bookData }; }
+  save(){ return { book: this.book(), freeRod: this.freeRod }; }
+  giveFreeRod(){ if (this.freeRod) return false; if (!this.g.inv.add('rod_wood', 1)) return false; this.freeRod = true; this.g.saveSoon(); return true; }   /* Kradok's first wood rod, once per player (Task 6) */
+  say(key, ms = 2600, vars){ this.g.hud.say(this.g.t(key, vars), ms); }
+
+  /* the spot the player stands at (within castRange of its stand cell, as home.js measured the cast cell), or null */
+  spotHere(){
+    const g = this.g, W = g.world, P = g.player.body, px = P.x + W.H0, pz = P.z + W.H0, R = TUNING.fishing.castRange;
+    let best = null;
+    for (const s of g.room.fishSpots || []){ const half = s.i === 0 ? 0 : 1, d = Math.hypot(Math.max(Math.abs(px - s.stand[0]) - half, 0), Math.max(Math.abs(pz - s.stand[1]) - half, 0));
+      if (d <= R && (!best || d < best.d)) best = { s, d }; }
+    return best && best.s;
+  }
+  rodSlot(){ const I = this.g.inv, s = I.slots[I.sel], it = s && ITEMS[s.id]; return it && it.kind === 'rod' ? s : null; }
+  panelOpen(){ const g = this.g; return !!(g.talking || (g.npcs && g.npcs.talking) || document.querySelector('#set.on, #craftP.on, #bagP.on')); }
+  waterY(x, z){ const h = this.g.room.waterHeight && this.g.room.waterHeight(x, z); return h ?? SEA; }   /* the Sea Pier casts to z=96, outside the grid: sea level there */
+
+  /* the main button with a rod: true when fishing handled the press */
+  press(){
+    const g = this.g, rod = this.rodSlot(); if (!rod) return false;
+    if (this.state === 'cast') return true;
+    if (this.state === 'wait'){ this.reelIn(); this.say('fish_scared'); g.sound.play('water'); return true; }   /* a nibble or an early tap: the fish is scared, bait and rod untouched */
+    if (this.state === 'bite'){ this.resolve(true); return true; }
+    const spot = this.spotHere(); if (!spot || this.panelOpen()) return false;
+    return this.cast(spot, rod);
+  }
+  cast(spot, rod){
+    const g = this.g, W = g.world, P = g.player.body, [cx, cz] = spot.cast, I = g.inv, it = ITEMS[rod.id];
+    this.spot = spot; this.slot = I.sel; this.rodId = rod.id; this.power = ROD_POWER[it.mat] || it.power || 1;
+    this.bait = BAIT_ORDER.find(k => I.count('bait_' + k) > 0) || 'none';
+    const r = rollWait(() => this.rnd()); this.wait = r.wait;
+    this.nibbles = Array.from({ length: r.nibbles }, (_, k) => r.wait * (k + 1) / (r.nibbles + 1) * .9);   /* false nibbles spread through the wait, none right at the bite */
+    this.from = new THREE.Vector3(P.x, P.y + 1.3, P.z); this.to = new THREE.Vector3(W.wx(cx), this.waterY(cx, cz), W.wx(cz));
+    g.player.face = Math.atan2(this.to.x - P.x, this.to.z - P.z);
+    this.state = 'cast'; this.t = 0; this.bob.visible = this.line.visible = true; this.bob.position.copy(this.from);
+    g.sound.play('slash'); g.bus.emit('fish_cast', { spot: spot.i }); this.track('cast'); return true;
+  }
+  /* reel in with no cost (scared fish, switched item, walked away, opened a panel) */
+  reelIn(){ this.state = 'idle'; this.t = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
+  pulse(on){ const b = document.getElementById('bMine'); if (b) b.classList.toggle('bite', on); }
+
+  update(dt, t){
+    if (this.state !== 'idle'){
+      const rod = this.rodSlot(), I = this.g.inv;
+      if (!rod || I.sel !== this.slot || rod.id !== this.rodId || this.spotHere() !== this.spot || this.panelOpen()) this.reelIn();
+    }
+    this.updatePops(dt); this.updateCard(dt); this.step(this.manual ? 0 : dt, t);
+  }
+  /* test driver: run the loop forward sec seconds in small steps */
+  skip(sec){ for (let k = 0, n = Math.ceil(sec / .02); k < n; k++) this.step(Math.min(.02, sec - k * .02)); }
+  step(dt, t = this.g.roomTime || 0){
+    if (this.state === 'idle') return;
+    const F = TUNING.fishing; this.t += dt;
+    if (this.state === 'cast'){
+      const k = Math.min(1, this.t / F.castTravel); this.bob.position.lerpVectors(this.from, this.to, k); this.bob.position.y += Math.sin(k * Math.PI) * F.castArc;
+      if (k >= 1){ this.state = 'wait'; this.t = 0; this.splash(.6, 4); }
+    } else if (this.state === 'wait'){
+      while (this.nibbles.length && this.t >= this.nibbles[0]){ this.nibbles.shift(); this.nibT = .4; this.g.sound.play('pop'); }
+      if (this.t >= this.wait) this.bite();
+    } else if (this.state === 'bite' && this.t > this.window) this.resolve(false);
+    /* the bobber: bobs, dips on a nibble, is pulled under while the fish bites; the ring: small on a nibble, big and pulsing on the bite */
+    if (this.state !== 'cast' && this.state !== 'idle'){
+      this.nibT = Math.max(0, (this.nibT || 0) - dt); const biting = this.state === 'bite';
+      const dip = biting ? .1 + Math.sin(this.t * 30) * .04 : this.nibT > 0 ? Math.sin(this.nibT / .4 * Math.PI) * .07 : 0;
+      this.bob.position.set(this.to.x, this.to.y + .04 + Math.sin(t * 2.4) * .015 - dip, this.to.z);
+      this.ring.visible = biting || this.nibT > 0; this.ring.position.set(this.to.x, this.to.y + .03, this.to.z);
+      if (biting) this.ring.scale.setScalar(1.6 + Math.sin(this.t * 14) * .2); else this.ring.scale.setScalar(.55 + (.4 - this.nibT) * .6);
+      this.ring.material.color.set(biting ? '#ffc94d' : '#fff6dc');
+    }
+    if (this.line.visible){ const P = this.g.player.body, a = this.line.geometry.attributes.position; a.setXYZ(0, P.x, P.y + 1.3, P.z); a.setXYZ(1, this.bob.position.x, this.bob.position.y + .12, this.bob.position.z); a.needsUpdate = true; }
+  }
+  bite(){
+    const g = this.g; this.fish = pickAnimal(this.spot.habitat, g.day.h, this.bait, () => this.rnd());   /* rolled now, from the hour at the bite (night may have started while waiting) */
+    this.window = tapWindow(this.power, this.fish.diff); this.state = 'bite'; this.t = 0;
+    this.splash(1, 6); g.sound.play('water'); this.pulse(true); g.hud.say(g.t('fish_bite'), Math.round(this.window * 1000) + 300);
+    g.bus.emit('fish_bite', { id: this.fish.id, spot: this.spot.i });
+  }
+  /* a real bite ends: caught (tapped in the window) or lost. Order: the fish into the bag, then bait, then the rod's use, so a rod breaking on this bite still lands the catch */
+  resolve(caught){
+    const g = this.g, I = g.inv, f = this.fish, P = g.player.body, at = this.to.clone(), bait = this.bait, rodId = this.rodId, win = this.window; this.reelIn();
+    let first = false, full = false;
+    if (caught){
+      first = !this.bookData[f.id]; this.bookData[f.id] = (this.bookData[f.id] || 0) + 1;
+      full = I.add('fish_' + f.id, 1) < 1; if (full) this.say('fish_full', 3000);
+      this.popFish(f.id, at, full); this.showCard(f, first); g.sound.play('star');
+      g.bus.emit('fish_catch', { id: f.id, first, full });
+    } else { this.splash(1.2, 10); g.sound.play('water'); this.say('fish_miss'); g.bus.emit('fish_miss', { id: f.id }); }
+    if (bait !== 'none') I.remove('bait_' + bait, 1);
+    g.player.wearTool();   /* the tools' wear path: one use, and if that was the last, the rod breaks with the usual sound, burst and line */
+    g.bus.emit('inv', { gained: 0, slot: -1 });
+    this.track(caught ? 'catch' : 'miss', { id: f.id, rod: rodId, bait, window: Math.round(win * 100) / 100 });
+    g.saveSoon();
+  }
+  track(ev, o = {}){ this.g.track('fish', { ev, id: '', rod: this.rodId || '', bait: this.bait || 'none', window: 0, spot: this.spot ? this.spot.i : -1, ...o }); }
+  splash(size, n){ const p = this.to.clone(); this.g.particles.burst(p, { color: '#dff6ff', n, speed: 2.2, up: 3, size: .8 }); this.g.particles.ring(p.add(new THREE.Vector3(0, .45, 0)), '#ffffff', size); }
+
+  /* the animal leaps out of the water toward the player (others nearby see this pop too in Task 7) */
+  popFish(id, at, away){ const m = fishModel(id); m.scale.setScalar(.6); m.position.copy(at); this.g.scene.add(m); const P = this.g.player.body;
+    this.pops.push({ m, t: 0, a: at, b: away ? at : new THREE.Vector3(P.x, P.y + 1, P.z) }); }   /* bag full: it leaps and drops back into the water */
+  updatePops(dt){ this.pops = this.pops.filter(p => { p.t += dt; const k = Math.min(1, p.t / .8); p.m.position.lerpVectors(p.a, p.b, k); p.m.position.y += Math.sin(k * Math.PI) * 1.6; p.m.rotation.z = Math.sin(p.t * 18) * .5;
+    if (k < 1) return true; p.m.removeFromParent(); p.m.traverse(o => { o.geometry?.dispose(); }); return false; }); }
+
+  /* catch card: name in the player's language (the other language small), the true fact, how many caught; held catchCardHold s */
+  showCard(f, first){
+    const th = i18n.lang === 'th', el = this.card || (this.card = Object.assign(document.createElement('div'), { id: 'fishCard', className: 'clay card' }));
+    el.innerHTML = ''; const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; el.append(e); };
+    if (first) add('b', this.g.t('fish_new'), 'new');
+    add('h3', th ? f.th : f.en); add('small', th ? f.en : f.th); add('p', th ? f.factTh : f.factEn); add('i', this.g.t('fish_count', { n: this.bookData[f.id] }), 'n');
+    el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); if (!el.parentNode) document.body.append(el);
+    this.cardT = TUNING.fishing.catchCardHold;
+  }
+  updateCard(dt){ if (!this.card || this.card.hidden) return; this.cardT -= dt; if (this.cardT <= 0) this.card.hidden = true; }
+}

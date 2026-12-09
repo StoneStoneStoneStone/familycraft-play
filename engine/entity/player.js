@@ -213,6 +213,7 @@ export class Player {
   // use button / right mouse: place the held block on the aimed face, or eat
   use(){
     const g = this.g, it = g.inv.item, t0 = this.target;
+    if (it.kind === 'rod'){ const F = g.room.fishing; if (F && F.press()) return; if (F) F.say('fish_far'); return this.nope(g.inv.sel); }   /* a rod casts at a fishing spot (fishing.js), before beds and ripe crops; elsewhere: no, and where to go */
     if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.bed) return this.sleep();
     if (t0){ const crop = g.farm.at(t0.x, t0.y, t0.z); if (crop && g.farm.ripe(crop)) return this.harvest(crop); }
     if (it.farm) return this.farmUse(it, t0);
