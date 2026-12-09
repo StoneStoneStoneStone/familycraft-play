@@ -8,7 +8,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clay } from '../fx/materials.js';
 
 const LIB = {}, waiting = [], readyCbs = []; let loaded = false;
-export const fishModelsReady = () => !!LIB.fish;
 export function onFishModels(cb){ if (loaded) cb(); else readyCbs.push(cb); }
 { const L = new GLTFLoader(), files = { fish: 'fish.glb', rods: 'rods.glb', props: 'fish-props.glb' }; let left = 3;
   for (const [k, f] of Object.entries(files)) L.load(new URL('../../models/' + f, import.meta.url).href, gl => {
@@ -23,10 +22,11 @@ function part(lib, name){
   const c = src.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.set(1, 1, 1);
   c.traverse(o => { if (o.isMesh) o.geometry = o.geometry.clone(); }); return c;
 }
-/* g keeps its stand-in children until the model is loaded, then they are swapped for the model (now if it already is) */
+/* g keeps its stand-in children until the model is loaded, then they are swapped for the model (now if it already is).
+   The wait list holds g weakly: a group dropped (and collected) before the files land gets no copy. */
 function swapIn(g, lib, name, place){
-  const go = () => { const c = part(lib, name); if (!c) return; for (const ch of [...g.children]){ g.remove(ch); ch.traverse(o => o.geometry?.dispose()); } if (place) place(c); g.add(c); g.userData.model = true; };
-  if (loaded) go(); else waiting.push(go); return g;
+  const go = gg => { const c = part(lib, name); if (!c) return; for (const ch of [...gg.children]){ gg.remove(ch); ch.traverse(o => o.geometry?.dispose()); } if (place) place(c); gg.add(c); gg.userData.model = true; };
+  if (loaded) go(g); else { const ref = new WeakRef(g); waiting.push(() => { const gg = ref.deref(); if (gg) go(gg); }); } return g;
 }
 
 /* body colours from design/fishing/lowpoly.md */

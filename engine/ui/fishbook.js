@@ -30,8 +30,13 @@ const W = 256, H = 160;
 function setup(){
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true }); r.setSize(W, H, false); r.setClearColor(0x000000, 0);
-  const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xfff6e8, 0x9a8f80, 1.5)); const sun = new THREE.DirectionalLight(0xffffff, 2.1); sun.position.set(2, 4, 3); scene.add(sun);
-  return { r, scene, cam: new THREE.PerspectiveCamera(28, W / H, .05, 50) };
+  /* bright studio light (key, front fill, rim) so dark animals (squid, catfish, eel) keep their shape on the wooden card */
+  const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xfff6e8, 0xb8ab98, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.6); sun.position.set(2, 4, 3); scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xfff1dc, 1.2); fill.position.set(-1, .5, 4); scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffffff, 1.0); rim.position.set(-2, 2, -3); scene.add(rim);
+  const pic = document.createElement('canvas'); pic.width = W; pic.height = H;
+  return { r, scene, pic, cam: new THREE.PerspectiveCamera(28, W / H, .05, 50) };
 }
 export function fishSnapshot(id){
   if (cache.has(id)) return cache.get(id);
@@ -42,7 +47,12 @@ export function fishSnapshot(id){
     const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3()), t = Math.tan(R.cam.fov * Math.PI / 360);
     const dist = Math.max(size.y / (2 * t), size.x / (2 * t * R.cam.aspect)) * 1.18 + size.z / 2;
     R.cam.position.set(mid.x, mid.y, mid.z + dist); R.cam.lookAt(mid);
-    R.r.render(R.scene, R.cam); url = R.r.domElement.toDataURL('image/png');
+    R.r.render(R.scene, R.cam);
+    /* the render sits on a soft cream disc so it reads on the wooden catch card and book tiles */
+    const c = R.pic.getContext('2d'); c.clearRect(0, 0, W, H);
+    const gr = c.createRadialGradient(W / 2, H / 2, H * .1, W / 2, H / 2, H * .62); gr.addColorStop(0, 'rgba(255,248,236,1)'); gr.addColorStop(.72, 'rgba(255,244,226,.95)'); gr.addColorStop(1, 'rgba(255,244,226,0)');
+    c.fillStyle = gr; c.beginPath(); c.ellipse(W / 2, H / 2, W * .49, H * .49, 0, 0, Math.PI * 2); c.fill();
+    c.drawImage(R.r.domElement, 0, 0); url = R.pic.toDataURL('image/png');
     R.scene.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); });   /* materials are the shared clay cache: kept */
   } catch (e){ console.warn('fish snapshot failed', id, e); }
   cache.set(id, url); return url;
