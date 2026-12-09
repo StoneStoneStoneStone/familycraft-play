@@ -72,5 +72,5 @@ export function pickAnimal(habitat, hour, bait, rnd){
 // how long to wait for the bite and how many false nibbles come first
 export function rollWait(rnd){
   const t = T();
-  return { wait: t.waitMin + rnd() * (t.waitMax - t.waitMin), nibbles: Math.floor(rnd() * (t.nibblesMax + 1)) };
+  return { wait: t.waitMin + rnd() * (t.waitMax - t.waitMin), nibbles: 1 + Math.floor(rnd() * t.nibblesMax) };
 }

@@ -9,6 +9,7 @@
 import { BLOCK } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
 import { cards } from '../data/cards.js';
+import { ROD_POWER, FISH } from '../rooms/fishing-rules.js';
 
 export const ITEMS = {
   hand:    { icon: 'hand' },
@@ -90,8 +91,15 @@ for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.k
   if (mat === 'wood'){ Object.assign(can, { line: 'can', mat, tier, dur }); RECIPES[canAt++].need = { planks: 3 }; continue; }
   const id = 'can_' + mat; ITEMS[id] = { ...can, icon: id, line: 'can', mat, tier, dur };
   RECIPES.splice(canAt++, 0, { out: id, n: 1, need: { planks: 2, [mat]: 2 } }); }
+// Fishing (owner 2026-12-09): rods are crafted wood..diamond (power from ROD_POWER, bites per rod = TUNING.fishing.rodBites x tool-tier uses); bait is bought, never crafted.
+{ let at = RECIPES.findIndex(r => r.out === 'can');
+  for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const id = 'rod_' + mat;
+    ITEMS[id] = { icon: id, kind: 'rod', line: 'rod', mat, tier: Object.keys(MATS).indexOf(mat), power: ROD_POWER[mat], get dur(){ return Math.round(TUNING.fishing.rodBites * uses); }, stack: 1 };   /* getter: tuning.js imports this file, so TUNING does not exist yet while it loads */
+    RECIPES.splice(at++, 0, { out: id, n: 1, need: mat === 'wood' ? { planks: 2, rope: 1 } : { planks: 1, rope: 1, [mat]: 2 } }); } }
+for (const { id } of FISH) ITEMS['fish_' + id] = { icon: 'fish_' + id, fish: id, stack: 16 };
+for (const k of ['worm', 'shrimp', 'glow']) ITEMS['bait_' + k] = { icon: 'bait_' + k, bait: k, stack: 32 };
 export const ALIAS = { can_wood: 'can' };   // ids that were renamed: saves made 2026-12-05..08 hold can_wood, which is now 'can'
-export const toolTier = it => (it && (it.tool || it.kind === 'sword') && it.mat) || 'wood';   // material of a held tool or sword; anything else counts as wood
+export const toolTier = it => (it && (it.tool || it.kind === 'sword' || it.kind === 'rod') && it.mat) || 'wood';   // material of a held tool, sword or rod; anything else counts as wood
 for (const [id, it] of Object.entries(ITEMS)){ it.id = id; if (it.place !== undefined) it.icon = 'block'; }
 export const HOTBAR = 8, BAG = 22;   // 8 shortcut slots (owner 2026-11-27); 30 slots in all, so older saves still fit
 

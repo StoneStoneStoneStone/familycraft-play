@@ -22,7 +22,8 @@ const hooks = registerHooks({
 });
 const { TUNING } = await import(tuningUrl);
 const { FISH, BAIT, ROD_POWER, SPOT_HABITAT, isNight, tapWindow, pickAnimal, rollWait } =
-  await import(new URL('../engine/rooms/fishing-rules.js', import.meta.url).href).finally(() => hooks.deregister());
+  await import(new URL('../engine/rooms/fishing-rules.js', import.meta.url).href);
+const { ITEMS, RECIPES, toolTier } = await import(itemsUrl).finally(() => hooks.deregister());
 
 test('window', () => {
   assert.equal(tapWindow(1, 1).toFixed(2), '0.65');
@@ -67,7 +68,7 @@ test('constants', () => {
 });
 
 test('rollWait', () => {
-  assert.deepEqual(rollWait(() => 0), { wait: 3, nibbles: 0 });
+  assert.deepEqual(rollWait(() => 0), { wait: 3, nibbles: 1 });
   const hi = rollWait(() => .999999);
   assert.ok(hi.wait < 8 && hi.wait > 7.9 && hi.nibbles === 3);
 });
@@ -75,4 +76,20 @@ test('rollWait', () => {
 test('tuning keys', () => {
   for (const k of ['windowBase', 'windowPerPower', 'windowPerDiff', 'windowMin', 'rodBites', 'nightFrom', 'nightTo', 'baitChanceWorm', 'baitPriceGlow', 'sellSquid', 'cheerRange', 'catchCardHold'])
     assert.ok(k in TUNING.fishing, k);
+});
+
+test('fishing items', () => {
+  assert.equal(ITEMS.rod_silver.power, 5);
+  assert.equal(ITEMS.rod_wood.dur, 36);
+  assert.equal(ITEMS.rod_diamond.dur, 300);
+  assert.equal(ITEMS.rod_iron.kind, 'rod');
+  assert.equal(ITEMS.rod_iron.stack, 1);
+  for (const [mat, p] of Object.entries(ROD_POWER)) assert.equal(ITEMS['rod_' + mat].power, p);
+  assert.deepEqual(RECIPES.find(r => r.out === 'rod_iron').need, { planks: 1, rope: 1, iron: 2 });
+  assert.deepEqual(RECIPES.find(r => r.out === 'rod_wood').need, { planks: 2, rope: 1 });
+  assert.equal(toolTier(ITEMS.rod_gold), 'gold');
+  for (const { id } of FISH) assert.deepEqual([ITEMS['fish_' + id].fish, ITEMS['fish_' + id].stack], [id, 16]);
+  assert.equal(ITEMS.fish_squid.stack, 16);
+  for (const k of ['worm', 'shrimp', 'glow']) assert.deepEqual([ITEMS['bait_' + k].bait, ITEMS['bait_' + k].stack], [k, 32]);
+  assert.ok(!RECIPES.some(r => r.out.startsWith('bait_')));
 });
