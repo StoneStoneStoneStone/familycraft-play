@@ -109,7 +109,7 @@ export class Player {
   digStrike(a){ const g = this.g, W = g.world, t = a.target, lv = a.level || 0, face = a.face, C = TUNING.charge, J = TUNING.juice; if (!t || !g.rules.build) return;
     if (!this.inReach(t) || W.get(t.x, t.y, t.z) !== t.b) return;   /* the block it was swung at moved away or changed: a miss */
     if (W.lock && W.lock(t.x, t.z)){ this.bonk(t); this.lockedSay(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } return; }
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (b && b.solid && b.hard === Infinity) return this.bonk(t, b); if (!b || !b.solid) return;
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / (it.tool && it.tool === bb.tool ? (it.dig || 4) : TUNING.dig.wrongTool) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
@@ -129,8 +129,9 @@ export class Player {
   // A charged pour shares every watered cell and uses one can charge (owner 2026-12-05).
   waterStrike(lv, t = this.target){ const g = this.g, F = g.farm, W = g.world; let n = 0;
     if (t && g.rules.build){
-      if (!lv && W.lock && W.lock(t.x, t.z)){ this.lockedSay(); return this.nope(); }
-      for (const { x, y, z } of cellsFor(t, this.face, lv)){ if (W.lock && W.lock(x, z) || !F.water(x, y, z)) continue; n++;
+      const shut = (x, z) => W.lock && W.lock(x, z) && !(F.wildAt && F.wildAt(x, z));   /* the corn field is locked, but its corn can always be watered */
+      if (!lv && shut(t.x, t.z)){ this.lockedSay(); return this.nope(); }
+      for (const { x, y, z } of cellsFor(t, this.face, lv)){ if (shut(x, z) || !F.water(x, y, z)) continue; n++;
         g.particles.burst(W.center(x, y, z).add(new THREE.Vector3(0, 1, 0)), { color: '#7fd7ff', n: 12, speed: 1.2, up: .2, size: .5, gravity: 14 });
         F.share(x, y, z, 'water', null); } }
     if (n || !this.action){ this.action = { type: 'water', t: 0, dur: .9, at: 99 }; g.sound.play('water'); }
@@ -161,7 +162,7 @@ export class Player {
     if (W.lock && W.lock(t.x, t.z)){ this.bonk(t); this.lockedSay(); this.stopDig(); return; }
     // weapons (melee, no tool) only fight; they never dig or break blocks (user, 2026-11-22)
     const held = g.inv.item; if (held.melee && !held.tool){ if (!this.noDigT || performance.now() - this.noDigT > 900){ this.noDigT = performance.now(); g.sound.play('no'); } this.stopDig(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } this.mining = false; return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } this.mining = false; return; }
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity){ if (b && b.solid) this.bonk(t, b); this.stopDig(); return; }
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const J = TUNING.juice;
@@ -231,7 +232,8 @@ export class Player {
   }
   harvest(c){
     const g = this.g, F = g.farm, K = F.CROPS[c.type] || {}, p = c.m.position.clone().add(new THREE.Vector3(0, c.type === 'corn' ? 1 : .3, 0));
-    F.remove(c); F.share(c.x, c.y, c.z, 'crop', { type: c.type, stage: -1 });
+    if (F.wild(c)){ c.stage = 1; c.t = 0; F.draw(c); F.share(c.x, c.y, c.z, 'crop', c); }   // free field corn is never pulled up: it goes back to a young plant
+    else { F.remove(c); F.share(c.x, c.y, c.z, 'crop', { type: c.type, stage: -1 }); }
     const rn = ([a, b]) => a + (Math.random() * (b - a + 1) | 0), n = rn(K.n || [1, 2]), s = rn(K.s || [1, 2]); g.drops.spawn(K.give, p.x, p.y, p.z, { n }); g.drops.spawn(K.seeds, p.x, p.y, p.z, { n: s });
     g.particles.burst(p, { color: '#ff8a2a', n: 10, speed: 2 }); g.sound.play('harvest'); this.swing = .3;   // pulling the plant: a leafy rustle (the loot then sounds as it lands in the bag)
     g.track('farm', { action: 'harvest', crop: c.type, n }); g.track('skill', { skill: 'growing', detail: c.type }); g.saveSoon();

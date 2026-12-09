@@ -132,12 +132,17 @@ test('volcano', () => {
   for (const c of V.coal) { assert.ok(coalAt(...c)); assert.equal(columnAt(...c).surface, 'coal_ore'); }
 });
 
+const inR = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
 test('cornFieldRows', () => {
   const F = LAYOUT.field, rows = cells(fieldRow), xs = [...new Set(rows.map(c => c[0]))].sort((a, b) => a - b);
-  assert.ok(rows.length >= 60, 'plants ' + rows.length);
-  for (let i = 1; i < xs.length; i++) assert.equal(xs[i] - xs[i - 1], F.every, 'evenly spaced rows');
+  assert.ok(rows.length >= 70, 'plants ' + rows.length);
+  for (const [x, z] of rows) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) assert.notEqual(cellKind(x + dx, z + dz), 'beach', 'grass between the corn and the beach');
+  for (const x of xs) assert.notEqual((x - F.rows[0]) % F.every, F.every - 1, 'two rows, then an aisle');
+  assert.ok(xs.length >= 10, 'rows ' + xs.length);
   for (const [x, z] of rows) { assert.equal(topAt(x, z), 5); assert.equal(columnAt(x, z).surface, 'farmland'); }
   assert.ok(!fieldRow(...F.scarecrow) && cellKind(...F.scarecrow) === 'field');
+  for (let z = F.clear[2]; z <= F.clear[3]; z++) for (let x = F.clear[0]; x <= F.clear[1]; x++) assert.ok(!fieldRow(x, z), 'clearing round the scarecrow');
+  for (const [x, z] of zoneCells('corn')) assert.ok(!inR(F.clear, x, z), 'no critter spawns in the clearing');
 });
 
 test('foxOnLand', () => {

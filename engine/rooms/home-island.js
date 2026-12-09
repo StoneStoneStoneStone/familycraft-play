@@ -56,20 +56,31 @@ export function foxSpots(){
   return { tree, rock };
 }
 
+// one column of the layout: bedrock, stone (now and then gold), soil, then the surface
+function layColumn(W, x, z, r){
+  const c = columnAt(x, z), top = c.top; if (!top) return;
+  const volcano = cellKind(x, z) === 'volcano', surf = BLOCK[c.surface], under = BLOCK[UNDER[c.surface] || c.under], deep = BLOCK[c.deep];   /* the volcano is dark rock all through, so its lava channel shows no pale stone */
+  for (let y = 0; y < top; y++) {
+    let b = deep;
+    if (y === top - 1) b = surf; else if (y === 0) b = BLOCK.bedrock; else if (y >= top - 1 - c.soilDepth) b = under;
+    if (b === BLOCK.stone && r() < .06) b = BLOCK.gold;
+    if (volcano && y > 0 && y < top - 1) b = BLOCK.basalt;   // (after the gold roll, so the rest of the island draws the same random numbers as before)
+    W.set(x, y, z, b);
+  }
+}
+// an island saved before the corn field was made smaller (owner 2026-12-09): lay the field's corner of the island again from the layout
+// (the grass round the field, the east coast pushed out, its trees); nothing was built there yet, the field only came in today
+export const FIELD_AREA = [60, 99, 32, 57];
+export function relayFieldArea(game, tree){
+  const W = game.world, r = rng(91), lock = W.lock; W.lock = null; const [x0, x1, z0, z1] = FIELD_AREA;
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++){ for (let y = 0; y < W.H; y++) W.set(x, y, z, 0); layColumn(W, x, z, r); game.deco.clear(x, z); }
+  islandTrees().filter(([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1).forEach(([x, z, h]) => tree(W, x, z, h, r));
+  W.lock = lock;
+}
 // lays the whole island into the voxel world (a fresh world; saved worlds are loaded instead): bedrock, stone, soil, then the layout's surface
 export function buildTerrain(game, tree){
   const W = game.world, N = W.N, r = rng(7), lock = W.lock; W.lock = null;   /* laying the ground is not digging: a lock left from an earlier build (the lava cells are locked) must not drop blocks */
-  for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) {
-    const c = columnAt(x, z), top = c.top; if (!top) continue;
-    const volcano = cellKind(x, z) === 'volcano', surf = BLOCK[c.surface], under = BLOCK[UNDER[c.surface] || c.under], deep = BLOCK[c.deep];   /* the volcano is dark rock all through, so its lava channel shows no pale stone */
-    for (let y = 0; y < top; y++) {
-      let b = deep;
-      if (y === top - 1) b = surf; else if (y === 0) b = BLOCK.bedrock; else if (y >= top - 1 - c.soilDepth) b = under;
-      if (b === BLOCK.stone && r() < .06) b = BLOCK.gold;
-      if (volcano && y > 0 && y < top - 1) b = BLOCK.basalt;   // (after the gold roll, so the rest of the island draws the same random numbers as before)
-      W.set(x, y, z, b);
-    }
-  }
+  for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) layColumn(W, x, z, r);
   addOres(W, r);
   const plank = (x, z) => { const y = W.top(x, z); if (y) W.set(x, y - 1, z, BLOCK.planks); };
   LAYOUT.boardwalk.forEach(([x0, x1, z0, z1]) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) plank(x, z); });

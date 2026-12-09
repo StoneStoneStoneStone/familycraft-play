@@ -3,6 +3,7 @@
 import { CRITTER_LOOKS } from './critter-looks.js';
 import { critterModel, upgrade } from './critter-models.js';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clay, shadowAll } from '../fx/materials.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { heldMesh } from './character.js';
@@ -51,7 +52,7 @@ export const KINDS = {
   // for later maps (not spawned on the meadow)
   moss:   { hp: 3, speed: 1.8, hop: true,  drop: 'seeds', r: .28, h: .52, sight: 5, respawn: 20, roam: 8, top: '#5DAA3C', base: '#E9D7B0', dark: '#3E7A28', look: 'moss' },   // moss cube with two leaves (reference sheet)
   // the scarecrow in the corn field (island v6, owner 2026-12-09): a training dummy that takes hits, wobbles and never falls
-  dummy:  { hp: 99, speed: 0, hop: false, drop: null, r: .34, h: 1.8, sight: 0, respawn: 1e9, roam: 0, dummy: true, top: '#E5484D', base: '#F5E6D3', dark: '#B57A4E', look: 'dummy' },
+  dummy:  { hp: 99, speed: 0, hop: false, drop: null, r: .4, h: 2.2, sight: 0, respawn: 1e9, roam: 0, dummy: true, top: '#E5484D', base: '#F5E6D3', dark: '#B57A4E', look: 'dummy' },
   frost:  { hp: 3, speed: 2.0, hop: true,  drop: 'gel',   r: .27, h: .50, sight: 5, respawn: 20, roam: 8, top: '#5ec8f0', base: '#f2fbff', dark: '#2b8fc0', look: 'frost' }     // snow map: icy jelly with a snow cap
 };
 const skinCache = {};
@@ -107,7 +108,14 @@ function scarecrow(){ const g = new THREE.Group(), inner = new THREE.Group(); g.
   add(new THREE.SphereGeometry(.21, 16, 12), '#F5E6D3', 0, 1.5, 0);
   for (const s of [-1, 1]) add(new THREE.SphereGeometry(.03, 8, 6), '#3A1F08', s * .07, 1.53, .19);
   add(new THREE.CylinderGeometry(.36, .36, .03, 20), '#E0A86C', 0, 1.63, 0); add(new THREE.ConeGeometry(.28, .26, 16), '#E0A86C', 0, 1.77, 0);
+  scarecrowModel().then(src => { if (!src) return; const m = src.clone(true), box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), k = SCARECROW_H / size.y;
+    m.scale.setScalar(k); m.position.set(-(box.min.x + size.x / 2) * k, -box.min.y * k, -(box.min.z + size.z / 2) * k);
+    m.traverse(o => { if (o.isMesh){ o.castShadow = true; o.material.metalness = 0; o.material.roughness = Math.max(.55, o.material.roughness ?? .7); } });
+    for (const c of [...inner.children]) inner.remove(c); inner.add(m); });
   return g; }
+// the owner's pick A (design/corn-field/scarecrow-pick-*.png), made 3D the proven way: local Hunyuan3D-2mv + paint (tools/gen3d_mv.py, paint3d.py)
+const SCARECROW_H = 2.25; let SCARECROW = null;
+function scarecrowModel(){ return SCARECROW || (SCARECROW = new Promise(res => new GLTFLoader().load(new URL('../../models/scarecrow.glb', import.meta.url).href, gl => res(gl.scene), undefined, () => res(null)))); }
 export class Mobs {
   constructor(game){ this.g = game; this.list = []; }
   // built from the part tables in critter-looks.js (designed in design/critters/critters-spec.md); beads, feelers, nubs and puffs wiggle

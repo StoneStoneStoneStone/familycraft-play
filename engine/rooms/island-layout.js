@@ -97,12 +97,18 @@ export const LAYOUT = {
   // The volcano: a cone north of the lookout, a crater of lava on top and a lava stream down its south-east flank into a little pool; coal on the flanks.
   volcano: { peak: [32, 14], crater: 1.6, rim: 3, stream: [[33, 16], [33, 18], [36, 18], [36, 21], [38, 21], [38, 23]], pool: [38, 39, 23, 24],
              coal: [[26, 16], [27, 20], [39, 11], [41, 16]], lair: [28, 31, 17, 20] },
-  // the corn field: a plant every cell along north-south rows, one row every 3 cells (two-cell aisles to walk and fight in); the scarecrow is a training dummy
-  field: { rect: [64, 87, 40, 51], rows: [65, 86, 41, 50], every: 3, scarecrow: [76, 41], lair: [72, 75, 44, 47] },
+  // the corn field (owner 2026-12-09, kept simple): a fence round it with a gate north and south, the scarecrow training dummy in a clearing
+  // in the middle (it stands where four cells meet: scarecrow is the cell north-west of that point), and north-south rows of corn all
+  // round it, one row every 3 cells (two-cell aisles to walk and fight in). Free corn for anyone; the corn critters live in the aisles.
+  // smaller again (owner: "a bit too big", and corn should not sit right on the beach): grass all round it, the east coast pushed out 8 cells
+  // corn like a real field (owner 2026-12-09): two rows side by side, then a one-cell aisle; a lane from each gate to the scarecrow stays open
+  field: { rect: [67, 84, 42, 49], rows: [68, 84, 42, 49], every: 3, scarecrow: [75, 45], clear: [73, 78, 44, 47], lane: [75, 76, 42, 49], around: [[64, 87, 40, 51], [85, 99, 34, 55]], plaza: [74, 77, 44, 47], gates: [[75, 76, 42, 42], [75, 76, 49, 49]], lair: [79, 84, 42, 49],
+    trees: [[88, 38, 4], [93, 40, 5], [90, 44, 4], [94, 49, 4], [87, 51, 5], [66, 38, 4], [80, 38, 5], [70, 39, 4]],   // a few trees on the new grass round it
+    props: { hay: [[72, 51], [73, 51], [79, 40], [86, 47]], crates: [[86, 44], [86, 45]], bushes: [[65, 41], [65, 50], [89, 41], [92, 46], [91, 50], [85, 40], [69, 51], [82, 51]] } },
   // the upper creek (north of Beaver's bridge) is knee deep and one cell wider each side; it steps down to the old bed just above the bridge
   shallow: { bed: 4, water: 4.6, widen: 1 },
   // monster zones (Ragnarok style): each kind lives and respawns at random spots inside its own zone. The cells come from zoneCells() below.
-  zones: { moss: { rect: [18, 31, 42, 59], lair: [18, 21, 44, 47] }, lava: { lair: [28, 31, 17, 20] }, corn: { lair: [72, 75, 44, 47] }, water: { lair: [40, 43, 44, 47] } },
+  zones: { moss: { rect: [18, 31, 42, 59], lair: [18, 21, 44, 47] }, lava: { lair: [28, 31, 17, 20] }, corn: { lair: [79, 84, 42, 49] }, water: { lair: [40, 43, 44, 47] } },
   spawners: [],
   // where the five v5 spawners stood: trees never grow there, so the old tree scatter stays put (treeCells)
   treeSkip: [[16, 30], [56, 38], [74, 44], [60, 44], [74, 70]]
@@ -124,11 +130,13 @@ const KIND_OF = {
 const tileChar = (x, z) => (inB(x, z) ? MAP[z >> 2][x >> 2] : '~');
 
 // hand fills on top of the tile map: the beach behind Zoomy's start light became grass, and the sea in front became new sand (owner 2026-12-09)
-const FILLS = [[[16, 19, 60, 71], 'land'], [[12, 15, 60, 71], 'beach']];
+const FILLS = [[[16, 19, 60, 71], 'land'], [[12, 15, 60, 71], 'beach'],
+  [[88, 95, 36, 51], 'land'], [[84, 95, 52, 53], 'land'], [[96, 99, 36, 55], 'beach'], [[84, 95, 54, 55], 'beach']];   // the corn field's coast moved out east, grass between it and the sand (owner 2026-12-09)
 function baseKind(x, z) {
   if (!inB(x, z) || inRect(LAYOUT.pier, x, z)) return 'sea';
   for (const [r, k] of FILLS) if (inRect(r, x, z)) return k;
-  return KIND_OF[tileChar(x, z)] || 'sea';
+  const k = KIND_OF[tileChar(x, z)] || 'sea';
+  return k === 'field' && !inRect(LAYOUT.field.rect, x, z) ? 'land' : k;   // the old, bigger field's edge is grass now
 }
 let WIDE = new Set();   // land cells beside the upper creek that became creek (filled in once the routes and plots are known, below)
 export function cellKind(x, z) { return WIDE.has(x + ',' + z) ? 'creek' : baseKind(x, z); }
@@ -177,7 +185,7 @@ export const PROTECTED = [
       if ((k === 'land' || k === 'hill' || k === 'meadow') && !busy(nx, nz) && nz < LAYOUT.bridge.span[2] - 2) add.add(nx + ',' + nz); }
   }
   WIDE = add; }
-export const locked = (x, z) => WIDE.has(x + ',' + z) || PROTECTED.some(r => inRect(r, x, z)) || LAVA_LOCK(x, z);
+export const locked = (x, z) => WIDE.has(x + ',' + z) || PROTECTED.some(r => inRect(r, x, z)) || LAVA_LOCK(x, z) || inRect(LAYOUT.field.rect, x, z);   // the corn field cannot be dug or built on (its corn can still be picked and watered)
 // lava and the ring of cells around it cannot be dug or built on, so the stream never spills and its banks always lead out
 const LAVA_LOCK = (x, z) => { if (!LAVA_BUILT) return false; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (lavaAt(x + dx, z + dz)) return true; return false; };
 let LAVA_BUILT = false;
@@ -336,9 +344,9 @@ export const topAt = (x, z) => (inB(x, z) ? TOP[idx(x, z)] : 0);
 export const isPath = (x, z) => inB(x, z) && PATH[idx(x, z)] === 1;
 export const lavaAt = (x, z) => inB(x, z) && LAVA[idx(x, z)] === 1;
 export const coalAt = (x, z) => inB(x, z) && COAL[idx(x, z)] === 1;
-// the corn field's planted cells: north-south rows, one every `every` cells, and never the scarecrow's cell
-export function fieldRow(x, z) { const F = LAYOUT.field, [x0, x1, z0, z1] = F.rows;
-  return inRect(F.rows, x, z) && (x - x0) % F.every === 0 && cellKind(x, z) === 'field' && !(x === F.scarecrow[0] && z === F.scarecrow[1]); }
+// the corn field's planted cells: north-south rows in pairs, an aisle after every pair (period `every`), never in the scarecrow's clearing or the gate lane
+export function fieldRow(x, z) { const F = LAYOUT.field, [x0] = F.rows;
+  return inRect(F.rows, x, z) && (x - x0) % F.every !== F.every - 1 && cellKind(x, z) === 'field' && !inRect(F.clear, x, z) && !inRect(F.lane, x, z); }
 // the water surface over a creek or pond cell (shallow creek 4.6, the steps 3.6 / 2.6, the old bed 1.6, the pond 2.6), or null
 export const waterTop = (x, z) => { const k = cellKind(x, z); return k === 'creek' || k === 'pond' ? topAt(x, z) + .6 : null; };
 
@@ -353,7 +361,7 @@ export function zoneCells(kind) {
   const F = LAYOUT.field, ok = {
     moss: (x, z, k) => (k === 'land' || k === 'hill') && inRect(LAYOUT.zones.moss.rect, x, z) && !locked(x, z),
     lava: (x, z, k) => k === 'volcano' && !lavaAt(x, z) && !nearLava(x, z) && !coalAt(x, z),
-    corn: (x, z, k) => k === 'field' && inRect(F.rows, x, z) && !fieldRow(x, z) && Math.max(Math.abs(x - F.scarecrow[0]), Math.abs(z - F.scarecrow[1])) > 1,
+    corn: (x, z, k) => k === 'field' && inRect(F.rows, x, z) && !fieldRow(x, z) && !inRect(F.clear, x, z),
     water: (x, z, k) => k === 'creek' && topAt(x, z) === LAYOUT.shallow.bed
   }[kind];
   const out = [];
@@ -370,6 +378,8 @@ export function columnAt(x, z) {
   else if (coalAt(x, z)) surface = 'coal_ore';
   else if (k === 'volcano') surface = 'basalt';
   else if (fieldRow(x, z)) surface = 'farmland';
+  else if (inRect(LAYOUT.field.plaza, x, z)) surface = 'ochre_clay';                                   // the scarecrow's round of warm clay
+  else if (inRect(LAYOUT.field.clear, x, z) || inRect(LAYOUT.field.lane, x, z)) surface = 'soil';   // trodden earth: the clearing and the lane between the gates
   else if (k === 'rock') surface = top >= 14 ? 'shell_limestone' : 'basalt';
   else if (k === 'cliff') surface = 'basalt';
   else if (k === 'beach') surface = RIPPLE[idx(x, z)] ? 'ripple_sand' : 'chalk_sand';
@@ -416,7 +426,8 @@ export function treeCells(seed = 7) {
     taken.add(x + ',' + z); out.push([x, z, hgt]);
   }
   // hand-placed rings (Zoomy's race yard): same rules, and a random tree next to one gives way
-  for (const h of Object.values(LAYOUT.hosts)) for (const [x, z, hgt] of h.trees || []) {
+  { const R = LAYOUT.field.around; for (let i = out.length - 1; i >= 0; i--) if (R.some(r => inRect(r, out[i][0], out[i][1]))) out.splice(i, 1); }   // round the field only its own hand-placed trees grow
+  for (const h of [...Object.values(LAYOUT.hosts), LAYOUT.field]) for (const [x, z, hgt] of h.trees || []) {
     const k = cellKind(x, z); if ((k !== 'land' && k !== 'hill') || isPath(x, z) || locked(x, z)) continue;
     for (let i = out.length - 1; i >= 0; i--) if (Math.max(Math.abs(out[i][0] - x), Math.abs(out[i][1] - z)) <= 1) out.splice(i, 1);
     out.push([x, z, hgt]);
