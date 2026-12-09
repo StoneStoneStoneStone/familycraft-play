@@ -154,9 +154,13 @@ export function HOLD(it, id, k){
   k *= FREE[id] ? 1 : 1.2; it.quaternion.identity(); it.scale.setScalar(k); it.position.set(0, -(it.userData.g ?? .1) * k, 0);
   const R = HOLD_TURN[id] || HOLD_TURN[d.tool] || [0, 0, 0], lean = d.tool || d.kind === 'sword' ? HOLD_LEAN : 0; it.rotation.set(R[0] + lean, R[1], R[2]); it.position.applyEuler(it.rotation);   /* the lean turns about the grip point, so the grip stays inside the fist (owner 2026-12-04: the sword sat beside the hand) */
   if (d.tool && d.tool !== 'shovel') it.position.y += HOLD_SLIDE * k; }
-const HOLD_TURN = { axe: [0, Math.PI, 0], shovel: [2.6, 0, 0] };   /* the shovel hangs blade-down from its D-handle (owner 2026-12-03: it was held the wrong way up) */   /* per-item turn on the KayKit slot, radians (x, y, z) */
+const HOLD_TURN = { axe: [0, Math.PI, 0], shovel: [2.6, 0, 0], rod: [.5, 0, .35] };   /* the shovel hangs blade-down from its D-handle (owner 2026-12-03: it was held the wrong way up) */   /* per-item turn on the KayKit slot, radians (x, y, z) */
 /* tools and swords lean this far out to the side (radians): KayKit moves were made for a small head, so an upright handle went through our big chibi face (owner 2026-12-02) */
 const HOLD_LEAN = .5;
+/* the held fishing rod (Task 10, owner review 2026-12-10: too thin, tiers alike, reel hidden behind the fist): its size on the slot, how much fatter
+   its shaft is drawn, and (HOLD_TURN.rod) the tip raised forward-up and the rod turned so the reel hangs below the rod on the outer side, clear of the fist */
+const FISH_CLIP = { cast: 'FC_Cast', fishwait: 'FC_FishWait', reel: 'FC_Reel', holdup: 'FC_HoldUp' };   /* player action type -> clip in assets/anim/FC_Fish.glb */
+const ROD_HOLD = { scale: .75, thick: 1.8, grip: -.12 };
 /* during the thrust the blade tips this far along the swing grip toward the forearm line (1 = the charge grip), so the point leads */
 const STAB_TIP = 1.1;
 /* how far up the shaft from KayKit's grip (by the blade) the shovel is carried, in model units (owner 2026-12-04: he held it by the blade) */
@@ -208,7 +212,7 @@ export function heldMesh(id){
     g.userData.g = GRIP.sword;
     return shadowAll(g);
   }
-  if (it && it.kind === 'rod'){ const r = rodModel(it.mat); r.scale.setScalar(.6); g.add(r); g.userData.g = .06; return shadowAll(g); }   /* fishing rod: the stand-in from fishing-look.js until its model lands (Task 9) */
+  if (it && it.kind === 'rod'){ const r = rodModel(it.mat, ROD_HOLD.thick); r.scale.setScalar(ROD_HOLD.scale); g.add(r); g.userData.g = ROD_HOLD.grip; g.rotation.order = 'ZYX'; return shadowAll(g); }   /* fishing rod (models/rods.glb): drawn bigger with a fatter shaft than modelled so the tier colour reads at phone size (ROD_HOLD) */
   const fm = freeMesh(base); if (fm) return shadowAll(tierTint(fm, it));
   const tm = toolMesh(base, base === 'can' ? it.mat : undefined); if (tm) return shadowAll(tierTint(tm, it));
   if (it && (it.place ?? it.look) !== undefined){ const m = new THREE.Mesh(new THREE.BoxGeometry(.28, .28, .28), blockMaterials[it.place ?? it.look]); m.position.y = .1; g.add(m); }
@@ -389,6 +393,9 @@ export class Animator {
         for (let i = 0; i < pa.count; i++){ v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); const d = v.distanceTo(fist); if (d > best){ best = d; bv = [o, new THREE.Vector3().fromBufferAttribute(pa, i)]; } } });
       m.userData.work = bv; }
     const [o, lv] = m.userData.work; return { tip: lv.clone().applyMatrix4(o.matrixWorld), fist }; }
+  /* the held rod's tip (the ring at its end) in the world, or null when no rod model is in the hand: the fishing line leaves from here */
+  rodTip(out){ for (const id in this.held){ const m = this.held[id]; if (!m.visible || ITEMS[id]?.kind !== 'rod') continue; let tip = null; m.traverse(o => { if (!tip && o.isMesh && /_tipguide$/.test(o.name)) tip = o; });
+      if (!tip) return null; tip.updateWorldMatrix(true, false); if (!tip.geometry.boundingBox) tip.geometry.computeBoundingBox(); return tip.geometry.boundingBox.getCenter(out).applyMatrix4(tip.matrixWorld); } return null; }
   mesh(id){ const m = this.held[id];
     if (m && ITEMS[id]?.line === 'can' && FREE_SRC.can && m.userData.g !== 0){ m.removeFromParent(); delete this.held[id]; }
     if (!this.held[id]){ this.held[id] = heldMesh(id); this.held[id].visible = false; } return this.held[id]; }
@@ -418,6 +425,7 @@ export class Animator {
     else if (A && A.type === 'charge' && it0.farm === 'water') clip = 'Idle_A';   /* keep the can upright until the pour (owner 2026-12-05) */
     else if (A && A.type === 'charge'){ clip = A.level >= 1 ? 'FC_Wind' + A.level : 'FC_Raise'; loop = false; }
     else if (A && A.type === 'strike'){ clip = it0.kind === 'sword' && A.level >= 2 ? 'FC_Spin' : 'FC_Strike'; loop = false; }   /* the charged sword chop is our own overhead strike, down the middle */
+    else if (A && FISH_CLIP[A.type]){ clip = FISH_CLIP[A.type]; loop = A.type === 'fishwait'; }   /* fishing (Task 10): our own keyed rod clips, the rod in the hold it has when idle */
     else if (A && A.type === 'water'){ clip = 'Interact'; loop = false; speed = 1.1; }
     else if (A && A.type === 'till'){ clip = 'FC_Tap'; loop = false; }
     else if (A && A.type === 'punch'){ clip = 'Melee_Unarmed_Attack_Punch_A'; loop = false; speed = 1.6; }

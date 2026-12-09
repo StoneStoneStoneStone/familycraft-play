@@ -11,6 +11,9 @@ import { ROD_POWER, FISH, tapWindow, pickAnimal, rollWait } from './fishing-rule
 import { bobber, fishModel } from './fishing-look.js';
 import { FishBook, fishSnapshot } from '../ui/fishbook.js';
 
+/* the player's rod clips (assets/anim/FC_Fish.glb, keyed in Blender at 24 fps, Task 10): seconds each one-shot runs, and when in the cast the
+   rod whips forward and lets the bobber go (frame 5 of FC_Cast); until then the bobber rides on the rod tip */
+const CLIP_SEC = { cast: 14 / 24, reel: 12 / 24, holdup: 22 / 24 }, CAST_RELEASE = 5 / 24, _tip = new THREE.Vector3();
 const BAIT_ORDER = ['glow', 'shrimp', 'worm'];   // the best bait in the bag goes on the hook
 const WORDS = {
   th: { fish_far: 'เดินไปที่เสาตกปลาก่อนนะ', fish_scared: 'เร็วไปนิด ปลาตกใจหนีไปแล้ว ลองใหม่นะ', fish_miss: 'ช้าไปนิด ปลาว่ายหนีไปแล้ว', fish_full: 'กระเป๋าเต็ม ปล่อยปลากลับน้ำไปแล้ว', fish_new: 'ตัวใหม่ในสมุดปลา!', fish_count: 'จับได้ {n} ตัว', fish_bite: 'กดเลย!' },
@@ -65,13 +68,17 @@ export class Fishing {
     this.bait = BAIT_ORDER.find(k => I.count('bait_' + k) > 0) || 'none';
     const r = rollWait(() => this.rnd()); this.wait = r.wait;
     this.nibbles = Array.from({ length: r.nibbles }, (_, k) => r.wait * (k + 1) / (r.nibbles + 1) * .9);   /* false nibbles spread through the wait, none right at the bite */
-    this.from = new THREE.Vector3(P.x, P.y + 1.3, P.z); this.to = new THREE.Vector3(W.wx(cx), this.waterY(cx, cz), W.wx(cz));
+    this.act('cast'); this.from = this.tip(new THREE.Vector3()); this.to = new THREE.Vector3(W.wx(cx), this.waterY(cx, cz), W.wx(cz));
     g.player.face = Math.atan2(this.to.x - P.x, this.to.z - P.z);
     this.state = 'cast'; this.t = 0; this.bob.visible = this.line.visible = true; this.bob.position.copy(this.from);
     g.sound.play('slash'); g.bus.emit('fish_cast', { spot: spot.i }); this.track('cast'); this.tell('cast', this.to.x, this.to.z); return true;
   }
   /* reel in with no cost (scared fish, switched item, walked away, opened a panel) */
-  reelIn(quiet){ if (this.state !== 'idle' && !quiet) this.tell('reel', this.to.x, this.to.z); this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
+  /* where the line leaves: the held rod's tip ring, or above the player's hands while no rod model is in the hand */
+  tip(out){ const P = this.g.player.body; return (this.g.anim && this.g.anim.rodTip && this.g.anim.rodTip(out)) || out.set(P.x, P.y + 1.3, P.z); }
+  /* the player's rod clip for this moment (character.js FISH_CLIP): never over a swing, a bite of food or a hurt, only over another fishing clip */
+  act(type){ const P = this.g.player, a = P.action; if (a && !/^(cast|fishwait|reel|holdup)$/.test(a.type)) return; P.action = type ? { type, t: 0, dur: type === 'fishwait' ? 1e9 : CLIP_SEC[type], at: 1e9 } : null; }
+  reelIn(quiet){ if (this.state !== 'idle' && !quiet){ this.tell('reel', this.to.x, this.to.z); this.act('reel'); } else if (this.g.player.action?.type === 'fishwait') this.act(null); this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
   pulse(on){ const b = document.getElementById('bMine'); if (b) b.classList.toggle('bite', on); }
 
   update(dt, t){
@@ -79,6 +86,7 @@ export class Fishing {
       const rod = this.rodSlot(), I = this.g.inv;
       if (!rod || I.sel !== this.slot || rod.id !== this.rodId || this.spotHere() !== this.spot || this.panelOpen()) this.reelIn();
     }
+    if ((this.state === 'wait' || this.state === 'bite') && !this.g.player.action) this.act('fishwait');   /* rod held out over the water while waiting */
     this.updateRemotes(dt, t); this.updatePops(dt); this.updateCard(dt); this.step(this.manual ? 0 : dt, t);
   }
   /* test driver: run the loop forward sec seconds in small steps */
@@ -86,8 +94,10 @@ export class Fishing {
   step(dt, t = this.g.roomTime || 0){
     if (this.state === 'idle') return;
     const F = TUNING.fishing; this.t += dt;
-    if (this.state === 'cast'){
-      const k = Math.min(1, this.t / F.castTravel); this.bob.position.lerpVectors(this.from, this.to, k); this.bob.position.y += Math.sin(k * Math.PI) * F.castArc;
+    if (this.state === 'cast'){   /* the bobber rides the rod tip through the wind-up, then flies from where the tip let it go; it still lands at castTravel */
+      if (this.t < CAST_RELEASE){ this.tip(this.from); this.bob.position.copy(this.from); }
+      else { const k = Math.min(1, (this.t - CAST_RELEASE) / Math.max(.05, F.castTravel - CAST_RELEASE)); this.bob.position.lerpVectors(this.from, this.to, k); this.bob.position.y += Math.sin(k * Math.PI) * F.castArc; }
+      const k = Math.min(1, this.t / F.castTravel);
       if (k >= 1){ this.state = 'wait'; this.t = 0; this.splash(.6, 4); }
     } else if (this.state === 'wait'){
       while (this.nibbles.length && this.t >= this.nibbles[0]){ this.nibbles.shift(); this.nibT = .4; this.g.sound.play('pop'); }
@@ -102,7 +112,7 @@ export class Fishing {
       if (biting) this.ring.scale.setScalar(1.6 + Math.sin(this.t * 14) * .2); else this.ring.scale.setScalar(.55 + (.4 - this.nibT) * .6);
       this.ring.material.color.set(biting ? '#ffc94d' : '#fff6dc');
     }
-    if (this.line.visible){ const P = this.g.player.body, a = this.line.geometry.attributes.position; a.setXYZ(0, P.x, P.y + 1.3, P.z); a.setXYZ(1, this.bob.position.x, this.bob.position.y + .12, this.bob.position.z); a.needsUpdate = true; }
+    if (this.line.visible){ const P = this.g.player.body, a = this.line.geometry.attributes.position; this.tip(_tip); a.setXYZ(0, _tip.x, _tip.y, _tip.z); a.setXYZ(1, this.bob.position.x, this.bob.position.y + .12, this.bob.position.z); a.needsUpdate = true; }
   }
   bite(){
     const g = this.g; if (this.bait !== 'none' && g.inv.count('bait_' + this.bait) < 1) this.bait = BAIT_ORDER.find(k => g.inv.count('bait_' + k) > 0) || 'none';   /* the cast's bait left the bag during the wait: the best bait still there, or none */
@@ -113,7 +123,7 @@ export class Fishing {
   }
   /* a real bite ends: caught (tapped in the window) or lost. Order: the fish into the bag, then bait, then the rod's use, so a rod breaking on this bite still lands the catch */
   resolve(caught){
-    const g = this.g, I = g.inv, f = this.fish, P = g.player.body, at = this.to.clone(), bait = this.bait, rodId = this.rodId, win = this.window; this.reelIn(true);
+    const g = this.g, I = g.inv, f = this.fish, P = g.player.body, at = this.to.clone(), bait = this.bait, rodId = this.rodId, win = this.window; this.reelIn(true); this.act(caught ? 'holdup' : 'reel');   /* landed: he lifts the rod and the catch up; lost: he pulls the empty line in */
     let first = false, full = false;
     if (caught){
       first = !this.bookData[f.id]; this.bookData[f.id] = (this.bookData[f.id] || 0) + 1;

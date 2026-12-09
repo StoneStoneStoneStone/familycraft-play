@@ -25,10 +25,10 @@ const WORDS = {
 };
 // KRADOK: his islander def, added to NPCS by home.js (registerNpc). He carries his basket stall to the next fishing stop at each dawn,
 // gives each player one wood rod (once), sells bait and buys fish (below). His talk is cards from KradokShop.script().
-// ready:false = no GLB yet (Task 10): the low-poly stand-in (standIn) is used and no file is fetched. bustOne: one bust picture for every face.
+// ready:true since Task 10: models/npc-kradok.glb (local Hunyuan3D-2mv from design/fishing/kradok3d views -> paint3d -> rig3, like Uncle Beaver); set ready:false to fall back to the low-poly stand-in (standIn) without fetching a file. bustOne: one bust picture for every face.
 // No bust art yet: bust stays null (no request, the card shows no picture) until it is set to 'img/npc/kradok/bust.webp'; a picture that fails to load is hidden, never shown broken.
 export const KRADOK = {
-  id: 'kradok', file: 'models/npc-kradok.glb', ready: false, standIn: kradokModel, size: 1.45, th: 'กระดก', en: 'Kradok', bust: null, bustOne: true, voice: 'music/voice/kradok/',
+  id: 'kradok', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'กระดก', en: 'Kradok', bust: null, bustOne: true, voice: 'music/voice/kradok/',
   prop: 'basketStall', propR: .85, subjects: [], levels: [],
   lines: { th: () => [['smug', null, 'สวัสดี ฉันกระดก แมวตกปลา']], en: () => [['smug', null, "Hi, I'm Kradok the fishing cat."]] },
   words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้กระดกอีกนิดนะ', shop: 'ร้าน / Shop' },
