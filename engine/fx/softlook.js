@@ -12,8 +12,8 @@ import { store } from '../core/core.js';
 import { i18n } from '../core/i18n.js';
 import { TUNING } from '../data/tuning.js';
 
-i18n.add({ th: { gfxL: 'กราฟิก', gfxStyle: 'สไตล์ภาพ', gfxClassic: 'ปกติ', gfxSoft: 'ละมุน', gfxQ: 'คุณภาพกราฟิก', gfxAuto: 'อัตโนมัติ', gfxLow: 'ประหยัด', gfxHigh: 'สวย' },
-           en: { gfxL: 'Graphics', gfxStyle: 'Art style', gfxClassic: 'Classic', gfxSoft: 'Soft painted', gfxQ: 'Graphics quality', gfxAuto: 'Auto', gfxLow: 'Low', gfxHigh: 'High' } });
+i18n.add({ th: { gfxL: 'กราฟิก', gfxStyle: 'สไตล์ภาพ', gfxClassic: 'ปกติ (เครื่องช้า)', gfxSoft: 'ละมุน', gfxQ: 'คุณภาพกราฟิก', gfxAuto: 'อัตโนมัติ', gfxLow: 'ประหยัด', gfxHigh: 'สวย' },
+           en: { gfxL: 'Graphics', gfxStyle: 'Art style', gfxClassic: 'Classic (slow devices)', gfxSoft: 'Soft painted', gfxQ: 'Graphics quality', gfxAuto: 'Auto', gfxLow: 'Low', gfxHigh: 'High' } });
 
 const STYLES = ['classic', 'soft'], QUALITIES = ['auto', 'low', 'high'];
 const U = { uSoftToon: { value: 0 }, uSoftTime: { value: 0 }, uSoftCloud: { value: 0 }, uSoftK: { value: 1 }, uSoftMid: { value: .5 }, uSoftEnc: { value: 0 }, uSoftFog: { value: new THREE.Color() } };   /* shared by every patched material */
@@ -161,7 +161,7 @@ export class SoftLook {
     this.chars = []; this.world = []; this.hide = []; this.size = new THREE.Vector2(); this.v3 = new THREE.Vector3(); this.cc = new THREE.Color(); this.bgc = new THREE.Color(); this.sv = { hs: new THREE.Color(), hg: new THREE.Color(), sun: new THREE.Color() };
     this.pr0 = game.renderer.getPixelRatio(); this.sh0 = game.sun.shadow.mapSize.x;
     const q = new URLSearchParams(location.search), pick = (v, list, def) => list.includes(v) ? v : def;   /* ?gfx=soft&gq=low tries a look without saving it */
-    this.style = pick(q.get('gfx') || store.get('fc-gfx-style', 'classic'), STYLES, 'classic'); this.q = pick(q.get('gq') || store.get('fc-gfx-q', 'auto'), QUALITIES, 'auto');
+    this.style = pick(q.get('gfx') || store.get('fc-gfx-style', 'soft'), STYLES, 'soft'); this.q = pick(q.get('gq') || store.get('fc-gfx-q', 'auto'), QUALITIES, 'auto');
     this.apply();
   }
   /* Auto: Classic stays exactly as it always was; Soft painted takes the light settings on touch devices */
@@ -174,6 +174,7 @@ export class SoftLook {
     if (R.getPixelRatio() !== (low ? 1 : this.pr0)) R.setPixelRatio(low ? 1 : this.pr0);
     if (sh.mapSize.x !== size){ sh.mapSize.set(size, size); if (sh.map){ sh.map.dispose(); sh.map = null; } }
     if (soft && !this.on) this.enable(); else if (!soft && this.on) this.disable(); else if (soft && changed) this.targets();
+    if (g.softGrass) g.softGrass.show(this.on, low);
     g.fit();
   }
   enable(){
@@ -223,6 +224,10 @@ export class SoftLook {
     /* light: warm sun, lilac ground and pale teal sky by day (the clock's own colours come back right after the frame) */
     const k = S.toon * (1 - night), hemi = g.hemi, sun = g.sun; sv.hs.copy(hemi.color); sv.hg.copy(hemi.groundColor); sv.sun.copy(sun.color); const hi = hemi.intensity, si = sun.intensity;
     hemi.color.lerp(this.cc.set('#C6E4FF'), k); hemi.groundColor.lerp(this.cc.set('#A493CF'), k); sun.color.lerp(this.cc.set('#FFD6A0'), k); hemi.intensity = hi * (1 + S.hemiBoost * k); sun.intensity = si * (1 + S.sunBoost * k);
+    if (g.room?.id === 'dungeon' && g.room.boss?.inRoom?.(g.player.body)){
+      hemi.color.copy(sv.hs);
+      hemi.groundColor.copy(sv.hg);
+    }
     /* the bands lift low-angle light a lot, so the sun is scaled until flat ground is as bright as in Classic: dawn and dusk keep their mood */
     const up = Math.max(0, this.v3.copy(sun.position).sub(sun.target.position).normalize().y), hh = up * .5 + .5, st = (a, b, x) => { const v = Math.min(1, Math.max(0, (x - a) / (b - a))); return v * v * (3 - 2 * v); }, lo = 1 - .647 * S.toon, mid = 1 - S.band * S.toon, band = lo + (mid - lo) * st(.313, .353, hh);
     U.uSoftK.value = Math.min(1, up / (band + (1 - band) * st(.78, .82, hh)));

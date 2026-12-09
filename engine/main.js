@@ -9,17 +9,18 @@ import escape from './rooms/escape.js';
 import obby from './rooms/obby.js';
 import code from './rooms/code.js';
 import dungeon from './rooms/dungeon.js';
+import skull from './rooms/skull.js';
 import { mountTogether } from './ui/together.js';
 import { loadData } from './data/tuning.js';
 import { boot } from './core/boot.js';
 boot.progress(.35, 'island');
 
-const ROOMS = { home, tower, blueprint, dig, escape, code, obby, dungeon };
+const ROOMS = { home, tower, blueprint, dig, escape, code, obby, dungeon, skull };
 const id = (location.search.match(/room=(\w+)/) || [])[1] || 'home';
 i18n.apply();
 // links from the Family Journey app: ?player=strong|stark|dad|mom (or a character id) picks who plays,
 // ?back=<url> adds a "back to Family Journey" button (only familyjourney.io or this computer)
-const QS = new URLSearchParams(location.search), WHO = { strong: 'boy', stark: 'stark', dad: 'man', mom: 'woman' };
+const QS = new URLSearchParams(location.search), WHO = { strong: 'boy', stark: 'boy', dad: 'man', mom: 'woman', girl: 'girl4', daughter: 'girl4', son: 'boy' };
 const pl = (QS.get('player') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
 const wr = (QS.get('wear') || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 16); if (QS.has('wear')){ try{ localStorage.setItem('fc-wear', JSON.stringify(wr || null)); }catch(e){} }
 if (pl){ try{ localStorage.setItem('fc-avatar', JSON.stringify(WHO[pl] || pl)); localStorage.setItem('fc-profile', JSON.stringify(pl)); }catch(e){} }
@@ -32,6 +33,7 @@ loadData().then(() => { boot.progress(.45, 'island'); return game.enter(ROOMS[id
   const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 700);
   mountTogether(game); i18n.apply();
   const join = (location.search.match(/join=([A-Za-z]{4})/) || [])[1]; if (join) game.net.join(join);
+  const host = QS.get('host'); if (!join && /^[A-Za-z]{4}$/.test(host || '')) game.net.start(host.toUpperCase(), true);
 });
 
 // Landscape only (owner, 2026-11-26). On phones the first touch asks the browser to go full screen and hold landscape;

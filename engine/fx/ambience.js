@@ -28,7 +28,7 @@ export class Ambience {
     let trees = 0; for (let r = 1; r <= A.forestRange; r++) for (let k = 0; k < 8; k++){ const [x, z] = cell(r, k * Math.PI / 4 + r); if (!inside(x, z)) continue; const tb = W.topBlock(x, z); if (tb && (tb.b === BLOCK.leaves || tb.b === BLOCK.log)) trees += 1 - (r - 1) / A.forestRange; }
     this.want.forest = clamp(trees / 4); }
   update(dt){ const c = this.s.ctx; if (!c) return; this.build(); const A = TUNING.ambience, g = this.g, on = this.s.on && !document.hidden && A.volume > 0;
-    this.out.gain.setTargetAtTime(on ? A.volume * .5 : 0, c.currentTime, .25); if (!on) return;
+    this.out.gain.setTargetAtTime(on ? A.volume * .5 * this.s.volume() : 0, c.currentTime, .25); if (!on) return;
     if ((this.scanT -= dt) <= 0){ this.scanT = .35; this.scan(); }
     const L = this.lv, k = Math.min(1, dt * 1.6); L.sea += (this.want.sea - L.sea) * k; L.forest += (this.want.forest - L.forest) * k;
     this.sea.gain.value = L.sea * .9; this.forest.gain.value = L.forest * .3;

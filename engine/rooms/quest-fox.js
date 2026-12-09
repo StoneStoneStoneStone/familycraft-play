@@ -51,7 +51,7 @@ export class FoxQuest {
   paint(){ PARTS.forEach((p, i) => this.kart.userData.parts[p.id].traverse(o => { if (!o.isMesh) return; const solid = i < this.s.stage; o.material = solid ? o.userData.solid : i === this.s.stage && this.s.accepted ? this.glow : this.ghost; o.castShadow = solid && o.userData.shadow; })); }
   goal(){ const s = this.s; if (s.stage >= 3 || !s.accepted) return '';   /* open world (owner 2026-12-03): the sign shows only a quest the player took, never 'go talk to...' */ const p = this.part(); return this.w('g_' + p.id, { a: Math.min(this.have(), p.n()), b: p.n() }); }
   refresh(){ if (this.g.hud) this.g.hud.say(this.goal()); this.btnKey = ''; }
-  card(id, extra){ return Object.assign({ face: FACE[id], text: this.w(id) }, extra); }
+  card(id, extra){ return Object.assign({ face: FACE[id], text: this.w(id), voice: 'quest/' + id }, extra); }   // voice: <npc voice>/quest/<id>-<th|en>.mp3 (ElevenLabs, 2026-12-05)
   // what is still missing decides the hint: no logs and no planks -> chop; logs in the bag -> craft; stone -> dig
   hint(){ const p = this.part(), inv = this.g.inv; if (p.item === 'stone') return 'T3'; return inv.count('log') > 0 ? 'T2' : 'T1'; }
   // the cards Talk shows in the current state; null hands over to the islander's own mini-game challenge

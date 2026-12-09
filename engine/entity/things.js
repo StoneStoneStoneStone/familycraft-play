@@ -42,6 +42,8 @@ export class Drops {
 // Critter kinds. Every critter is a soft block with a two-tone "drip" skin, big eyes and one small detail;
 // they differ by skin, detail and how they behave. sight = cells at which it notices you and gives chase.
 export const KINDS = {
+  bonelet: { hp: 1, speed: 1.8,   /* real values come from TUNING.boss.minionHp / TUNING.bossFx.minionSpeed, set in tuning.js (reading TUNING here broke loading: circular import) */
+    hop: true, drop: 'gel', r: .22, h: .37, respawn: 1e9, top: '#FFF8EC', base: '#F5E6D3', dark: '#F48B36', look: 'bonelet' },
   // meadow critters (home island)
   jelly:  { hp: 2, speed: 2.2, hop: true,  drop: 'gel',   r: .27, h: .50, sight: 6, respawn: 15, roam: 8, top: '#f4b321', base: '#fff3d2', dark: '#b97a0c', look: 'honey' },    // honey cube: honey drips, tiny wings; bees notice you early
   beetle: { hp: 3, speed: 1.6, hop: false, drop: 'apple', r: .26, h: .43, sight: 3, respawn: 20, roam: 8, top: '#e2453c', base: '#fff1e6', dark: '#2a1c1c', look: 'dotbug' },   // dot bug: red shell, black dots; shy
@@ -156,6 +158,8 @@ export class Mobs {
     if (!guest && this.g.day && this.g.day.on) this.raid(dt, night, P);
     for (const m of this.list){
       if (m.dead){ if (!guest && !m.raider && (m.wait -= dt) <= 0) this.revive(m); continue; }
+      { const inn = m.g.userData.inner; m.puffN = (m.puffN ?? night) + (night - (m.puffN ?? night)) * Math.min(1, dt * 1.5);   /* bigger critters, bigger and puffier at night, so small fingers can tap them (owner 2026-12-05) */
+        if (inn){ const k = .9 * (T.bodySize + (T.nightSize - T.bodySize) * m.puffN), w = 1 + T.nightPuff * m.puffN; inn.scale.set(k * w, k, k * w); } }
       if (guest){ eyes(m, night > .5); if (m.net){ m.body.x += (m.net[0] - m.body.x) * Math.min(1, dt * 10); m.body.y += (m.net[1] - m.body.y) * Math.min(1, dt * 10); m.body.z += (m.net[2] - m.body.z) * Math.min(1, dt * 10); m.g.rotation.y = m.net[3]; } }
       else {
         if (m.raider){ m.home[0] = P.x; m.home[1] = P.z; }   /* a raider's home is wherever the player is: it never gives up */
@@ -172,6 +176,12 @@ export class Mobs {
         else {   // calm: potter about near home
           m.wT = (m.wT || 0) - dt; if (m.wT <= 0){ m.wT = 2 + Math.random() * 3; m.goal = Math.random() < .45 ? null : [m.home[0] + (Math.random() - .5) * 5, m.home[1] + (Math.random() - .5) * 5]; }
           if (m.goal){ const gx = m.goal[0] - m.body.x, gz = m.goal[1] - m.body.z, gd = Math.hypot(gx, gz); if (gd > .3){ vx = gx / gd * sp * .35; vz = gz / gd * sp * .35; m.g.rotation.y = Math.atan2(vx, vz); } else m.goal = null; } }
+        if (m.kind === 'bonelet'){
+          const target = m.bossTarget, dx = target ? target.x - m.body.x : 0, dz = target ? target.z - m.body.z : 0;
+          const d = Math.hypot(dx, dz);
+          vx = d > m.K.r && !m.body.kx ? dx / d * sp : 0; vz = d > m.K.r && !m.body.kx ? dz / d * sp : 0;
+          if (vx || vz) m.g.rotation.y = Math.atan2(vx, vz);
+        }
         m.hopT -= dt; if (m.body.ground){ m.body.vx = m.body.vz = 0; if (m.hopT <= 0 && (vx || vz)){ m.body.vy = 5.2; m.hopT = .62; m.squash = .22; } } else { m.body.vx = vx * 1.35; m.body.vz = vz * 1.35; }   // no feet: every critter gets about by bouncing
         const wasG = m.body.ground, r = m.body.step(this.g.world, dt); if (r.bumped && m.body.ground) m.body.vy = 6.5; if (!wasG && m.body.ground) m.squash = .3;
         if (m.body.wet) this.place(m);
@@ -182,13 +192,14 @@ export class Mobs {
       { m.squash = Math.max(0, (m.squash || 0) - dt); const pre = m.body.ground && m.hopT < .12 && m.chasing ? .12 : 0;
         const k = m.body.ground ? 1 - (m.squash * 1.9 + pre) + Math.sin(m.hop * .9) * .045 : 1.18; m.g.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k)); m.g.position.set(m.body.x, m.body.y, m.body.z); }
       if (m.flash > 0){ m.flash -= dt; m.g.scale.multiplyScalar(1.25); }
+      if (m.kind === 'bonelet' && m.bossTarget?.id === (this.g.net.on ? this.g.net.id : 'me') && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.g.player.hurt(1, 'critter', m.body);
       if ((night > .5 || m.angry > 0) && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.g.player.hurt(1, 'critter', m.body);   // calm critters do not bite
     }
   }
-  hit(m, dmg, from){
+  hit(m, dmg, from, knock = 1){
     m.hp -= dmg; m.hits++; m.flash = .2; const T = TUNING.mob; m.angry = T.angryTime;
     for (const o of this.list) if (o !== m && !o.dead && o.kind === m.kind && !(o.angry > 0) && Math.hypot(o.body.x - m.body.x, o.body.z - m.body.z) < T.callRange){   // its own kind comes to help
-      o.angry = T.angryTime; if (this.g.floaters) this.g.floaters.add(o.g.position.clone().add(new THREE.Vector3(0, o.K.h + .4, 0)), '!', 'dmg'); } const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz) || 1; m.body.kx = dx / d * 7; m.body.kz = dz / d * 7; m.body.vy = 4;
+      o.angry = T.angryTime; if (this.g.floaters) this.g.floaters.add(o.g.position.clone().add(new THREE.Vector3(0, o.K.h + .4, 0)), '!', 'dmg'); } const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz) || 1; m.body.kx = dx / d * 7 * knock; m.body.kz = dz / d * 7 * knock; m.body.vy = 4 * Math.sqrt(knock);
     if (m.hp <= 0){ this.kill(m); return true; } return false;
   }
 }
@@ -205,6 +216,6 @@ export class Deco {
     } else for (let i = 0; i < 3; i++){ const b = new THREE.Mesh(new THREE.ConeGeometry(.07, .34, 6), clay('#5ccf4a')); b.position.set((i - 1) * .1, .17, 0); b.rotation.z = (i - 1) * -.35; g.add(b); }
     shadowAll(g, true, false); this.g.scene.add(g); const k = x + ',' + z; (this.byCell.get(k) || this.byCell.set(k, []).get(k)).push(g);
   }
-  clear(x, z){ const k = x + ',' + z; (this.byCell.get(k) || []).forEach(g => this.g.scene.remove(g)); this.byCell.delete(k); }
+  clear(x, z){ const k = x + ',' + z; (this.byCell.get(k) || []).forEach(g => this.g.scene.remove(g)); this.byCell.delete(k); if (this.g.softGrass) this.g.softGrass.clear(x, z); }
   clearAll(){ for (const k of [...this.byCell.keys()]) this.clear(...k.split(',').map(Number)); }
 }

@@ -56,12 +56,24 @@ export class KayRetarget {
     if (this.cur) a.crossFadeFrom(this.cur, fade, false); a.play(); this.cur = a; return a; }
   update(dt){ const W = this.want; if (W && !W[1].loop && performance.now() - W[2] > 1000) this.want = null;   /* a one-shot that arrives late is skipped */
     else if (W && this.clips[W[0]]) this.play(W[0], W[1]);   /* a LATER clip has just arrived */
-    this.mixer.update(dt); this.kay.updateMatrixWorld(true); const M = this.model;
+    this.mixer.update(dt); this.applyPose(); }
+  /* one tool swing (Codex design 2026-12-05): the swing's own clock picks the clip time. A new swing id or clip starts the clip from
+     the top (never a crossfade from itself, so a shovel wind-up -> scoop or two taps in a row both restart); the pose of the moment
+     before is kept and blended out over the entry (w 0 -> 1), so nothing snaps. Returns false while the clip has not arrived. */
+  sampleSwing(id, name, sec, w = 1){ const c = this.clips[name]; if (!c) return false;
+    if (this.swId !== id || this.swClip !== c){ this.want = null; this.mixer.stopAllAction(); const a = this.mixer.clipAction(c); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true;
+      a.enabled = true; a.setEffectiveWeight(1); a.play(); this.cur = a; this.swId = id; this.swClip = c; this.snap = this.list.map(e => e.ob.quaternion.clone()); this.snapHip = this.hip && this.hip.ob.position.clone(); }
+    const a = this.cur; a.timeScale = 0; a.paused = false; a.time = Math.max(0, Math.min(c.duration, sec)); this.mixer.update(0); this.applyPose();
+    if (w < 1 && this.snap){ const k = Math.max(0, w); this.list.forEach((e, i) => { e.ob.quaternion.copy(this.snap[i].clone().slerp(e.ob.quaternion, k)); });
+      if (this.snapHip) this.hip.ob.position.lerpVectors(this.snapHip, this.hip.ob.position.clone(), k); this.model.updateMatrixWorld(true); }
+    return true; }
+  endSwing(){ this.swId = null; this.swClip = null; this.snap = null; }
+  applyPose(){ this.kay.updateMatrixWorld(true); const M = this.model;
     for (const e of this.list){   // parents come first in KAY_MAP order, so each parent is already posed
       const now = rootQ(e.kb, this.kay), target = now.multiply(e.kRestInv).multiply(e.base);    // our rest, turned onto KayKit's rest, then given its motion
       const par = e.ob.parent, pq = rootQ(par, M); e.ob.quaternion.copy(pq.invert().multiply(target)); e.ob.updateMatrixWorld(true); }
     if (this.hip){ const H = this.hip, d = rootP(this.K.hips, this.kay).sub(H.kRest).multiplyScalar(H.k), par = H.ob.parent;
-      _m.copy(par.matrixWorld).invert(); const w = M.localToWorld(rootP(H.ob, M).set(0, 0, 0)); // origin of model space
+      _m.copy(par.matrixWorld).invert();
       const a = M.localToWorld(new THREE.Vector3(0, 0, 0)), b = M.localToWorld(d.clone()); a.applyMatrix4(_m); b.applyMatrix4(_m);
       H.ob.position.copy(H.oRest).add(b.sub(a)); H.ob.updateMatrixWorld(true); } }
 }

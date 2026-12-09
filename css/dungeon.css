@@ -1,0 +1,77 @@
+#bossbar {
+  position: fixed;
+  z-index: 6;
+  inset: calc(10px + env(safe-area-inset-top)) auto auto 50%;
+  transform: translateX(-50%);
+  width: min(25vw, 300px);
+  padding: 3px 9px 7px;
+  box-sizing: border-box;
+  border: 3px solid #3A1F08;
+  border-radius: 13px;
+  background: #B57A4E;
+  box-shadow: inset 0 2px #E0A86C, 0 3px #3A1F08;
+  color: #FFF8EC;
+  text-align: center;
+  pointer-events: none;
+}
+#bossbar label {
+  display: block;
+  font: 700 clamp(12px, 1.6vw, 18px)/1.35 "Pixelify Sans", "Mitr", sans-serif;
+  text-shadow: 0 1px 2px #3A1F08;
+  white-space: nowrap;
+}
+#bossHp {
+  display: block;
+  width: 100%;
+  height: 12px;
+  appearance: none;
+  overflow: hidden;
+  border: 2px solid #3A1F08;
+  border-radius: 8px;
+  background: #F5E6D3;
+}
+#bossHp::-webkit-progress-bar { background: #F5E6D3; }
+#bossHp::-webkit-progress-value { background: linear-gradient(#FF9294 24%, #E5484D 28%); }
+#bossHp::-moz-progress-bar { background: linear-gradient(#FF9294 24%, #E5484D 28%); }
+#bossIntro {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  width: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #F5E6D3;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#bossIntro::before, #bossIntro::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 12%;
+  background: #090807;
+  transform-origin: top;
+  animation: boss-letterbox .3s ease-out both;
+}
+#bossIntro::after { inset: auto 0 0; transform-origin: bottom; }
+.boss-card {
+  position: absolute;
+  inset: auto 0 14%;
+  display: grid;
+  gap: 1px;
+  justify-items: center;
+  padding: 8px;
+  background: linear-gradient(90deg, transparent, #3a1f08ef 28%, #3a1f08ef 72%, transparent);
+  font: 500 clamp(13px, 2.5vh, 18px)/1.25 "Mitr", sans-serif;
+  opacity: 0;
+}
+#bossIntro[data-card] .boss-card { animation: boss-card-in .22s ease-out both; }
+.boss-card strong { color: #FFC94D; font: 700 clamp(28px, 8vh, 56px)/1 "Pixelify Sans", sans-serif; }
+.boss-card small { font-size: .9em; }
+.floater.boss-back { color: #FFC94D; text-shadow: 0 2px 3px #3A1F08; }
+@keyframes boss-letterbox { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes boss-card-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+
+/* cinematic intro: hide the play buttons so only the black bars and the name card show */
+body:has(#bossIntro:not([hidden])) :is(.hud:not(#bossbar), #joy, #act, .btn, #swap, .mm-root) { visibility: hidden; }

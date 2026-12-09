@@ -1,6 +1,6 @@
 // Inclusive voxel footprints. Door cells bridge the single-cell walls between rooms.
-export const SIZE = 48, HEIGHT = 10, FLOOR = 2, ROOF = HEIGHT - 1;
-export const SPAWN = [20, 9], BOSS = [20, 39], BOSS_RADIUS = 6;
+export const SIZE = 56, HEIGHT = 10, FLOOR = 2, ROOF = HEIGHT - 1;
+export const SPAWN = [20, 9], BOSS = [20, 44], BOSS_RADIUS = 10;
 export const LEVER = [22, 28], KEY = [29, 29];
 
 export const ROOMS = [
@@ -9,7 +9,8 @@ export const ROOMS = [
   { id: 'lever', box: [16, 25, 24, 32], door: 'bigDoor' },
   { id: 'chest', box: [26, 14, 32, 22], door: 'chest' },
   { id: 'key', box: [26, 25, 32, 32], door: 'key' },
-  { id: 'boss', box: [14, 34, 26, 45], door: 'bigDoor' }
+  { id: 'boss', box: [BOSS[0] - BOSS_RADIUS, BOSS[1] - BOSS_RADIUS,
+    BOSS[0] + BOSS_RADIUS, BOSS[1] + BOSS_RADIUS], door: 'bigDoor' }
 ];
 
 export const DOORS = [
@@ -21,8 +22,10 @@ export const DOORS = [
 ];
 
 export function contains({ id, box: [x0, z0, x1, z1] }, x, z){
+  // Continue the three-cell-wide gate into the circular footprint.
+  const bossEntry = z === BOSS[1] - BOSS_RADIUS && Math.abs(x - BOSS[0]) <= 1;
   return x >= x0 && x <= x1 && z >= z0 && z <= z1 &&
-    (id !== 'boss' || Math.hypot(x - BOSS[0], z - BOSS[1]) <= BOSS_RADIUS);
+    (id !== 'boss' || bossEntry || Math.hypot(x - BOSS[0], z - BOSS[1]) <= BOSS_RADIUS);
 }
 
 export function doorFootprint({ at: [x, z], axis }){
