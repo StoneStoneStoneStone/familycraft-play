@@ -92,7 +92,40 @@ export function buildWater(game){
   const geo = new THREE.PlaneGeometry(1.02, 1.02); geo.rotateX(-Math.PI / 2);
   const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#2ec4ec', roughness: .2, transparent: true, opacity: .85 }), Math.max(1, cells.length));
   const M = new THREE.Matrix4(); cells.forEach(([x, z, y], i) => { M.makeTranslation(W.wx(x), y, W.wx(z)); m.setMatrixAt(i, M); });
-  m.count = cells.length; m.frustumCulled = false; m.receiveShadow = true; m.name = 'water'; game.scene.add(m); return m;
+  m.count = cells.length; m.frustumCulled = false; m.receiveShadow = true; m.name = 'water'; game.scene.add(m);
+  const falls = buildFalls(W, cells); if (falls) m.add(falls); return m;
+}
+
+/* where the creek steps down (4.6 -> 3.6 -> 2.6 -> 1.6) the flat water used to stop at a bare stone step (owner 2026-12-09: 'น้ำมันไม่ต่อเนื่อง').
+   Each step face now gets a sheet of falling water with white streaks running down, and a strip of white foam where it lands. */
+const fallTex = (draw, w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+function buildFalls(W, cells){
+  const top = new Map(cells.map(([x, z, y]) => [x + ',' + z, y])), F = TUNING.creekFall, sheet = [], foam = [];
+  for (const [x, z, y] of cells) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const y2 = top.get((x + dx) + ',' + (z + dz)); if (y2 == null || y - y2 < .3) continue;
+    const ex = W.wx(x) + dx * .5, ez = W.wx(z) + dz * .5, px = dz !== 0 ? .51 : 0, pz = dx !== 0 ? .51 : 0, h = y - y2, o = .02;   /* edge between the two cells, pushed a hair downstream so it never z-fights the stone */
+    const a = [ex - px + dx * o, y, ez - pz + dz * o], b = [ex + px + dx * o, y, ez + pz + dz * o];
+    sheet.push([a, b, y2, h]);
+    foam.push([ex, ez, y2 + .015, dz !== 0 ? 1 : 0, dz !== 0 ? 0 : 1, dx, dz]); }   /* foam strip on the lower water, against the step: edge point, along-edge axis, downstream axis */
+  if (!sheet.length) return null;
+  const P = [], U = [], I = []; sheet.forEach(([a, b, y2, h], i) => { const k = i * 4;
+    P.push(a[0], a[1], a[2], b[0], b[1], b[2], b[0], y2, b[2], a[0], y2, a[2]); U.push(0, 0, 1, 0, 1, -h, 0, -h); I.push(k, k + 2, k + 1, k, k + 3, k + 2, k, k + 1, k + 2, k, k + 2, k + 3); });   /* both faces: seen from above and below the step */
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+  const streaks = fallTex((x, w, h) => { x.fillStyle = '#5fcdec'; x.fillRect(0, 0, w, h); x.filter = 'blur(1.2px)';   /* long soft streaks, a few brighter, so the sheet reads as falling water, not teeth */
+    for (let i = 0; i < 16; i++){ const sx = (i * 23 + (i % 4) * 5) % w, len = h * (.35 + (i * 37 % 50) / 100), y0 = (i * 61) % h, a = .22 + (i % 4) * .1, gr = x.createLinearGradient(0, y0, 0, y0 + len);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, `rgba(235,252,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; for (const o of [0, -h]) x.fillRect(sx, y0 + o, 2.5, len); } }, 64, 128);
+  const sheetMat = new THREE.MeshStandardMaterial({ map: streaks, transparent: true, opacity: F.opacity, roughness: .15, side: THREE.DoubleSide, depthWrite: false });
+  const sheetMesh = new THREE.Mesh(g, sheetMat); sheetMesh.name = 'creek-falls'; sheetMesh.renderOrder = 2;
+  const fp = [], fi = [], fu = [], FW = .51, FD = .42; foam.forEach(([ex, ez, y, ax, az, nx, nz], i) => { const k = i * 4, v = (s, t) => fp.push(ex + ax * s + nx * t, y, ez + az * s + nz * t);
+    v(-FW, 0); v(FW, 0); v(FW, FD); v(-FW, FD); fu.push(0, 0, 1, 0, 1, 1, 0, 1); fi.push(k, k + 1, k + 2, k, k + 2, k + 3); });   /* v = 0 at the step, 1 downstream */
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2)); fg.setIndex(fi); fg.computeVertexNormals();
+  const bubbles = fallTex((x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 14; i++){ const cy = 4 + (i * 13) % (h * .55), r = 3 + i % 4; x.fillStyle = `rgba(255,255,255,${.5 - cy / h * .5})`; x.beginPath(); x.arc((i * 37) % w, cy, r, 0, 7); x.fill(); } }, 64, 64);   /* white at the step, fading downstream, a few bubbles */
+  bubbles.wrapT = THREE.ClampToEdgeWrapping;
+  const foamMat = new THREE.MeshStandardMaterial({ map: bubbles, transparent: true, opacity: F.foam, roughness: .6, depthWrite: false, side: THREE.DoubleSide });
+  const foamMesh = new THREE.Mesh(fg, foamMat); foamMesh.name = 'creek-foam'; foamMesh.renderOrder = 3;
+  const grp = new THREE.Group(); grp.name = 'creek-falls'; grp.add(sheetMesh, foamMesh); grp.userData.softAir = true;
+  sheetMesh.onBeforeRender = () => { const t = performance.now() / 1000; streaks.offset.y = (t * F.speed) % 1; bubbles.offset.x = (t * .15) % 1; };
+  grp.userData.count = sheet.length; return grp;
 }
 
 // ---------- props: simple clay shapes, palette from css/brand.css ----------

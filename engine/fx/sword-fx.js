@@ -1,7 +1,7 @@
 // Sword swing trail + hit effect (owner pick 2026-12-09: "B brush crescent", mockup design/sound/sword-fx.html).
 // Trail: one solid crescent behind the blade tip, thick at the blade and tapering to a point, in the sword's own colour
 // with a thin pale outer rim. Hit: a bright cut line across the monster, a thin fast ring and thin spark streaks
-// that point where they fly (no stars: owner 2026-12-09). Swing ring "ชิ้ง" and hit body layers are synthesized here.
+// that point where they fly (no stars: owner 2026-12-09). The blade sounds on contact are Sound.swordCut (fx.js).
 // Numbers live in TUNING.swordFx (admin.html); colours per material below.
 import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
@@ -17,9 +17,6 @@ export const SWORD_FX_COLORS = {
   diamond: ['#218F8A', '#68DDD0', '#B8F5DE'],
   bone:    ['#998463', '#D8C4A1', '#FFF1CF'],
 };
-// swing ring per material: Hz, dB, ms (wood/stone/bone get a short knock instead of a ring)
-const RING = { iron: [1350, -12, 85], copper: [1180, -11, 95], silver: [2100, -10, 115], gold: [1660, -9, 130], diamond: [2480, -8, 155] };
-const KNOCK = { wood: [900, 650, .04, 'triangle', .16], stone: [1600, 1150, .03, 'square', .07], bone: [1150, 800, .04, 'triangle', .13] };
 
 const tex = draw => { const cv = document.createElement('canvas'); draw(cv, cv.getContext('2d')); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; };
 const LINE = tex((cv, x) => { cv.width = 256; cv.height = 32; x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, 16); x.quadraticCurveTo(128, 2, 256, 16); x.quadraticCurveTo(128, 30, 0, 16); x.fill(); });
@@ -34,20 +31,18 @@ const trailMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite:
       float a = smoothstep(inner, inner + .55 * thick + .04, v) * (1. - smoothstep(.95, 1., v));
       a *= .6 + .4 * smoothstep(.7, 1., v);                                                  // brighter toward the outer edge
       a *= 1. - .18 * smoothstep(0., .03, abs(fract(v * 3.2 + p * .6) - .5) - .38);           // two faint brush streaks
-      a *= smoothstep(0., .25, p) * (.2 + .8 * vl); a = min(1., a * gain) * op;   // fades softly toward the tail and as it ages, then the overall see-through (owner 2026-12-09: 'not too hard') if (a < .01) discard;
+      a *= smoothstep(0., .25, p) * (.2 + .8 * vl); a = min(1., a * gain) * op; if (a < .01) discard;   // fades softly toward the tail and as it ages, then the overall see-through (owner 2026-12-09: 'not too hard')
       vec3 c = mix(body, rim, smoothstep(.82, .98, v)); gl_FragColor = vec4(c * a, a); }` });
 
 export class SwordFx {
   constructor(game){ this.g = game; this.hist = []; this.fx = []; this.time = 0; this.swingId = 0;
     this.trail = new THREE.Mesh(new THREE.BufferGeometry(), trailMat()); this.trail.frustumCulled = false; this.trail.renderOrder = 4; this.layer = new THREE.Scene(); this.layer.add(this.trail); }   /* own layer, drawn on top of the finished frame (render), so the soft look's outlines, tint and characters never cover or restyle it */
   colors(mat){ return SWORD_FX_COLORS[mat] || SWORD_FX_COLORS.wood; }
-  // a sword swing starts: reset the trail and schedule the ring at the whoosh peak
+  // a sword swing starts: reset the trail and set its colours (the whoosh is the swing sample; the blade sounds play on contact, Sound.swordCut)
   begin(mat){ const T = TUNING.swordFx, s = this.g.sound; this.hist.length = 0; this.mat = mat; const [body, edge, rim] = this.colors(mat);
     this.trail.material.uniforms.body.value.set(body).lerp(new THREE.Color(edge), .55); this.trail.material.uniforms.rim.value.set(rim); this.trail.material.uniforms.gain.value = T.trailGain; this.trail.material.uniforms.op.value = T.trailOpacity;
-    const d = T.ringDelayMs / 1000, r = RING[mat], k = KNOCK[mat];
-    if (r){ const v = T.ringVol * Math.pow(10, r[1] / 20) * 2.2; s.tone(r[0], r[0] * .985, r[2] / 1000, 'sine', v, d); s.tone(r[0] * 2.76, r[0] * 2.7, r[2] / 1600, 'sine', v * .35, d); }
-    else if (k) s.tone(k[0], k[1], k[2], k[3], k[4] * T.ringVol, d); }
-  // the sword reached the monster: freeze, cut line, ring, spark streaks, and the body layer of the hit sound
+  }
+  // the sword reached the monster: freeze, cut line, ring, spark streaks and the blade cut sound
   hit(pos, mat, crit, kind){ const T = TUNING.swordFx, g = this.g, [body, edge, rim] = this.colors(mat || this.mat), S = T.size;
     if (!crit) g.hitStop(T.stopMs);
     const c = pos.clone(), rot = this.cutAngle();
@@ -58,8 +53,7 @@ export class SwordFx {
     for (let i = 0; i < n; i++){ const a = Math.random() * Math.PI * 2;
       this.add(LINE, c, { color: i % 2 ? rim : edge, life: .12 + Math.random() * .06, s0: (.38 + Math.random() * .1) * S * .8, s1: .05, asp: [1, .08], face: true,
         v: new THREE.Vector3(Math.cos(a) * 4.5, 1 + Math.random() * 3, Math.sin(a) * 3.5) }); }
-    const key = g.sound.hitKey(kind), soft = /squish|soft|moss|leaf/.test(key), L = T.bodyVol;   // body layer under the sampled hit
-    if (soft) g.sound.tone(520, 250, .09, 'sine', .25 * L, .004); else g.sound.tone(330, 180, .07, 'triangle', .25 * L, .004); }
+    g.sound.swordCut(mat || this.mat); }
   // a crescent only reads when the blade sweeps sideways on screen; a stab (tip moving along the blade) or a cut straight at the camera folds into thin lines, so those draw no trail
   sweeps(prev, tip, fist){ const cam = this.g.camera, A = cam.aspect, p = prev.clone().project(cam), t = tip.clone().project(cam), f = fist.clone().project(cam);
     const mx = (t.x - p.x) * A, my = t.y - p.y, bx = (t.x - f.x) * A, by = t.y - f.y, ml = Math.hypot(mx, my), bl = Math.hypot(bx, by);
