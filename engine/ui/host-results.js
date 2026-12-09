@@ -25,12 +25,25 @@ function raceResult(doc,card,source,lang){
 
   const stats = doc.createElement('div');
   stats.className = 'raceResultStats';
-  const score = find('#rScore').textContent.split(' · ');
-  [score[0],score[1],'อันดับ '+rank,score[2]].filter(Boolean).forEach(text => {
+  const [time,correct,record] = find('#rScore').textContent.split(' · ');
+  const breakdown = doc.createElement('dl');
+  for (const [label,value] of [['เวลา',time?.slice('เวลา '.length)],['ตอบถูก',correct?.slice('ตอบถูก '.length)],['อันดับ',rank]]){
+    if (!value) continue;
     const line = doc.createElement('div');
-    line.textContent = text;
-    stats.append(line);
-  });
+    const term = doc.createElement('dt');
+    const amount = doc.createElement('dd');
+    term.textContent = label;
+    amount.textContent = value;
+    if (label === 'เวลา' && record){
+      const note = doc.createElement('span');
+      note.className = 'raceResultRecord';
+      note.textContent = record;
+      amount.append(note);
+    }
+    line.append(term,amount);
+    breakdown.append(line);
+  }
+  stats.append(breakdown);
   summary.append(fox,stats);
 
   const leaderboard = find('.hsbox').cloneNode(true);
@@ -44,26 +57,21 @@ function raceResult(doc,card,source,lang){
     ['เมล็ด','../../img/items/seeds.png'],
     ['กล่องสุ่ม','../../home/img/ic-chest.png']
   ]);
-  const rewards = doc.createDocumentFragment();
+  const rewards = [];
   for (const item of source.querySelectorAll('#rew > div')){
     const label = item.textContent.trim().replace(/\s*[×*]\s*/, ' ×');
-    const chip = doc.createElement('span');
-    const [name,count] = label.split(' ×');
+    const content = doc.createDocumentFragment();
+    const [name] = label.split(' ×');
     const art = loot.get(name);
     if (art){
       const icon = doc.createElement('img');
       icon.src = new URL(art,import.meta.url).href;
       icon.alt = '';
       if (name === 'หิน') icon.className = 'raceResultStone';
-      chip.append(icon);
+      content.append(icon);
     }
-    chip.append(name);
-    if (count !== undefined){
-      const quantity = doc.createElement('b');
-      quantity.textContent = ' ×'+count;
-      chip.append(quantity);
-    }
-    rewards.append(chip);
+    content.append(label);
+    rewards.push({content});
   }
   const noReward = find('.norew')?.textContent;
   const back = find('#backBtn');
@@ -75,7 +83,7 @@ function raceResult(doc,card,source,lang){
     summary.hidden = opening;
     event.currentTarget.setAttribute('aria-expanded', String(opening));
   },expanded:false};
-  card.show({lang,title,details,reward:rewards.childNodes.length ? {content:rewards} : noReward ? {label:noReward} : null,
+  card.show({lang,title,details,reward:rewards.length ? rewards : noReward ? {label:noReward} : null,
     primary:canReturn ? control(back) : replay,
     back:canReturn ? replay : null,
     extra:[scores]});

@@ -76,6 +76,8 @@ export function createResultCard(root){
     const header = node('header','resultCardHeader');
     const heading = node('h2','resultCardTitle',resultCardTitle(title,lang,stars));
     heading.id = titleId;
+    heading.tabIndex = -1;
+    heading.autofocus = true;
     header.append(heading);
     frame.append(header);
     if (stars.length){
@@ -107,15 +109,19 @@ export function createResultCard(root){
     }
     if (details) frame.append(details);
     if (reward){
-      const chip = node('div','resultCardReward');
-      if (reward.icon){
-        const emblem = node('span','resultCardRewardIcon');
-        emblem.setAttribute('aria-hidden','true');
-        emblem.innerHTML = reward.icon;
-        chip.append(emblem);
+      const rewards = node('div','resultCardRewards');
+      for (const {icon,label,content} of [reward].flat()){
+        const chip = node('div','resultCardReward');
+        if (icon){
+          const emblem = node('span','resultCardRewardIcon');
+          emblem.setAttribute('aria-hidden','true');
+          emblem.innerHTML = icon;
+          chip.append(emblem);
+        }
+        chip.append(content ?? label);
+        rewards.append(chip);
       }
-      chip.append(reward.content ?? reward.label);
-      frame.append(chip);
+      frame.append(rewards);
     }
     frame.append(action(primary,'resultCardPrimary'));
     if (back || extra.length){
