@@ -7,7 +7,7 @@ import { mobColor } from './things.js';
 import { TUNING } from '../data/tuning.js';
 import * as THREE from 'three';
 import { Body, SEA } from '../physics/body.js';
-import { ITEMS } from '../items/items.js';
+import { ITEMS, toolTier } from '../items/items.js';
 import { BLOCKS, BLOCK } from '../world/voxel.js';
 import { angDiff } from '../core/core.js';
 import { levelAt, maxLevelFor, cellsFor, swingProfile } from './charge.js';
@@ -96,6 +96,7 @@ export class Player {
       startTime: this.swingTime, t: 0, at: pr.dur * pr.contactPhase, phase: 0, hit: false, fresh: true, air: whiff };
     if (t && pr.pose === 'scoop'){ const c = W.center(t.x, t.y, t.z), fx = Math.sin(this.face), fz = Math.cos(this.face), top = !!t.n[1];   /* where the shovel blade goes in: just inside the near edge of the cell's top (or the middle of the face it was swung at) */
       a.aimPt = top ? [c.x - fx * .2, c.y + .5 - .02, c.z - fz * .2] : [c.x + t.n[0] * .45, c.y + t.n[1] * .45, c.z + t.n[2] * .45]; }
+    if (pr.tool === 'sword') g.swordFx.begin(toolTier(it));   /* sword trail + swing ring (owner pick B, 2026-12-09) */
     this.action = a; return a; }
   /* moves the swing clock by dt, but never past the contact moment in one step; the first call only shows phase 0 */
   advanceSwing(dt){ const a = this.action; let contact = false;
@@ -249,8 +250,9 @@ export class Player {
     if (a.type === 'eat'){ const s = g.inv.slots[g.inv.sel]; if (s && s.id === a.food.id){ g.inv.takeSel(); this.heal(a.food.food.heal); g.track('item_use', { item: a.food.id, effect: 'heal', amount: a.food.food.heal }); } return; }
     const m = a.mob; if (!m || m.dead) return; if (a.id && Math.hypot(m.body.x - this.body.x, m.body.z - this.body.z) > (a.melee.reach || 1.5) + .6) return;   /* it got away before the blow landed */ const pos = new THREE.Vector3(m.body.x, m.body.y + .5, m.body.z);
     const CR = TUNING.crit, crit = a.crit ?? (Math.random() < ((a.id ? a.jump : a.jump || !this.body.ground) ? CR.jumpChance : CR.chance)); a.crit = crit;   /* critical hit (gameplay.html item 9, option A): 10% on the ground, 30% when the swing starts in the air */
-    if (crit && !a.critDone){ a.critDone = true; a = { ...a, melee: { ...a.melee, dmg: Math.round(a.melee.dmg * CR.mult) } }; g.hitStop(CR.stopMs); g.particles.burst(pos, { color: '#ffd21f', n: CR.stars, shape: 'star', speed: 5.5 }); }
-    g.particles.burst(pos, { color: '#fff6c8', n: 8, shape: 'star', speed: 3.5 }); g.sound.mobHit(m.kind, a.crit); if ((a.level || 0) >= 2) g.sound.play('slam'); g.cam.shake = a.crit ? TUNING.crit.shake : .3; g.floaters.add(pos, (a.crit ? '★' : '-') + a.melee.dmg, a.crit ? 'dmg crit' : 'dmg', (.9 + Math.min(a.melee.dmg, 6) * .12) * (a.crit ? TUNING.crit.textSize : 1));
+    const swordHit = g.inv.item.kind === 'sword';   /* swords: cut line + ring + spark streaks instead of stars (owner 2026-12-09) */
+    if (crit && !a.critDone){ a.critDone = true; a = { ...a, melee: { ...a.melee, dmg: Math.round(a.melee.dmg * CR.mult) } }; g.hitStop(CR.stopMs); if (!swordHit) g.particles.burst(pos, { color: '#ffd21f', n: CR.stars, shape: 'star', speed: 5.5 }); }
+    if (swordHit) g.swordFx.hit(pos, toolTier(g.inv.item), a.crit, m.kind); else g.particles.burst(pos, { color: '#fff6c8', n: 8, shape: 'star', speed: 3.5 }); g.sound.mobHit(m.kind, a.crit); if ((a.level || 0) >= 2) g.sound.play('slam'); g.cam.shake = a.crit ? TUNING.crit.shake : .3; g.floaters.add(pos, (a.crit ? '★' : '-') + a.melee.dmg, a.crit ? 'dmg crit' : 'dmg', (.9 + Math.min(a.melee.dmg, 6) * .12) * (a.crit ? TUNING.crit.textSize : 1));
     if (g.net && g.net.guest){ m.flash = .2; g.sound.play('mob-hurt'); if (m.K.dummy) g.mobs.hit(m, a.melee.dmg, this.body); g.net.send({ k: 'hit', i: g.mobs.list.indexOf(m), dmg: a.melee.dmg, x: this.body.x, z: this.body.z }); return; }
     this.wearTool(); const down = g.mobs.hit(m, a.melee.dmg, this.body, a.crit ? TUNING.crit.knock : 1); g.sound.play(down ? 'mob-die' : 'mob-hurt'); if (down){ g.drops.spawn(m.K.drop, pos.x, pos.y, pos.z); g.particles.burst(pos, { color: mobColor(m), n: 14, speed: 4 }); g.particles.burst(pos, { color: '#FFF8EC', n: 6, speed: 3 }); g.track('mob_defeat', { mob: m.kind, weapon: g.inv.item.id, hits: m.hits }); g.bus.emit('mob_defeat', m); }
   }
