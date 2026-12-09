@@ -451,3 +451,22 @@ body:has(#cdWrap) canvas { touch-action: none; }
 @media (prefers-reduced-motion: reduce) {
   #cdWrap .cdCelebration { animation: none; }
 }
+
+/* owner 2026-12-09: expression pop-ups (faces-*-v2) in the free space beside the board, each robot on its own side; never blocks taps */
+#cdWrap .cdPop { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+#cdWrap .cdPop img {
+  position: absolute; bottom: calc(var(--edge) * -.2);
+  height: clamp(110px, 33vh, 250px); width: auto;
+  filter: drop-shadow(0 6px 0 rgb(23 62 112 / .45)) drop-shadow(0 10px 18px rgb(0 0 0 / .25));
+  animation: cdPopIn .5s cubic-bezier(.2, 1.5, .45, 1) both;
+}
+#cdWrap .cdPop img[data-owner=rabbit] { left: var(--edge-x); transform-origin: 50% 100%; }
+#cdWrap .cdPop img[data-owner=turtle] { right: var(--edge-x); transform-origin: 50% 100%; animation-delay: .08s; }
+#cdWrap .cdPop[data-mood=joy] img { height: clamp(120px, 37vh, 280px); animation: cdPopIn .5s cubic-bezier(.2, 1.5, .45, 1) both, cdPopHop .6s .5s ease-in-out infinite alternate; }
+#cdWrap .cdPop.leaving img { animation: cdPopOut .3s ease-in both; }
+@keyframes cdPopIn { from { transform: translateY(70%) scale(.6) rotate(-6deg); opacity: 0; } 60% { opacity: 1; } }
+@keyframes cdPopOut { to { transform: translateY(80%) scale(.8); opacity: 0; } }
+@keyframes cdPopHop { to { transform: translateY(-6%) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) {
+  #cdWrap .cdPop img, #cdWrap .cdPop[data-mood=joy] img, #cdWrap .cdPop.leaving img { animation: none; }
+}

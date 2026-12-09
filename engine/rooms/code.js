@@ -188,6 +188,7 @@ export default {
     this.grp.add(this.mat);
     workshopMat(this.mat,this.lv.grid[0].length,this.lv.grid.length);
     this.reset(false);
+    this.panel.popFace([this.lv.id === 'c2' ? 'turtle' : 'rabbit'],'ready',TUNING.robotFeedback.facePopMs);
   },
   reset(keepPrograms = true){
     this.guesses = {};
@@ -631,6 +632,7 @@ export default {
     this.carrotSaved = true;
     this.drawBoard(this.frameState.grid,this.frameState.plateHeld);
     this.panel.celebrate((point.x+1)*innerWidth/2,(1-point.y)*innerHeight/2);
+    this.panel.popFace(OWNERS,'joy');
     this.audio.event('carrot');
     this.audio.win();
     this.audio.voice('turtle','win');

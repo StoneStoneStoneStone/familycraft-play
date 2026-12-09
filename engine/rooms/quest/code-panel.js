@@ -77,6 +77,7 @@ const commandColor = {
 const shape = {loop:'LOOP',if:'IF',ifElse:'IF'};
 const newTile = (offer,n) => ({loop:{loop:n,body:[]},if:{if:'block',body:[]},
   ifElse:{ifElse:'block',then:[],else:[]}}[offer] ?? offer);
+export const facePath = (robot,mood) => `img/npc/robots/${robot === 'rabbit' ? 'robobit' : 'turbot'}-face-${mood}.webp`;
 export const portraitPath = (robot,pose) => `img/npc/robots/${robot === 'rabbit' ? 'robobit' : 'turbot'}-${pose}.webp`;
 
 export function createCodePanel(options){
@@ -381,6 +382,8 @@ export function createCodePanel(options){
   celebration.className = 'cdCelebration'; celebration.hidden = true;
   celebration.innerHTML = goalPictures.carrot;
   root.append(celebration);
+  let pop = null, popTimer = 0;
+  const clearPop = () => { clearTimeout(popTimer); pop?.remove(); pop = null; };
   const result = createResultCard(document.body);
   const sizeObserver = new ResizeObserver(() => options.onLayout?.());
   sizeObserver.observe(heading);
@@ -484,7 +487,35 @@ export function createCodePanel(options){
       celebration.setAttribute('aria-label',local(['ดูผลภารกิจ','Show result']));
       celebration.hidden = false;
     },
+    // owner 2026-12-09: the 7-face sheets (design/npc-coder/faces-*-v2.png) pop up beside the board at level start and on a win
+    popFace(robots,mood,hold = 0){
+      clearPop();
+      pop = document.createElement('div');
+      pop.className = 'cdPop'; pop.dataset.mood = mood;
+      pop.setAttribute('aria-hidden','true');
+      for (const robot of robots){
+        const img = document.createElement('img');
+        img.src = facePath(robot,mood); img.alt = ''; img.dataset.owner = robot;
+        // stay in the free corner under this robot's rail (graphics QC: no overlaps)
+        img.style.maxHeight = Math.max(72,innerHeight-rails[robot].getBoundingClientRect().bottom-4)+'px';
+        pop.append(img);
+      }
+      root.append(pop);
+      if (!hold) return;
+      // count the hold from the first painted frame, not from creation: the room's first load stalls the main thread
+      const mine = pop;
+      Promise.all([...pop.querySelectorAll('img')].map(img => img.decode().catch(() => {})))
+        .then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (pop !== mine) return;
+          popTimer = setTimeout(() => {
+            pop?.classList.add('leaving');
+            popTimer = setTimeout(clearPop,320);
+          },hold);
+        })));
+    },
+    clearPop,
     clearResult(){
+      clearPop();
       celebration.hidden = true;
       result.close();
     },
