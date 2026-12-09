@@ -204,6 +204,7 @@ html body #act #bMine[data-kind=hammer]{background-image:url(../img/ui/b/hammer.
 html body #act #bMine[data-kind=sword]{background-image:url(../img/ui/b/sword.png)!important}
 html body #act #bMine[data-kind=water]{background-image:url(../img/ui/b/water.png)!important}
 html body #act #bMine[data-kind=box]{background-image:url(../img/ui/b/box.png)!important}
+html body #act #bMine[data-kind=rod]{background-image:url(../img/ui/b/rod.png)!important}
 html body #act #bMine[data-kind=sprout]{background-image:url(../img/ui/b/sprout.png)!important}
 html body #act #bMine[data-kind=apple]{background-image:url(../img/ui/b/apple.png)!important}
 html body #act #bJump{background-image:url(../img/ui/b/jump.png)!important}

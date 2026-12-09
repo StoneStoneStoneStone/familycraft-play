@@ -9,8 +9,10 @@ import { clay } from '../fx/materials.js';
 import { rng, store } from '../core/core.js';
 import { FoxQuest } from './quest-fox.js';
 import { BeaverQuest } from './quest-beaver.js';
+import { spotMarker } from './fishing-look.js';
+import { SPOT_HABITAT } from './fishing-rules.js';
 import { ISLAND, locked, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
-import { LAYOUT } from './island-layout.js';
+import { LAYOUT, isWater } from './island-layout.js';
 import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
 import { buildBoat, boatCells } from '../world/boat.js';
@@ -56,7 +58,7 @@ export default {
     }
     if (!joining && Object.keys(progress.dungeonLoot || {}).length) game.saveSoon();
     // places that wait for their islanders (mole, pangolin, frog sites; the rabbit and turtle arch), the boatyard and the cat shelves: props only, no NPCs yet
-    this.sites = buildSites(game); this.arch = buildTrailArch(game); this.yard = buildYard(game); this.catPads = buildCatPads(game);
+    this.sites = buildSites(game); this.arch = buildTrailArch(game); this.yard = buildYard(game); this.catPads = buildCatPads(game); this.buildFishSpots(game);
     /* the family boat (owner 2026-12-05): built at the yard from planks and rope, moored at the end of the yard's jetty, sails to the skull island */
     this.boatBuilt = !!(saved && saved.boat); this.skull = skullProxy(game); this.buildBoard(game);
     if (this.boatBuilt) this.placeBoat(game);
@@ -80,6 +82,18 @@ export default {
       m.position.set(W.wx(x), Math.max(W.top(x, z), 1) + 1.1, W.wx(z)); m.castShadow = true; m.userData.k = k; m.visible = !this.got.has(k); game.scene.add(m); this.meshes.push(m); });
     this.total = this.meshes.length; game.hud.goal(this.total ? this.got.size + '/' + this.total : '');
     /* no opening 'find Zoomy Fox' sign (owner 2026-12-03: open world, nobody is sent anywhere) */
+  },
+  buildFishSpots(game){   /* fishing (owner 2026-12-09): a rope-post marker on each cat pad and the nearest water cell within castRange of the pad's edge, the cast cell Task 4 throws at */
+    const W = game.world, R = TUNING.fishing.castRange, ceil = Math.ceil(R) + 2; this.fishSpots = [];
+    LAYOUT.catPads.forEach(([cx, cz], i) => {
+      let best = null;
+      for (let x = cx - ceil; x <= cx + ceil; x++) for (let z = cz - ceil; z <= cz + ceil; z++){ if (!isWater(x, z)) continue;
+        const d = Math.hypot(Math.max(Math.abs(x - cx) - 1, 0), Math.max(Math.abs(z - cz) - 1, 0)); if (d <= R && (!best || d < best.d)) best = { x, z, d }; }
+      if (!best){ console.warn('fishing spot', i, 'has no water within', R); return; }
+      const sx = Math.sign(best.x - cx), sz = Math.sign(best.z - cz), px = cx + sx, pz = cz + sz;   /* stands on the pad cell nearest the water, facing it */
+      const marker = spotMarker(); marker.position.set(W.wx(px), W.top(px, pz) + .05, W.wx(pz)); marker.rotation.y = Math.atan2(best.x - px, best.z - pz); game.scene.add(marker);
+      this.fishSpots.push({ i, pad: [cx, cz], habitat: SPOT_HABITAT[i], cast: [best.x, best.z], marker });
+    });
   },
   deckCell(x, z){ const [cx, cz] = this.dock; return x >= cx - 2 && x <= cx + 2 && z >= cz && z <= cz + 1; },
   get dock(){ const [ex, ez] = LAYOUT.yard.dockEnd; return [ex + 4, ez]; },   /* the middle of the deck: five cells long, its stern against the jetty's end */
