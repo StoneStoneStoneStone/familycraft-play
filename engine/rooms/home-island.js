@@ -173,7 +173,7 @@ function pierLantern(stem){
   pierMesh(lamp, pierLathe([[0, 0], [.158, 0], [.168, .022], [.166, .068], [.114, .098], [.087, .126], [.071, stem - .049], [.109, stem - .038], [.119, stem - .021], [.116, stem], [0, stem]], 8), C.oak);
   const glass = new THREE.Mesh(new THREE.CylinderGeometry(.104, .111, .206, 8), new THREE.MeshStandardMaterial({ color: C.cream, emissive: C.sun, emissiveIntensity: TUNING.pier.lampGlow, roughness: .5 }));
   glass.name = 'opal glass'; glass.position.y = stem + .103; lamp.add(glass);
-  const ribs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.009, .012, .21, 6), mat(C.ink), 8);
+  const ribs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.005, .006, .21, 6), mat(C.oak), 8);
   const rib = new THREE.Object3D();
   for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4; rib.position.set(.108 * Math.sin(a), glass.position.y, .108 * Math.cos(a)); rib.updateMatrix(); ribs.setMatrixAt(i, rib.matrix); }
   lamp.add(ribs);
@@ -183,21 +183,21 @@ function pierLantern(stem){
 
 export function buildPier(game){
   const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), V = V3, [x0, x1, z0, z1] = LAYOUT.pier;
-  const posts = [], zs = []; for (let z = z0; z <= z1; z += 2) zs.push(z);
-  zs.forEach(z => [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { if (x === x0 && z === TRADE_BOAT.plankZ) return; const pile = (z - z0) % 4 === 0, X = wx(x) + dx, Z = wx(z);
-    if (x === x1 && z === z0){ cyl(g, .12, 1.65, C.bark, wx(55.25), 2.175, Z); posts.push([x, wx(55.25), Z]); return; } // The gateway stem caps the east pile and anchors the rope (owner 2026-12-09, plan A).
-    if (pile){ cyl(g, .12, 2.05, C.bark, X, 2.375, Z); cyl(g, .14, .08, C.oakL, X, 3.44, Z); } else cyl(g, .06, .5, C.oak, X, 3.25, Z, 8);
-    posts.push([x, X, Z]); }));
-  [x0, x1].forEach(x => { const col = posts.filter(p => p[0] === x); for (let i = 0; i < col.length - 1; i++) if (col[i + 1][2] - col[i][2] < 2.5) rope(g, V(col[i][1], 3.32, col[i][2]), V(col[i + 1][1], 3.32, col[i + 1][2])); });
+  // rope rail on the rail line x0-.3 / x1+.3: even posts corner to corner, lamps stand on the four corners, the only opening is the gangplank (QC rules, design/pier/qc-placement.md, owner 2026-12-09)
+  const RX = { [x0]: wx(x0) - .3, [x1]: wx(x1) + .3 }, cz0 = wx(z0) - .3, cz1 = wx(z1) + .3, gp = wx(TRADE_BOAT.plankZ);
+  const railZ = { [x1]: [0, 1, 2, 3, 4].map(i => cz0 + i * (cz1 - cz0) / 4), [x0]: [cz0, cz0 + (cz1 - cz0) / 4, gp - .55, gp + .55, gp + .55 + (cz1 - gp - .55) / 2, cz1] };
+  [x0, x1].forEach(x => { const zsr = railZ[x], X = RX[x];
+    zsr.forEach((Z, i) => { const corner = i === 0 || i === zsr.length - 1; if (corner){ cyl(g, .12, 2.05, C.bark, X, 2.375, Z); return; } cyl(g, .06, .5, C.oak, X, 3.25, Z, 8); });   // corners: piles that carry the lanterns
+    for (let i = 0; i < zsr.length - 1; i++){ const a = zsr[i], b = zsr[i + 1]; if (x === x0 && a < gp && b > gp) continue; rope(g, V(X, 3.32, a), V(X, 3.32, b)); } });   // skip only the gangplank gap
   // West-facing cushion seats stand back toward the lane (owner 2026-12-09, plan A).
   const deckY = W.top(x1, z0), seatY = TUNING.pier.seatHeight, seats = g.userData.seats = [], bench = pierBench(seatY);
-  [90, 93.65].forEach(z => { const placed = z === 90 ? bench : bench.clone(); placed.position.set(wx(54.96), deckY, wx(z)); g.add(placed);
-    for (const dz of [-.57, 0, .57]) seats.push({ x: wx(54.93), y: deckY + seatY, z: wx(z + dz), face: -Math.PI / 2, standX: wx(x1 - 1) + .25, deckY }); });
-  const pot = pierGrass(); pot.scale.setScalar(1.5); pot.position.set(wx(55.19), deckY, wx(91.78)); g.add(pot);   // 1.5x so it reads at phone size like the mockup (owner 2026-12-09)
-  const gateway = pierLantern(.50), pathLamp = pierLantern(.27); gateway.scale.setScalar(1.8); pathLamp.scale.setScalar(1.45);   // chunky, readable lanterns at phone size (zoom check 2026-12-09)
-  g.userData.lamps = [[53.65, 88, gateway], [55.25, 88, gateway.clone()], [52.05, 95.19, pathLamp], [55.24, 95.19, pathLamp.clone()]].map(([x, z, lamp]) => {
-    lamp.position.set(wx(x), deckY, wx(z)); g.add(lamp);
-    const glass = lamp.getObjectByName('opal glass'); game.day?.lamp(V(wx(x), deckY + glass.position.y * lamp.scale.y + .15, wx(z)), glass.material, 3.9); return lamp; });
+  [90, 93.65].forEach(z => { const placed = z === 90 ? bench : bench.clone(); placed.position.set(wx(54.85), deckY, wx(z)); g.add(placed);
+    for (const dz of [-.57, 0, .57]) seats.push({ x: wx(54.82), y: deckY + seatY, z: wx(z + dz), face: -Math.PI / 2, standX: wx(x1 - 1) + .25, deckY }); });
+  const pot = pierGrass(); pot.scale.setScalar(1.5); pot.position.set(wx(54.95), deckY, wx(91.8)); g.add(pot);   // 1.5x so it reads at phone size like the mockup (owner 2026-12-09)
+  const gateway = pierLantern(.32), pathLamp = pierLantern(.14); gateway.scale.setScalar(1.8); pathLamp.scale.setScalar(1.45);   // chunky, readable lanterns at phone size (zoom check 2026-12-09)
+  g.userData.lamps = [[RX[x0], cz0, gateway], [RX[x1], cz0, gateway.clone()], [RX[x0], cz1, pathLamp], [RX[x1], cz1, pathLamp.clone()]].map(([X, Z, lamp]) => {   // the four deck corners, on the rail line (QC R1/R2)
+    lamp.position.set(X, deckY + .44, Z); g.add(lamp);
+    const glass = lamp.getObjectByName('opal glass'); game.day?.lamp(V(X, deckY + .44 + glass.position.y * lamp.scale.y + .15, Z), glass.material, 3.9); return lamp; });
   // no rowboat in the berth any more (owner 2026-12-08: remove the small boat beside the player at spawn)
   // the trading boat (owner, 2026-12-05): moored along the west side of the deck, its shop counter facing the pier; it bobs and smokes by itself
   { const T = TRADE_BOAT, trade = buildTradeBoat(), y = T.deckY + .03 - trade.userData.deckTop; trade.position.set(wx(T.cx), y, wx(T.cz)); g.add(trade); g.userData.trade = trade;
