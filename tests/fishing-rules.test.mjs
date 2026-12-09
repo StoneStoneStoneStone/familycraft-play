@@ -23,7 +23,8 @@ const hooks = registerHooks({
 const { TUNING } = await import(tuningUrl);
 const { FISH, BAIT, ROD_POWER, SPOT_HABITAT, isNight, tapWindow, pickAnimal, rollWait } =
   await import(new URL('../engine/rooms/fishing-rules.js', import.meta.url).href);
-const { ITEMS, RECIPES, toolTier } = await import(itemsUrl).finally(() => hooks.deregister());
+const { ITEMS, RECIPES, toolTier } = await import(itemsUrl);
+const { apply } = await import(tuningUrl).finally(() => hooks.deregister());
 
 test('window', () => {
   assert.equal(tapWindow(1, 1).toFixed(2), '0.65');
@@ -92,4 +93,17 @@ test('fishing items', () => {
   assert.equal(ITEMS.fish_squid.stack, 16);
   for (const k of ['worm', 'shrimp', 'glow']) assert.deepEqual([ITEMS['bait_' + k].bait, ITEMS['bait_' + k].stack], [k, 32]);
   assert.ok(!RECIPES.some(r => r.out.startsWith('bait_')));
+});
+
+test('rod dur follows rodBites until an admin override', () => {
+  const old = TUNING.fishing.rodBites;
+  try {
+    TUNING.fishing.rodBites = 30;
+    assert.equal(ITEMS.rod_diamond.dur, 150);
+    assert.doesNotThrow(() => apply({ items: { rod_wood: { dur: 50 } } }));
+    assert.equal(ITEMS.rod_wood.dur, 50);
+    TUNING.fishing.rodBites = 60;
+    assert.equal(ITEMS.rod_wood.dur, 50);
+    assert.equal(ITEMS.rod_diamond.dur, 300);
+  } finally { TUNING.fishing.rodBites = old; delete ITEMS.rod_wood._dur; }
 });
