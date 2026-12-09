@@ -89,17 +89,26 @@ export default {
     const r = ([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
     return r(LAYOUT.pier) || r(LAYOUT.berth) || r(TRADE_BOAT.area) || LAYOUT.boardwalk.some(r);
   },
-  buildFishSpots(game){   /* fishing (owner 2026-12-09): a rope-post marker at each spot, the stand cell the player fishes from, and the nearest open-water cast cell within castRange of it */
+  buildFishSpots(game){   /* fishing (owner 2026-12-09): the stand cell the player fishes from, a cast cell out in open water and a rope-post marker beside the stand */
     const W = game.world, R = TUNING.fishing.castRange, ceil = Math.ceil(R) + 2; this.fishSpots = [];
+    const open = (x, z) => { let n = 0; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (isWater(x + dx, z + dz) && !this.fishBlocked(x + dx, z + dz)) n++; return n; };
     LAYOUT.catPads.forEach(([cx, cz], i) => {
       /* the Sea Pier pad is Kradok's stall stop and its water is the trade boat's berth: fish from the pier deck's south edge instead (owner ruling) */
       const pier = i === 0, stand = pier ? [53, LAYOUT.pier[3]] : [cx, cz], half = pier ? 0 : 1, [sx0, sz0] = stand; let best = null;
+      /* the cast cell: the FARTHEST unblocked water cell within castRange (so the bobber lands clear of the bank or deck, 2+ cells out where the water allows); ties go to the more open water */
       for (let x = sx0 - ceil; x <= sx0 + ceil; x++) for (let z = sz0 - ceil; z <= sz0 + ceil; z++){ if (!isWater(x, z) || this.fishBlocked(x, z)) continue;
-        const d = Math.hypot(Math.max(Math.abs(x - sx0) - half, 0), Math.max(Math.abs(z - sz0) - half, 0)); if (d <= R && (!best || d < best.d)) best = { x, z, d }; }
+        const d = Math.hypot(Math.max(Math.abs(x - sx0) - half, 0), Math.max(Math.abs(z - sz0) - half, 0)), o = open(x, z);
+        if (d <= R && (!best || d > best.d + 1e-6 || (Math.abs(d - best.d) < 1e-6 && o > best.o))) best = { x, z, d, o }; }
       if (!best){ console.warn('fishing spot', i, 'has no open water within', R); return; }
-      const px = pier ? stand[0] + 1 : sx0 + Math.sign(best.x - sx0), pz = pier ? stand[1] : sz0 + Math.sign(best.z - sz0);   /* the marker stands beside the stand cell (pier) or on the pad cell nearest the water, facing it */
-      const marker = spotMarker(); marker.position.set(W.wx(px), W.top(px, pz) + .05, W.wx(pz) - (pier ? .15 : 0)); marker.rotation.y = Math.atan2(best.x - px, best.z - pz); game.scene.add(marker);
-      this.fishSpots.push({ i, pad: [cx, cz], stand, habitat: SPOT_HABITAT[i], cast: [best.x, best.z], marker });
+      /* the marker stands BESIDE the stand, across the cast direction (never on the stand cell or in the walkway's middle), on dry ground or deck at the stand's height, its board facing the stand */
+      const top = W.top(sx0, sz0), ux = best.x - sx0, uz = best.z - sz0, ul = Math.hypot(ux, uz) || 1, near = pier ? 2 : half + 1; let post = null;
+      for (let x = sx0 - half - 3; x <= sx0 + half + 3; x++) for (let z = sz0 - half - 3; z <= sz0 + half + 3; z++){
+        const dx = x - sx0, dz = z - sz0, c = Math.max(Math.abs(dx), Math.abs(dz)); if (c < near || c > half + 3 || !W.inside(x, 1, z) || Math.abs(W.top(x, z) - top) > 1.01 || (!pier && isWater(x, z))) continue;
+        const len = Math.hypot(dx, dz), score = len + 2 * Math.abs((dx * ux + dz * uz) / (len * ul));   /* close by, and across the cast line rather than in front of or behind the child */
+        if (!post || score < post.score) post = { x, z, score }; }
+      const [px, pz] = post ? [post.x, post.z] : [sx0 + near, sz0];
+      const marker = spotMarker(); marker.position.set(W.wx(px), W.top(px, pz) + .05, W.wx(pz)); marker.rotation.y = Math.atan2(sx0 - px, sz0 - pz); game.scene.add(marker);
+      this.fishSpots.push({ i, pad: [cx, cz], stand, habitat: SPOT_HABITAT[i], cast: [best.x, best.z], post: [px, pz], marker });
     });
   },
   deckCell(x, z){ const [cx, cz] = this.dock; return x >= cx - 2 && x <= cx + 2 && z >= cz && z <= cz + 1; },

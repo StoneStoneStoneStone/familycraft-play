@@ -213,9 +213,10 @@ export class Player {
   // use button / right mouse: place the held block on the aimed face, or eat
   use(){
     const g = this.g, it = g.inv.item, t0 = this.target;
-    if (it.kind === 'rod'){ const F = g.room.fishing; if (F && F.press()) return; if (F) F.say('fish_far'); return this.nope(g.inv.sel); }   /* a rod casts at a fishing spot (fishing.js), before beds and ripe crops; elsewhere: no, and where to go */
+    const rod = it.kind === 'rod', F = rod && g.room.fishing; if (F && F.press()) return;   /* a rod casts at a fishing spot (fishing.js) first; away from one, beds and ripe crops still work */
     if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.bed) return this.sleep();
     if (t0){ const crop = g.farm.at(t0.x, t0.y, t0.z); if (crop && g.farm.ripe(crop)) return this.harvest(crop); }
+    if (rod){ if (F && !F.panelOpen()) F.say('fish_far'); return this.nope(g.inv.sel); }   /* nothing to fish here: say where to go (not when a panel is what stopped it) */
     if (it.farm) return this.farmUse(it, t0);
     if (it.food){ if (this.action || this.hp >= this.maxHp) return this.nope(g.inv.sel); this.action = { type: 'eat', t: 0, dur: .9, at: .62, food: it }; g.sound.play('eat'); return; }
     if (it.place === undefined) return this.nope(g.inv.sel);

@@ -18,7 +18,7 @@ const WORDS = {
 
 export class Fishing {
   constructor(game, saved, pads){
-    this.g = game; this.pads = pads; i18n.add(WORDS);
+    this.g = game; i18n.add(WORDS);   /* pads (LAYOUT.catPads) is accepted for the interface; the spots come from game.room.fishSpots */
     this.bookData = { ...(saved && saved.book || {}) }; this.freeRod = !!(saved && saved.freeRod);
     this.state = 'idle'; this.t = 0; this.debugRnd = null; this.manual = false;   /* tests: debugRnd replaces Math.random, manual stops real time so only step()/skip() move the loop */
     this.bob = bobber(); this.bob.visible = false; game.scene.add(this.bob);
@@ -50,6 +50,7 @@ export class Fishing {
   /* the main button with a rod: true when fishing handled the press */
   press(){
     const g = this.g, rod = this.rodSlot(); if (!rod) return false;
+    if (this.state !== 'idle' && (g.inv.sel !== this.slot || rod.id !== this.rodId)){ this.reelIn(); return true; }   /* a different rod than the one that cast (switched this frame): reel in, no cost */
     if (this.state === 'cast') return true;
     if (this.state === 'wait'){ this.reelIn(); this.say('fish_scared'); g.sound.play('water'); return true; }   /* a nibble or an early tap: the fish is scared, bait and rod untouched */
     if (this.state === 'bite'){ this.resolve(true); return true; }
@@ -68,7 +69,7 @@ export class Fishing {
     g.sound.play('slash'); g.bus.emit('fish_cast', { spot: spot.i }); this.track('cast'); return true;
   }
   /* reel in with no cost (scared fish, switched item, walked away, opened a panel) */
-  reelIn(){ this.state = 'idle'; this.t = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
+  reelIn(){ this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
   pulse(on){ const b = document.getElementById('bMine'); if (b) b.classList.toggle('bite', on); }
 
   update(dt, t){
@@ -102,7 +103,8 @@ export class Fishing {
     if (this.line.visible){ const P = this.g.player.body, a = this.line.geometry.attributes.position; a.setXYZ(0, P.x, P.y + 1.3, P.z); a.setXYZ(1, this.bob.position.x, this.bob.position.y + .12, this.bob.position.z); a.needsUpdate = true; }
   }
   bite(){
-    const g = this.g; this.fish = pickAnimal(this.spot.habitat, g.day.h, this.bait, () => this.rnd());   /* rolled now, from the hour at the bite (night may have started while waiting) */
+    const g = this.g; if (this.bait !== 'none' && g.inv.count('bait_' + this.bait) < 1) this.bait = BAIT_ORDER.find(k => g.inv.count('bait_' + k) > 0) || 'none';   /* the cast's bait left the bag during the wait: the best bait still there, or none */
+    this.fish = pickAnimal(this.spot.habitat, g.day.h, this.bait, () => this.rnd());   /* rolled now, from the hour at the bite (night may have started while waiting) */
     this.window = tapWindow(this.power, this.fish.diff); this.state = 'bite'; this.t = 0;
     this.splash(1, 6); g.sound.play('water'); this.pulse(true); g.hud.say(g.t('fish_bite'), Math.round(this.window * 1000) + 300);
     g.bus.emit('fish_bite', { id: this.fish.id, spot: this.spot.i });

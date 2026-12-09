@@ -15,7 +15,14 @@ try {
   C.castCellWater = await p.evaluate(() => { const g = window.__g, R = g.room, r = 2.5, half = i => i === 0 ? 0 : 1; return R.fishSpots.every(s => { const dx = Math.max(Math.abs(s.cast[0] - s.stand[0]) - half(s.i), 0), dz = Math.max(Math.abs(s.cast[1] - s.stand[1]) - half(s.i), 0); return R.isWater(s.cast[0], s.cast[1]) && Math.hypot(dx, dz) <= r && typeof s.habitat === 'string'; }); });
   /* isWater calls the pier deck and the trade boat's berth 'sea': check the cast cells by hand against the real rectangles */
   C.castNotBlocked = await p.evaluate(() => { const R = window.__g.room, inR = (c, [x0, x1, z0, z1]) => c[0] >= x0 && c[0] <= x1 && c[1] >= z0 && c[1] <= z1; return R.fishSpots.every(s => !inR(s.cast, [52, 55, 88, 95]) && !inR(s.cast, [56, 59, 89, 93]) && !inR(s.cast, [46, 51, 88, 95]) && !inR(s.cast, [54, 55, 82, 87])); });
-  C.seaPierStand = await p.evaluate(() => { const g = window.__g, s = g.room.fishSpots[0], W = g.world; return s.pad.join() === '50,86' && s.stand.join() === '53,95' && s.cast[1] > 95 && Math.abs(s.marker.position.y - (W.top(54, 95) + .05)) < .01 && W.top(54, 95) >= 3; });
+  C.seaPierStand = await p.evaluate(() => { const g = window.__g, s = g.room.fishSpots[0], W = g.world; return s.pad.join() === '50,86' && s.stand.join() === '53,95' && s.cast[1] > 95 && Math.abs(s.marker.position.y - (W.top(s.post[0], s.post[1]) + .05)) < .01 && W.top(s.post[0], s.post[1]) >= 3; });
+  /* fix round 1 (C1): the cast cell is the farthest unblocked water cell within castRange, so it is 2+ cells out wherever the water allows */
+  C.castFar = await p.evaluate(() => { const g = window.__g, R = g.room, r = 2.5; return R.fishSpots.every(s => { const h = s.i === 0 ? 0 : 1, D = (x, z) => Math.hypot(Math.max(Math.abs(x - s.stand[0]) - h, 0), Math.max(Math.abs(z - s.stand[1]) - h, 0));
+    let max = 0; for (let x = s.stand[0] - 5; x <= s.stand[0] + 5; x++) for (let z = s.stand[1] - 5; z <= s.stand[1] + 5; z++) if (R.isWater(x, z) && !R.fishBlocked(x, z) && D(x, z) <= r) max = Math.max(max, D(x, z));
+    const d = D(...s.cast); return Math.abs(d - max) < 1e-6 && (max < 2 || d >= 2); }); });
+  /* (C2): the post stands beside the stand (off the stand cell / pad), on ground at the stand's height, its board facing the stand */
+  C.markerBeside = await p.evaluate(() => { const g = window.__g, W = g.world; return g.room.fishSpots.every(s => { const h = s.i === 0 ? 0 : 1, cheb = Math.max(Math.abs(s.post[0] - s.stand[0]), Math.abs(s.post[1] - s.stand[1])), face = Math.atan2(s.stand[0] - s.post[0], s.stand[1] - s.post[1]);
+    return cheb >= (s.i === 0 ? 2 : h + 1) && cheb <= h + 3 && Math.abs(W.top(...s.post) - W.top(...s.stand)) <= 1.01 && Math.abs(Math.atan2(Math.sin(s.marker.rotation.y - face), Math.cos(s.marker.rotation.y - face))) < 1e-3; }); });
   C.habitats = await p.evaluate(() => window.__g.room.fishSpots.map(s => s.habitat).join() === 'sea,creek,pond,mouth,sea');
   await p.evaluate(() => { const g = window.__g, I = g.inv; I.add('rod_wood', 1, true); I.sel = I.slots.findIndex(s => s && s.id === 'rod_wood'); g.bus.emit('inv', { gained: 0, slot: I.sel }); });
   await W(400);
@@ -71,6 +78,20 @@ try {
     g.day.set(18.99); F.press(); F.skip(.4); F.skip(F.wait - .1); const before = F.state === 'wait'; g.day.set(19.5); F.skip(.2);
     const squid = F.state === 'bite' && F.fish.id === 'squid' && Math.abs(F.window - .35) < .001; F.press();
     return before && squid && I.count('fish_squid') === 1 && I.count('bait_glow') === 0 && F.book().squid === 1; });
+  /* fix round 1 (Important 1): a rod in hand away from a spot still sleeps in a bed and harvests a ripe crop; the "walk to a post" line only when nothing else happened */
+  C.rodBedCrop = await p.evaluate(async () => { const { BLOCK } = await import(new URL('engine/world/voxel.js', location.href).href); const g = window.__g, P = g.player, W = g.world, F = T.F(); T.reset(); T.rod(30); T.place(0, -8); const r = [];
+    const sl = P.sleep, hv = P.harvest, at = g.farm.at, ripe = g.farm.ripe, get = W.get; let slept = 0, cut = 0; P.sleep = () => slept++; P.harvest = () => cut++;
+    P.target = { x: 40, y: 5, z: 40, n: [0, 1, 0] }; W.get = (x, y, z) => x === 40 && y === 5 && z === 40 ? 0 : get.call(W, x, y, z); g.farm.at = () => ({ type: 'carrot' }); g.farm.ripe = () => true; P.use(); r.push(cut === 1 && slept === 0 && F.state === 'idle');
+    g.farm.at = at; g.farm.ripe = ripe; W.get = (x, y, z) => x === 40 && y === 5 && z === 40 ? BLOCK.bed : get.call(W, x, y, z); P.use(); r.push(slept === 1);
+    W.get = get; P.sleep = sl; P.harvest = hv; P.target = null; document.getElementById('hint').textContent = ''; P.use(); r.push(T.hint() === g.t('fish_far'));
+    document.getElementById('bagP').classList.add('on'); document.getElementById('hint').textContent = ''; P.use(); r.push(T.hint() === ''); document.getElementById('bagP').classList.remove('on');
+    return r.every(Boolean); });
+  /* (M2) a press during the bite with another rod selected reels in, no catch, no wear on either rod; (M3) the reel-in clears a nibble ring; (M4) bait gone by the bite: roll with what is left */
+  C.minors = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv, r = []; T.reset(); const k = T.rod(30); T.place(0);
+    const k2 = (k + 1) % 8, keep = I.slots[k2]; I.slots[k2] = { id: 'rod_stone', n: 1, d: 72 }; F.press(); T.toBite(); I.sel = k2; F.press(); r.push(F.state === 'idle' && I.count('fish_mackerel') === 0 && I.slots[k2].d === 72 && I.slots[k].d === 30); I.slots[k2] = keep; I.select(k);
+    F.press(); F.skip(.4); F.skip(F.nibbles[0] - F.t + .05); F.reelIn(); r.push(F.nibT === 0);
+    T.reset(.0); T.rod(30); T.place(0); I.add('bait_glow', 1, true); I.add('bait_worm', 1, true); g.day.set(12); F.press(); I.remove('bait_glow', 1); T.toBite(); r.push(F.bait === 'worm' && F.fish.id === 'puffer'); F.press(); r.push(I.count('bait_worm') === 0);
+    return r.every(Boolean); });
   C.telemetry = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv, got = []; const tr = g.track; g.track = (type, d) => { if (type === 'fish') got.push(d); tr.call(g, type, d); };
     T.reset(); T.rod(30); T.place(0); F.press(); T.toBite(); F.press(); g.track = tr; const c = got.find(d => d.ev === 'catch');
     return got[0].ev === 'cast' && c && c.id === 'mackerel' && c.rod === 'rod_wood' && c.bait === 'none' && c.window === .65 && c.spot === 0; });
