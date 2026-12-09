@@ -61,7 +61,7 @@ class Stage {
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); this.blob.rotation.x = -Math.PI / 2; this.blob.position.y = .004; S.add(this.blob);
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 40); const el = 5 * Math.PI / 180;   /* near eye level (owner 2026-12-09: at 14 degrees the character looked bowed) */ this.cam.position.set(0, Math.sin(el) * 20, Math.cos(el) * 20); this.cam.lookAt(0, 0, 0);
     this.turn = new THREE.Group(); S.add(this.turn); this.anim = new Animator(S);
-    this.model = null; this.def = null; this.yaw = -.35; this.goal = null; this.act = null; this.token = 0; this.on = false; this.last = 0; this.idleT = 0; this.hgt = 1.4;
+    this.model = null; this.def = null; this.yaw = 0; this.goal = null; this.act = null; this.token = 0; this.on = false; this.last = 0; this.idleT = 0; this.hgt = 1.4;
     this.shot = 'body'; this.v = null;
     // warm light motes drifting in front of the room, and the puff shown when an item is swapped
     this.cv.insertAdjacentHTML('afterend', '<div class="dr-motes" aria-hidden="true">' + '<i></i>'.repeat(7) + '</div><div class="dr-puff" aria-hidden="true">' + '<i></i>'.repeat(8) + '</div>');
@@ -111,7 +111,7 @@ class Stage {
     if (this.goal !== null){ this.yaw += (this.goal - this.yaw) * Math.min(1, dt * 9); if (Math.abs(this.goal - this.yaw) < .002){ this.yaw = this.goal; this.goal = null; } }
     // never quite still (owner 2026-12-08): a slow sway and a little look around on top of the idle clip
     const tt = now / 1000, calm = this.act || this.goal !== null || reduced() ? 0 : 1; this.sw = (this.sw ?? 1) + (calm - (this.sw ?? 1)) * Math.min(1, dt * 3);
-    this.turn.rotation.y = this.yaw + Math.sin(tt * .55) * .09 * this.sw; this.turn.rotation.z = Math.sin(tt * 1.15) * .022 * this.sw;
+    this.turn.rotation.y = this.yaw + Math.sin(tt * .55) * .05 * this.sw; this.turn.rotation.z = Math.sin(tt * 1.15) * .022 * this.sw;
     if (this.b && this.v){ const g = this.goalShot(), e = 1 - Math.exp(-dt * 9), v = this.v; if (Math.abs(g.z - v.z) + Math.abs(g.fy - v.fy) + Math.abs(g.ay - v.ay) > .01){ v.z += (g.z - v.z) * e; v.fy += (g.fy - v.fy) * e; v.ay += (g.ay - v.ay) * e; this.apply(); } }
     if (this.act){ this.act.t += dt; if (this.act.t >= this.act.dur) this.act = null; }
     if (this.model) this.anim.update(dt, { model: this.model, speed: 0, phase: 0, ground: true, vy: 0, action: this.act, hold: 'hand', face: 0, t: now / 1000 });
@@ -216,7 +216,7 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
   const R = shell(), RM = R.querySelector('.dr-room'); R.hidden = false; R.querySelector('.dr-pick').hidden = true; RM.hidden = false;
   R.classList.toggle('ingame', from === 'game');
   if (!STAGE) STAGE = new Stage(RM);
-  STAGE.yaw = -.35; STAGE.goal = null; STAGE.act = null; STAGE.shot = isNew ? 'body' : 'head'; STAGE.v = null;
+  STAGE.yaw = 0;   /* faces the middle of the screen, like the owner reference (2026-12-09) */ STAGE.goal = null; STAGE.act = null; STAGE.shot = isNew ? 'body' : 'head'; STAGE.v = null;
   const draft = JSON.parse(JSON.stringify(profile)); let cat = isNew ? 'body' : 'fash', tried = null, chip = 'all', pick = null;
   const mine = new Set([...store.get('fc-owned', []), ...(profile.wear.hat ? [profile.wear.hat] : [])]), hats = WARDROBE.filter(w => w.slot === 'hat'), unseen = new Set(profiles.unseen(profile.id));
   if (!isNew) RM.classList.add('ready'); else RM.classList.remove('ready');
