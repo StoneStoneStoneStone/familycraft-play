@@ -33,7 +33,7 @@ export class Clock {
     this.sky = new NightSky(game.scene); this.sea = new Sea(game);
     this.glow = new THREE.PointLight('#bcd2ff', 0, 16, 1)   /* wide and faint: a spot of light only round the player looked odd (owner 2026-12-04), the moon lights the island evenly instead */; game.scene.add(this.glow); this.lamps = []; }
   // a lamp in the world: its glowing material brightens at night and it gets a real light (pier lanterns, later torches)
-  lamp(pos, mat){ const l = new THREE.PointLight('#ffc46b', 0, 10, 1.4); l.position.copy(pos); this.g.scene.add(l); this.lamps.push({ l, mat, base: mat ? mat.emissiveIntensity : 0 }); }
+  lamp(pos, mat, range = 10){ const l = new THREE.PointLight('#ffc46b', 0, range, 1.4); l.position.copy(pos); this.g.scene.add(l); this.lamps.push({ l, mat, base: mat ? mat.emissiveIntensity : 0 }); }
   set(h){ this.h = ((+h || TUNING.clock.startHour) % 24 + 24) % 24; this.apply(); }
   show(on){ this.lamps.forEach(L => this.g.scene.remove(L.l)); this.lamps = []; this.on = on; if (on) this.g.scene.add(this.glow); else this.glow.removeFromParent(); if (this.el) this.el.hidden = !on; if (!on) this.reset(); else this.apply(); }
   running(){ const g = this.g; return this.on && !document.hidden && !(g.npcs && g.npcs.talking); }

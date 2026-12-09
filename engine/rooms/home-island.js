@@ -122,39 +122,82 @@ function bar(g, a, b, r, c){ const d = b.clone().sub(a), e = new THREE.Mesh(new 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const wcol = (game, x, z) => V3(game.world.wx(x), game.world.top(x, z), game.world.wx(z));   // the top of one cell's surface (the arch posts use it: one post is on the levelled plot, one on the path side)
 
+// Rounded pier furniture profiles stay chunky at phone scale (owner 2026-12-09, plan A).
+function pierExtrude(shape, depth, bevel){
+  return new THREE.ExtrudeGeometry(shape, { depth, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 6 });
+}
+function pierMesh(group, geometry, color){
+  const mesh = new THREE.Mesh(geometry, mat(color)); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh;
+}
+function pierBench(seatY){
+  const bench = new THREE.Group(); bench.name = 'pier bench';
+  const back = new THREE.Shape(); back.moveTo(-.81, -.07); back.lineTo(.81, -.07);
+  back.bezierCurveTo(.91, .03, .94, .24, .79, .32); back.bezierCurveTo(.67, .405, .49, .409, .32, .356);
+  back.bezierCurveTo(.18, .474, -.18, .474, -.32, .356); back.bezierCurveTo(-.49, .409, -.67, .405, -.79, .32);
+  back.bezierCurveTo(-.94, .24, -.91, .03, -.81, -.07); back.closePath();
+  const panel = pierExtrude(back, .062, .016); panel.rotateY(-Math.PI / 2); panel.rotateZ(-.12); panel.translate(.195, .336, 0); pierMesh(bench, panel, C.cream);
+  const end = new THREE.Shape(); end.moveTo(-.22, .014);
+  end.bezierCurveTo(-.26, .03, -.23, .08, -.17, .08); end.quadraticCurveTo(-.12, .15, -.16, .27);
+  end.bezierCurveTo(-.19, .35, -.255, .38, -.23, .445); end.bezierCurveTo(-.20, .518, -.07, .509, .015, .475);
+  end.quadraticCurveTo(.125, .43, .185, .515); end.quadraticCurveTo(.263, .52, .238, .445);
+  end.bezierCurveTo(.211, .31, .127, .145, .197, .085); end.bezierCurveTo(.255, .067, .248, .012, .199, .014);
+  end.lineTo(.116, .014); end.quadraticCurveTo(.075, .035, .09, .14); end.quadraticCurveTo(.102, .223, .043, .237);
+  end.lineTo(-.035, .237); end.quadraticCurveTo(-.09, .22, -.073, .138); end.quadraticCurveTo(-.055, .028, -.127, .014); end.closePath();
+  const opening = new THREE.Path(); opening.moveTo(-.081, .306);
+  opening.bezierCurveTo(-.12, .337, -.161, .429, -.103, .432); opening.quadraticCurveTo(-.03, .441, .022, .408);
+  opening.quadraticCurveTo(.059, .391, .108, .411); opening.quadraticCurveTo(.162, .42, .128, .37);
+  opening.bezierCurveTo(.103, .31, .074, .297, -.081, .306); opening.closePath(); end.holes.push(opening);
+  const frame = pierExtrude(end, .076, .013); [-.912, .836].forEach(z => { pierMesh(bench, frame, C.cream).position.z = z; });
+  const slat = new THREE.Shape(); slat.moveTo(-.087, -.047); slat.lineTo(.087, -.047); slat.lineTo(.087, -.01); slat.lineTo(-.087, -.01); slat.closePath();
+  const rail = pierExtrude(slat, 1.73, .01); rail.translate(0, 0, -.865);
+  [-.124, .081].forEach(x => { pierMesh(bench, rail, C.teal).position.set(x, seatY, 0); });
+  return bench;
+}
+function pierLathe(profile, segments){
+  return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments);
+}
+function pierGrass(){
+  const pot = new THREE.Group(); pot.name = 'pier dune grass';
+  pierMesh(pot, pierLathe([[0, 0], [.105, 0], [.123, .013], [.144, .16], [.169, .177], [.18, .197], [.175, .223], [.159, .233], [.137, .228], [.129, .184], [0, .184]], 20), C.cream);
+  cyl(pot, .132, .02, C.ink, 0, .187, 0, 16);
+  const leaf = new THREE.Shape(); leaf.moveTo(-.019, 0);
+  leaf.bezierCurveTo(-.028, .13, .056, .328, .188, .367); leaf.bezierCurveTo(.14, .298, .061, .176, .024, 0); leaf.closePath();
+  const blade = pierExtrude(leaf, .012, .007);
+  for (let i = 0; i < 7; i++){ const angle = i * Math.PI * 2 / 7, stem = pierMesh(pot, blade, C.leaf);
+    stem.position.set(.042 * Math.cos(angle), .194, -.042 * Math.sin(angle)); stem.rotation.y = angle; stem.scale.set(i % 2 ? .75 : 1, i % 2 ? 1 : .75, 1); }
+  return pot;
+}
+// The same octagonal lantern sits on a taller gateway stem (owner 2026-12-09, plan A).
+function pierLantern(stem){
+  const lamp = new THREE.Group(); lamp.name = 'pier octagonal lantern';
+  pierMesh(lamp, pierLathe([[0, 0], [.158, 0], [.168, .022], [.166, .068], [.114, .098], [.087, .126], [.071, stem - .049], [.109, stem - .038], [.119, stem - .021], [.116, stem], [0, stem]], 8), C.oak);
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(.104, .111, .206, 8), new THREE.MeshStandardMaterial({ color: C.cream, emissive: C.sun, emissiveIntensity: TUNING.pier.lampGlow, roughness: .5 }));
+  glass.name = 'opal glass'; glass.position.y = stem + .103; lamp.add(glass);
+  const ribs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.009, .012, .21, 6), mat(C.ink), 8);
+  const rib = new THREE.Object3D();
+  for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4; rib.position.set(.108 * Math.sin(a), glass.position.y, .108 * Math.cos(a)); rib.updateMatrix(); ribs.setMatrixAt(i, rib.matrix); }
+  lamp.add(ribs);
+  pierMesh(lamp, pierLathe([[0, stem + .201], [.145, stem + .201], [.153, stem + .22], [.145, stem + .242], [.071, stem + .292], [.042, stem + .32], [0, stem + .32]], 8), C.teal);
+  return lamp;
+}
+
 export function buildPier(game){
   const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), V = V3, [x0, x1, z0, z1] = LAYOUT.pier;
   const posts = [], zs = []; for (let z = z0; z <= z1; z += 2) zs.push(z);
   zs.forEach(z => [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { if (x === x0 && z === TRADE_BOAT.plankZ) return; const pile = (z - z0) % 4 === 0, X = wx(x) + dx, Z = wx(z);
+    if (x === x1 && z === z0){ cyl(g, .12, 1.65, C.bark, wx(55.25), 2.175, Z); posts.push([x, wx(55.25), Z]); return; } // The gateway stem caps the east pile and anchors the rope (owner 2026-12-09, plan A).
     if (pile){ cyl(g, .12, 2.05, C.bark, X, 2.375, Z); cyl(g, .14, .08, C.oakL, X, 3.44, Z); } else cyl(g, .06, .5, C.oak, X, 3.25, Z, 8);
     posts.push([x, X, Z]); }));
   [x0, x1].forEach(x => { const col = posts.filter(p => p[0] === x); for (let i = 0; i < col.length - 1; i++) if (col[i + 1][2] - col[i][2] < 2.5) rope(g, V(col[i][1], 3.32, col[i][2]), V(col[i + 1][1], 3.32, col[i + 1][2])); });
-  // Inward-facing promenade benches (owner 2026-12-09): the backs clear the east rope and posts.
-  const deckY = W.top(x1, z0), seatY = TUNING.pier.seatHeight, seats = g.userData.seats = [];
-  [89.5, 92.5].forEach(z => { const bench = new THREE.Group(); bench.name = 'pier bench'; bench.position.set(wx(x1) - .05, deckY, wx(z)); g.add(bench);
-    for (const dz of [-.65, .65]){
-      for (const dx of [-.17, .17]){ const foot = new THREE.Mesh(new THREE.SphereGeometry(.1, 10, 8), mat(C.cream)); foot.scale.y = seatY / .2; foot.position.set(dx, seatY / 2, dz); foot.castShadow = true; bench.add(foot); }
-      box(bench, .48, .09, .18, C.cream, 0, seatY - .08, dz);
-    }
-    for (const dx of [-.18, 0, .18]) box(bench, .16, .07, 1.74, C.teal, dx, seatY - .035, 0);
-    box(bench, .11, .31, 1.74, C.cream, .2, seatY + .11, 0);
-    cyl(bench, .055, 1.74, C.cream, .2, seatY + .265, 0).rotation.x = Math.PI / 2;
-    for (const dz of [-.43, .43]) seats.push({ x: bench.position.x - .07, y: deckY + seatY, z: wx(z + dz), face: -Math.PI / 2, standX: wx(x1 - 1) + .25, deckY });
-  });
-  const pot = new THREE.Group(); pot.name = 'pier dune grass'; pot.position.set(wx(x1), deckY, wx(88.44)); g.add(pot);
-  cyl(pot, .12, .2, C.oak, 0, .1, 0, 10, .17); cyl(pot, .17, .045, C.oakL, 0, .185, 0, 10); cyl(pot, .143, .026, C.bark, 0, .211, 0, 10);
-  [-.07, -.035, 0, .035, .07].forEach((dx, i) => { const tuft = cyl(pot, .028, .14 + .02 * (2 - Math.abs(i - 2)), C.leaf, dx, .28, i % 2 ? .04 : -.03, 5, .005); tuft.rotation.z = -dx * 7; tuft.rotation.x = i % 2 ? .26 : -.28; });
-  // Opal globes share the old day/night fade (owner 2026-12-09).
-  const globeLamp = (x, y, z, tall) => { const l = new THREE.Group(), stem = tall ? 2.15 : .29, r = tall ? .19 : .145;
-    l.name = tall ? 'pier tall globe lamp' : 'pier globe lamp'; l.position.set(x, y, z); g.add(l);
-    cyl(l, tall ? .18 : .12, .08, C.cream, 0, .04, 0); cyl(l, tall ? .07 : .045, stem, C.cream, 0, stem / 2, 0);
-    cyl(l, r * .7, .055, C.oakL, 0, stem, 0);
-    const material = new THREE.MeshStandardMaterial({ color: '#fff0d2', emissive: '#ffb353', emissiveIntensity: TUNING.pier.lampGlow, roughness: .5 });
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), material); bulb.position.y = stem + r * .75; l.add(bulb);
-    game.day?.lamp(V(x, y + bulb.position.y, z), material); return l;
-  };
-  g.userData.lamps = [globeLamp(wx(x0) - .3, 3.48, wx(z0), false), globeLamp(wx(x1) + .3, 3.48, wx(z0), false),
-    globeLamp(wx(x1) + .34, deckY, wx(91), true)];
+  // West-facing cushion seats stand back toward the lane (owner 2026-12-09, plan A).
+  const deckY = W.top(x1, z0), seatY = TUNING.pier.seatHeight, seats = g.userData.seats = [], bench = pierBench(seatY);
+  [90, 93.65].forEach(z => { const placed = z === 90 ? bench : bench.clone(); placed.position.set(wx(54.96), deckY, wx(z)); g.add(placed);
+    for (const dz of [-.57, 0, .57]) seats.push({ x: wx(54.93), y: deckY + seatY, z: wx(z + dz), face: -Math.PI / 2, standX: wx(x1 - 1) + .25, deckY }); });
+  const pot = pierGrass(); pot.scale.setScalar(1.5); pot.position.set(wx(55.19), deckY, wx(91.78)); g.add(pot);   // 1.5x so it reads at phone size like the mockup (owner 2026-12-09)
+  const gateway = pierLantern(.50), pathLamp = pierLantern(.27); gateway.scale.setScalar(1.8); pathLamp.scale.setScalar(1.45);   // chunky, readable lanterns at phone size (zoom check 2026-12-09)
+  g.userData.lamps = [[53.65, 88, gateway], [55.25, 88, gateway.clone()], [52.05, 95.19, pathLamp], [55.24, 95.19, pathLamp.clone()]].map(([x, z, lamp]) => {
+    lamp.position.set(wx(x), deckY, wx(z)); g.add(lamp);
+    const glass = lamp.getObjectByName('opal glass'); game.day?.lamp(V(wx(x), deckY + glass.position.y * lamp.scale.y + .15, wx(z)), glass.material, 3.9); return lamp; });
   // no rowboat in the berth any more (owner 2026-12-08: remove the small boat beside the player at spawn)
   // the trading boat (owner, 2026-12-05): moored along the west side of the deck, its shop counter facing the pier; it bobs and smokes by itself
   { const T = TRADE_BOAT, trade = buildTradeBoat(), y = T.deckY + .03 - trade.userData.deckTop; trade.position.set(wx(T.cx), y, wx(T.cz)); g.add(trade); g.userData.trade = trade;

@@ -22,14 +22,23 @@ C.creekHasWater = await run('return !!g.room.water && g.room.water.count > 0');
 C.v5PierDeck = await run('return W.get(53,2,92) === BL.planks && W.get(54,2,88) === BL.planks && W.top(54,94) === 3');
 C.v5NoRowboat = await run('return !!g.room.pier && !g.room.pier.userData.boat');   // owner 2026-12-08: the small boat beside the spawn is gone
 // Promenade props and sit/stand (owner 2026-12-09).
-C.v5PierBenches = await run(`const seats=g.room.pier.userData.seats;
-  return Array.isArray(seats) && seats.length>=4 && seats.length<=6 && seats.every(s=>{
-    const [x,,z]=W.cellOf(s.x,0,s.z); return x>=52 && x<=55 && z>=88 && z<=95 && (x!==54 || z!==94) && Math.sin(s.face)<-.99 && Math.abs(Math.cos(s.face))<.01;
+C.v5PierBenches = await run(`const seats=g.room.pier.userData.seats, near=(a,b)=>Math.abs(a-b)<.001;
+  const rows=[90,93.65].flatMap(z=>[-.57,0,.57].map(offset=>z+offset));
+  return seats?.length===6 && rows.every(z=>seats.some(s=>near(s.z,W.wx(z)))) && seats.every(s=>{
+    const [x,,z]=W.cellOf(s.x,0,s.z); return s.x>=W.wx(54.7) && s.x<=W.wx(55) && (x!==54 || z!==94)
+      && near(s.face,-Math.PI/2) && near(s.y-s.deckY,.34) && s.standX<s.x;
   })`);
-C.v5PierLamps = await run(`const pier=g.room.pier, lamps=pier.userData.lamps;
+C.v5PierLamps = await run(`const pier=g.room.pier, lamps=pier.userData.lamps, near=(a,b)=>Math.abs(a-b)<.001;
   const fixtures=pier.children.filter(o=>o.isGroup && o!==pier.userData.trade && o.children.some(m=>m.material?.emissive?.getHex()>0));
-  return lamps?.length===3 && fixtures.length===3 && lamps.every((l,i)=>fixtures.includes(l) && l.name===(i===2?'pier tall globe lamp':'pier globe lamp') &&
-    l.children.filter(m=>m.geometry?.type==='SphereGeometry').length===1 && !l.children.some(m=>m.geometry?.type==='BoxGeometry'))`);
+  const positions=[[53.65,88,.82],[55.25,88,.82],[52.05,95.19,.59],[55.24,95.19,.59]];
+  return lamps?.length===4 && fixtures.length===4 && positions.every(([x,z,height])=>lamps.some(l=>{
+    const glass=l.children.find(m=>m.material?.emissive?.getHex()>0), cap=l.children.at(-1);
+    cap.geometry.computeBoundingBox();
+    return fixtures.includes(l) && near(l.position.x,W.wx(x)) && near(l.position.z,W.wx(z)) && near(l.position.y,3)
+      && near(cap.geometry.boundingBox.max.y,height) && glass?.geometry.parameters.radialSegments===8
+      && l.children.some(m=>m.isInstancedMesh && m.count===8) && !l.children.some(m=>m.geometry?.type==='SphereGeometry')
+      && g.day.lamps.some(({l:light,mat})=>mat===glass.material && near(light.position.x,l.position.x) && near(light.position.z,l.position.z));
+  }))`);
 C.v5BenchSit = await run(`const { TUNING }=await import('./engine/data/tuning.js'), seat=g.room.pier.userData.seats[0];
   P.spawn(seat.standX,seat.z); await wait(100); P.sit(); await wait(350);
   const kay=P.model?.userData.kay, chair=kay?.clips.Sit_Chair_Idle ? kay.cur?.getClip().name==='Sit_Chair_Idle' : P.sitPose?.chair===true;

@@ -10,7 +10,7 @@ import { store } from '../core/core.js';
 export const TUNING = {
   items: { swordBoneBackBonus: 1.25 },
   player: { hp: 10, stamina: 100, walk: 3.6, tiredWalk: 2.0, jump: 7.4, tiredJump: 6.2, run: 5.4, runAt: .85, runSteps: 1.35 },   /* run: speed when the stick is pushed past runAt (0-1) and there is stamina; runSteps = how much faster the feet go when running */
-  pier: { seatReach: 1.4, seatHeight: .28, lampGlow: .6 },   // (owner 2026-12-09) horizontal sit reach, seat rise above deck, daytime globe emission
+  pier: { seatReach: 1.4, seatHeight: .34, lampGlow: .6 },   // (owner 2026-12-09) horizontal sit reach, seat rise above deck, daytime lantern emission
   runDust: { n: 4, size: .85, life: .5, back: 1.1, up: .8, spread: .26, light: .3, opacity: .9, lift: .07, plant: .025, runVol: 1.25 },   /* running dust (owner 2026-12-05, option B): little clay cubes in the colour of the ground, a puff comes out of each foot as it lands, n = cubes per puff, lift/plant = how high a foot must rise and how low it must come back (blocks) to count as a step, runVol = footstep loudness when running, back/up = how fast they drift behind and up, light = how much paler than the ground (0-1) */
   crit: { chance: .1, jumpChance: .3, mult: 2, knock: 1.6, stopMs: 90, shake: .55, stars: 12, textSize: 1.5, airReachY: 2.2 },   /* critical hits: chance on the ground / when swinging in the air, damage x mult, knockback x knock, freeze-frame ms, camera shake, gold stars, size of the number, how far up/down a swing in the air still reaches */
   stamina: { jump: 3, hit: 5, airSwing: 1, digPerSec: 4, runPerSec: 1.2, sprintPerSec: 3, till: 3, restSit: 16, restIdle: 3 },
