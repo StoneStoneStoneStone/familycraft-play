@@ -24,6 +24,11 @@ await run(A, SETUP); await run(Bp, SETUP);
 const hostId = await run(A, `return N.id`);
 /* old clients: an unknown k, and a malformed fish message, are ignored without a throw or a change */
 C.oldClientIgnores = await run(Bp, `const n0=F.remoteCount(); N.recv({k:'zzz_future',f:'ZZZZ',e:'cast',x:1,z:1}); N.recv({k:'fish',f:'ZZZZ',e:'nonsense',x:'a',z:null}); N.recv({k:'fish',f:'ZZZZ',e:'cast',x:NaN,z:Infinity}); return F.remoteCount()===n0`);
+/* senders: an unknown id makes no bobber; fake ids never pass the known-peer check; catch spam gives 1 cheer and at most 1 pop */
+C.unknownSenderIgnored = await run(Bp, `for(let k=0;k<20;k++) F.recvRemote({k:'fish',f:'FAKE'+k,e:'cast',x:1,z:1}); return F.remoteCount()===0`);
+C.catchSpamLimited = await run(Bp, `window.evs.length=0; const o=window.__g.net.remotes; for(let k=0;k<10;k++) F.recvRemote({k:'fish',f:'${hostId}',e:'catch',fi:'squid',x:1,z:1}); return window.evs.filter(e=>e[0]==='fish_cheer').length===1 && window.evs.filter(e=>e[0]==='fish_remote_pop').length===1 && F.pops.length<=1`);
+await W(900);
+C.bobberCapped = await run(Bp, `const real=N.remotes; for(let k=0;k<20;k++){ real.set('P'+k,{pos:new (g.player.body.constructor===Object?Object:Object)()}); F.recvRemote({k:'fish',f:'P'+k,e:'cast',x:1+k,z:1}); } const n=F.remoteCount(); for(let k=0;k<20;k++){ real.delete('P'+k); F.dropRemote('P'+k);} return n<=8`);
 /* a cast on the host shows as a bobber on the guest, at the host's bobber spot */
 await run(Bp, `T.at(4)`); await W(400);
 await run(A, `T.go(1,.99); return F.state`); await W(900);
@@ -33,7 +38,7 @@ await run(A, `T.bite()`); await W(700);
 C.remoteSeesBite = await run(Bp, `const r=F.remote('${hostId}'); return !!r && r.biting===true`);
 /* the host taps in time: an easy fish. Guest sees the pop and the bobber goes; no cheer for an easy fish; guest bag and book stay untouched */
 const g0 = await run(Bp, `return JSON.stringify([I.slots, F.book()])`);
-await run(A, `window.evs.length=0; F.press()`); await W(800);
+await run(Bp, `window.evs.length=0; F.lastCatch.clear()`); await run(A, `window.evs.length=0; F.press()`); await W(800);
 C.remoteSeesPop = await run(Bp, `const r=F.remote('${hostId}'); return window.evs.some(e=>e[0]==='fish_remote_pop') && F.pops.some(p=>p.remote) && !r`);
 C.noCheerEasy = (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 0 && (await run(A, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 0;
 C.remoteCatchNoWrite = (await run(Bp, `return JSON.stringify([I.slots, F.book()])`)) === g0;

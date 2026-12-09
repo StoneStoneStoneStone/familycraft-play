@@ -28,7 +28,7 @@ export class Fishing {
     this.ring = new THREE.Mesh(geo, ringMat); this.ring.visible = false; this.ring.name = 'fishing ring'; game.scene.add(this.ring);
     this.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#fff6e8', transparent: true, opacity: .8 }));
     this.line.visible = false; this.line.frustumCulled = false; game.scene.add(this.line);
-    this.pops = []; this.remotes = new Map();   /* other players' bobbers, keyed by their net id (Task 7) */
+    this.pops = []; this.remotes = new Map(); this.lastCatch = new Map();   /* other players' bobbers, keyed by their net id (Task 7) */
     this.bookUI = new FishBook(game, this);   /* the 4x3 fish book (opened from the bag panel); it counts as an open panel */
   }
   rnd(){ return (this.debugRnd || Math.random)(); }
@@ -131,21 +131,22 @@ export class Fishing {
   tell(e, x, z, f){ const n = this.g.net; if (!n || !n.on) return; n.send({ k: 'fish', e, id: n.id, x: +x.toFixed(2), z: +z.toFixed(2), ...(f ? { fi: f.id, d: f.diff } : {}) }); }
   remote(id){ return this.remotes.get(id) || null; }
   remoteCount(){ return this.remotes.size; }
-  dropRemote(id){ const r = this.remotes.get(id); if (!r) return; this.remotes.delete(id); r.bob.removeFromParent(); r.ring.removeFromParent(); r.ring.geometry.dispose(); r.bob.traverse(o => o.geometry?.dispose()); }
+  dropRemote(id){ const r = this.remotes.get(id); if (!r) return; this.remotes.delete(id); r.bob.removeFromParent(); r.ring.removeFromParent(); r.ring.geometry.dispose(); r.ring.material.dispose(); this.lastCatch.delete(id); r.bob.traverse(o => o.geometry?.dispose()); }
   clearRemotes(){ for (const id of [...this.remotes.keys()]) this.dropRemote(id); }
   /* a message from another player (net.js case 'fish'); the sender's id is the net's m.f, numbers are clamped, unknown events ignored */
   recvRemote(m){
-    const g = this.g, id = String(m.f || ''), x = Number(m.x), z = Number(m.z); if (!id || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 400 || Math.abs(z) > 400) return;
+    const g = this.g, id = String(m.f || ''), x = Number(m.x), z = Number(m.z); if (!id || !g.net.remotes.has(id) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 400 || Math.abs(z) > 400) return;
     const e = m.e, y = this.waterY(x + g.world.H0, z + g.world.H0), at = new THREE.Vector3(x, y, z); let r = this.remotes.get(id);
     if (e === 'cast' || e === 'bite'){
-      if (!r){ const bob = bobber(), geo = new THREE.RingGeometry(.42, .5, 40); geo.rotateX(-Math.PI / 2);
+      if (!r){ if (this.remotes.size >= 8) return; const bob = bobber(), geo = new THREE.RingGeometry(.42, .5, 40); geo.rotateX(-Math.PI / 2);
         const ring = new THREE.Mesh(geo, this.ring.material.clone()); ring.visible = false; bob.position.copy(at); g.scene.add(bob, ring);
         r = { bob, ring, at, t: 0, seen: 0, biting: false }; this.remotes.set(id, r); }
       r.at.copy(at); r.seen = performance.now(); r.t = 0;
       if (e === 'cast'){ r.biting = false; g.bus.emit('fish_remote_cast', { id }); } else { r.biting = true; g.particles.burst(at, { color: '#dff6ff', n: 6, speed: 2, up: 2.6, size: .7 }); g.sound.play('pop'); }
     } else if (e === 'reel' || e === 'miss'){ this.dropRemote(id); }
     else if (e === 'catch'){
-      const f = FISH.find(q => q.id === m.fi); this.dropRemote(id); if (!f) return;   /* the animal id travels as `fi` because `f` is the sender on the wire; difficulty comes from our own table */
+      const f = FISH.find(q => q.id === m.fi); this.dropRemote(id); if (!f) return;
+      const now = performance.now(); if (now - (this.lastCatch.get(id) || -1e9) < 1500 || this.pops.length >= 6) return; this.lastCatch.set(id, now);   /* one pop and cheer per sender per 1.5 s, at most 6 pops alive */   /* the animal id travels as `fi` because `f` is the sender on the wire; difficulty comes from our own table */
       this.popFish(f.id, at, true, true); g.bus.emit('fish_remote_pop', { id, fish: f.id });
       if (f.diff >= 4){ const rp = g.net.remotes.get(id), c = rp ? rp.pos.clone().add(new THREE.Vector3(0, 1.4, 0)) : at.clone().add(new THREE.Vector3(0, 1.4, 0)); this.cheer(c, true); }
     }
