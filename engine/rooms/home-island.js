@@ -3,7 +3,6 @@ import { TUNING } from '../data/tuning.js';
 // tested without a browser); this file lays them into the voxel world and builds the props. Cells are (x, z); north is -z.
 // Yaw: 0 = +z (south), PI = north, PI / 2 = east.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
 import { rng } from '../core/core.js';
@@ -17,6 +16,20 @@ export const ISLAND = { size: LAYOUT.size, height: LAYOUT.height, ver: LAYOUT.ve
   bridge: LAYOUT.bridge, hosts: LAYOUT.hosts, spawners: LAYOUT.spawners, stars: [] };   // stars: collectible stars are out for now (owner, 2026-11-26)
 
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
+// The trading boat (owner, 2026-12-05) lies along the west side of the pier, its shop counter facing the pier. Cells, from the pier's north-west corner:
+// the deck floor is 3 x 6 cells of invisible boat_deck blocks at y 1 (deck surface y 2, one step below the pier deck), walled 2 high round the edge,
+// at the counter and at the wheelhouse; a 2-cell gangplank at y 1 joins the deck to the pier. The trader stands on cell `trader`.
+const TP = LAYOUT.pier;
+export const TRADE_BOAT = { cx: TP[0] - 4, cz: TP[2] + 3, deckY: 2, area: [TP[0] - 6, TP[0] - 1, TP[2], TP[2] + 7], plankZ: TP[2] + 4, trader: [TP[0] - 4, TP[2] + 2] };
+function tradeBoatCells(){
+  const { cx, cz, plankZ } = TRADE_BOAT, floor = [], wall = [];
+  for (let x = cx - 1; x <= cx + 1; x++) for (let z = cz - 2; z <= cz + 3; z++) floor.push([x, z]);
+  for (let z = cz - 3; z <= cz + 4; z++){ wall.push([cx - 2, z]); if (z !== plankZ) wall.push([cx + 2, z]); }
+  for (let x = cx - 1; x <= cx + 1; x++){ wall.push([x, cz - 3]); wall.push([x, cz + 4]); wall.push([x, cz + 2]); wall.push([x, cz + 3]); }
+  for (let z = cz - 2; z <= cz; z++) wall.push([cx + 1, z]);
+  [[cx + 2, plankZ], [cx + 3, plankZ]].forEach(c => floor.push(c)); wall.push([cx + 3, plankZ - 1], [cx + 3, plankZ + 1]);
+  return { floor, wall };
+}
 // surfaces a block tree may root in (grass, the forest's moss turf and the clay by the creek)
 export const TREE_GROUND = [BLOCK.grass, BLOCK.moss_turf, BLOCK.ochre_clay];
 // what lies under a surface when it is not soil: bare rock and the creek bed sit on stone, beaches on sand
@@ -87,7 +100,8 @@ const cyl = (g, r, h, c, x, y, z, seg = 12, r2 = r) => { const e = new THREE.Mes
 function board(lines, w, h, { bg = C.paper, fg = C.ink } = {}){
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * h / w); const x = cv.getContext('2d');
   x.fillStyle = bg; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
-  lines.forEach((t, i) => { const s = cv.height * (lines.length === 1 ? .8 : i ? .26 : .36); x.font = `700 ${s}px Mitr, Fredoka, Prompt, sans-serif`; x.fillText(t, cv.width / 2, cv.height * (lines.length === 1 ? .52 : i ? .74 : .34), cv.width * .92); });
+  const n = lines.length, row = 1 / (n + .3);   /* three or more lines: even rows, the first a little bigger (the boat's recipe board) */
+  lines.forEach((t, i) => { const s = cv.height * (n === 1 ? .8 : n === 2 ? (i ? .26 : .36) : row * (i ? .62 : .72)); x.font = `700 ${s}px Mitr, Fredoka, Prompt, sans-serif`; x.fillText(t, cv.width / 2, cv.height * (n === 1 ? .52 : n === 2 ? (i ? .74 : .34) : row * (i + .65)), cv.width * .92); });
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: .8 }));
 }
@@ -109,10 +123,10 @@ const wcol = (game, x, z) => V3(game.world.wx(x), game.world.top(x, z), game.wor
 export function buildPier(game){
   const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), V = V3, [x0, x1, z0, z1] = LAYOUT.pier, [bx0, bx1, bz0, bz1] = LAYOUT.berth;
   const posts = [], zs = []; for (let z = z0; z <= z1; z += 2) zs.push(z);
-  zs.forEach(z => [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { const pile = (z - z0) % 4 === 0, X = wx(x) + dx, Z = wx(z);
+  zs.forEach(z => [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { if (x === x0 && z === TRADE_BOAT.plankZ) return; const pile = (z - z0) % 4 === 0, X = wx(x) + dx, Z = wx(z);
     if (pile){ cyl(g, .12, 2.05, C.bark, X, 2.375, Z); cyl(g, .14, .08, C.oakL, X, 3.44, Z); } else cyl(g, .06, .5, C.oak, X, 3.25, Z, 8);
     posts.push([x, X, Z]); }));
-  [x0, x1].forEach(x => { const col = posts.filter(p => p[0] === x); for (let i = 0; i < col.length - 1; i++) rope(g, V(col[i][1], 3.32, col[i][2]), V(col[i + 1][1], 3.32, col[i + 1][2])); });
+  [x0, x1].forEach(x => { const col = posts.filter(p => p[0] === x); for (let i = 0; i < col.length - 1; i++) if (col[i + 1][2] - col[i][2] < 2.5) rope(g, V(col[i][1], 3.32, col[i][2]), V(col[i + 1][1], 3.32, col[i + 1][2])); });
   [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { const l = new THREE.Group(); box(l, .2, .22, .2, C.sun, 0, .16, 0).material = new THREE.MeshStandardMaterial({ color: C.sun, emissive: '#ffb300', emissiveIntensity: .6, roughness: .5 });
     box(l, .24, .04, .24, C.bark, 0, .03, 0); box(l, .24, .04, .24, C.bark, 0, .29, 0); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => box(l, .03, .24, .03, C.bark, a * .1, .16, b * .1)); l.position.set(wx(x) + dx, 3.48, wx(z0)); g.add(l); if (game.day) game.day.lamp(new THREE.Vector3(wx(x) + dx, 3.7, wx(z0)), l.children[0].material); });
   // the boat we arrived in: rounded oak hull, two seats, teal rails, floating in the berth east of the deck with its bow to the north
@@ -123,9 +137,15 @@ export function buildPier(game){
   b.position.set(wx(bcx), SEA + .18, wx(bcz)); g.add(b); g.userData.boat = b;   // floats just above the sea plane
   rope(g, V(wx(x1) + .3, 3.32, wx(bcz + 1)), V(wx(bcx) - .5, 1.05, wx(bcz) + .3), .1, C.cream, .02);
   // the trading boat (owner, 2026-12-05): moored along the west side of the deck, its shop counter facing the pier; it bobs and smokes by itself
-  { const tz = (z0 + z1) / 2, trade = buildTradeBoat(); trade.position.set(wx(x0 - 4) + .3, 2.72, wx(tz)); g.add(trade); g.userData.trade = trade;
-    rope(g, V(wx(x0) - .3, 3.32, wx(tz - 2)), V(wx(x0 - 2) + .2, 3.45, wx(tz - 2) + .3), .12, C.cream, .025);
-    rope(g, V(wx(x0) - .3, 3.32, wx(tz + 2)), V(wx(x0 - 2) + .2, 3.45, wx(tz + 2) + .3), .12, C.cream, .025); }
+  { const T = TRADE_BOAT, trade = buildTradeBoat(), y = T.deckY + .03 - trade.userData.deckTop; trade.position.set(wx(T.cx), y, wx(T.cz)); g.add(trade); g.userData.trade = trade;
+    const { floor, wall } = tradeBoatCells(); floor.forEach(([x, z]) => W.set(x, T.deckY - 1, z, BLOCK.boat_deck)); wall.forEach(([x, z]) => { W.set(x, T.deckY, z, BLOCK.boat_deck); W.set(x, T.deckY + 1, z, BLOCK.boat_deck); });
+    const lock = W.lock; W.lock = (x, z) => inRect(T.area, x, z) || (lock ? lock(x, z) : false);
+    // the gangplank: a short plank walk with rope hand lines from the deck's edge to the pier
+    const gx0 = wx(T.cx + 2) - .45, gx1 = wx(x0) - .5, gz = wx(T.plankZ), gm = (gx0 + gx1) / 2;
+    box(g, gx1 - gx0, .08, .86, C.oak, gm, T.deckY - .02, gz); [-.3, 0, .3].forEach(d => box(g, gx1 - gx0, .012, .05, C.bark, gm, T.deckY + .025, gz + d));
+    [-.42, .42].forEach(d => { [gx0 + .05, gx1 - .1].forEach(x => cyl(g, .04, .7, C.oak, x, T.deckY + .33, gz + d, 8)); rope(g, V(gx0 + .05, T.deckY + .66, gz + d), V(gx1 - .1, T.deckY + .66, gz + d), .08, C.cream, .02); });
+    rope(g, V(wx(x0) - .3, 3.32, wx(T.cz - 2)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz - 2) + .3), .15, C.cream, .025);
+    rope(g, V(wx(x0) - .3, 3.32, wx(T.cz + 3)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz + 3) - .2), .15, C.cream, .025); }
   game.scene.add(g); return g;
 }
 // Zoomy Fox's plot: a checkered start line, cones, a tyre stack, and the banner that rises when his kart is built. Laid out from his kart cell
@@ -195,7 +215,7 @@ export function buildTrailArch(game){
 // the boatyard: a boat's rib frame on its keel at yard.frame, a plank slip running over the water to dockEnd, two mooring piles and Teal flags
 export function buildYard(game){
   const W = game.world, wx = i => W.wx(i), g = new THREE.Group(), [fx, fz] = LAYOUT.yard.frame, [ex, ez] = LAYOUT.yard.dockEnd, base = wcol(game, fx, fz);
-  const f = new THREE.Group(); f.position.set(base.x, base.y, wx(fz) + .5);   // the frame straddles the two-cell leg (z fz .. fz+1), bow towards the sea (+x)
+  const f = new THREE.Group(); f.name = 'boat frame'; f.position.set(base.x, base.y, wx(fz) + .5);   // the frame straddles the two-cell leg (z fz .. fz+1), bow towards the sea (+x)
   [-.55, .55].forEach(z => box(f, 3.4, .1, .1, C.bark, 0, .2, z * .3)); box(f, 3.4, .12, .16, C.oak, 0, .12, 0);
   [-1.25, -.75, -.25, .25, .75, 1.2].forEach((x, i) => { const r = [.35, .52, .6, .6, .5, .3][i], rib = new THREE.Mesh(new THREE.TorusGeometry(r, .045, 6, 16, Math.PI), mat(C.oakL)); rib.rotation.y = Math.PI / 2; rib.position.set(x, .2, 0); rib.castShadow = true; f.add(rib); });
   bar(f, V3(1.7, .15, 0), V3(2.15, .9, 0), .06, C.oak); bar(f, V3(-1.7, .15, 0), V3(-2.0, .7, 0), .06, C.oak);
@@ -236,50 +256,14 @@ export function addOres(W, r = Math.random){
 
 export { sign as islandSign };
 
-export function dungeonMouth(game, onEnter){
-  // stand-in until the skull island room and the boat trip exist: the cave sits by the boatyard, the way to the skull island (owner 2026-12-05: the dungeon belongs on the skull island)
-  const W = game.world, cx = 74, cz = 79;
-  const x = W.wx(cx), z = W.wx(cz), y = W.top(cx, cz);
-  const radius = TUNING.dungeonRoom.reach;
-  const group = new THREE.Group();
-  group.position.set(x, y, z);
-  game.scene.add(group);
-
-  const ring = new THREE.Mesh(new THREE.RingGeometry(radius - .12, radius, 48),
-    new THREE.MeshBasicMaterial({ color: '#FFC94D', toneMapped: false }));
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = .025;
-  group.add(ring);
-  const cave = new URL('../../assets/free/dungeon/wall_archedwindow_gated.gltf', import.meta.url);
-  new GLTFLoader().loadAsync(cave.href).then(({ scene }) => {
-    scene.position.z = -2;
-    group.add(scene);
-  }).catch(error => console.warn('Dungeon cave mouth asset', error));
-
-  let bestSign;
-  const showBest = seconds => {
-    if (bestSign){
-      bestSign.removeFromParent();
-      bestSign.children.forEach(o => { o.geometry.dispose(); o.material.map?.dispose(); });
-    }
-    const s = Math.floor(seconds);
-    const time = seconds > 0 ? [Math.floor(s / 60), s % 60].map(n => String(n).padStart(2, '0')).join(':') : '—';
-    bestSign = sign(['สถิติดีที่สุด / Best time', time], 2.35, .8, .65);
-    bestSign.name = 'Cave best time';
-    bestSign.userData.time = time;
-    bestSign.position.set(-2, 0, -1.5);
-    group.add(bestSign);
-  };
-
-  const first = document.createElement('button');
-  first.className = 'hud clay wide';
-  first.type = 'button';
-  first.hidden = true;
-  first.textContent = 'เข้าก่อน / Go in first';
-  Object.assign(first.style, { position: 'fixed', left: '50%', bottom: '22%', transform: 'translateX(-50%)' });
-  first.onclick = onEnter;
-  document.body.append(first);
-  const query = new URLSearchParams(location.search);
-  const awaitParty = ['host', 'join'].some(role => /^[A-Za-z]{4}$/.test(query.get(role) || ''));
-  return { x, y, z, radius, first, showBest, elapsed: 0, awaitParty, returned: sessionStorage.getItem('dungeon-return') === '1' };
+// the skull island on the horizon, east-southeast of the boatyard (owner 2026-12-05): one low cream silhouette, brow and jaw, beyond the voxel edge, no collision
+export function skullProxy(game){
+  const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd, d = TUNING.boat.offshore, dir = new THREE.Vector2(1, .4).normalize();
+  const g = new THREE.Group(); g.position.set(W.wx(ex) + dir.x * d, 0, W.wx(ez) + dir.y * d); g.rotation.y = Math.PI / 2;   /* the face looks west, towards the yard */
+  const pale = clay('#EFE4CC'), shade = clay('#D8CDB6'), dark = new THREE.MeshBasicMaterial({ color: '#2B3A55' });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), pale); dome.scale.set(6, 2.8, 5); dome.position.z = -1.2; g.add(dome);
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(6.6, 1.5, 3.6), shade); jaw.position.set(0, .75, 3); g.add(jaw);
+  [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.CircleGeometry(.9, 20), dark); e.scale.y = .7; e.position.set(s * 2.2, 1.9, 2.65); g.add(e); });
+  const outline = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#FFF8EC', side: THREE.BackSide })); outline.scale.set(6.2, 2.95, 5.2); outline.position.z = -1.2; g.add(outline);
+  g.traverse(o => { if (o.isMesh) o.raycast = () => {}; }); g.name = 'skull island far away'; game.scene.add(g); return g;
 }

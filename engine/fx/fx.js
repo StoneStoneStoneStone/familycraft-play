@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clay } from './materials.js';
 import { store } from '../core/core.js';
+import { TUNING } from '../data/tuning.js';
 
 export class Particles {
   constructor(scene){ this.scene = scene; this.live = []; this.pool = []; this.geo = new THREE.SphereGeometry(.1, 8, 6); this.star = new THREE.OctahedronGeometry(.09, 0); }
@@ -66,9 +67,12 @@ export class Floaters {      // "+1" style labels that rise and fade over a 3D p
   }
 }
 
+/* monster hits (owner 2026-12-05): each kind sounds like what it is made of. Kind -> sound key played through Sound.play; unknown kinds get the soft thud */
+export const HIT_BY_KIND = { bonelet: 'hit-bone', boss: 'hit-bone', jelly: 'hit-squish', frost: 'hit-ice', beetle: 'hit-shell', spiky: 'hit-leaf', moss: 'hit-moss' };
+
 export class Sound {
   constructor(){ this.on = store.get('fc-sound', true); this.ctx = null; const unlock = () => { this.ensure(); removeEventListener('pointerdown', unlock); }; addEventListener('pointerdown', unlock); }
-  ensure(){ if (!this.ctx){ try{ this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = .35; this.master.connect(this.ctx.destination); this.loadSfx(); }catch(e){} } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+  ensure(){ if (!this.ctx){ try{ this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = .35 * this.volume(); this.master.connect(this.ctx.destination); this.loadSfx(); }catch(e){} } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
   // recorded sound effects (Kenney Impact Sounds, CC0; audio/sfx/LICENSE-kenney-impact-sounds-CC0.txt), 5 takes each so repeats never sound identical
   loadSfx(){ if (this.sfxLoading || !this.ctx) return this.sfxLoading; const base = new URL('../../audio/sfx/', import.meta.url), names = ['dig-stone', 'dig-wood', 'dig-soft', 'dig-leaves', 'break-wood', 'break-soft', 'rare', 'pickup-stone', 'pickup-wood', 'pickup-metal', 'pickup-cloth', 'step-grass', 'step-wood', 'step-stone', 'step-sand', 'place', 'land'];
     /* made to order with ElevenLabs sound effects (owner's plan, 2026-12-04), 3 takes each; see audio/CREDITS.md */
@@ -95,7 +99,12 @@ export class Sound {
       food: ['dig-soft', 1.45, .9], gel: ['break-soft', 1.9, .55], cloth: ['pickup-cloth', 1.1, .6], soft: ['dig-soft', 1.2, .75] }[k];
     if (this.sample(S[0], { rate: S[1] * p, vol: S[2] })) return;
     this.tone(660 * p, 990 * p, .07, 'sine', .3); this.tone(990 * p, 1320 * p, .08, 'sine', .25, .06); }   // fallback: the old chime
+  /* a weapon lands on a critter or the boss: the kind's own hit sound, a little higher on a critical, with the crit sting + thump on top. Returns the key it played. Numbers: TUNING.hitSfx */
+  hitKey(kind = ''){ return HIT_BY_KIND[kind] || (/skel|bone/.test(kind) ? 'hit-bone' : 'hit'); }
+  mobHit(kind, crit = false){ const T = TUNING.hitSfx, key = this.hitKey(kind); this.play(key, { rate: (kind === 'boss' ? T.bossPitch : 1) * (crit ? T.critPitch : 1) }); if (crit) this.play('crit'); return key; }
   set(on){ this.on = on; store.set('fc-sound', on); }
+  volume(){ return store.get('fc-sfx-vol', TUNING.audio.sfxVol); }   /* Settings slider, 0-1; also scales the sounds of the place (ambience.js) */
+  setVolume(v){ store.set('fc-sfx-vol', v); if (this.master) this.master.gain.value = .35 * v; }
   tone(f0, f1, dur, type = 'sine', vol = .5, delay = 0){
     if (!this.on || !this.ctx) return; const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
@@ -141,8 +150,8 @@ export class Sound {
     else { this.tone(160, 60, .18, 'sine', .4); this.noise(.2, 500, .35); }
     this.tone(520, 880, .1, 'sine', .16, .04);
     if (rare) [1320, 1660, 1980, 2640].forEach((f, i) => this.tone(f, f, .1, 'triangle', .16, .08 + i * .06)); }
-  play(name){
-    if (!this.on || !this.ctx) return;
+  play(name, o = {}){
+    if (!this.on || !this.ctx) return; const H = TUNING.hitSfx, r = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * H.pitchVar), at = (n, rate, vol, delay = 0) => this.sample(n, { rate: rate * r, vol, delay });   /* r: the hit pitch with a little random wobble so repeated hits never sound the same */
     switch (name){   /* recorded takes first (short, with a little random pitch); the generated sound after each is the fallback while files load or if one is missing */
       case 'step':   if (this.one('step-stone', .7)) return; return this.noise(.05, 500 + Math.random() * 300, .12);
       case 'jump':   if (this.one('jump', .6)) return; return this.tone(320, 640, .16, 'triangle', .3);
@@ -154,8 +163,22 @@ export class Sound {
       case 'punch':  if (this.one('swing', .6, 1.25)) return; return this.noise(.07, 1200, .25);
       case 'slash':  if (this.one('swing', .85)) return; return this.noise(.12, 2600, .25);
       case 'spin':   if (this.one('spin', 1)) return; return this.noise(.22, 1800, .3);
-      case 'hit':    if (this.one('hit-soft', 1.8)) return; this.tone(180, 90, .12, 'square', .2); return this.noise(.08, 900, .3);
-      case 'hit-bone': if (this.one('hit-bone', 1.6)) return; this.tone(520, 300, .06, 'triangle', .25); return this.noise(.05, 1800, .25);
+      /* monster hits by kind (HIT_BY_KIND); recorded takes first, generated layers where we have no recording */
+      case 'hit':    if (at('hit-soft', 1, 1.8 * H.soft)) return; this.tone(180 * r, 90, .12, 'square', .2 * H.soft); return this.noise(.08, 900, .3 * H.soft);
+      case 'hit-bone': if (at('hit-bone', 1, 1.6 * H.bone)) return; this.tone(520 * r, 300, .06, 'triangle', .25 * H.bone); return this.noise(.05, 1800, .25 * H.bone);
+      case 'hit-squish':   /* jelly: a soft splat plus a made-here gooey "blorp" that bends down */
+        at('break-soft', 1.45, .9 * H.squish); this.tone(380 * r, 110 * r, .14, 'sine', .35 * H.squish); return this.tone(240 * r, 90 * r, .1, 'sine', .22 * H.squish, .05);
+      case 'hit-shell':    /* dot bug: a hard little shell clack over a soft thud */
+        if (at('dig-wood', 1.5, .9 * H.shell)){ at('hit-soft', 1.2, .7 * H.shell); return; } this.tone(900 * r, 600, .04, 'square', .08 * H.shell); return this.noise(.05, 2400, .25 * H.shell);
+      case 'hit-leaf':     /* thistle: a thud with a leafy rustle */
+        if (at('hit-soft', 1.1, 1.4 * H.leaf)){ at('dig-leaves', 1.2, .7 * H.leaf); return; } this.tone(200 * r, 100, .1, 'sine', .3 * H.leaf); return this.noise(.12, 3200, .2 * H.leaf);
+      case 'hit-moss':     /* moss: a lower, earthy thump */
+        if (at('hit-soft', .85, 1.5 * H.moss)){ at('dig-soft', 1.1, .6 * H.moss); return; } this.tone(140 * r, 70, .12, 'sine', .35 * H.moss); return this.noise(.1, 420, .3 * H.moss);
+      case 'hit-ice':      /* frost: a crisp crack plus a made-here glassy tink */
+        at('dig-stone', 1.45, .8 * H.ice); this.tone(2600 * r, 2000 * r, .09, 'triangle', .12 * H.ice); return this.tone(3900 * r, 3300 * r, .06, 'sine', .06 * H.ice, .02);
+      case 'crit': { const t = performance.now(); if (this.critT && t - this.critT < 120) return; this.critT = t;   /* critical hit, on top of the kind's hit: a bright rising sting and a low thump; once per swing even when a spin crits several */
+        if (!at('ting', 1.6 * H.critPitch, .9 * H.critSting)) this.tone(1600 * r, 2400 * r, .1, 'triangle', .2 * H.critSting); this.tone(1400 * r, 2800 * r, .12, 'triangle', .14 * H.critSting, .03);
+        this.tone(150, 42, .22, 'sine', .55 * H.critThump); at('land', .7, .7 * H.critThump); return; }
       case 'slam':   { const t = performance.now(); if (this.slamT && t - this.slamT < 120) return; this.slamT = t; if (this.one('slam', .9)) return; this.tone(110, 45, .25, 'sine', .5); return this.noise(.18, 300, .4); }   /* once per swing, even when a spin hits several at once */
       case 'mob-hurt': if (this.one('mob-hurt', .7, 1, .04)) return; return this.tone(900, 600, .1, 'triangle', .15, .04);
       case 'mob-die': if (this.one('mob-die', .9, 1, .04)) return; return this.tone(800, 300, .25, 'triangle', .18, .04);

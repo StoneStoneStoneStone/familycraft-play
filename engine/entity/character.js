@@ -15,23 +15,18 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { swayWear } from './wearables.js';
 import { clay, roundBox, shadowAll } from '../fx/materials.js';
 
-export const CHARACTERS = [
+export const CHARACTERS = [   /* only the four family members for now (owner 2026-12-05: take the other characters out of the game) */
   { id: 'boy',   size: 1.45, sleeve: '#f2b62c', th: 'ลูกชาย', en: 'Son' },
-  { id: 'stark', size: 1.45, sleeve: '#2f7fe0', th: 'ต้นข้าว', en: 'Tonkhao' },
-  { id: 'girl',  size: 1.45, th: 'ใบข้าว',  en: 'Baikhao' },
-  { id: 'boy2',  size: 1.45, th: 'ภูผา',    en: 'Phupha' },
-  { id: 'girl2', size: 1.45, th: 'น้ำใส',   en: 'Namsai' },
-  { id: 'boy3',  size: 1.45, th: 'ตะวัน',   en: 'Tawan' },
-  { id: 'girl3', size: 1.45, th: 'มะลิ',    en: 'Mali' },
   { id: 'girl4', size: 1.45, th: 'ลูกสาว', en: 'Daughter' },
   { id: 'man',   size: 1.85, sleeve: '#3a78c9', th: 'พ่อ',     en: 'Dad' },
   { id: 'woman', size: 1.8,  sleeve: '#d26f78', th: 'แม่',     en: 'Mum' }
 ];
+export const OLD_AVATAR = { girl: 'girl4', stark: 'boy', boy2: 'boy', boy3: 'boy', girl2: 'girl4', girl3: 'girl4' };   /* saves and links that still name a character who left */
 const loader = new GLTFLoader(), cache = new Map();
 // Each call returns a fresh copy (SkeletonUtils.clone), so two players can wear the same character.
 function template(def){
-  const famA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') === 'A';   /* test switch: ?fam=A loads the new KayKit-style family (design/family-v4) */
-  const FAM_A = { boy: 'fam-boy-A', man: 'fam-man-A3', woman: 'fam-woman-A3', girl: 'fam-girl-A3' };   /* the family on the new rig; still behind ?fam=A until the owner approves */
+  const famA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') !== 'old';   /* the new KayKit-style family (design/family-v4) is the default since 2026-12-05 (owner: kids on the website still saw the old arms); ?fam=old brings back the old models */
+  const FAM_A = { boy: 'fam-boy-A', man: 'fam-man-A3', woman: 'fam-woman-A3', girl4: 'fam-girl-A4' };   /* A4: one headband with the bow on it, back band sculpted away in Blender (owner 2026-12-05) */   /* the family on the new rig; the scripted face clean-up (fam-*-F) made the Son worse, so all four keep their original faces (owner 2026-12-05) */
   const file = def.file || (famA && FAM_A[def.id] ? 'design/family-v4/' + FAM_A[def.id] + '.glb' : 'models/std-' + def.id + '.glb');
   if (!cache.has(def.id)) cache.set(def.id, new Promise(res => loader.load(file, gl => res(gl.scene), undefined, () => res(null))));
   return cache.get(def.id);
@@ -42,7 +37,7 @@ export async function loadCharacter(def){
   const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3());
   m.position.set(-c.x, -box.min.y, -c.z); w.scale.setScalar(def.size / (box.max.y - box.min.y));
   m.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; if (/Head/.test(o.name + ' ' + (o.parent ? o.parent.name : ''))) o.receiveShadow = false; /* the hair's own shadow smeared dark blotches over the face (owner 2026-12-05) */ o.material = o.material.clone(); o.material.roughness = .8; o.material.metalness = 0; if (o.isSkinnedMesh) o.frustumCulled = false;
-    if (/^FC_Eye/.test(o.material.name)){ /* flat painted eye patches (tools/fc_build.py _eye_make): glossy, drawn just above the face, no shadow of their own; depth push kept small (factor 0) or the far eye showed through the cheek from the side, owner 2026-12-05 */ o.castShadow = false; o.receiveShadow = false; o.material.roughness = .5; o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = 0; o.material.polygonOffsetUnits = -1; o.renderOrder = 2; o.userData.fcEyes = true; } } });
+    if (/^FC_(Eye|Mouth)/.test(o.material.name)){ /* flat painted eye and mouth patches (mouth: tools/face_clean.py) (tools/fc_build.py _eye_make): glossy, drawn just above the face, no shadow of their own; depth push kept small (factor 0) or the far eye showed through the cheek from the side, owner 2026-12-05 */ o.castShadow = false; o.receiveShadow = false; o.material.roughness = .5; o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = 0; o.material.polygonOffsetUnits = -1; o.renderOrder = 2; o.userData.fcEyes = true; } } });
   let rig = null; m.traverse(o => { if (o.userData && o.userData.fc_down !== undefined) rig = o.userData; });
   m.updateMatrixWorld(true); const bones = {};
   m.traverse(o => { if (o.isBone) bones[o.name] = { b: o, rest: o.quaternion.clone(), pw: o.parent.getWorldQuaternion(new THREE.Quaternion()) }; });
@@ -60,6 +55,7 @@ export async function loadCharacter(def){
 import { blockMaterials, BLOCK } from '../world/voxel.js';
 import { ITEMS, MATS } from '../items/items.js';
 import { kayLibrary, KayRetarget } from './kayanim.js';
+import { swingSampleTime } from './charge.js';
 let KAYLIB = null; kayLibrary().then(lib => { KAYLIB = lib; });   // KayKit skeleton + clips, loaded once at start
 const handle = (len = .5) => { const h = new THREE.Mesh(new THREE.CylinderGeometry(.03, .035, len, 8), clay('#a8693c')); h.position.y = len / 2 - .08; return h; };
 // only weapons and tools are carried in the hand; blocks, food and seeds stay in the bag (user's call, 2026-11-22)
@@ -382,6 +378,15 @@ const UPPER = ['hips', 'chest', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL
 const _cv = [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()), _cq = [0, 1, 2].map(() => new THREE.Quaternion());
 export class Animator {
   constructor(scene){ this.held = {}; this.scene = scene; this.cur = null; this.w = 0; this.sitT = -1; this.standT = -1; this.landT = 9; this.airT = 0; this.mineT = 0; this.wasGround = true; this.blink = 3; this.swordPitch = .9; }
+  /* where the held tool works, in the world (swing checks, tests/swing.test.mjs): the shovel's blade lip from its mesh; the pick point,
+     axe edge, hoe blade and sword tip as the part of the mesh farthest from the fist (found once per item) */
+  swingGeometry(id){ const m = this.held[id]; if (!m || !m.visible || !m.parent) return null; m.updateWorldMatrix(true, true); const fist = m.parent.getWorldPosition(new THREE.Vector3());
+    if (!m.userData.work){ let best = -1, bv = null; const v = new THREE.Vector3();
+      m.traverse(o => { if (!o.isMesh) return; const pa = o.geometry.attributes.position;
+        if (ITEMS[id]?.tool === 'shovel'){ for (let i = 0; i < pa.count; i++){ const y = -pa.getY(i); if (y > best){ best = y; bv = [o, new THREE.Vector3(0, pa.getY(i), 0)]; } } return; }
+        for (let i = 0; i < pa.count; i++){ v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); const d = v.distanceTo(fist); if (d > best){ best = d; bv = [o, new THREE.Vector3().fromBufferAttribute(pa, i)]; } } });
+      m.userData.work = bv; }
+    const [o, lv] = m.userData.work; return { tip: lv.clone().applyMatrix4(o.matrixWorld), fist }; }
   mesh(id){ const m = this.held[id];
     if (m && ITEMS[id]?.line === 'can' && FREE_SRC.can && m.userData.g !== 0){ m.removeFromParent(); delete this.held[id]; }
     if (!this.held[id]){ this.held[id] = heldMesh(id); this.held[id].visible = false; } return this.held[id]; }
@@ -390,11 +395,17 @@ export class Animator {
   kayUpdate(dt, s, m, B, U, A, tool){
     if (!U.kay && KAYLIB) U.kay = new KayRetarget(m, KAYLIB);
     if (!U.kay){ if (!U.kayLoading){ U.kayLoading = true; kayLibrary().then(lib => { KAYLIB = lib; U.kay = new KayRetarget(m, lib); }); } return; }
-    const it0 = ITEMS[s.hold] || {}, moving = s.speed > .1 && s.ground, sitting = A && A.type === 'sit';
-    const scoop = it0.tool === 'shovel';   /* only the shovel scoops; the hoe is swung overhead like a pickaxe, so its head stays clear of the face (checked in game 2026-12-04) */
+    const it0 = ITEMS[s.hold] || {}, moving = s.speed > .1 && s.ground, sitting = A && A.type === 'sit', SW = !!(A && A.id && A.clip);   /* SW: a tool swing record (player.js beginSwing) owns its clip, pose and clock */
+    const shovel = it0.tool === 'shovel', scoop = shovel && !(SW && A.pose !== 'scoop');   /* only the shovel scoops; the hoe is swung overhead like a pickaxe, so its head stays clear of the face (checked in game 2026-12-04) */
     let clip = 'Idle_A', loop = true, speed = 1;
-    const swingAir = A && /^(slash|punch|tap|strike)$/.test(A.type);   /* a swing in the air plays the swing, not the jump pose (jump attack, owner 2026-12-05) */
-    if (!s.ground && !swingAir) clip = 'Jump_Idle';
+    const jumpChop = SW ? A.pose === 'straight' && A.tool !== 'sword' : A && (A.jump || !s.ground) && !/^(charge|eat|hurt|wave|raise|cheer)$/.test(A.type);   /* a swing keeps the clip it started with, through jumps and landings */
+    /* weights that bend the clip (grip, arm out, dips, hair clearance): during a swing they follow the swing's own clock from the value
+       they had when it started, so 30 and 60 fps reach the same pose at contact; otherwise they ease as before */
+    const S0 = TUNING.swing || {}, entry = SW ? Math.min(1, A.t / Math.max(1e-3, Math.min(S0.entryBlendSec ?? .07, A.dur * A.contactPhase))) : 0;
+    const ease = (k, want, rate) => { if (SW){ const w0 = A.w0 || (A.w0 = {}); if (w0[k] === undefined) w0[k] = this[k] || 0; this[k] = w0[k] + (want - w0[k]) * entry; } else this[k] = (this[k] || 0) + (want - (this[k] || 0)) * Math.min(1, dt * rate); };   /* anything used in a jump plays the sword's straight chop down the middle, whatever is in the hand (owner 2026-12-05) */
+    if (SW){ clip = A.clip; loop = false; }
+    else if (jumpChop){ clip = 'FC_TapSlash'; loop = false; speed = 1.4; }
+    else if (!s.ground) clip = 'Jump_Idle';
     else if (sitting) clip = 'Sit_Floor_Idle';
     else if (A && A.type === 'mine'){ clip = it0.tool === 'pickaxe' ? 'Pickaxing' : it0.tool === 'axe' ? 'Pickaxing' : it0.tool === 'shovel' || it0.tool === 'hoe' ? 'Digging' : 'Working_A'; speed = 1.4; }
     else if (A && A.type === 'slash'){ if (A.cut === undefined) A.cut = (this.cutN = ((this.cutN || 0) + 1) % 3);   /* KayKit 1H cuts in turn: diagonal, sideways (the straight chop went off to the side while the head rocked, owner 2026-12-04) */
@@ -414,6 +425,8 @@ export class Animator {
     else if (A && A.type === 'hurt'){ clip = 'Hit_A'; loop = false; }
     else if (moving) { clip = s.speed > 4.2 ? 'Running_A' : 'Walking_A'; speed = Math.max(.7, Math.min(1.6, s.speed / 3)); }
     else if (tool) clip = 'Idle_A';   /* everything held low at the side: KayKit's Holding_A/B/C raise the item in front of our big chibi face (owner 2026-12-02) */
+    if (SW){ const ok = U.kay.sampleSwing(A.id, clip, swingSampleTime(A, A.phase ?? 0, U.kay.clips[clip]?.duration), entry); if (!ok) U.kay.update(dt); this.kayKey = 'swing' + A.id; this.kayAct = A; }
+    else { if (U.kay.swId) U.kay.endSwing();
     const key = clip + (A ? A.t0 ?? '' : ''); if (this.kayKey !== clip + (A ? A.cut ?? '' : '') || (!loop && A && A !== this.kayAct)){ U.kay.play(clip, { loop, speed, fade: clip.startsWith('FC_') ? .07 : .2 }); this.kayKey = clip + (A ? A.cut ?? '' : ''); this.kayAct = A; }
     else if (U.kay.cur) U.kay.cur.timeScale = speed;
     // digging on the beat (owner 2026-12-03: the swing was out of time with the hit): the clip no longer loops on its own clock; the
@@ -421,20 +434,20 @@ export class Animator {
     if (A && scoop && A.type === 'charge' && U.kay.cur && clip === 'Dig'){ U.kay.cur.timeScale = 0; U.kay.cur.time = U.kay.cur.getClip().duration * (.12 + .03 * (A.level || 0)); }   /* shovel held lifted, a little higher each level */
     const beat = A && A.type === 'mine' && U.kay.cur && DIG_BEAT[clip];
     if (beat){ const S = TUNING.dig.chopSec || .5, u = A.phase ?? (A.t / S) % 1; U.kay.cur.timeScale = 0; U.kay.cur.time = beatTime(beat, u); }
-    U.kay.update(dt); swayWear(m, s.t || 0);
+    U.kay.update(dt); } swayWear(m, s.t || 0);
     /* dressing room reaction (owner 2026-12-08): 'foottap' looks down and taps a foot (for shoes, once shoes exist) */
     if (A && A.type === 'foottap'){ const w = Math.sin(Math.PI * Math.min(1, A.t / A.dur)); if (B.head) B.head.b.rotateX(.35 * w); if (B.legR) B.legR.b.rotateX(-Math.max(0, Math.sin(A.t * 14)) * .25 * w); }
     if (A && A.type === 'eat'){   /* KayKit has no eating move: on top of Use_Item, bend the arm up so the food reaches the chin, and dip the head (owner 2026-12-02) */
       const w = Math.sin(Math.PI * Math.min(1, A.t / A.dur)); B.armR.b.rotateX(-1.1 * w); B.foreR.b.rotateX(-1.2 * w); if (B.head) B.head.b.rotateX(.18 * w); }
     /* walking or running with something in the fist: the right arm stays low as when standing (pose taken from Idle_A), so the tool head never swings across the big chibi face (seen in game 2026-12-05) */
     if (tool && clip === 'Idle_A' && !A){ this.idleT = (this.idleT || 0) + dt; if (this.idleT > .5) U.carryQ = [B.armR.b.quaternion.clone(), B.foreR.b.quaternion.clone()]; } else this.idleT = 0;
-    const low = tool && moving && !A && U.carryQ ? (TUNING.charge.carryLow ?? .85) : 0; this.carryW = (this.carryW || 0) + (low - (this.carryW || 0)) * Math.min(1, dt * 10);
+    const low = tool && moving && !A && U.carryQ ? (TUNING.charge.carryLow ?? .85) : 0; ease('carryW', low, 10);
     if (this.carryW > .01 && U.carryQ){ B.armR.b.quaternion.slerp(U.carryQ[0], this.carryW); B.foreR.b.quaternion.slerp(U.carryQ[1], this.carryW); }
     /* swings and digs: the right arm opens out to the side so the tool or sword never crosses the big chibi face (owner 2026-12-02); eased in and out */
-    const stab = A && A.type === 'slash' && A.cut === 2, chop = A && A.type === 'slash' && A.cut === 0, swingOut = A && !stab && !chop && (A.type === 'slash' || A.type === 'mine') ? 1 : 0;
-    this.armOut = (this.armOut || 0) + (swingOut - (this.armOut || 0)) * Math.min(1, dt * 14); if (this.armOut > .01) B.armR.b.rotateZ(ARM_OUT * this.armOut);
+    const stab = SW ? A.pose === 'stab' : A && A.type === 'slash' && A.cut === 2, chop = jumpChop || (SW ? A.pose === 'straight' : A && A.type === 'slash' && A.cut === 0), swingOut = A && !stab && !chop && (A.type === 'slash' || A.type === 'mine') ? 1 : 0;
+    ease('armOut', swingOut, 14); if (this.armOut > .01) B.armR.b.rotateZ(ARM_OUT * this.armOut);
     /* big hair (Mum's side locks, Daughter's bob): while swinging, winding up or striking, the fist is kept a set distance out from the side of the head; if the clip brings it closer, the upper arm turns outward just enough (owner 2026-12-05: the tool brushed the hair) */
-    const clr = A && tool && /^(tap|charge|strike|slash|mine|till)$/.test(A.type) ? 1 : 0; this.clearW = (this.clearW || 0) + (clr - (this.clearW || 0)) * Math.min(1, dt * 14);
+    const clr = A && tool && /^(tap|charge|strike|slash|mine|till)$/.test(A.type) ? 1 : 0; ease('clearW', clr, 14);
     if (this.clearW > .01 && U.headHW && B.head && B.slotR){ const ab = B.armR.b; ab.updateWorldMatrix(true, true);
       const S = ab.getWorldPosition(_cv[0]), H = B.slotR.b.getWorldPosition(_cv[1]), C = B.head.b.getWorldPosition(_cv[2]), r = _cv[3].set(1, 0, 0).applyQuaternion(m.getWorldQuaternion(_cq[0])).setY(0).normalize();
       const sc = m.getWorldScale(_cv[5]).y / (U.s0 || 1), sx = _cv[4].copy(S).sub(C).dot(r); if (sx < 0){ r.negate(); } const off = Math.abs(sx), a = _cv[4].copy(H).sub(S), la = a.length();
@@ -442,7 +455,7 @@ export class Animator {
       if (cur < want && la > .01){ const c0 = Math.max(-1, Math.min(1, a.dot(r) / la)), c1 = Math.max(-1, Math.min(1, (want - off) / la)), th = Math.min(1.1, Math.acos(c0) - Math.acos(c1)) * this.clearW;
         if (th > .001){ const ax = _cv[5].copy(a).cross(r).normalize(), qw = ab.getWorldQuaternion(_cq[1]), pq = ab.parent.getWorldQuaternion(_cq[2]).invert(); ab.quaternion.copy(pq.multiply(_cq[0].setFromAxisAngle(ax, th).multiply(qw))); } } }
     /* the sideways sword cut sweeps at chin height on our big heads: the arm dips so the blade passes at chest height, clear of face and hair (owner 2026-12-05) */
-    const dip = A && A.type === 'slash' && A.cut === 1 ? (TUNING.charge.sliceDip ?? .4) : A && scoop && /^(tap|strike|charge|mine)$/.test(A.type) ? (TUNING.charge.scoopDip ?? .3) : 0;   /* the shovel scoop too: its D-handle came up under the chin */ this.dipW = (this.dipW || 0) + (dip - (this.dipW || 0)) * Math.min(1, dt * 14);
+    const dip = A && A.type === 'slash' && (SW ? A.pose === 'horizontal' : A.cut === 1) ? (TUNING.charge.sliceDip ?? .4) : A && scoop && /^(tap|strike|charge|mine)$/.test(A.type) ? (TUNING.charge.scoopDip ?? .3) : 0;   /* the shovel scoop too: its D-handle came up under the chin */ ease('dipW', dip, 14);
     if (this.dipW > .01 && B.slotR){ const ab = B.armR.b; ab.updateWorldMatrix(true, true); const S = ab.getWorldPosition(_cv[0]), a = B.slotR.b.getWorldPosition(_cv[1]).sub(S), r = _cv[3].set(1, 0, 0).applyQuaternion(m.getWorldQuaternion(_cq[0])).setY(0).normalize();
       const sg = _cv[2].copy(a).applyAxisAngle(r, .1).y < a.y ? 1 : -1, qw = ab.getWorldQuaternion(_cq[1]), pq = ab.parent.getWorldQuaternion(_cq[2]).invert(); ab.quaternion.copy(pq.multiply(_cq[0].setFromAxisAngle(r, sg * this.dipW).multiply(qw))); }
     /* full charge: he strains, so the body trembles and the face goes red (owner 2026-12-03) */
@@ -457,14 +470,43 @@ export class Animator {
         HOLD(it, s.hold, k); it.userData.q0 = it.quaternion.clone(); it.userData.p0 = it.position.clone(); }   /* KayKit way: the item sits on the slot as made, handle along the slot (owner 2026-12-02) */
       if (it0.farm === 'water'){ const pour = A && A.type === 'water' ? Math.sin(Math.PI * Math.min(1, A.t / A.dur)) : 0; it.rotation.set(0, 0, 1.57 - 1.97 * Math.min(1, pour * 1.6)); }   /* carried hanging, tipped to pour */
       /* swing grip: while tapping, charging or striking the wrist is locked and the tool tips toward the forearm line, so it comes down with the arm */
-      const sw = A && !scoop && (A.type === 'tap' || A.type === 'till' || A.type === 'charge' || A.type === 'strike') ? 1 : stab ? STAB_TIP : chop ? 1 : 0; this.swingW = (this.swingW || 0) + (sw - (this.swingW || 0)) * Math.min(1, dt * 18);
+      const sw = A && !scoop && (A.type === 'tap' || A.type === 'till' || A.type === 'charge' || A.type === 'strike') ? 1 : stab ? STAB_TIP : chop ? 1 : 0; ease('swingW', sw, 18);
       if (it0.farm !== 'water'){ if (!it.userData.q0){ it.userData.q0 = it.quaternion.clone(); it.userData.p0 = it.position.clone(); }
         const qs = _swq.identity().slerp(SWING_Q, this.swingW); it.quaternion.copy(qs).multiply(it.userData.q0); it.position.copy(it.userData.p0).applyQuaternion(qs); }   /* turn about the fist, so the grip stays in the hand */
       /* the shovel hangs blade-down while carried, but KayKit's Dig expects it as made: while scooping the carry turn is taken off, or the blade ends up at his chin (seen in game 2026-12-04) */
-      if (scoop){ const sc = A && (A.type === 'tap' || A.type === 'charge' || A.type === 'strike' || A.type === 'mine') ? 1 : 0; this.scoopW = (this.scoopW || 0) + (sc - (this.scoopW || 0)) * Math.min(1, dt * 16);
+      if (shovel){ const sc = A && (SW || A.type === 'tap' || A.type === 'charge' || A.type === 'strike' || A.type === 'mine') ? 1 : 0; ease('scoopW', sc, 16);
         it.rotation.set((HOLD_TURN.shovel[0] + HOLD_LEAN) * (1 - this.scoopW), 0, 0);
         it.position.set(0, SHOVEL_CARRY * it.scale.x * (1 - this.scoopW), 0).applyEuler(it.rotation); }   /* carried by the wooden shaft below the D-handle; for the scoop the fist goes back to KayKit's own grip by the blade */
-      it.visible = true; }
+      it.visible = true;
+      /* the scoop reaches the ground it was swung at (swing calibration 2026-12-05): KayKit's Dig was made for long arms, so on our chibis
+         the blade stopped a hand above the ground, pointing out to the side. Through the stroke the shovel turns about the fist (and slides
+         a little along its shaft, never out of the hand) until its blade lip meets A.aimPt on the contact frame, then lets go in recovery. */
+      if (SW && A.pose === 'scoop' && A.aimPt){ const cp = A.contactPhase, u = A.phase ?? 0;   /* late and quick before contact, so the blade drops in on the hit, not before */
+        const w = (u <= cp ? (x => x * x * (3 - 2 * x))(Math.max(0, Math.min(1, (u / cp - .9) / .1))) : Math.max(0, 1 - (u - cp) / Math.max(.05, (1 - cp) * .7))) * (TUNING.swing?.scoopReach ?? 1);
+        const G = w > .001 && this.swingGeometry(s.hold);
+        if (G){ const d0 = _cv[0].copy(G.tip).sub(G.fist), want = _cv[1].set(A.aimPt[0], A.aimPt[1], A.aimPt[2]).sub(G.fist), l0 = d0.length(), l1 = want.length();
+          const qw = _cq[0].setFromUnitVectors(d0.normalize(), want.normalize()); qw.slerp(_cq[1].identity(), 1 - w).normalize();
+          const pq = slot.getWorldQuaternion(_cq[2]), pqi = _cq[1].copy(pq).invert(), ql = pqi.multiply(qw).multiply(pq);   /* the same turn, in the fist's own space */
+          it.quaternion.premultiply(ql); it.position.applyQuaternion(ql);
+          const lim = TUNING.swing?.scoopSlide ?? .25, slide = Math.max(-lim, Math.min(lim, l1 - l0)) * w, dirL = _cv[2].copy(_cv[1]).applyQuaternion(pqi.copy(pq).invert()).multiplyScalar(slide / slot.getWorldScale(_cv[3]).x);
+          it.position.add(dirL); } }
+      /* dig straight ahead (owner 2026-12-05: "it swings out beside him instead of straight forward"): KayKit's pickaxe, axe and hoe swings
+         come down in the right arm's own plane, a good half block beside the body. Through the stroke the chest turns about the vertical
+         (the head turns back, so he still looks at the block) until the tool's working point is straight in front of him, eased in on the
+         way down, held at contact and let go in recovery. TUNING.swing.centerMaxDeg caps the turn; centerHead is how much the head turns back. */
+      const ctr = SW && A.pose === 'tool' && B.chest ? 1 : 0;
+      if (ctr || this.ctrY){ const cp = A ? A.contactPhase : 1, u = A ? (A.phase ?? 0) : 1;
+        const env = ctr ? (u <= cp ? (x => x * x * (3 - 2 * x))(Math.min(1, u / Math.max(.05, cp * .6))) : Math.max(0, 1 - (u - cp) / Math.max(.05, (1 - cp) * .8))) : 0;
+        let want = 0; const G = ctr && env > .001 && this.swingGeometry(s.hold);
+        if (G){ const C = B.chest.b.getWorldPosition(_cv[0]), f = m.getWorldDirection(_cv[1]).setY(0).normalize(), d = _cv[2].copy(G.tip).sub(C).setY(0);
+          if (d.lengthSq() > 1e-4){ d.normalize(); want = Math.atan2(f.x * d.z - f.z * d.x, f.x * d.x + f.z * d.z); } }   /* + = the tip is out to his right (turning the chest by + about the vertical brings it to the middle) */
+        const cap = (TUNING.swing?.centerMaxDeg ?? 40) * Math.PI / 180; want = Math.max(-cap, Math.min(cap, want));
+        if (G) this.ctrA = (this.ctrA || 0) + (want - (this.ctrA || 0)) * Math.min(1, dt * 30);   /* the clip re-poses the chest every frame, so `want` is the whole turn needed now; eased so a jumpy wind-up never shakes him */ this.ctrY = ctr ? this.ctrA * env : 0;
+        if (Math.abs(this.ctrY) > 1e-4){ const up = _cv[3].set(0, 1, 0), cb = B.chest.b, qw = cb.getWorldQuaternion(_cq[1]), pq = cb.parent.getWorldQuaternion(_cq[2]).invert();
+          cb.quaternion.copy(pq.multiply(_cq[0].setFromAxisAngle(up, this.ctrY).multiply(qw))); cb.updateWorldMatrix(false, true);
+          if (B.head){ const hb = B.head.b, hq = hb.getWorldQuaternion(_cq[1]), hp = hb.parent.getWorldQuaternion(_cq[2]).invert(); hb.quaternion.copy(hp.multiply(_cq[0].setFromAxisAngle(up, -this.ctrY * (TUNING.swing?.centerHead ?? .8)).multiply(hq))); hb.updateWorldMatrix(false, true); } }
+        if (!ctr) this.ctrA = 0; }
+    }
   }
   update(dt, s){
     const m = s.model; for (const k in this.held) this.held[k].visible = false; if (!m) return;
@@ -505,7 +547,10 @@ export class Animator {
     // ---- actions (their own clocks give the hit timing)
     this.mineT = A && A.type === 'mine' ? this.mineT + dt : 0;
     let act = null;
-    if (A && A.type === 'punch') act = clip(PUNCH, A.t, base); else if (A && A.type === 'slash') act = clip(SLASH, A.t, base);
+    /* a swing record: the authored pose sequence is played on the swing's clock, its contact key landing on the hit (DIG .27, SLASH .2, PUNCH .12) */
+    const SWP = A && A.id && A.clip ? (A.type === 'punch' ? [PUNCH, .12, .30] : A.type === 'slash' || A.pose === 'straight' ? [SLASH, .2, .42] : [DIG, TUNING.swing?.proceduralDigContactSec ?? .27, .5]) : null;
+    if (SWP) act = clip(SWP[0], swingSampleTime({ clipStart: 0, clipContact: SWP[1], clipEnd: SWP[2], contactPhase: A.contactPhase }, A.phase ?? 0, SWP[2]), SWP[0] === DIG ? DIG[3][2] : base);
+    else if (A && A.type === 'punch') act = clip(PUNCH, A.t, base); else if (A && A.type === 'slash') act = clip(SLASH, A.t, base);
     else if (A && A.type === 'mine') { const S = TUNING.dig.chopSec || .5; act = clip(DIG, (this.mineT % S) * (.5 / S), DIG[3][2]); }   // the chop is authored for .5 s; it plays at the speed of TUNING.dig.chopSec else if (A && A.type === 'eat') act = clip(EAT, A.t % .9, base);
     else if (A && A.type === 'hurt') act = clip(HURT, A.t, base);
     else if (A && A.type === 'wave'){ const s = Math.sin(A.t * 9); act = mix(base, base, 0); act.armR = [-1.75, 0, -.2 + s * .12]; act.foreR = [-.5, 0, s * .5]; }   // a host waving hello: right arm up, forearm swinging

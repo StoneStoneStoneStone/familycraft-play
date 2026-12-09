@@ -95,7 +95,13 @@ export function critterModel(kind){ const look = MODEL_KIND[kind]; if (!look) re
 // The game shows the hand-built version until the sculpted one has loaded, then swaps it in. NIGHT_EYES are the eye centres on the
 // sculpt (model space, height normalised to 1) where the glowing night eyes and fangs go.
 const loader = new GLTFLoader(), SCULPT = {};
-export const NIGHT_EYES = { moss: null, corn: null, lava: null, drop: null };
+/* measured 2026-12-05 (front render of each sculpt, the two biggest dark spots = the painted eyes, ray-cast for depth): [x, y, z, radius]. They were
+   all null, so once the sculpts loaded first (faster start) the night monsters lost their red eyes (owner: "night monsters' red eyes are gone"). */
+export const NIGHT_EYES = {
+  moss: [[-.165, .234, .468, .055], [.143, .238, .468, .055]],
+  corn: [[-.163, .257, .447, .056], [.161, .259, .447, .056]],
+  lava: [[-.26, .233, .671, .078], [.18, .23, .67, .078]],
+  drop: null };
 const SCULPTED = new Set(['moss', 'corn', 'lava']);   // the water drop is being redone
 function sculpt(look){ if (!SCULPTED.has(look)) return Promise.resolve(null); return SCULPT[look] || (SCULPT[look] = boot.later().then(() => new Promise(res => loader.load(new URL(`../../models/mon-${look}.glb`, import.meta.url).href, gl => res(gl.scene), undefined, () => res(null))))); }   /* sculpts wait until the island is playing */
 export function upgrade(g, kind, height){ const look = MODEL_KIND[kind]; if (!look) return;

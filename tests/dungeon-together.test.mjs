@@ -40,15 +40,15 @@ async function check(name, fn){
 try {
   let host, guest, code;
   await check('firstLoad', async () => {
-    host = await open('room=home&fresh');
+    host = await open('room=skull&fresh');   /* the dungeon arch is on the skull island since 2026-12-05 */
     code = await host.evaluate(async () => { await __g.net.make(); return __g.net.code; });
-    guest = await open('room=home&join=' + code);
+    guest = await open('room=skull&join=' + code);
     await wait(host, () => __g.net.via === 'wifi' && [...__g.net.remotes.values()].some(r => r.s), 45000);
   });
   assert.ok(C.firstLoad);
   await check('ringMovesBoth', async () => {
     for (const page of [guest, host]) await page.evaluate(() => {
-      const { x, z } = __g.room.caveRing;
+      const { x, z } = __g.room.archRing;
       __g.player.spawn(x, z);
     });
     for (const page of [host, guest]){

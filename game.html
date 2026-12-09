@@ -19,11 +19,11 @@
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
 <script>/* Start-up speed (2026-12-02): fetch the player's own character right away, in parallel with the scripts,
    instead of after the island is built. Same address and request type as the game's loader, so the browser reuses it. */
-(function(){ try{ var q = new URLSearchParams(location.search), W = { strong: 'boy', stark: 'stark', dad: 'man', mom: 'woman' };
+(function(){ try{ var q = new URLSearchParams(location.search), W = { strong: 'boy', stark: 'boy', dad: 'man', mom: 'woman', girl: 'girl4', daughter: 'girl4', son: 'boy' };
   var p = (q.get('player') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16), id = p ? (W[p] || p) : JSON.parse(localStorage.getItem('fc-avatar') || '"boy"');
-  if (['boy','stark','girl','boy2','girl2','boy3','girl3','girl4','man','woman'].indexOf(id) < 0) id = 'boy';
+  id = { girl: 'girl4', girl2: 'girl4', girl3: 'girl4' }[id] || id; if (['boy','girl4','man','woman'].indexOf(id) < 0) id = 'boy';
   var l = document.createElement('link'); l.rel = 'preload'; l.as = 'fetch'; l.crossOrigin = 'anonymous'; l.setAttribute('fetchpriority', 'high');
-  const fa = { boy: 'fam-boy-A', man: 'fam-man-A3', woman: 'fam-woman-A3', girl: 'fam-girl-A3' }; l.href = q.get('fam') === 'A' && fa[id] ? 'design/family-v4/' + fa[id] + '.glb' : 'models/std-' + id + '.glb'; document.head.appendChild(l); }catch(e){} })();
+  const fa = { boy: 'fam-boy-A', man: 'fam-man-A3', woman: 'fam-woman-A3', girl4: 'fam-girl-A4' }; l.href = q.get('fam') !== 'old' && fa[id] ? 'design/family-v4/' + fa[id] + '.glb' : 'models/std-' + id + '.glb'; document.head.appendChild(l); }catch(e){} })();
 </script>
 <!-- speed hint: every script the game needs, asked for at once instead of one layer at a time (list = imports of engine/main.js; a missing line only makes that file a little later) -->
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
@@ -126,9 +126,11 @@
   <small data-t="skinL">หน้าตาปุ่ม</small>
   <div id="skins"><button data-s="a"><i style="background:#ea7658;border:4px solid #fff3df"></i><span data-t="skA">ดินปั้น</span></button><button data-s="b"><i style="background:radial-gradient(circle at 50% 28%,#8dffd9,#1ed39a 55%,#0f9c78);border:4px solid #18235c"></i><span data-t="skB">ลูกกวาด</span></button><button data-s="c"><i style="background:radial-gradient(circle at 50% 30%,#ff9a80,#d9472b 60%,#9c2410);box-shadow:0 0 0 3px #e9b949,0 0 0 5px #7a5417"></i><span data-t="skC">ช่างไม้</span></button></div>
   <small data-t="soundL">เสียง</small>
-  <div class="seg"><button id="sOn" data-t="on">เปิด</button><button id="sOff" data-t="off">ปิด</button></div>
+  <div class="seg tight"><button id="sOn" data-t="on">เปิด</button><button id="sOff" data-t="off">ปิด</button></div>
+  <div class="vol"><input type="range" id="sVol" min="0" max="100" step="5" aria-label="sound volume"><b id="sVolN"></b></div>
   <small data-t="music">เพลง</small>
-  <div class="seg"><button id="mOn" data-t="on">เปิด</button><button id="mOff" data-t="off">ปิด</button></div>
+  <div class="seg tight"><button id="mOn" data-t="on">เปิด</button><button id="mOff" data-t="off">ปิด</button></div>
+  <div class="vol"><input type="range" id="mVol" min="0" max="100" step="5" aria-label="music volume"><b id="mVolN"></b></div>
   <h3 class="sec" data-t="gfxL">กราฟิก</h3>
   <small data-t="gfxStyle">สไตล์ภาพ</small>
   <div class="seg gfx" id="gfxStyle"><button data-v="classic"><svg viewBox="0 0 44 28" aria-hidden="true"><rect width="44" height="28" rx="6" fill="#7ed2f8"/><path d="M0 19h44v9H0z" fill="#58b947"/><rect x="27" y="11" width="4" height="9" fill="#8a5a35"/><rect x="22" y="3" width="14" height="10" fill="#2f8f3a"/><circle cx="9" cy="8" r="4" fill="#fff4c4"/></svg><span data-t="gfxClassic">ปกติ (เครื่องช้า)</span></button><button data-v="soft"><svg viewBox="0 0 44 28" aria-hidden="true"><rect width="44" height="28" rx="6" fill="#cfe9ee"/><circle cx="36" cy="4" r="12" fill="#ffd9a8" opacity=".75"/><path d="M0 20q11-4 22-1t22-1v10H0z" fill="#9ccf7a"/><rect x="26" y="12" width="4" height="8" rx="1.5" fill="#b08660"/><circle cx="24" cy="9" r="5.5" fill="#7fbf6c"/><circle cx="31" cy="8" r="6" fill="#9ad07c"/><circle cx="28" cy="5" r="5" fill="#b4dc8c"/><circle cx="9" cy="9" r="1.6" fill="#ffc27a"/><circle cx="15" cy="14" r="1.1" fill="#ffc27a"/></svg><span data-t="gfxSoft">ละมุน</span></button></div>

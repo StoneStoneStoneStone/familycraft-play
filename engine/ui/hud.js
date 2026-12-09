@@ -67,6 +67,9 @@ export class Hud {
     $('who').onclick = () => dressOn ? game.openDress && game.openDress() : game.nextAvatar();
     $('bView').onclick = () => game.toggleView();
     $('craftX').onclick = () => this.craft(false); $('craftP').addEventListener('pointerdown', e => { if (e.target === $('craftP')) this.craft(false); });
+    /* volume sliders (owner 2026-12-05): music and sound effects separately; 0-100 on screen, 0-1 saved */
+    const vol = (id, get, set, key) => { const r = $(id), n = $(id + 'N'), show = () => { n.textContent = r.value + '%'; }; r.value = Math.round(get() * 100); show(); r.oninput = () => { set(r.value / 100); show(); }; r.onchange = () => game.track('setting_change', { key, value: +r.value }); };
+    vol('sVol', () => game.sound.volume(), v => game.sound.setVolume(v), 'sfx_vol'); vol('mVol', () => game.music.volume(), v => game.music.setVolume(v), 'music_vol');
     $('mOn').onclick = () => { game.music.set(true); this.syncSet(); }; $('mOff').onclick = () => { game.music.set(false); this.syncSet(); };
     /* Graphics: art style (Classic / Soft painted) and quality; engine/fx/softlook.js applies them at once and saves them */
     document.querySelectorAll('#gfxStyle button').forEach(b => b.onclick = () => { if (!game.look) return; game.look.setStyle(b.dataset.v); this.syncSet(); game.track('setting_change', { key: 'gfx_style', value: b.dataset.v }); });

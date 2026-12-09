@@ -18,7 +18,7 @@ import { clay } from './fx/materials.js';
 import { SoftLook } from './fx/softlook.js';
 import { SoftGrass } from './fx/softgrass.js';
 import { Inventory, ITEMS, HOTBAR } from './items/items.js';
-import { CHARACTERS, loadCharacter, Animator } from './entity/character.js';
+import { CHARACTERS, OLD_AVATAR, loadCharacter, Animator } from './entity/character.js';
 import { Player } from './entity/player.js';
 import { Drops, Mobs, Deco } from './entity/things.js';
 import { Farm } from './world/farm.js';
@@ -48,7 +48,7 @@ export class Game {
     this.input = new Input({ joy: $('joy'), knob: $('knob'), canvas, buttons: { jump: $('bJump'), bag: $('bUse'), sit: $('bSit') }, holds: { main: $('bMine') }, onAny: () => this.telemetry && this.telemetry.input() });
     addEventListener('resize', () => this.fit()); this.fit(); this.look = new SoftLook(this);   /* graphics style + quality from Settings (Classic = the plain render below) */
     this.clock = new THREE.Clock(); this.saveT = 0;
-    this.avatarIdx = Math.max(0, CHARACTERS.findIndex(c => c.id === store.get('fc-avatar', 'boy')));
+    this.avatarIdx = Math.max(0, CHARACTERS.findIndex(c => { const a = store.get('fc-avatar', 'boy'); return c.id === (OLD_AVATAR[a] || a); }));
   }
   fit(){ const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 56 : 42; this.camera.updateProjectionMatrix(); if (this.look) this.look.resize(); }
   track(type, data){ this.telemetry.track(type, data); }
@@ -104,9 +104,9 @@ export class Game {
     const P = this.player; store.set(SAVE + this.room.id, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(), player: { x: P.body.x, z: P.body.z, hp: P.hp, sp: P.sp, face: P.face }, farm: this.farm.save(), ...this.room.save(this) }); }
   loop(){
     if (this.dressing){ this.clock.getDelta(); requestAnimationFrame(() => this.loop()); return; }   /* start screen or dressing room is up: the island holds still and is not drawn */
-    let dt = Math.min(this.clock.getDelta(), .05); const t = this.clock.elapsedTime; if (this.stopT > 0){ this.stopT -= dt; dt *= .03; } this.roomTime += dt;   // stopT: a freeze frame when a hit lands (hitStop)
+    let dt = Math.min(this.clock.getDelta(), .05); const t = this.clock.elapsedTime, impactPaused = this.stopT > 0; if (this.stopT > 0){ this.stopT -= dt; dt *= .03; } this.roomTime += dt;   // stopT: a freeze frame when a hit lands (hitStop)
     this.input.update(); const look = this.input.takeLook(); if (this.talking){ this.input.move.x = this.input.move.y = 0; look.dx = look.dy = look.zoom = 0; }
-    this.player.update(dt, t); this.net.update(dt, t); this.drops.update(dt, t); this.mobs.update(dt); this.farm.update(dt, t);
+    this.player.update(dt, t, impactPaused);   /* a swing that has landed holds its contact pose through the freeze frame */ this.net.update(dt, t); this.drops.update(dt, t); this.mobs.update(dt); this.farm.update(dt, t);
     this.room.update && this.room.update(this, dt, t); this.npcs.update(dt, t);
     this.world.rebuild(); this.particles.update(dt); this.floaters.update(dt); this.minimap && this.minimap.update(dt);
     this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;

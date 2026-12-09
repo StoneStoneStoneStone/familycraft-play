@@ -3,14 +3,12 @@ export function travel(game, room, role){
   if (net.traveling) return;
   net.traveling = true;
   game.save();
-  if (room === 'home' && game.room.id === 'dungeon'){
-    sessionStorage.setItem('dungeon-return', '1');
-  }
+  sessionStorage.setItem('fc-arrive', game.room.id);   /* the next room places the player by where they came from (skull: forecourt from the dungeon; home: the jetty from the skull island) */
   const url = new URL(location.href);
   for (const param of ['fresh', 'host', 'join', 'from']) url.searchParams.delete(param);
   url.searchParams.set('room', room);
   if (role) url.searchParams.set(role, net.code);
-  if (room === 'home' && role === 'join') url.searchParams.set('from', 'dungeon');
+  if (role === 'join') url.searchParams.set('from', game.room.id);
   location.assign(url);
 }
 

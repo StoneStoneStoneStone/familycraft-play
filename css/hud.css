@@ -23,6 +23,10 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .seg button,.wide{flex:1;border:0;font:inherit;font-weight:700;font-size:17px;color:var(--ink);padding:12px 8px;border-radius:18px;background:var(--cream2);cursor:pointer;
   box-shadow:inset 2px 3px 0 rgba(255,255,255,.7),inset -3px -4px 0 rgba(160,110,60,.18),0 4px 0 rgba(107,66,38,.2)}
 .seg button.on{background:var(--teal);color:#fff}
+.seg.tight{margin-bottom:6px}
+.vol{display:flex;align-items:center;gap:10px;margin:0 2px 18px}
+.vol input{flex:1;height:30px;accent-color:var(--teal);cursor:pointer}
+.vol b{min-width:44px;text-align:right;font-size:15px}
 .wide{display:block;width:100%;margin-top:10px;text-decoration:none}
 #set small{display:block;font-weight:600;opacity:.75;text-align:left;font-size:13px}
 #set h3.sec{margin:4px 0 10px;padding-top:12px;border-top:2px dashed rgba(107,66,38,.25);font-size:16px;text-align:left}

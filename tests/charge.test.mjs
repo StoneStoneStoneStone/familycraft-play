@@ -15,13 +15,14 @@ C.toolTiers = await run(`const M = await import("./engine/items/items.js"), X = 
 C.oldSaveKeepsTools = await run(`const M = await import("./engine/items/items.js"), inv = new M.Inventory({ emit(){} }, [{ id: 'axe', n: 1 }]); return inv.item.id === 'axe' && inv.item.mat === 'stone' && inv.slots[0].d === M.ITEMS.axe.dur`);
 C.woodRecipe = await run(`const M = await import("./engine/items/items.js"), inv = new M.Inventory({ emit(){} }, { planks: 3 }), r = M.RECIPES.find(r => r.out === 'pickaxe_wood'); return !!r && r.need.planks === 3 && Object.keys(r.need).length === 1 && inv.craft(r) && inv.count('pickaxe_wood') === 1 && inv.count('planks') === 0 && M.RECIPES.find(r => r.out === 'shovel_iron')?.need.iron === 1 && M.RECIPES.find(r => r.out === 'axe_silver')?.need.silver === 2`);
 C.toolIcons = await run(`const M = await import("./engine/items/items.js"), ids = Object.keys(M.ITEMS).filter(id => M.ITEMS[id].tool && M.ITEMS[id].mat !== 'stone'); const ok = await Promise.all(ids.map(id => fetch('img/items/' + id + '.png').then(r => r.ok))); return ids.length === 24 && ok.every(Boolean)`);
-C.canTiers = await run(`const { ITEMS: X, TOOL_TIERS } = await import('./engine/items/items.js'); return X.can.mat === 'stone' && X.can_wood?.dur === 90 && X.can_diamond?.dur === 750 &&
-  Object.keys(TOOL_TIERS).every(mat => { const it = X[mat === 'stone' ? 'can' : 'can_' + mat]; return it?.mat === mat && it.line === 'can' && it.farm === 'water' && !('tool' in it); })`);
-C.canRecipes = await run(`const { RECIPES: R } = await import('./engine/items/items.js'), wood = R.findIndex(r => r.out === 'can_wood'), stone = R.findIndex(r => r.out === 'can');
+C.canTiers = await run(`const { ITEMS: X, TOOL_TIERS } = await import('./engine/items/items.js'); return X.can.mat === 'wood' && X.can.dur === 90 && X.can_stone?.dur === 150 && !X.can_wood && X.can_diamond?.dur === 750 &&
+  Object.keys(TOOL_TIERS).every(mat => { const it = X[mat === 'wood' ? 'can' : 'can_' + mat]; return it?.mat === mat && it.line === 'can' && it.farm === 'water' && !('tool' in it); })`);
+C.canRecipes = await run(`const { RECIPES: R } = await import('./engine/items/items.js'), wood = R.findIndex(r => r.out === 'can'), stone = R.findIndex(r => r.out === 'can_stone');
   return wood >= 0 && stone === wood + 1 && R[wood].need.planks === 3 && Object.keys(R[wood].need).length === 1 &&
     R[stone].need.planks === 2 && R[stone].need.stone === 2 && Object.keys(R[stone].need).length === 2`);
+C.canWoodAlias = await run(`const M = await import('./engine/items/items.js'), inv = new M.Inventory({ emit(){} }, [{ id: 'can_wood', n: 1, d: 40 }]); return inv.slots[0]?.id === 'can' && inv.slots[0].d === 40 && inv.item.mat === 'wood'`);   // saves from 2026-12-05..08 (owner 2026-12-08: the first can is wood)
 C.canCharge = await run(`const { ITEMS: X } = await import('./engine/items/items.js'), { maxLevelFor } = await import('./engine/entity/charge.js');
-  return maxLevelFor(X.can_wood) === 1 && maxLevelFor(X.can_iron) === 2 && maxLevelFor(X.can_silver) === 3`);
+  return maxLevelFor(X.can) === 1 && maxLevelFor(X.can_iron) === 2 && maxLevelFor(X.can_silver) === 3`);
 C.canWideWater = await run(`if (!P.waterStrike) return false; const { BLOCK: BL } = await import('./engine/world/voxel.js'), { cellsFor } = await import('./engine/entity/charge.js'), F = g.farm;
   const t = { x: 15, y: 2, z: 16, n: [0, 1, 0] }; B.x = W.wx(15); B.z = W.wx(15); B.y = 3.01; P.face = 0;
   const cells = cellsFor(t, P.face, 3);

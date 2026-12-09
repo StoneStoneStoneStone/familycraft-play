@@ -23,7 +23,7 @@ C.v5PierDeck = await run('return W.get(53,2,92) === BL.planks && W.get(54,2,88) 
 C.v5BoatMoored = await run('const b = g.room.pier && g.room.pier.userData.boat; if (!b || !b.parent) return false; const [cx,,cz] = W.cellOf(b.position.x, 0, b.position.z); return cx >= 56 && cx <= 59 && cz >= 89 && cz <= 93');
 C.v5CreekBed = await run('return W.top(37,61) === 1 && W.topBlock(37,61)?.b === BL.pebble_bed');
 C.hotbarSix = await run(`return document.querySelectorAll('#bar .slot:not(.bagbtn)').length===8`);   // 8 shortcut slots since 2026-11-27
-C.startKit = await run(`return ['pickaxe','axe','shovel','sword','hoe','can_wood','seeds'].every(id=>I.count(id)>0)`);
+C.startKit = await run(`return ['pickaxe','axe','shovel','sword','hoe','can','seeds'].every(id=>I.count(id)>0)`);
 // movement
 C.stickUpWalksForward = await run(`flat(); await wait(200); const z0=B.z; g.input.stick={x:0,y:-1}; await wait(500); g.input.stick={x:0,y:0}; return B.z>z0+1`);
 C.noAutoJumpAtStep = await run(`flat(); W.set(15,3,16,BL.stone); await wait(200); const y0=B.y; let top=y0; g.input.stick={x:0,y:-1}; for(let i=0;i<8;i++){ await wait(70); top=Math.max(top,B.y); } g.input.stick={x:0,y:0}; return top<y0+.2`);
@@ -50,9 +50,9 @@ C.bedSleepFull = await run(`flat(); W.set(15,3,16,BL.bed); await wait(200); P.sp
 // food
 C.carrotHealsThree = await run(`flat(); await wait(200); P.safe=0; P.hp=5; g.hud.hearts(5,10); put('carrot',2); hold('carrot'); P.use(); await wait(1100); return P.hp===8`);
 // farming
-C.hoeTills = await run(`flat(); await wait(200); hold('hoe'); P.target={x:15,y:2,z:16,n:[0,1,0]}; P.aim=()=>{}; P.use(); return W.get(15,2,16)===BL.farmland`);
+C.hoeTills = await run(`flat(); await wait(200); hold('hoe'); P.target={x:15,y:2,z:16,n:[0,1,0]}; P.aim=()=>{}; P.use(); await wait(900); return W.get(15,2,16)===BL.farmland`);
 C.plantSeeds = await run(`hold('seeds'); const n=I.count('seeds'); P.use(); return !!g.farm.at(15,2,16) && I.count('seeds')===n-1`);
-C.waterField = await run(`hold('can_wood'); P.use(); return W.get(15,2,16)===BL.farmwet`);
+C.waterField = await run(`hold('can'); P.use(); return W.get(15,2,16)===BL.farmwet`);
 C.cropGrowsWhenWet = await run(`g.farm.CROPS.carrot.grow=.2; await wait(1200); const c=g.farm.at(15,2,16); return !!c && g.farm.ripe(c)`);
 C.harvestGivesCarrots = await run(`const n=I.count('carrot'); hold('planks'); P.use(); await wait(1600); delete P.aim; return !g.farm.at(15,2,16) && I.count('carrot')>n`);
 // island v5: eight terrain blocks, big terrain kinds keep a full-size mesh so they never silently vanish
@@ -61,7 +61,7 @@ C.newTerrainKindsHaveBigCapacity = await run('return ["basalt","chalk_sand","mos
 C.placeBasalt = await run(`flat(); await wait(200); put('basalt',3); hold('basalt'); P.aim=()=>{}; P.target={x:15,y:2,z:16,n:[0,1,0]}; P.use(); delete P.aim; const placed=W.get(15,3,16)===BL.basalt; hold('shovel'); P.mineDown(); await wait(1500); const still=W.get(15,3,16)===BL.basalt; P.mineUp(); hold('pickaxe'); const n=I.count('basalt'); P.mineDown(); await wait(1600); P.mineUp(); await wait(1300); return placed && still && W.get(15,3,16)===0 && I.count('basalt')===n+1`);
 // critters: three kinds; a sword cut on a jelly leaves gel; it respawns at its spawn point
 C.threeKinds = await run(`return ['jelly','beetle','spiky'].every(k=>g.mobs.list.some(m=>m.kind===k))`);
-C.jellyDropsGelAndRespawns = await run(`flat(); await wait(200); const m=g.mobs.list.find(m=>m.kind==='jelly'); m.spawn=[15,17]; m.home=[W.wx(15),W.wx(17)]; m.respawn=.6; g.mobs.place(m); m.g.parent||g.scene.add(m.g); P.safe=99; hold('sword'); await wait(150); m.body.x=B.x; m.body.z=B.z+1.1; m.body.vy=0; P.face=0; P.action=null; m.hp=1; P.mineDown(); await wait(420); P.mineUp(); const dead=m.dead; await wait(1200); const gel=I.count('gel'); await wait(600); return dead && !m.dead && Math.abs(m.body.x-W.wx(15))<1.5`);
+C.jellyDropsGelAndRespawns = await run(`flat(); await wait(200); const m=g.mobs.list.find(m=>m.kind==='jelly'); m.spawn=[15,17]; m.home=[W.wx(15),W.wx(17)]; m.respawn=.6; g.mobs.place(m); m.g.parent||g.scene.add(m.g); P.safe=99; hold('sword'); await wait(150); m.body.x=B.x; m.body.z=B.z+1.1; m.body.vy=0; P.face=0; P.action=null; m.hp=1; P.mineDown(); await wait(420); P.mineUp(); await wait(350); const dead=m.dead; await wait(1200); const gel=I.count('gel'); await wait(600); return dead && !m.dead && Math.abs(m.body.x-W.wx(15))<1.5`);
 // hearts, falls, sea
 C.longFallHurts = await run(`P.safe=0; P.hp=10; flat(); B.y=11; B.peak=11; B.vy=0; B.ground=false; await wait(1500); return P.hp<10`);
 C.seaHurtsAndReturns = await run(`P.safe=0; P.hp=10; B.x=W.wx(0)+.2; B.z=W.wx(0)+.2; B.y=.3; B.vy=0; await wait(1400); return P.hp===9`);

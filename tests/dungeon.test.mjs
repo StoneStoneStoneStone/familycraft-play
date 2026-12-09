@@ -472,13 +472,14 @@ try {
     press(); press();
     return R.secretChest.opened && g.coins.get()===before+TUNING.dungeon.chestCoins &&
       g.inv.count('sword_stone')===swords;`);
-  const home = await open('home');
-  C.bestTime = await run(home, `const save=JSON.parse(localStorage.getItem('fc-save2-home'));
+  const skull = await open('skull');   /* the best-time sign stands by the dungeon arch on the skull island since 2026-12-05 */
+  C.bestTime = await run(skull, `const save=JSON.parse(localStorage.getItem('fc-save2-home'));
     const sign=g.scene.getObjectByName('Cave best time');
     const expected=[Math.floor(save?.bonebud_best/60),Math.floor(save?.bonebud_best)%60]
       .map(n=>String(n).padStart(2,'0')).join(':');
     return save?.bonebud_won===true && /^\\d{2}:\\d{2}$/.test(sign?.userData.time) &&
       sign.userData.time===expected;`);
+  const home = await open('home');
   C.islandUnchanged = await run(home, `const player=g.player;
     P.x+=3; player.safe=0; player.hurt(player.hp, 'test');
     return player.balloon===undefined && player.hp===player.maxHp &&

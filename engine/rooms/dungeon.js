@@ -241,12 +241,12 @@ export default {
     this.exit.className = 'hud clay wide';
     this.exit.type = 'button';
     this.exit.hidden = true;
-    this.exit.textContent = 'กลับบ้าน / Go home';
+    this.exit.textContent = 'กลับเกาะกระดูก / Back to Skull Island';
     Object.assign(this.exit.style, { position: 'fixed', left: '50%', bottom: '22%', transform: 'translateX(-50%)' });
     this.exit.onclick = () => {
       if (game.player.balloon || !this.canExit(game.player.body)) return;
       if (game.net.guest) game.net.send({ k: 'dexit' });
-      else leadTravel(game, 'home');
+      else leadTravel(game, 'skull');   /* the dungeon lies under the skull island (owner 2026-12-05) */
     };
     document.body.append(this.exit);
     this.netState = {};

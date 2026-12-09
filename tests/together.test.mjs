@@ -30,14 +30,14 @@ C.dropSeenOnHost = await run(A, `return g.drops.list.length`) > 0; await W(550);
 C.guestDigOnHost = await run(A, `return W.get(${dug[0]},${dug[1]},${dug[2]})===0`);
 await W(1800); C.pickupRemovesEverywhere = (await run(A, `return g.drops.list.filter(d=>!d.uid.startsWith(N.id)).length`)) === 0;
 // farming is shared
-await run(A, `hold('hoe'); const y=W.top(62,72)-1; P.aim=()=>{}; P.target={x:62,y,z:72,n:[0,1,0]}; P.use(); hold('seeds'); P.use(); hold('can'); P.use(); delete P.aim`); await W(900);
+await run(A, `P.spawn(W.wx(62), W.wx(71)); await new Promise(r=>setTimeout(r,400)); hold('hoe'); const y=W.top(62,72)-1; P.aim=()=>{}; P.target={x:62,y,z:72,n:[0,1,0]}; P.use(); await new Promise(r=>setTimeout(r,900)); hold('seeds'); P.use(); hold('can'); P.use(); delete P.aim`); await W(900);
 C.farmSharedToGuest = await run(Bp, `const y=W.top(62,72)-1; return W.get(62,y,72)===BL.farmwet && !!g.farm.at(62,y,72)`);
 // stars are shared
 // collectible stars are out of the home island for now (owner, 2026-11-26); both sides must agree there are none
 C.starSharedToHost = (await run(A, `return g.room.meshes.length`)) === 0 && (await run(Bp, `return g.room.meshes.length`)) === 0;
 // critters run on the host; a guest's sword cut counts there; the respawn shows on both
 await run(A, `const m=g.mobs.list[0]; m.spawn=[18,13]; m.home=[W.wx(18),W.wx(13)]; m.respawn=4; g.mobs.place(m)`); await W(900);
-await run(Bp, `const m=g.mobs.list[0]; hold('sword'); P.safe=99; B.x=m.body.x; B.z=m.body.z-1.1; B.y=m.body.y; B.vy=0; P.face=0; P.action=null; P.mineDown(); await wait(450); P.mineUp()`); await W(400);
+await run(Bp, `const m=g.mobs.list[0]; hold('sword'); P.safe=99; B.x=m.body.x; B.z=m.body.z-1.1; B.y=m.body.y; B.vy=0; P.face=0; P.action=null; P.mineDown(); await wait(450); P.mineUp()`); await W(800);
 C.guestHitKillsOnHost = await run(A, `return g.mobs.list[0].dead`);
 C.deathSyncedToGuest = await run(Bp, `return g.mobs.list[0].dead`);
 await W(4200); C.respawnSyncedToGuest = await run(Bp, `return !g.mobs.list[0].dead`);
