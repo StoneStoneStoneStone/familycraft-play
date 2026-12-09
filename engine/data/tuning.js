@@ -89,6 +89,7 @@ export const TUNING = {
   ambience: { volume: .6, seaRange: 7, forestRange: 6 },   /* sounds of the place (engine/fx/ambience.js): loudness 0-1 (0 = off), how many cells away you still hear the sea, and the trees */
   minimap: { radius: 14, phoneSize: 112, deskSize: 176, fps: 10, repaintSec: 4, critters: 1 },   // corner map (engine/ui/minimap.js): cells shown each side, width in px, redraws a second, safety repaint, critters 1 show / 0 hide
   robotFeedback: { tickA: 600, tickB: 500, tickC: 420, effectsVolume: .55, voiceVolume: .095, ambientVolume: .024, zoom: .12, facePopMs: 1800, mechVolume: .8 },
+  robots: { headPlanks: 2, bodyStone: 1, legsRope: 1, spotRange: 2.2, fitRange: 3, blinkSec: 1.4, rabbitSize: 1.15, turtleSize: .9 },   /* Robobit + TurBot unlock quest (spec 2026-12-02 §4, owner 2026-12-10: no order between islanders): materials for Robobit's head/body/legs, cells to pick up a TurBot part / to fit at a robot, eye blink period (s), island heights */
   robotArt: {
     boardWidth: .51, frameClearance: 1.55, frameHeight: .59, bevel: .10,
     grassColor: '#91c94d', soilColor: '#80512e', soilBand: .075, grassRoughness: .46,

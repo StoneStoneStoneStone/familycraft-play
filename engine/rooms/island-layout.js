@@ -288,3 +288,28 @@ export function treeCells(seed = 7) {
   }
   return out;
 }
+
+// ---- Robobit and TurBot (unlock quest, spec 2026-12-02-coding-robots-design §4) ----
+// Every place is found from the layout's own anchors (arch, Beaver's bridge, the lookout trail, the mole site), so the spots follow a
+// re-drawn island: the robots stand in the rabbit/turtle plot beside the arch; TurBot's three parts lie on dry ground just off a path:
+// its shell on the creek bank by Beaver's bridge, its head at the foot of the north-west hills, its feet beside the mole site.
+const dryFlat = (x, z) => inB(x, z) && !isWater(x, z) && topAt(x, z) > 0 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => !inB(x + dx, z + dz) || Math.abs(topAt(x + dx, z + dz) - topAt(x, z)) <= 1);
+function nearestCell(x0, z0, ok, R = 8) {
+  for (let r = 0; r <= R; r++) { let best = null;
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; const x = x0 + dx, z = z0 + dz;
+      if (ok(x, z) && (!best || Math.hypot(dx, dz) < best[2])) best = [x, z, Math.hypot(dx, dz)]; }
+    if (best) return [best[0], best[1]]; }
+  return [x0, z0];
+}
+const nearWater = (x, z) => [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => isWater(x + dx, z + dz) && cellKind(x + dx, z + dz) !== 'sea');
+export function robotSpots() {
+  const [ax, az] = LAYOUT.rabbitTurtle.arch, P = LAYOUT.rabbitTurtle.plot, inPlot = (x, z) => inRect(P, x, z) && dryFlat(x, z) && !isPath(x, z);
+  const [bx0, , bz0] = LAYOUT.bridge.approaches[0], foot = LAYOUT.routes.lookout[4], M = LAYOUT.sites.mole;
+  const off = (x, z) => dryFlat(x, z) && !isPath(x, z) && !inRect(M, x, z) && !Object.values(LAYOUT.hosts).some(h => inRect(h.plot, x, z));
+  return {
+    robobit: nearestCell(ax - 2, az - 2, inPlot), turbot: nearestCell(ax + 2, az - 2, inPlot),
+    body: nearestCell(bx0, bz0, (x, z) => off(x, z) && nearWater(x, z)),
+    head: nearestCell(foot[0], foot[1], off),
+    legs: nearestCell(M[1] + 1, (M[2] + M[3]) >> 1, off)
+  };
+}
