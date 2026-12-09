@@ -121,7 +121,7 @@ export class Fishing {
   bite(){
     const g = this.g; if (this.bait !== 'none' && g.inv.count('bait_' + this.bait) < 1) this.bait = BAIT_ORDER.find(k => g.inv.count('bait_' + k) > 0) || 'none';   /* the cast's bait left the bag during the wait: the best bait still there, or none */
     this.fish = pickAnimal(this.spot.habitat, g.day.h, this.bait, () => this.rnd());   /* rolled now, from the hour at the bite (night may have started while waiting) */
-    this.window = tapWindow(this.power, this.fish.diff); this.state = 'bite'; this.t = 0;
+    this.window = tapWindow(this.power, this.fish.diff, this.fish.time === 'both'); this.state = 'bite'; this.t = 0;
     this.splash(1, 6); g.sound.play('water'); this.pulse(true); g.hud.say(g.t('fish_bite'), Math.round(this.window * 1000) + 300);
     g.bus.emit('fish_bite', { id: this.fish.id, spot: this.spot.i }); this.track('bite', { id: this.fish.id, window: Math.round(this.window * 100) / 100 }); this.tell('bite', this.to.x, this.to.z);
   }
@@ -136,7 +136,7 @@ export class Fishing {
       g.bus.emit('fish_catch', { id: f.id, first, full }); this.tell('catch', at.x, at.z, f); if (f.diff >= 4) this.cheer(new THREE.Vector3(P.x, P.y + 1.4, P.z), false);
     } else { this.splash(1.2, 10); g.sound.play('water'); this.say('fish_miss'); g.bus.emit('fish_miss', { id: f.id }); this.tell('miss', at.x, at.z); }
     if (bait !== 'none') I.remove('bait_' + bait, 1);
-    g.player.wearTool();   /* the tools' wear path: one use, and if that was the last, the rod breaks with the usual sound, burst and line */
+    g.player.wearTool(true);   /* the tools' wear path: one use, and if that was the last, the rod breaks with the usual sound, burst and line */
     g.bus.emit('inv', { gained: 0, slot: -1 });
     this.track(caught ? 'catch' : 'miss', { id: f.id, rod: rodId, bait, window: Math.round(win * 100) / 100 });
     g.saveSoon();

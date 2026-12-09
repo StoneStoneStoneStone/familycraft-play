@@ -78,7 +78,7 @@ export class Kradok {
     if (g.npcs.talking === n || near){ n.walking = false; return; }   /* he stops for a customer */
     if (this.wait > 0){ this.wait -= dt; n.walking = false; return; }
     const r = this.route[(this.k + 1) % this.route.length], tx = W.wx(r.at[0]), tz = W.wx(r.at[1]), dx = tx - n.p.x, dz = tz - n.p.z, d = Math.hypot(dx, dz), step = this.speed * dt;
-    n.walking = d > 1e-6; if (n.walking) n.home = Math.atan2(dx, dz);
+    n.walking = d > 1e-6; n.speed = this.speed; if (n.walking) n.home = Math.atan2(dx, dz);
     if (d <= step){ this.k = (this.k + 1) % this.route.length; n.p.x = tx; n.p.z = tz; if (r.stop) this.wait = this.pauseSec; }
     else { n.p.x += dx / d * step; n.p.z += dz / d * step; }
     n.p.y = Math.max(W.top(Math.round(n.p.x + W.H0), Math.round(n.p.z + W.H0)), 1); n.m.position.copy(n.p);

@@ -6,15 +6,17 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clay } from '../fx/materials.js';
+import { boot } from '../core/boot.js';
 
 const LIB = {}, waiting = [], readyCbs = []; let loaded = false;
 export function onFishModels(cb){ if (loaded) cb(); else readyCbs.push(cb); }
-{ const L = new GLTFLoader(), files = { fish: 'fish.glb', rods: 'rods.glb', props: 'fish-props.glb' }; let left = 3;
+/* loaded after the island is playing (boot.later, like the other optional models; final review I7): the stand-ins and the swapIn wait list cover the gap */
+boot.later().then(() => { const L = new GLTFLoader(), files = { fish: 'fish.glb', rods: 'rods.glb', props: 'fish-props.glb' }; let left = 3;
   for (const [k, f] of Object.entries(files)) L.load(new URL('../../models/' + f, import.meta.url).href, gl => {
     const vc = clay('#ffffff', { vertexColors: true, bumpMap: null });   /* the clay look over the models' painted vertex colours (no UVs, so no thumbprint bump) */
     gl.scene.traverse(o => { if (o.isMesh){ o.material = vc; o.castShadow = true; o.receiveShadow = true; } }); LIB[k] = gl.scene;
     if (--left === 0) settle();
-  }, undefined, e => { console.warn('fishing model failed', f, e); if (--left === 0) settle(); }); }
+  }, undefined, e => { console.warn('fishing model failed', f, e); if (--left === 0) settle(); }); });
 function settle(){ loaded = true; waiting.splice(0).forEach(f => f()); readyCbs.splice(0).forEach(f => f()); }
 /* a copy of one named model root, own geometry (callers dispose what they drop), placed at the origin */
 function part(lib, name){

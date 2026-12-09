@@ -95,15 +95,32 @@ test('fishing items', () => {
   assert.ok(!RECIPES.some(r => r.out.startsWith('bait_')));
 });
 
-test('rod dur follows rodBites until an admin override', () => {
-  const old = TUNING.fishing.rodBites;
+test('rod dur follows rodBites; admin saves leave rods out (final review I2)', async () => {
+  const old = TUNING.fishing.rodBites, { snapshot } = await import(tuningUrl);
   try {
     TUNING.fishing.rodBites = 30;
     assert.equal(ITEMS.rod_diamond.dur, 150);
-    assert.doesNotThrow(() => apply({ items: { rod_wood: { dur: 50 } } }));
-    assert.equal(ITEMS.rod_wood.dur, 50);
+    assert.ok(!Object.keys(snapshot().items).some(id => id.startsWith('rod_') && 'dur' in snapshot().items[id]), 'snapshot must not write rod dur');
+    assert.doesNotThrow(() => apply({ items: { rod_wood: { dur: 50 } } }));   /* an old saved row is ignored */
+    assert.equal(ITEMS.rod_wood.dur, 18);
     TUNING.fishing.rodBites = 60;
-    assert.equal(ITEMS.rod_wood.dur, 50);
+    assert.equal(ITEMS.rod_wood.dur, 36);
     assert.equal(ITEMS.rod_diamond.dur, 300);
   } finally { TUNING.fishing.rodBites = old; delete ITEMS.rod_wood._dur; }
+});
+
+test('easy fish get at least windowEasyMin (controller ruling, final review I6)', () => {
+  assert.equal(TUNING.fishing.windowEasyMin, .6);
+  const win = id => { const f = FISH.find(x => x.id === id); return tapWindow(ROD_POWER.wood, f.diff, f.time === 'both'); };
+  assert.ok(win('tilapia') >= .6, 'tilapia ' + win('tilapia'));
+  assert.ok(win('mullet') >= .6, 'mullet ' + win('mullet'));
+  assert.equal(win('mackerel').toFixed(2), '0.65');   /* the formula already beats the floor */
+  assert.equal(win('squid'), 0.35);                   /* harder fish keep the formula */
+  assert.equal(tapWindow(1, 2).toFixed(2), '0.45');   /* the formula itself is unchanged */
+});
+
+test('sell prices are whole coins (final review I8)', () => {
+  const old = TUNING.fishing.sellSquid;
+  try { TUNING.fishing.sellSquid = 10.5; assert.ok(Number.isInteger(FISH.find(f => f.id === 'squid').sell)); }
+  finally { TUNING.fishing.sellSquid = old; }
 });

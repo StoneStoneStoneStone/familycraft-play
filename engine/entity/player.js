@@ -282,7 +282,8 @@ export class Player {
   }
   heal(n){ this.hp = Math.min(this.maxHp, this.hp + n); this.g.hud.hearts(this.hp, this.maxHp); this.g.floaters.add(new THREE.Vector3(this.body.x, this.body.y + 1.6, this.body.z), '+' + n, 'heal', 1 + Math.min(n, 6) * .1); this.g.sound.tone(660, 990, .18, 'sine', .3); }
   lockedSay(){ const n = performance.now(); if (this.lockT && n - this.lockT < 2500) return; this.lockT = n; this.g.sound.play('no'); this.g.hud.say(this.g.t('home_locked'), 2500); }
-  wearTool(){ const g = this.g, id = g.inv.item.icon; if (g.inv.wear(1)){ g.sound.play('no'); g.sound.tone(520, 180, .3, 'triangle', .3); g.cam.shake = .15;
+  wearTool(bite){ const g = this.g, id = g.inv.item.icon; if (g.inv.item.kind === 'rod' && !bite) return;   /* a rod only wears on a real bite (fishing.js), never on a punch or dig (final review I4) */
+    if (g.inv.wear(1)){ g.sound.play('no'); g.sound.tone(520, 180, .3, 'triangle', .3); g.cam.shake = .15;
       const p = new THREE.Vector3(this.body.x, this.body.y + .9, this.body.z); g.particles.burst(p, { color: '#c9d1d9', n: 10, speed: 3 }); g.hud.say(g.t('tool_broke'), 2500); g.track('tool_break', { item: id }); this.mineUp(); } }
   nope(slot){ this.g.sound.play('no'); this.g.hud.shake(slot); }
 

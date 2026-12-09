@@ -35,7 +35,7 @@ const ROWS = [
 
 export const FISH = ROWS.map(([id, th, en, habitat, time, diff, sellKey, factTh, factEn]) => ({
   id, th, en, habitat, time, diff, factTh, factEn,
-  get sell() { return T()[sellKey]; },
+  get sell() { return Math.max(0, Math.round(T()[sellKey])); },   /* whole coins: the admin steps .01 (final review I8) */
 }));
 
 // bait the cat sells; chanceKey = TUNING.fishing key for the chance the harder animal bites
@@ -54,10 +54,11 @@ export const SPOT_HABITAT = ['sea', 'creek', 'pond', 'mouth', 'sea'];
 // night from nightFrom (19:00) up to nightTo (05:00); hour is 0..24
 export function isNight(hour){ const t = T(); return hour >= t.nightFrom || hour < t.nightTo; }
 
-// seconds the child has to tap when the fish bites: wider with a better rod, shorter for harder animals
-export function tapWindow(power, diff){
-  const t = T();
-  return Math.max(t.windowMin, t.windowBase + t.windowPerPower * power - t.windowPerDiff * diff);
+// seconds the child has to tap when the fish bites: wider with a better rod, shorter for harder animals.
+// easy = the spot's any-time ('both') animal: never below windowEasyMin, so the youngest player gets 0.6 s with a wood rod (controller ruling, final review I6)
+export function tapWindow(power, diff, easy = false){
+  const t = T(), w = Math.max(t.windowMin, t.windowBase + t.windowPerPower * power - t.windowPerDiff * diff);
+  return easy ? Math.max(w, t.windowEasyMin) : w;
 }
 
 // which animal bites: the harder one of this habitat (night animal at night, else day animal) when rnd() < the bait's chance,

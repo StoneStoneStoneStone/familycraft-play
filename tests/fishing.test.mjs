@@ -6,8 +6,8 @@ const BASE = process.env.BASE || 'http://192.168.1.179:8790/';
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', '--use-angle=metal'] });
 const W = ms => new Promise(r => setTimeout(r, ms)), C = {}, errs = [];
 const p = await b.newPage(); await p.setViewport({ width: 1180, height: 560, deviceScaleFactor: 1.5 });
-p.on('pageerror', e => errs.push(String(e))); p.on('response', r => { if (r.status() >= 400 && !/favicon|audio\/bgm|img\/items\/(rod|bait|fish)_/.test(r.url())) errs.push(r.status() + ' ' + r.url()); });
-/* the painted rod, bait and fish bag icons are not drawn yet (hud PAINTED lists every item with line + mat): their 404s are known missing art, not a fishing bug */
+p.on('pageerror', e => errs.push(String(e))); p.on('response', r => { if (r.status() >= 400 && !/favicon|audio\/bgm/.test(r.url())) errs.push(r.status() + ' ' + r.url()); });
+/* every rod, bait and fish bag icon is painted: a missing icon (404) fails the test (final review I1) */
 const ready = async () => { await p.waitForFunction(() => window.__g && window.__g.player && window.__g.player.model && window.__g.room && window.__g.room.fishSpots, { timeout: 60000 }); await W(2500); };
 try {
   await p.goto(BASE + 'game.html?debug&fresh', { waitUntil: 'networkidle0', timeout: 90000 }); await ready();

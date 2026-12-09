@@ -94,7 +94,7 @@ for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.k
 // Fishing (owner 2026-12-09): rods are crafted wood..diamond (power from ROD_POWER, bites per rod = TUNING.fishing.rodBites x tool-tier uses); bait is bought, never crafted.
 { let at = RECIPES.findIndex(r => r.out === 'can');
   for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const id = 'rod_' + mat;
-    ITEMS[id] = { icon: id, kind: 'rod', line: 'rod', mat, tier: Object.keys(MATS).indexOf(mat), power: ROD_POWER[mat], get dur(){ return this._dur ?? Math.round(TUNING.fishing.rodBites * uses); }, set dur(v){ this._dur = v; }, stack: 1 };   /* an admin edit (tuning.js apply) sets an override that wins over rodBites x uses */   /* getter: tuning.js imports this file, so TUNING does not exist yet while it loads */
+    ITEMS[id] = { icon: id, kind: 'rod', line: 'rod', mat, tier: Object.keys(MATS).indexOf(mat), power: ROD_POWER[mat], get dur(){ return this._dur ?? Math.round(TUNING.fishing.rodBites * uses); }, set dur(v){ this._dur = v; }, stack: 1 };   /* rodBites x uses unless code sets an explicit override; admin saves leave rods out (tuning.js snapshot/apply), so rodBites stays the one knob */   /* getter: tuning.js imports this file, so TUNING does not exist yet while it loads */
     RECIPES.splice(at++, 0, { out: id, n: 1, need: mat === 'wood' ? { planks: 2, rope: 1 } : { planks: 1, rope: 1, [mat]: 2 } }); } }
 for (const { id } of FISH) ITEMS['fish_' + id] = { icon: 'fish_' + id, fish: id, stack: 16 };
 for (const k of ['worm', 'shrimp', 'glow']) ITEMS['bait_' + k] = { icon: 'bait_' + k, bait: k, stack: 32 };
