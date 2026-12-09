@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { TUNING } from '../../data/tuning.js';
+import { seeded } from './common.js';
 
 export function workshopColors(){
   const style = getComputedStyle(document.documentElement);
@@ -45,25 +46,25 @@ function grassTextures(){
       return surface.getContext('2d');
     };
     const color = canvas(), height = canvas();
-    color.fillStyle = '#b5c689';
+    color.fillStyle = '#c7d691';
     height.fillStyle = '#626262';
     for (const ctx of [color,height]) ctx.fillRect(0,0,size,size);
-    for (let row = -1; row <= 28; row++){
-      for (let col = -1; col <= 28; col++){
-        const x = col*9+(rand()-.5)*9, y = row*9+(rand()-.5)*9;
-        const radius = 4.9+rand()*4.8, shade = rand();
+    for (let row = -1; row <= 19; row++){
+      for (let col = -1; col <= 19; col++){
+        const x = col*14+(rand()-.5)*8, y = row*14+(rand()-.5)*8;
+        const radius = 8+rand()*5.5, shade = rand();
         const dab = (ctx,light,mid,dark) => {
           const mound = ctx.createRadialGradient(x-radius*.24,y-radius*.3,0,x,y,radius);
           mound.addColorStop(0,light);
-          mound.addColorStop(.58,mid);
+          mound.addColorStop(.64,mid);
           mound.addColorStop(1,dark);
           ctx.fillStyle = mound;
           ctx.beginPath();
           ctx.arc(x,y,radius,0,2*Math.PI);
           ctx.fill();
         };
-        dab(color,`hsl(69 52% ${83+shade*12}%)`,`hsl(72 49% ${70+shade*12}%)`,'#9eaf66');
-        dab(height,'#dadada','#a7a7a7','#666');
+        dab(color,`hsl(65 70% ${89+shade*9}%)`,`hsl(70 58% ${72+shade*12}%)`,'#97ad50');
+        dab(height,'#f2f2f2','#bdbdbd','#666');
       }
     }
     const edge = color.createLinearGradient(0,0,0,22);
@@ -75,7 +76,7 @@ function grassTextures(){
   }
   const [map,bumpMap] = grassCanvases.map(canvas => new THREE.CanvasTexture(canvas));
   map.colorSpace = THREE.SRGBColorSpace;
-  return {map,bumpMap,bumpScale:.013};
+  return {map,bumpMap,bumpScale:.017};
 }
 
 function sculpt(group){
@@ -216,17 +217,27 @@ function addInstances(group,geometry,material,transforms,receiveShadow = false){
   group.add(batch);
 }
 
+function flowerCells({grid,rabbit,turtle,caseIndex},levelId){
+  const rand = seeded(levelId,'flowers-'+caseIndex);
+  const candidates = [];
+  grid.forEach((row,z) => [...row].forEach((cell,x) => {
+    if (cell === '.' && ![rabbit,turtle].some(start => start.x === x && start.z === z)){
+      candidates.push({key:z*row.length+x,rank:rand()});
+    }
+  }));
+  const count = 2+Math.floor(rand()*3);
+  return new Set(candidates.sort((a,b) => a.rank-b.rank).slice(0,count).map(cell => cell.key));
+}
+
 function grassFlowers(flowers,c,x,y,z,rand){
-  const art = TUNING.robotArt, phase = rand()*Math.PI*2;
-  if (rand() >= art.flowerChance) return;
-  const px = x+(rand()-.5)*.46, pz = z+(rand() < .5 ? -.34 : .34);
-  const white = rand() < .5;
-  for (let i = 0; i < 4; i++){
-    const angle = phase+i*Math.PI/2;
-    flowers.push([px+Math.cos(angle)*.022,y+.034,pz+Math.sin(angle)*.022,
-      .021,.014,.021,0,0,0,white ? c.paper : c.sun]);
+  const phase = rand()*Math.PI*2;
+  const px = x+(rand()-.5)*.44, pz = z+(rand() < .5 ? -.28 : .28);
+  for (let i = 0; i < 5; i++){
+    const angle = phase+i*Math.PI*2/5;
+    flowers.push([px+Math.cos(angle)*.036,y+.037,pz+Math.sin(angle)*.036,
+      .031,.019,.031,0,0,0,'#fff9df']);
   }
-  flowers.push([px,y+.045,pz,.016,.013,.016,0,0,0,white ? c.sun : c['oak-dark']]);
+  flowers.push([px,y+.052,pz,.025,.018,.025,0,0,0,c.sun]);
 }
 
 function gapOutline(color,glow){
@@ -360,7 +371,8 @@ export function updateWorkshopPuff(puff,progress){
   puff.children[0].material.opacity = t > 0 ? Math.sin(Math.PI*t)*.85 : 0;
 }
 
-export function workshopBoard(group,c,grid,original,plateHeld,carrotSaved){
+export function workshopBoard(group,c,grid,initial,plateHeld,carrotSaved,levelId){
+  const original = initial.grid;
   const q = TUNING.quest, art = TUNING.robotArt;
   const tools = sculpt(group), {box,oval,cylinder,stone:rock} = tools;
   const width = grid[0].length, depth = grid.length;
@@ -372,6 +384,7 @@ export function workshopBoard(group,c,grid,original,plateHeld,carrotSaved){
   const cap = Math.min(base,Math.max(.02,base-art.soilBand));
   const gapLine = new THREE.Color(c.teal).lerp(new THREE.Color('#baffef'),.76);
   const outlines = new Map(), flowers = [];
+  const planted = flowerCells(initial,levelId);
   planMarks(tools,c,mx,mz,width+.92,depth+.92);
   const frameX = mx+(width+rail)/2, frameZ = mz+(depth+rail)/2;
   for (const side of [-1,1]){
@@ -431,7 +444,7 @@ export function workshopBoard(group,c,grid,original,plateHeld,carrotSaved){
       box(inset*.985,soil,inset*.985,art.soilColor,x,-base+soil/2,z).castShadow = false;
     }
     box(inset,top,inset,color,x,surface-top/2,z,grass ? 'grass' : 'clay').castShadow = false;
-    if (grass) grassFlowers(flowers,c,x,surface,z,random(301+x*677+z*5011));
+    if (grass && planted.has(z*width+x)) grassFlowers(flowers,c,x,surface,z,random(301+x*677+z*5011));
     const grounded = span => {
       contact ??= workshopContact(1);
       const shadow = contact.clone();

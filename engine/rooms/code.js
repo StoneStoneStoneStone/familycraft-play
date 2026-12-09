@@ -318,8 +318,8 @@ export default {
     dispose(this.board);
     this.board = new THREE.Group();
     this.grp.add(this.board);
-    const original = this.initialFrame(this.frameState.caseIndex).grid;
-    workshopBoard(this.board,this.colors,grid,original,plateHeld,this.carrotSaved);
+    const initial = this.initialFrame(this.frameState.caseIndex);
+    workshopBoard(this.board,this.colors,grid,initial,plateHeld,this.carrotSaved,this.lv.id);
     this.puff = fault?.error === 'splash' && fault.cell ? workshopPuff(this.board,...fault.cell) : null;
   },
   paintGuesses(){

@@ -36,7 +36,7 @@ export const TUNING = {
   robotFeedback: { tickA: 600, tickB: 500, tickC: 420, effectsVolume: .55, voiceVolume: .095, ambientVolume: .024, zoom: .12 },
   robotArt: {
     boardWidth: .51, frameClearance: 1.55, frameHeight: .59, bevel: .10,
-    grassColor: '#80be53', soilColor: '#80512e', soilBand: .075, grassRoughness: .46, tuftCount: 4, flowerChance: .33,
+    grassColor: '#91c94d', soilColor: '#80512e', soilBand: .075, grassRoughness: .46,
     clayRoughness: .59, speckle: .20, tileVariation: 1, contactOpacity: .38,
     keyLight: 2.45, clayFillLight: 1.30, rimLight: .65, shadowRadius: 3.5,
     matTop: '#1e4c86', matBottom: '#173e70', matGrid: '#78cbd7', matGridSize: .24, gapGlow: .75, gapInset: .14
