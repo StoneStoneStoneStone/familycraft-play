@@ -75,9 +75,9 @@ export class FoxQuest {
       if (!s.apples){ s.apples = true; const n = TUNING.fox.rewardApples; g.inv.add('apple', n); cards[cards.length - 1].note = this.w('apples', { n }); } }
     this.refresh(); g.saveSoon(); g.save && g.save(); g.npcs.say(this.npc, cards);
   }
-  // the race came back: the first win gives the plan Beaver will need for his place
+  // the race came back: remember the first win (free order, owner 2026-12-09: no plan for Beaver any more, he asks for help himself)
   result(r){ const s = this.s, first = r.place === 1 && !s.won; this.g.track('fox_race_finished', { subject: r.theme, difficulty: r.level, result: r.place === 1 ? 'win' : 'loss', race_duration_s: r.seconds, first_win_reward_granted: first });
-    if (!first) return null; s.won = true; this.g.inv.add('plan_beaver', 1); /* the plan is a real item in the bag; before it was only a message, so nothing arrived */ this.refresh(); this.g.saveSoon(); return [this.card('W1', { note: this.w('plan') })]; }
+    if (!first) return null; s.won = true; this.refresh(); this.g.saveSoon(); return null; }
   // once built, the kart drives laps of the painted oval by itself (owner 2026-12-09: "make it run on its own, it looks alive")
   drive(dt, t){ const L = this.lap, K = this.kart; if (!L) return;
     if (!this.lapOn){ this.lapOn = true; this.lapS = L.near(K.position.x, K.position.z); }
