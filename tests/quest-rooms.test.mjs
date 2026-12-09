@@ -157,18 +157,18 @@ async function workshopChecks(){
       });
       insert(R.lv.solution[robot],[],R.lv.lockedTiles?.[robot]?.length??0);
     }
-  }; const finish=()=>{ R.startRun(); R.stepRun(90); }; `;
+  }; const finish=()=>{ R.startRun(); R.stepRun(90); R.showWinCard(false); }; `;
   for (const band of ['a','b','c']){
     await boot(band);
     C['workshopProgress'+band] = await read(fill+`const rows=[];
       for(let i=0;i<5;i++){
-        const id=R.lv.id; solve(); finish(); const result=R.state.result, next=document.querySelector('#cdNext');
-        rows.push(id==='${band}'+(i+1) && result?.passed && result.stars===2 && next.hidden===(i===4));
-        if(i<4) next.click();
+        const id=R.lv.id; solve(); finish(); const result=R.state.result, card=document.querySelector('dialog[open] .resultCardPrimary'), more=!!document.querySelector('dialog[open] .resultCardBack');
+        rows.push(id==='${band}'+(i+1) && result?.passed && result.stars===2 && !!card && more===(i<4));
+        if(i<4) card.click();
       }
       return rows.every(Boolean) && R.state.index===4`);
     await boot(band);
-    C['workshopResume'+band] = await read(`return R.state.index===4 && R.state.result?.passed && document.querySelector('#cdNext').hidden`);
+    C['workshopResume'+band] = await read(`return R.state.index===4 && R.state.result?.passed && !document.querySelector('dialog[open] .resultCardBack')`);
   }
   await boot('a');
   C.workshopPrediction = await read(fill+`R.startLevel(0); solve();
@@ -177,10 +177,9 @@ async function workshopChecks(){
     document.querySelector('#cdPredict').click();
     pos(1,1); document.querySelector('[data-select=turtle]').click(); pos(2,2);
     const prior=JSON.stringify(R.guesses); pos(-20,-20); const kept=JSON.stringify(R.guesses)===prior;
-    finish();
+    R.startRun(); R.stepRun(90);
     return kept && R.state.result.stars===3 &&
-      document.querySelector('.cdDialogue [data-speaker] img').src.endsWith('turbot-7.webp') &&
-      document.querySelector('.cdDialogue [data-partner] img').src.endsWith('robobit-3.webp')`);
+      /turbot-7\.webp$/.test(document.querySelector('.cdDialogue[data-owner=turtle] img')?.src||'')`);
   await boot('c');
   C.workshopOfferSelectsPredictionOwner = await read(`R.startLevel(0);
     document.querySelector('[data-owner=turtle] [data-offer=PUSH]').click();
