@@ -26,15 +26,15 @@ const LINE = tex((cv, x) => { cv.width = 256; cv.height = 32; x.fillStyle = '#ff
 const RINGT = tex((cv, x) => { cv.width = cv.height = 128; x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.arc(64, 64, 56, 0, 7); x.stroke(); });
 
 const trailMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, premultipliedAlpha: true, fog: false,
-  uniforms: { body: { value: new THREE.Color() }, rim: { value: new THREE.Color() }, gain: { value: 1.25 } },
+  uniforms: { body: { value: new THREE.Color() }, rim: { value: new THREE.Color() }, gain: { value: 1.25 }, op: { value: .7 } },
   vertexShader: `attribute float life; attribute float v; attribute float along; varying float vl; varying float vv; varying float va;
     void main(){ vl = life; vv = v; va = along; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-  fragmentShader: `uniform vec3 body; uniform vec3 rim; uniform float gain; varying float vl; varying float vv; varying float va;
+  fragmentShader: `uniform vec3 body; uniform vec3 rim; uniform float gain; uniform float op; varying float vl; varying float vv; varying float va;
     void main(){ float p = va, v = vv, thick = pow(p, .7), inner = 1. - thick;   // p: 0 at the tail point, 1 at the blade
-      float a = smoothstep(inner, inner + .3 * thick + .02, v) * (1. - smoothstep(.95, 1., v));
+      float a = smoothstep(inner, inner + .55 * thick + .04, v) * (1. - smoothstep(.95, 1., v));
       a *= .6 + .4 * smoothstep(.7, 1., v);                                                  // brighter toward the outer edge
       a *= 1. - .18 * smoothstep(0., .03, abs(fract(v * 3.2 + p * .6) - .5) - .38);           // two faint brush streaks
-      a *= smoothstep(0., .12, p) * (.35 + .65 * vl); a = min(1., a * gain); if (a < .01) discard;
+      a *= smoothstep(0., .25, p) * (.2 + .8 * vl); a = min(1., a * gain) * op;   // fades softly toward the tail and as it ages, then the overall see-through (owner 2026-12-09: 'not too hard') if (a < .01) discard;
       vec3 c = mix(body, rim, smoothstep(.82, .98, v)); gl_FragColor = vec4(c * a, a); }` });
 
 export class SwordFx {
@@ -43,7 +43,7 @@ export class SwordFx {
   colors(mat){ return SWORD_FX_COLORS[mat] || SWORD_FX_COLORS.wood; }
   // a sword swing starts: reset the trail and schedule the ring at the whoosh peak
   begin(mat){ const T = TUNING.swordFx, s = this.g.sound; this.hist.length = 0; this.mat = mat; const [body, edge, rim] = this.colors(mat);
-    this.trail.material.uniforms.body.value.set(body).lerp(new THREE.Color(edge), .55); this.trail.material.uniforms.rim.value.set(rim); this.trail.material.uniforms.gain.value = T.trailGain;
+    this.trail.material.uniforms.body.value.set(body).lerp(new THREE.Color(edge), .55); this.trail.material.uniforms.rim.value.set(rim); this.trail.material.uniforms.gain.value = T.trailGain; this.trail.material.uniforms.op.value = T.trailOpacity;
     const d = T.ringDelayMs / 1000, r = RING[mat], k = KNOCK[mat];
     if (r){ const v = T.ringVol * Math.pow(10, r[1] / 20) * 2.2; s.tone(r[0], r[0] * .985, r[2] / 1000, 'sine', v, d); s.tone(r[0] * 2.76, r[0] * 2.7, r[2] / 1600, 'sine', v * .35, d); }
     else if (k) s.tone(k[0], k[1], k[2], k[3], k[4] * T.ringVol, d); }
@@ -52,7 +52,7 @@ export class SwordFx {
     if (!crit) g.hitStop(T.stopMs);
     const c = pos.clone(), rot = this.cutAngle();
     this.add(LINE, c, { color: edge, life: .11, s0: .38 * S, s1: 1.06 * S, asp: [1, .1], rot });
-    this.add(LINE, c, { color: '#ffffff', life: .08, s0: .31 * S, s1: .94 * S, asp: [1, .04], rot });
+    this.add(LINE, c, { color: '#ffffff', op: .8, life: .08, s0: .31 * S, s1: .94 * S, asp: [1, .04], rot });
     this.add(RINGT, c, { color: rim, life: .1, s0: .12 * S, s1: (crit ? .85 : .62) * S, op: .55 });
     const n = crit ? T.sparksCrit : T.sparks;
     for (let i = 0; i < n; i++){ const a = Math.random() * Math.PI * 2;

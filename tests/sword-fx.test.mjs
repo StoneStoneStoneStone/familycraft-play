@@ -33,7 +33,8 @@ await p.evaluate(async () => {
       CR.chance = keep[0]; CR.jumpChance = keep[1]; S.tone = ot; g.particles.burst = ob;
       return { dbg, maxHist, hitTick, fxAtHit, sparks, tones: tones.length, ringTone: startTones > 0, stars: bursts.filter(s => s === 'star').length, fxLeft: g.swordFx.fx.length, trailOn: g.swordFx.trail.visible }; } };
   // stand on a flat clear spot
-  const cx = 12, cz = 12; let gy = W.top(cx, cz); P.spawn(W.wx(cx), W.wx(cz)); for (let k = 0; k < 240 && !B.ground; k++) T.step();
+  let cx = 12, cz = 12; const flat = (x, z) => { const y = W.top(x, z); return y && [[0,0],[1,0],[-1,0],[0,1],[0,-1],[2,0]].every(([dx, dz]) => W.top(x + dx, z + dz) === y); };
+  find: for (let r = 0; r < 40; r++) for (let x = cx - r; x <= cx + r; x++) for (const z of [cz - r, cz + r]) if (flat(x, z)){ cx = x; cz = z; break find; }   /* nearest flat land, the island layout changes */ P.spawn(W.wx(cx), W.wx(cz)); for (let k = 0; k < 240 && !B.ground; k++) T.step();
 });
 if (process.env.PROBE){ console.log(JSON.stringify(await p.evaluate(() => { const g = window.__g, T = window.__T, P = g.player, R = [];   /* blade tip path on screen per tapped cut: [x, y, t/contact] */
   for (let n = 0; n < 3; n++){ T.equip('sword_iron'); P.action = null; P.face = Math.PI / 2; P.mineDown(); T.step(); P.mineUp(); const clip = P.action && P.action.clip, pts = [];
@@ -41,7 +42,7 @@ if (process.env.PROBE){ console.log(JSON.stringify(await p.evaluate(() => { cons
     R.push({ clip, pts: pts.filter((_, i) => i % 2 === 0) }); }
   return R; }))); await b.close(); process.exit(0); }
 const run = code => p.evaluate(new Function('const g = window.__g, T = window.__T; ' + code));
-C.tuning = await run(`const F = window.__g && (window.__tune = null); return true`) && await p.evaluate(async () => { const { TUNING } = await import('./engine/data/tuning.js'); const F = TUNING.swordFx; return !!F && ['trailMs','trailLead','trailAfterMs','trailMinStep','trailSweepCos','trailGain','size','stopMs','sparks','sparksCrit','ringDelayMs','ringVol','bodyVol'].every(k => typeof F[k] === 'number'); });
+C.tuning = await run(`const F = window.__g && (window.__tune = null); return true`) && await p.evaluate(async () => { const { TUNING } = await import('./engine/data/tuning.js'); const F = TUNING.swordFx; return !!F && ['trailMs','trailLead','trailAfterMs','trailMinStep','trailSweepCos','trailGain','trailOpacity','size','stopMs','sparks','sparksCrit','ringDelayMs','ringVol','bodyVol'].every(k => typeof F[k] === 'number'); });
 const r = await run(`return T.swing('sword_iron')`);
 C.trailDrawn = r.maxHist >= 3; C.hitLanded = r.hitTick >= 0; C.cutRingSparks = r.fxAtHit >= 3 + 5 && r.sparks === 5; C.noStars = r.stars === 0; C.ringAndBodySound = r.ringTone && r.tones >= 3; C.cleansUp = r.fxLeft === 0 && !r.trailOn;
 const rc = await run(`return T.swing('sword_iron', { crit: true })`); C.critMoreSparks = rc.sparks === 8 && rc.stars === 0;
