@@ -7,7 +7,7 @@ import { TUNING } from '../data/tuning.js';
 import { ITEMS } from '../items/items.js';
 import { i18n } from '../core/i18n.js';
 import { SEA } from '../physics/body.js';
-import { ROD_POWER, tapWindow, pickAnimal, rollWait } from './fishing-rules.js';
+import { ROD_POWER, FISH, tapWindow, pickAnimal, rollWait } from './fishing-rules.js';
 import { bobber, fishModel } from './fishing-look.js';
 import { FishBook, fishSnapshot } from '../ui/fishbook.js';
 
@@ -28,7 +28,7 @@ export class Fishing {
     this.ring = new THREE.Mesh(geo, ringMat); this.ring.visible = false; this.ring.name = 'fishing ring'; game.scene.add(this.ring);
     this.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#fff6e8', transparent: true, opacity: .8 }));
     this.line.visible = false; this.line.frustumCulled = false; game.scene.add(this.line);
-    this.pops = [];
+    this.pops = []; this.remotes = new Map();   /* other players' bobbers, keyed by their net id (Task 7) */
     this.bookUI = new FishBook(game, this);   /* the 4x3 fish book (opened from the bag panel); it counts as an open panel */
   }
   rnd(){ return (this.debugRnd || Math.random)(); }
@@ -68,10 +68,10 @@ export class Fishing {
     this.from = new THREE.Vector3(P.x, P.y + 1.3, P.z); this.to = new THREE.Vector3(W.wx(cx), this.waterY(cx, cz), W.wx(cz));
     g.player.face = Math.atan2(this.to.x - P.x, this.to.z - P.z);
     this.state = 'cast'; this.t = 0; this.bob.visible = this.line.visible = true; this.bob.position.copy(this.from);
-    g.sound.play('slash'); g.bus.emit('fish_cast', { spot: spot.i }); this.track('cast'); return true;
+    g.sound.play('slash'); g.bus.emit('fish_cast', { spot: spot.i }); this.track('cast'); this.tell('cast', this.to.x, this.to.z); return true;
   }
   /* reel in with no cost (scared fish, switched item, walked away, opened a panel) */
-  reelIn(){ this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
+  reelIn(quiet){ if (this.state !== 'idle' && !quiet) this.tell('reel', this.to.x, this.to.z); this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
   pulse(on){ const b = document.getElementById('bMine'); if (b) b.classList.toggle('bite', on); }
 
   update(dt, t){
@@ -79,7 +79,7 @@ export class Fishing {
       const rod = this.rodSlot(), I = this.g.inv;
       if (!rod || I.sel !== this.slot || rod.id !== this.rodId || this.spotHere() !== this.spot || this.panelOpen()) this.reelIn();
     }
-    this.updatePops(dt); this.updateCard(dt); this.step(this.manual ? 0 : dt, t);
+    this.updateRemotes(dt, t); this.updatePops(dt); this.updateCard(dt); this.step(this.manual ? 0 : dt, t);
   }
   /* test driver: run the loop forward sec seconds in small steps */
   skip(sec){ for (let k = 0, n = Math.ceil(sec / .02); k < n; k++) this.step(Math.min(.02, sec - k * .02)); }
@@ -109,30 +109,69 @@ export class Fishing {
     this.fish = pickAnimal(this.spot.habitat, g.day.h, this.bait, () => this.rnd());   /* rolled now, from the hour at the bite (night may have started while waiting) */
     this.window = tapWindow(this.power, this.fish.diff); this.state = 'bite'; this.t = 0;
     this.splash(1, 6); g.sound.play('water'); this.pulse(true); g.hud.say(g.t('fish_bite'), Math.round(this.window * 1000) + 300);
-    g.bus.emit('fish_bite', { id: this.fish.id, spot: this.spot.i });
+    g.bus.emit('fish_bite', { id: this.fish.id, spot: this.spot.i }); this.tell('bite', this.to.x, this.to.z);
   }
   /* a real bite ends: caught (tapped in the window) or lost. Order: the fish into the bag, then bait, then the rod's use, so a rod breaking on this bite still lands the catch */
   resolve(caught){
-    const g = this.g, I = g.inv, f = this.fish, P = g.player.body, at = this.to.clone(), bait = this.bait, rodId = this.rodId, win = this.window; this.reelIn();
+    const g = this.g, I = g.inv, f = this.fish, P = g.player.body, at = this.to.clone(), bait = this.bait, rodId = this.rodId, win = this.window; this.reelIn(true);
     let first = false, full = false;
     if (caught){
       first = !this.bookData[f.id]; this.bookData[f.id] = (this.bookData[f.id] || 0) + 1;
       full = I.add('fish_' + f.id, 1) < 1; if (full) this.say('fish_full', 3000);
       this.popFish(f.id, at, full); this.showCard(f, first); g.sound.play('star');
-      g.bus.emit('fish_catch', { id: f.id, first, full });
-    } else { this.splash(1.2, 10); g.sound.play('water'); this.say('fish_miss'); g.bus.emit('fish_miss', { id: f.id }); }
+      g.bus.emit('fish_catch', { id: f.id, first, full }); this.tell('catch', at.x, at.z, f); if (f.diff >= 4) this.cheer(new THREE.Vector3(P.x, P.y + 1.4, P.z), false);
+    } else { this.splash(1.2, 10); g.sound.play('water'); this.say('fish_miss'); g.bus.emit('fish_miss', { id: f.id }); this.tell('miss', at.x, at.z); }
     if (bait !== 'none') I.remove('bait_' + bait, 1);
     g.player.wearTool();   /* the tools' wear path: one use, and if that was the last, the rod breaks with the usual sound, burst and line */
     g.bus.emit('inv', { gained: 0, slot: -1 });
     this.track(caught ? 'catch' : 'miss', { id: f.id, rod: rodId, bait, window: Math.round(win * 100) / 100 });
     g.saveSoon();
   }
+  /* co-op (Task 7): the net only SHOWS cast, bobber, catch pop and cheer; every player rolls their own wait and animal locally. Telemetry stays local. */
+  tell(e, x, z, f){ const n = this.g.net; if (!n || !n.on) return; n.send({ k: 'fish', e, id: n.id, x: +x.toFixed(2), z: +z.toFixed(2), ...(f ? { fi: f.id, d: f.diff } : {}) }); }
+  remote(id){ return this.remotes.get(id) || null; }
+  remoteCount(){ return this.remotes.size; }
+  dropRemote(id){ const r = this.remotes.get(id); if (!r) return; this.remotes.delete(id); r.bob.removeFromParent(); r.ring.removeFromParent(); r.ring.geometry.dispose(); r.bob.traverse(o => o.geometry?.dispose()); }
+  clearRemotes(){ for (const id of [...this.remotes.keys()]) this.dropRemote(id); }
+  /* a message from another player (net.js case 'fish'); the sender's id is the net's m.f, numbers are clamped, unknown events ignored */
+  recvRemote(m){
+    const g = this.g, id = String(m.f || ''), x = Number(m.x), z = Number(m.z); if (!id || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 400 || Math.abs(z) > 400) return;
+    const e = m.e, y = this.waterY(x + g.world.H0, z + g.world.H0), at = new THREE.Vector3(x, y, z); let r = this.remotes.get(id);
+    if (e === 'cast' || e === 'bite'){
+      if (!r){ const bob = bobber(), geo = new THREE.RingGeometry(.42, .5, 40); geo.rotateX(-Math.PI / 2);
+        const ring = new THREE.Mesh(geo, this.ring.material.clone()); ring.visible = false; bob.position.copy(at); g.scene.add(bob, ring);
+        r = { bob, ring, at, t: 0, seen: 0, biting: false }; this.remotes.set(id, r); }
+      r.at.copy(at); r.seen = performance.now(); r.t = 0;
+      if (e === 'cast'){ r.biting = false; g.bus.emit('fish_remote_cast', { id }); } else { r.biting = true; g.particles.burst(at, { color: '#dff6ff', n: 6, speed: 2, up: 2.6, size: .7 }); g.sound.play('pop'); }
+    } else if (e === 'reel' || e === 'miss'){ this.dropRemote(id); }
+    else if (e === 'catch'){
+      const f = FISH.find(q => q.id === m.fi); this.dropRemote(id); if (!f) return;   /* the animal id travels as `fi` because `f` is the sender on the wire; difficulty comes from our own table */
+      this.popFish(f.id, at, true, true); g.bus.emit('fish_remote_pop', { id, fish: f.id });
+      if (f.diff >= 4){ const rp = g.net.remotes.get(id), c = rp ? rp.pos.clone().add(new THREE.Vector3(0, 1.4, 0)) : at.clone().add(new THREE.Vector3(0, 1.4, 0)); this.cheer(c, true); }
+    }
+  }
+  /* a small burst of drawn stars over the catcher and the cheer sound, for everyone within cheerRange of the catcher (the catcher too) */
+  cheer(at, remote){
+    const g = this.g, P = g.player.body; if (remote && Math.hypot(P.x - at.x, P.z - at.z) > TUNING.fishing.cheerRange) return;
+    g.particles.burst(at, { color: '#ffd44d', n: 14, speed: 3.4, up: 4, size: .9, shape: 'star' }); g.particles.ring(at.clone(), '#ffe38a', 1.8);
+    g.sound.play('star'); setTimeout(() => g.sound.play('pickup'), 150); g.bus.emit('fish_cheer', { remote });
+  }
+  updateRemotes(dt, t){
+    const now = performance.now();
+    for (const [id, r] of this.remotes){
+      if (now - r.seen > 30000){ this.dropRemote(id); continue; }   /* safety: no word from them for 30 s */
+      r.t += dt; const dip = r.biting ? .1 + Math.sin(r.t * 30) * .04 : 0;
+      r.bob.position.set(r.at.x, r.at.y + .04 + Math.sin(t * 2.4 + r.at.x) * .015 - dip, r.at.z);
+      r.ring.visible = r.biting; r.ring.position.set(r.at.x, r.at.y + .03, r.at.z);
+      if (r.biting){ r.ring.scale.setScalar(1.6 + Math.sin(r.t * 14) * .2); r.ring.material.color.set('#ffc94d'); }
+    }
+  }
   track(ev, o = {}){ this.g.track('fish', { ev, id: '', rod: this.rodId || '', bait: this.bait || 'none', window: 0, spot: this.spot ? this.spot.i : -1, ...o }); }
   splash(size, n){ const p = this.to.clone(); this.g.particles.burst(p, { color: '#dff6ff', n, speed: 2.2, up: 3, size: .8 }); this.g.particles.ring(p.add(new THREE.Vector3(0, .45, 0)), '#ffffff', size); }
 
   /* the animal leaps out of the water toward the player (others nearby see this pop too in Task 7) */
-  popFish(id, at, away){ const m = fishModel(id); m.scale.setScalar(.6); m.position.copy(at); this.g.scene.add(m); const P = this.g.player.body;
-    this.pops.push({ m, t: 0, a: at, b: away ? at : new THREE.Vector3(P.x, P.y + 1, P.z) }); }   /* bag full: it leaps and drops back into the water */
+  popFish(id, at, away, remote){ const m = fishModel(id); m.scale.setScalar(.6); m.position.copy(at); this.g.scene.add(m); const P = this.g.player.body;
+    this.pops.push({ m, t: 0, a: at.clone(), b: away ? at.clone() : new THREE.Vector3(P.x, P.y + 1, P.z), remote: !!remote }); }   /* remote: another player's catch, leaps up out of their bobber spot and drops back */   /* bag full: it leaps and drops back into the water */
   updatePops(dt){ this.pops = this.pops.filter(p => { p.t += dt; const k = Math.min(1, p.t / .8); p.m.position.lerpVectors(p.a, p.b, k); p.m.position.y += Math.sin(k * Math.PI) * 1.6; p.m.rotation.z = Math.sin(p.t * 18) * .5;
     if (k < 1) return true; p.m.removeFromParent(); p.m.traverse(o => { o.geometry?.dispose(); }); return false; }); }
 

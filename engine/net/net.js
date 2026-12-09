@@ -25,6 +25,7 @@ import { receiveReward } from '../ui/reward.js';
 //   dbest {sec}                 host's recorded best time
 //   reward {id,items}          items received by a family member
 //   dexit {}                    guest asked the host to lead the party out of the dungeon (to the skull island)
+//   fish  {e,id,x,z,fi,d}       fishing: e = cast|bite|catch|miss|reel, x/z the bobber (world), fi the animal id on a catch (f is the sender), d its difficulty; shown only
 //   boat  {}                    the host built the family boat (guests show it too)
 //   sail  {}                    the host's boat set sail (guests on the deck ride along)
 import * as THREE from 'three';
@@ -131,7 +132,7 @@ export class Net {
   }
   make(){ return this.start(rid(4), true); }
   join(code){ return this.start(code.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4), false); }
-  leave(){ if (!this.tx) return; removeEventListener('pagehide', this.byeFn); this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear();
+  leave(){ if (!this.tx) return; removeEventListener('pagehide', this.byeFn); this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear(); this.g.room.fishing?.clearRemotes();
     clearTimeout(this.joinTimer);
     if (this.started) this.g.track('together_end', { sec: Math.round((Date.now() - this.started) / 1000) }); this.started = 0; this.setStatus('off');
     if (this.shared){ const url = new URL(location.href); if (url.searchParams.has('join')){ url.searchParams.delete('join'); location.replace(url.href); } else location.reload(); }   // keep guest saving blocked through pagehide
@@ -233,6 +234,7 @@ export class Net {
       case 'dexit':
         if (this.host && g.room.canExit?.(this.remotes.get(m.f)?.s)) leadTravel(g, 'skull');
         break;
+      case 'fish': g.room.fishing?.recvRemote(m); break;   /* another player's cast, bite, catch pop or cheer: shown only, never decides a catch; older clients ignore the unknown k */
       case 'bye':
         if (!this.traveling && this.host) g.room.dropKey?.(this.remotes.get(m.f));
         if (!this.traveling && !this.host && SHARED.includes(g.room.id) && m.f === this.hostId && this.remotes.has(m.f)){
@@ -243,7 +245,7 @@ export class Net {
           }, 2300);
         }
         // Fall through to the existing peer cleanup.
-      case 'bye': { const r = this.remotes.get(m.f); if (r){ r.remove(); this.remotes.delete(m.f); } if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); break; }
+      case 'bye': { g.room.fishing?.dropRemote(m.f); const r = this.remotes.get(m.f); if (r){ r.remove(); this.remotes.delete(m.f); } if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); break; }
     }
   }
   // the host's island clock is the shared one: guests take its hour from snap and from every host st message

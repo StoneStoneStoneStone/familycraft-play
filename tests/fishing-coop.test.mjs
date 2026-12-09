@@ -1,0 +1,69 @@
+// Fishing co-op (Task 7): two pages (host + guest) like tests/together.test.mjs. Each player rolls locally; the net only shows cast, bobber, catch pop and a cheer for hard catches.
+// Run: BASE=http://192.168.1.179:8790/ node tests/fishing-coop.test.mjs [shot.jpg]
+import puppeteer from '/Users/familyjourney/.claude/skills/style-atlas/scripts/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
+const BASE = process.env.BASE || 'http://192.168.1.179:8790/', SHOT = process.argv[2];
+const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] });
+const errs = [], W = ms => new Promise(r => setTimeout(r, ms));
+async function open(url){ const ctx = await b.createBrowserContext(), p = await ctx.newPage(); await p.setViewport({ width: 900, height: 560, deviceScaleFactor: 1 });
+  p.on('pageerror', e => errs.push(String(e))); p.on('response', r => { if (r.status() >= 400 && !/favicon|audio\/bgm|img\/items\/(rod|bait|fish)_/.test(r.url())) errs.push(r.status() + ' ' + r.url()); });
+  await p.goto(url, { waitUntil: 'networkidle0', timeout: 90000 });
+  await p.waitForFunction(() => window.__g && window.__g.room && window.__g.room.fishing && window.__g.player.model, { timeout: 60000 }); await W(2000); return p; }
+const run = (p, code) => p.evaluate(new Function('return (async()=>{const g=window.__g, F=g.room.fishing, N=g.net, I=g.inv, B=g.player.body, Wd=g.world; const wait=ms=>new Promise(r=>setTimeout(r,ms)); ' + code + '})()'));
+/* standing at spot i with a wood rod selected, time driven by hand, rolls fixed */
+const SETUP = `window.T = window.T || { at(i){ const s=g.room.fishSpots[i], x=s.stand[0], z=s.stand[1]; B.x=Wd.wx(x); B.z=Wd.wx(z); B.y=Wd.top(x,z)+.01; B.vx=B.vz=B.vy=0; },
+  rod(){ let k=I.slots.findIndex((s,i)=>i<8&&s&&s.id==='rod_wood'); if(k<0){ k=I.slots.findIndex((s,i)=>i<8&&!s); if(k<0)k=7; I.slots[k]={id:'rod_wood',n:1,d:36}; } I.select(k); },
+  go(i,rnd){ F.reelIn(); F.manual=true; F.debugRnd=()=>rnd; this.at(i); this.rod(); g.player.use(); g.player.mineDown(); g.player.mineUp(); },
+  bite(){ F.skip(.4); F.skip(F.wait-F.t+.05); return F.state; } };
+window.evs = window.evs || []; if(!window.evsOn){ window.evsOn=1; for(const e of ['fish_cheer','fish_remote_cast','fish_remote_pop']) g.bus.on(e, d=>window.evs.push([e,d])); }`;
+const A = await open(BASE + 'game.html?debug&fresh&skin=c'), Bp = await open(BASE + 'game.html?debug&fresh&skin=c');
+const C = {};
+await run(A, `g.mobs.list.forEach(m=>{ g.mobs.kill(m); m.wait=1e9; })`);
+const code = await run(A, `await N.make(); return N.code`); await run(Bp, `await N.join('${code}')`); await W(2500);
+C.bothConnected = (await run(A, `return N.status`)) === 'together' && (await run(Bp, `return N.status`)) === 'together';
+await run(A, SETUP); await run(Bp, SETUP);
+const hostId = await run(A, `return N.id`);
+/* old clients: an unknown k, and a malformed fish message, are ignored without a throw or a change */
+C.oldClientIgnores = await run(Bp, `const n0=F.remoteCount(); N.recv({k:'zzz_future',f:'ZZZZ',e:'cast',x:1,z:1}); N.recv({k:'fish',f:'ZZZZ',e:'nonsense',x:'a',z:null}); N.recv({k:'fish',f:'ZZZZ',e:'cast',x:NaN,z:Infinity}); return F.remoteCount()===n0`);
+/* a cast on the host shows as a bobber on the guest, at the host's bobber spot */
+await run(Bp, `T.at(4)`); await W(400);
+await run(A, `T.go(1,.99); return F.state`); await W(900);
+C.remoteSeesCast = await run(Bp, `const r=F.remote('${hostId}'); const a=${JSON.stringify(await run(A, `return [F.to.x,F.to.z]`))}; return !!r && r.bob.visible && r.bob.parent===g.scene && Math.hypot(r.bob.position.x-a[0], r.bob.position.z-a[1])<.01`);
+/* a bite rings on the guest too */
+await run(A, `T.bite()`); await W(700);
+C.remoteSeesBite = await run(Bp, `const r=F.remote('${hostId}'); return !!r && r.biting===true`);
+/* the host taps in time: an easy fish. Guest sees the pop and the bobber goes; no cheer for an easy fish; guest bag and book stay untouched */
+const g0 = await run(Bp, `return JSON.stringify([I.slots, F.book()])`);
+await run(A, `window.evs.length=0; F.press()`); await W(800);
+C.remoteSeesPop = await run(Bp, `const r=F.remote('${hostId}'); return window.evs.some(e=>e[0]==='fish_remote_pop') && F.pops.some(p=>p.remote) && !r`);
+C.noCheerEasy = (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 0 && (await run(A, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 0;
+C.remoteCatchNoWrite = (await run(Bp, `return JSON.stringify([I.slots, F.book()])`)) === g0;
+if (SHOT){ await run(Bp, `T.at(1); B.z-=1.5`); await W(500); await run(A, `T.go(1,0); T.bite(); window.evs.length=0; F.press()`); await W(150); await run(Bp, `const q=F.pops[0]; if(q){ g.cam.yaw=Math.atan2(q.a.x-B.x, q.a.z-B.z); g.cam.pitch=.45; g.cam.dist=9; g.cam.cur=9; }`); await W(60); await Bp.screenshot({ path: SHOT, type: 'jpeg', quality: 85 }); await W(900); }
+/* a hard catch (squid, difficulty 5) plays the cheer for the catcher and for a guest in range; a guest out of range does not hear it */
+await run(A, `window.evs.length=0; T.go(0,0)`); await run(Bp, `window.evs.length=0; T.at(0)`); await W(500);   /* guest on the sea pier beside the host: in range */
+const hard = await run(A, `T.bite(); const id=F.fish.id, d=F.fish.diff; F.press(); return [id,d]`); await W(800);
+C.hardIsHard = hard[1] >= 4;
+C.cheerForHard = (await run(A, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 1 && (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 1;
+await run(Bp, `window.evs.length=0; T.at(4)`); await W(500);
+await run(A, `T.go(1,0); T.bite(); F.press()`); await W(800);
+C.farGuestNoCheer = (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 0 && (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_remote_pop').length`)) === 1;   /* still sees the pop, just no cheer */
+/* a miss and a reel-in take the remote bobber away */
+await run(A, `T.go(1,.99); `); await W(700); const seen1 = await run(Bp, `return !!F.remote('${hostId}')`);
+await run(A, `F.reelIn()`); await W(700);
+C.reelRemovesBobber = seen1 && (await run(Bp, `return !F.remote('${hostId}')`));
+await run(A, `T.go(1,.99); T.bite(); F.skip(5)`); await W(700);   /* the window runs out: a miss */
+C.missRemovesBobber = (await run(Bp, `return !F.remote('${hostId}')`)) && (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_remote_pop').length`)) === 1;
+/* the safety timeout: no update for 30 s drops it */
+await run(A, `T.go(1,.99)`); await W(700);
+C.timeoutRemoves = await run(Bp, `const r=F.remote('${hostId}'); if(!r) return false; r.seen=performance.now()-31000; F.update(.016,1); return !F.remote('${hostId}')`);
+/* guests never write the host save: a guest catch changes nothing in the host's book or localStorage; the guest's own save call returns early */
+await run(A, `F.reelIn(); g.save()`); await W(1500); const hs0 = await run(A, `return [localStorage.getItem('fc-save2-home'), JSON.stringify(F.book())]`);
+await run(Bp, `T.go(1,0); T.bite(); F.press()`); await W(900);
+C.guestNoHostWrite = JSON.stringify(await run(A, `return [localStorage.getItem('fc-save2-home'), JSON.stringify(F.book())]`)) === JSON.stringify(hs0)
+  && (await run(Bp, `const before=localStorage.getItem('fc-save2-home'); g.save(); return localStorage.getItem('fc-save2-home')===before && Object.keys(F.book()).length>0`));
+/* a player who leaves takes the bobber with them */
+await run(A, `T.go(1,.99)`); await W(700);
+await run(A, `N.leave()`); await W(1200);
+C.byeRemovesBobber = await run(Bp, `return F.remoteCount()===0`);
+const failed = Object.keys(C).filter(k => !C[k]);
+console.log(JSON.stringify(C, null, 1)); console.log('passed', Object.keys(C).length - failed.length, 'of', Object.keys(C).length, failed.length ? 'FAILED: ' + failed.join(', ') : ''); console.log('errors', errs);
+await b.close(); process.exit(failed.length || errs.length ? 1 : 0);
