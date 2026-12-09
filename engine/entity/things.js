@@ -140,7 +140,7 @@ export class Mobs {
     g.userData.onUpgrade = () => { m.mad = undefined; };   // the sculpted model arrived: let the eyes re-apply day/night
     this.place(m); this.list.push(m); return m;
   }
-  place(m){ const W = this.g.world, [x, z] = m.spawn; m.body = new Body({ x: W.wx(x), y: W.top(x, z) + .01, z: W.wx(z), r: m.K.r, h: m.K.h }); m.hopT = Math.random(); m.stats = mobStats(m.kind); m.hp = m.maxHp = m.stats.sta; m.hits = 0; m.dead = false; if (!m.g.parent) this.g.scene.add(m.g); }
+  place(m){ const W = this.g.world, [x, z] = m.spawn; m.body = new Body({ x: W.wx(x), y: W.top(x, z) + .01, z: W.wx(z), r: m.K.r, h: m.K.h }); m.hopT = Math.random(); m.stats = mobStats(m.kind); if (m.maxHp === undefined) m.maxHp = m.stats.sta; m.hp = m.maxHp;   /* HP from the gear stats when the mob is first made; a room may set its own (dungeon red beetle) and revives keep it */ m.hits = 0; m.dead = false; if (!m.g.parent) this.g.scene.add(m.g); }
   kill(m){ m.dead = true; m.wait = m.respawn; this.g.scene.remove(m.g); }
   revive(m){ this.place(m); this.g.particles.burst(new THREE.Vector3(m.body.x, m.body.y + .3, m.body.z), { color: '#fff3df', n: 10, speed: 2 }); }
   follow(l){ const W = this.g.world, cell = s => [Math.round(s[0] + W.H0), Math.round(s[2] + W.H0)]; l.forEach((s, i) => { let m = this.list[i];
