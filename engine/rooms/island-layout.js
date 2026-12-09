@@ -104,7 +104,8 @@ export const LAYOUT = {
   // corn like a real field (owner 2026-12-09): two rows side by side, then a one-cell aisle; a lane from each gate to the scarecrow stays open
   field: { rect: [67, 84, 42, 49], rows: [68, 84, 42, 49], every: 3, scarecrow: [75, 45], clear: [73, 78, 44, 47], lane: [75, 76, 42, 49], around: [[64, 87, 40, 51], [85, 99, 34, 55]], plaza: [74, 77, 44, 47], gates: [[75, 76, 42, 42], [75, 76, 49, 49]], lair: [79, 84, 42, 49],
     trees: [[88, 38, 4], [93, 40, 5], [90, 44, 4], [94, 49, 4], [87, 51, 5], [66, 38, 4], [80, 38, 5], [70, 39, 4]],   // a few trees on the new grass round it
-    props: { hay: [[72, 51], [73, 51], [79, 40], [86, 47]], crates: [[86, 44], [86, 45]], bushes: [[65, 41], [65, 50], [89, 41], [92, 46], [91, 50], [85, 40], [69, 51], [82, 51]] } },
+    props: { hay: [[72.3, 51, 0, .08], [73.4, 51.1, 0, -.05], [72.85, 51.05, 1, .5], [70.6, 51.3, 0, 1.25],   // bales [x, z, level, turn]: in small groups, some stacked
+      [79.4, 40.7, 0, 1.57], [80.5, 40.8, 0, 1.62], [80, 40.75, 1, 1.6], [86.6, 47.4, 0, 1.5], [86.6, 48.5, 0, 1.6], [65.5, 44.6, 0, .35], [88.2, 42.6, 0, -.3]], crates: [[86, 44], [86, 45]], bushes: [[65, 41], [65, 50], [89, 41], [92, 46], [91, 50], [85, 40], [69, 51], [82, 51]] } },
   // the upper creek (north of Beaver's bridge) is knee deep and one cell wider each side; it steps down to the old bed just above the bridge
   shallow: { bed: 4, water: 4.6, widen: 1 },
   // monster zones (Ragnarok style): each kind lives and respawns at random spots inside its own zone. The cells come from zoneCells() below.

@@ -112,9 +112,9 @@ function fieldProps(W){
   const P = LAYOUT.field.props, parts = [], put = (geo, col, x, y, z, ry = 0) => { geo.rotateY(ry); geo.translate(x, y, z); const c = new THREE.Color(col), n = geo.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) c.toArray(a, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (geo.attributes.uv) geo.deleteAttribute('uv'); parts.push(geo.index ? geo.toNonIndexed() : geo); };
   const at = (x, z) => [W.wx(x), topAt(x, z), W.wx(z)], spin = (x, z) => ((x * 7 + z * 13) % 5 - 2) * .12;
-  P.hay.forEach(([x, z], i) => { const [X, Y, Z] = at(x, z), ry = spin(x, z), n = i % 2 ? 1 : 2;
-    for (let k = 0; k < n; k++){ const y = Y + .3 + k * .58; put(new RoundedBoxGeometry(.92, .56, .62, 3, .12), '#F2C14E', X, y, Z, ry + k * .3);
-      for (const s of [-.25, .25]) put(new THREE.BoxGeometry(.06, .58, .64), '#B57A4E', X + Math.cos(ry + k * .3) * s, y, Z - Math.sin(ry + k * .3) * s, ry + k * .3); } });
+  P.hay.forEach(([x, z, lv, ry]) => { const X = W.wx(x), Z = W.wx(z), y = topAt(Math.round(x), Math.round(z)) + .3 + lv * .58;   /* a bale lies long side across, two cords round it */
+    put(new RoundedBoxGeometry(1, .58, .64, 3, .12), '#F2C14E', X, y, Z, ry);
+    for (const s of [-.26, .26]) put(new THREE.BoxGeometry(.06, .6, .66), '#B57A4E', X + Math.cos(ry) * s, y, Z - Math.sin(ry) * s, ry); });
   P.crates.forEach(([x, z], i) => { const [X, Y, Z] = at(x, z), ry = spin(x, z); put(new RoundedBoxGeometry(.7, .7, .7, 2, .06), '#E0A86C', X, Y + .35, Z, ry);
     for (const s of [-1, 1]) put(new THREE.BoxGeometry(.72, .1, .1), '#B57A4E', X, Y + .35 + s * .27, Z + .32 * Math.cos(ry), ry);
     if (!i) put(new RoundedBoxGeometry(.6, .5, .6, 2, .06), '#E0A86C', X + .05, Y + .95, Z, ry + .5); });

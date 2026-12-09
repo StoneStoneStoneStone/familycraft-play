@@ -51,6 +51,9 @@ export class Player {
   // stamina: running uses a little, digging and fighting more; at zero you walk slowly until you rest
   tire(n){ if (this.g.rules.damage === false) return; const was = this.sp; this.sp = Math.max(0, this.sp - n); if (was > 0 && this.sp === 0){ this.g.hud.say(this.g.t('tired'), 2500); this.g.sound.play('no'); } }
   sit(){ if (this.sitting){ this.stand(); return; } if (!this.body.ground) return; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play('pop'); }
+  hayRest(t){ const W = this.g.world, c = W.center(t.x, t.y, t.z);
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => W.get(t.x + dx, t.y, t.z + dz) === BLOCK.hay && !W.get(t.x + dx, t.y + 1, t.z + dz))) return this.sleep();
+    this.stand(); const b = this.body; b.x = c.x; b.z = c.z; b.y = c.y + .5; b.vy = 0; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play("pop"); }
   stand(){ if (!this.sitting) return; this.sitting = false; if (this.restT > 1) this.g.track('rest', { kind: 'sit', sec: Math.round(this.restT) }); }
   sleep(){ const g = this.g; this.stand(); g.hud.fade(() => { this.sp = this.maxSp; this.hp = Math.min(this.maxHp, this.hp + 4); g.hud.hearts(this.hp, this.maxHp); g.hud.stamina(this.sp, this.maxSp); g.room.spawn = [this.body.x, this.body.z]; g.hud.say(g.t('slept'), 2500); g.track('rest', { kind: 'sleep', sec: 0 }); }); }
   // mine button / left mouse: hit a critter in front if there is one, otherwise dig the aimed block while held
@@ -201,6 +204,7 @@ export class Player {
   use(){
     const g = this.g, it = g.inv.item, t0 = this.target;
     if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.bed) return this.sleep();
+    if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.hay && !(g.inv.item && g.inv.item.place != null) && !g.world.get(t0.x, t0.y + 1, t0.z)) return this.hayRest(t0);   /* tap a hay bale (not holding a block to build): two side by side are a bed, one is a seat */
     if (t0){ const crop = g.farm.at(t0.x, t0.y, t0.z); if (crop && g.farm.ripe(crop)) return this.harvest(crop); }
     if (it.farm) return this.farmUse(it, t0);
     if (it.food){ if (this.action || this.hp >= this.maxHp) return this.nope(g.inv.sel); this.action = { type: 'eat', t: 0, dur: .9, at: .62, food: it }; g.sound.play('eat'); return; }

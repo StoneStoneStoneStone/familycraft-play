@@ -29,6 +29,8 @@ export const ITEMS = {
   corn:    { icon: 'corn',    food: { heal: 3 }, stack: 32 },                           // from the corn field (island v6) or corn grown at home
   corn_seeds: { icon: 'corn_seeds', stack: 64, farm: 'plant', crop: 'corn' },
   gel:     { icon: 'gel', stack: 64 },
+  straw:   { icon: 'straw', stack: 64 },   // shaken out of the scarecrow in the corn field; craft it into hay bales
+  hay:     { place: BLOCK.hay, stack: 64 },   // a hay bale block: build with it, tap it to sit, two side by side make a bed
   rope:    { icon: 'rope', stack: 64 },   // for Uncle Beaver's workshop roof; twisted from leaves
   plan_beaver: { icon: 'plan', stack: 1, quest: true }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
 };
@@ -42,7 +44,8 @@ export const RECIPES = [
   { out: 'brick',   n: 4, need: { stone: 2, sand: 2 } },
   { out: 'hoe',     n: 1, need: { planks: 2, stone: 1 } },
   { out: 'can',     n: 1, need: { planks: 3 } },   /* the wooden can; its other tiers are added below */
-  { out: 'rope',    n: 2, need: { leaves: 3 } }
+  { out: 'rope',    n: 2, need: { leaves: 3 } },
+  { out: 'hay',     n: 1, get need(){ return { straw: Math.max(1, TUNING.zone.hayStraw | 0) }; } }   /* read when shown (tuning.js loads after this file) */   /* a hay bale from the scarecrow's straw (owner 2026-12-09) */
 ];
 // Swords by material (owner 2026-11-27): one chunky short-sword shape, recoloured per material; better material = harder hit, lasts longer.
 // The first sword is wood (id 'sword', so old saves keep it). Iron, copper, silver and diamond are set up here but are not found in the world yet,

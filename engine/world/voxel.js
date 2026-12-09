@@ -40,7 +40,9 @@ export const BLOCKS = [
   // the volcano (island v6, owner 2026-12-09, design/zones): coal in the black rock (a pickaxe digs it out, it builds like any block) and lava, which glows,
   // cannot be dug and never hurts: stepping on it gives a hot puff and a hop back (home.js)
   { id: 'coal_ore', solid: true, tool: 'pickaxe', hard: 5, drop: 'coal_ore', needs: 'pickaxe', tex: 'coal_ore', terrain: true },
-  { id: 'lava',     solid: true, tool: 'none',    hard: Infinity, drop: null, terrain: true }   /* no picture: an unseen floor you stand on; the flowing liquid on it is drawn by engine/world/lava.js */
+  { id: 'lava',     solid: true, tool: 'none',    hard: Infinity, drop: null, terrain: true },
+  // a hay bale (owner 2026-12-09): crafted from the straw the scarecrow sheds; a block to build with, sit on (tap it), or two side by side make a bed
+  { id: 'hay',      solid: true, tool: 'any',     hard: .6, drop: 'hay', tex: ['hay_side', 'hay_side', 'hay_top', 'hay_top', 'hay_side', 'hay_side'] }   /* no picture: an unseen floor you stand on; the flowing liquid on it is drawn by engine/world/lava.js */
 ];
 export const BLOCK = Object.fromEntries(BLOCKS.map((b, i) => [b.id, i]));
 
@@ -93,6 +95,11 @@ const T = {
   farm_dry:   tile(g => { noise(g, '#b47a46', .12, 43); g.fillStyle = 'rgba(70,35,10,.45)'; [2, 6, 10, 14].forEach(y => g.fillRect(0, y, 16, 1)); g.fillStyle = 'rgba(255,220,170,.18)'; [1, 5, 9, 13].forEach(y => g.fillRect(0, y, 16, 1)); edge(g); }),
   farm_wet:   tile(g => { noise(g, '#6e4424', .12, 47); g.fillStyle = 'rgba(30,12,0,.5)'; [2, 6, 10, 14].forEach(y => g.fillRect(0, y, 16, 1)); g.fillStyle = 'rgba(160,200,255,.18)'; [1, 5, 9, 13].forEach(y => g.fillRect(0, y, 16, 1)); edge(g); }),
   soil_wet: tile(g => { const r = rnd(53); g.fillStyle = '#8A5A34'; g.fillRect(0, 0, 16, 16); clumps(g, r, 8, ['#7A4C2A', '#9A6A40']); }),
+  // hay bale: golden straw lying one way, two oak-brown cords round it
+  hay_top:  tile(g => { const r = rnd(53); g.fillStyle = '#F2C14E'; g.fillRect(0, 0, 16, 16); for (let i = 0; i < 22; i++){ g.fillStyle = ['#E0A83C', '#FFD877', '#D99A34'][i % 3]; g.fillRect(r() * 14 | 0, r() * 16 | 0, 2 + (r() * 3 | 0), 1); }
+    g.fillStyle = '#B57A4E'; g.fillRect(4, 0, 1, 16); g.fillRect(11, 0, 1, 16); g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(0, 15, 16, 1); g.fillRect(15, 0, 1, 16); }),
+  hay_side: tile(g => { const r = rnd(59); g.fillStyle = '#EDB947'; g.fillRect(0, 0, 16, 16); for (let i = 0; i < 22; i++){ g.fillStyle = ['#D99A34', '#FFD877', '#E0A83C'][i % 3]; g.fillRect(r() * 16 | 0, r() * 14 | 0, 1, 2 + (r() * 3 | 0)); }
+    g.fillStyle = '#B57A4E'; g.fillRect(4, 0, 1, 16); g.fillRect(11, 0, 1, 16); g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(0, 15, 16, 1); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, 16, 1); }),
   bed_top:    tile(g => { g.fillStyle = '#e8574a'; g.fillRect(0, 0, 16, 16); noise(g, '#e8574a', .08, 37, .6); g.fillStyle = '#fff6e8'; g.fillRect(1, 1, 14, 5); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 6, 16, 1); g.fillStyle = 'rgba(255,255,255,.25)'; for (let x = 2; x < 16; x += 4) g.fillRect(x, 9, 2, 5); }),
   bed_side:   tile(g => { noise(g, '#d29a5c', .1, 41); g.fillStyle = '#e8574a'; g.fillRect(0, 2, 16, 6); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, 8, 16, 1); g.fillStyle = '#8a5530'; g.fillRect(0, 12, 2, 4); g.fillRect(14, 12, 2, 4); })
 };
