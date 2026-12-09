@@ -16,7 +16,7 @@ export function spotMarker(){
   const board = mesh(new THREE.BoxGeometry(.62, .4, .06), '#f3e9d2', 0, 1.2, .1); g.add(board);
   const fish = mesh(new THREE.ConeGeometry(.11, .3, 4), '#2aa6c8', -.02, 1.2, .14); fish.rotation.z = Math.PI / 2; g.add(fish);
   const tail = mesh(new THREE.ConeGeometry(.09, .12, 3), '#2aa6c8', .17, 1.2, .14); tail.rotation.z = -Math.PI / 2; g.add(tail);
-  const fish2 = fish.clone(), tail2 = tail.clone(); fish2.position.z = tail2.position.z = .06; g.add(fish2, tail2); fish2.position.z = tail2.position.z = .06;   /* the same fish on the back of the board, so it reads from both sides */
+  const fish2 = fish.clone(), tail2 = tail.clone(); fish2.position.z = tail2.position.z = .06; g.add(fish2, tail2);   /* the same fish on the back of the board, so it reads from both sides */
   g.add(mesh(new THREE.ConeGeometry(.1, .3, 3), '#ffc94d', 0, 1.8, 0), mesh(new THREE.CylinderGeometry(.02, .02, .3, 4), '#fff6e8', 0, 1.65, 0));   /* a gold pennant on top, easy to spot from far */
   g.scale.setScalar(1.3);
   const rope = new THREE.Mesh(new THREE.TorusGeometry(.18, .025, 5, 10, Math.PI * 1.5), clay('#d9b777')); rope.position.set(0, .55, 0); rope.rotation.x = Math.PI / 2; rope.castShadow = true; g.add(rope);

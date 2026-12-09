@@ -83,16 +83,21 @@ export default {
     this.total = this.meshes.length; game.hud.goal(this.total ? this.got.size + '/' + this.total : '');
     /* no opening 'find Zoomy Fox' sign (owner 2026-12-03: open world, nobody is sent anywhere) */
   },
-  buildFishSpots(game){   /* fishing (owner 2026-12-09): a rope-post marker on each cat pad and the nearest water cell within castRange of the pad's edge, the cast cell Task 4 throws at */
+  fishBlocked(x, z){   /* cells that read as sea to isWater but are the pier deck, the berth or the trading boat: nobody can cast there */
+    const r = ([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
+    return r(LAYOUT.pier) || r(LAYOUT.berth) || r(TRADE_BOAT.area) || LAYOUT.boardwalk.some(r);
+  },
+  buildFishSpots(game){   /* fishing (owner 2026-12-09): a rope-post marker at each spot, the stand cell the player fishes from, and the nearest open-water cast cell within castRange of it */
     const W = game.world, R = TUNING.fishing.castRange, ceil = Math.ceil(R) + 2; this.fishSpots = [];
     LAYOUT.catPads.forEach(([cx, cz], i) => {
-      let best = null;
-      for (let x = cx - ceil; x <= cx + ceil; x++) for (let z = cz - ceil; z <= cz + ceil; z++){ if (!isWater(x, z)) continue;
-        const d = Math.hypot(Math.max(Math.abs(x - cx) - 1, 0), Math.max(Math.abs(z - cz) - 1, 0)); if (d <= R && (!best || d < best.d)) best = { x, z, d }; }
-      if (!best){ console.warn('fishing spot', i, 'has no water within', R); return; }
-      const sx = Math.sign(best.x - cx), sz = Math.sign(best.z - cz), px = cx + sx, pz = cz + sz;   /* stands on the pad cell nearest the water, facing it */
-      const marker = spotMarker(); marker.position.set(W.wx(px), W.top(px, pz) + .05, W.wx(pz)); marker.rotation.y = Math.atan2(best.x - px, best.z - pz); game.scene.add(marker);
-      this.fishSpots.push({ i, pad: [cx, cz], habitat: SPOT_HABITAT[i], cast: [best.x, best.z], marker });
+      /* the Sea Pier pad is Kradok's stall stop and its water is the trade boat's berth: fish from the pier deck's south edge instead (owner ruling) */
+      const pier = i === 0, stand = pier ? [53, LAYOUT.pier[3]] : [cx, cz], half = pier ? 0 : 1, [sx0, sz0] = stand; let best = null;
+      for (let x = sx0 - ceil; x <= sx0 + ceil; x++) for (let z = sz0 - ceil; z <= sz0 + ceil; z++){ if (!isWater(x, z) || this.fishBlocked(x, z)) continue;
+        const d = Math.hypot(Math.max(Math.abs(x - sx0) - half, 0), Math.max(Math.abs(z - sz0) - half, 0)); if (d <= R && (!best || d < best.d)) best = { x, z, d }; }
+      if (!best){ console.warn('fishing spot', i, 'has no open water within', R); return; }
+      const px = pier ? stand[0] + 1 : sx0 + Math.sign(best.x - sx0), pz = pier ? stand[1] : sz0 + Math.sign(best.z - sz0);   /* the marker stands beside the stand cell (pier) or on the pad cell nearest the water, facing it */
+      const marker = spotMarker(); marker.position.set(W.wx(px), W.top(px, pz) + .05, W.wx(pz) - (pier ? .15 : 0)); marker.rotation.y = Math.atan2(best.x - px, best.z - pz); game.scene.add(marker);
+      this.fishSpots.push({ i, pad: [cx, cz], stand, habitat: SPOT_HABITAT[i], cast: [best.x, best.z], marker });
     });
   },
   deckCell(x, z){ const [cx, cz] = this.dock; return x >= cx - 2 && x <= cx + 2 && z >= cz && z <= cz + 1; },
