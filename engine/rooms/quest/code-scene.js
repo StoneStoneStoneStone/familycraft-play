@@ -35,9 +35,53 @@ function surfaceGrain(finish){
   return texture;
 }
 
+let grassCanvases;
+function grassTextures(){
+  if (!grassCanvases){
+    const size = 256, rand = random(48);
+    const canvas = () => {
+      const surface = document.createElement('canvas');
+      surface.width = surface.height = size;
+      return surface.getContext('2d');
+    };
+    const color = canvas(), height = canvas();
+    color.fillStyle = '#b5c689';
+    height.fillStyle = '#626262';
+    for (const ctx of [color,height]) ctx.fillRect(0,0,size,size);
+    for (let row = -1; row <= 28; row++){
+      for (let col = -1; col <= 28; col++){
+        const x = col*9+(rand()-.5)*9, y = row*9+(rand()-.5)*9;
+        const radius = 4.9+rand()*4.8, shade = rand();
+        const dab = (ctx,light,mid,dark) => {
+          const mound = ctx.createRadialGradient(x-radius*.24,y-radius*.3,0,x,y,radius);
+          mound.addColorStop(0,light);
+          mound.addColorStop(.58,mid);
+          mound.addColorStop(1,dark);
+          ctx.fillStyle = mound;
+          ctx.beginPath();
+          ctx.arc(x,y,radius,0,2*Math.PI);
+          ctx.fill();
+        };
+        dab(color,`hsl(69 52% ${83+shade*12}%)`,`hsl(72 49% ${70+shade*12}%)`,'#9eaf66');
+        dab(height,'#dadada','#a7a7a7','#666');
+      }
+    }
+    const edge = color.createLinearGradient(0,0,0,22);
+    edge.addColorStop(0,'#ffffda85');
+    edge.addColorStop(1,'#ffffda00');
+    color.fillStyle = edge;
+    color.fillRect(0,0,size,22);
+    grassCanvases = [color.canvas,height.canvas];
+  }
+  const [map,bumpMap] = grassCanvases.map(canvas => new THREE.CanvasTexture(canvas));
+  map.colorSpace = THREE.SRGBColorSpace;
+  return {map,bumpMap,bumpScale:.013};
+}
+
 function sculpt(group){
   const geometry = new Map(), material = new Map();
   const grain = new Map();
+  let carpet;
   const shape = (key,create) => {
     if (!geometry.has(key)) geometry.set(key,create());
     return geometry.get(key);
@@ -46,9 +90,11 @@ function sculpt(group){
     const key = finish+(color.isColor ? color.getHexString() : color);
     if (!material.has(key)){
       const textureKind = finish === 'oak' ? 'oak' : 'clay';
-      if (finish !== 'glow' && !grain.has(textureKind)) grain.set(textureKind,surfaceGrain(textureKind));
+      if (finish !== 'glow' && finish !== 'grass' && !grain.has(textureKind)) grain.set(textureKind,surfaceGrain(textureKind));
+      const textures = finish === 'grass' ? (carpet ??= grassTextures()) : {map:grain.get(textureKind)};
+      const roughness = finish === 'grass' ? TUNING.robotArt.grassRoughness : TUNING.robotArt.clayRoughness;
       const surface = finish === 'glow' ? new THREE.MeshBasicMaterial({color}) :
-        new THREE.MeshStandardMaterial({color,roughness:finish === 'moss' ? .98 : THREE.MathUtils.clamp(finish === 'grass' ? TUNING.robotArt.grassRoughness : TUNING.robotArt.clayRoughness,.25,1),map:grain.get(textureKind)});
+        new THREE.MeshStandardMaterial({color,roughness:finish === 'moss' ? .98 : THREE.MathUtils.clamp(roughness,.25,1),...textures});
       material.set(key,surface);
     }
     const object = new THREE.Mesh(geo,material.get(key));
@@ -170,25 +216,8 @@ function addInstances(group,geometry,material,transforms,receiveShadow = false){
   group.add(batch);
 }
 
-function grassDetail({blades,flowers,highlights},c,x,y,z,rand){
-  const art = TUNING.robotArt, baseCount = Math.max(0,Math.round(art.tuftCount));
-  const count = baseCount ? Math.max(1,baseCount-1+Math.floor(rand()*4)) : 0;
-  const phase = rand()*Math.PI*2;
-  for (let tuft = 0; tuft < count; tuft++){
-    const angle = phase + (tuft+rand()*.35)*Math.PI*2/count;
-    // Distribute clumps around the rim, leaving the middle open for robots and props.
-    const rim = (.33+rand()*.035)/Math.max(Math.abs(Math.cos(angle)),Math.abs(Math.sin(angle)));
-    const px = x+Math.cos(angle)*rim, pz = z+Math.sin(angle)*rim;
-    const heading = rand()*Math.PI*2, scale = .72+rand()*.46;
-    for (let blade = -1; blade <= 1; blade++){
-      const offset = blade*.031*scale;
-      blades.push([px+Math.cos(heading)*offset,y+.023*scale,pz-Math.sin(heading)*offset,
-        .024*scale,(blade ? .043 : .057)*scale,.020*scale,0,heading,-blade*.5,
-        blade < 0 ? '#407c34' : blade ? '#629f37' : '#87b747']);
-    }
-  }
-  highlights.push([x+(rand()-.5)*.22,y+.002,z+(rand()-.5)*.22,
-    .68+rand()*.12,.46+rand()*.14,1,-Math.PI/2,phase,0]);
+function grassFlowers(flowers,c,x,y,z,rand){
+  const art = TUNING.robotArt, phase = rand()*Math.PI*2;
   if (rand() >= art.flowerChance) return;
   const px = x+(rand()-.5)*.46, pz = z+(rand() < .5 ? -.34 : .34);
   const white = rand() < .5;
@@ -342,7 +371,7 @@ export function workshopBoard(group,c,grid,original,plateHeld,carrotSaved){
   const wallStone = ['#8c8d87','#7e817b','#989893'];
   const cap = Math.min(base,Math.max(.02,base-art.soilBand));
   const gapLine = new THREE.Color(c.teal).lerp(new THREE.Color('#baffef'),.76);
-  const outlines = new Map(), grassDetails = {blades:[],flowers:[],highlights:[]};
+  const outlines = new Map(), flowers = [];
   planMarks(tools,c,mx,mz,width+.92,depth+.92);
   const frameX = mx+(width+rail)/2, frameZ = mz+(depth+rail)/2;
   for (const side of [-1,1]){
@@ -402,7 +431,7 @@ export function workshopBoard(group,c,grid,original,plateHeld,carrotSaved){
       box(inset*.985,soil,inset*.985,art.soilColor,x,-base+soil/2,z).castShadow = false;
     }
     box(inset,top,inset,color,x,surface-top/2,z,grass ? 'grass' : 'clay').castShadow = false;
-    if (grass) grassDetail(grassDetails,c,x,surface,z,random(301+x*677+z*5011));
+    if (grass) grassFlowers(flowers,c,x,surface,z,random(301+x*677+z*5011));
     const grounded = span => {
       contact ??= workshopContact(1);
       const shadow = contact.clone();
@@ -466,10 +495,6 @@ export function workshopBoard(group,c,grid,original,plateHeld,carrotSaved){
   for (const [color,transforms] of outlines){
     addInstances(group,new THREE.PlaneGeometry(1,1),gapOutline(color,art.gapGlow),transforms);
   }
-  for (const transforms of [grassDetails.blades,grassDetails.flowers]){
-    addInstances(group,new THREE.SphereGeometry(1,8,5),
-      new THREE.MeshStandardMaterial({roughness:.82}),transforms,true);
-  }
-  const highlight = softDecal(1,'#b2da78',.27);
-  addInstances(group,highlight.geometry,highlight.material,grassDetails.highlights);
+  addInstances(group,new THREE.SphereGeometry(1,8,5),
+    new THREE.MeshStandardMaterial({roughness:.82}),flowers,true);
 }
