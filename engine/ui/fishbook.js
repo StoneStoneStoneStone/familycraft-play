@@ -7,9 +7,9 @@ import { fishModel } from '../rooms/fishing-look.js';
 import { i18n } from '../core/i18n.js';
 
 const WORDS = {
-  th: { fb_title: 'สมุดปลา', fb_hint: 'แตะปลาที่จับได้ เพื่ออ่านเรื่องของมัน', fb_blank: 'ยังไม่เคยจับได้', fb_x: 'ปิด', fb_count: 'จับได้ {n}',
+  th: { fb_title: 'สมุดปลา', fb_hint: 'แตะปลาที่จับได้ เพื่ออ่านเรื่องของมัน', fb_blank: 'ยังไม่เคยจับได้', fb_x: 'ปิด', fb_count: 'จับได้ {n}', fb_n: '{n} ตัว',
     fb_sea: 'ทะเล', fb_creek: 'ลำธาร', fb_pond: 'บ่อ', fb_mouth: 'ปากแม่น้ำ', fb_both: 'ทั้งวัน', fb_day: 'กลางวัน', fb_night: 'กลางคืน' },
-  en: { fb_title: 'Fish book', fb_hint: 'Tap a fish you caught to read about it', fb_blank: 'Not caught yet', fb_x: 'Close', fb_count: 'Caught {n}',
+  en: { fb_title: 'Fish book', fb_hint: 'Tap a fish you caught to read about it', fb_blank: 'Not caught yet', fb_x: 'Close', fb_count: 'Caught {n}', fb_n: '{n} caught',
     fb_sea: 'Sea', fb_creek: 'Creek', fb_pond: 'Pond', fb_mouth: 'River mouth', fb_both: 'Anytime', fb_day: 'Day', fb_night: 'Night' },
 };
 const HABITATS = ['sea', 'creek', 'pond', 'mouth'], TIMES = ['both', 'day', 'night'];
@@ -76,7 +76,7 @@ export class FishBook {
       if (n){
         t.innerHTML = '<img class="fbImg" alt="" draggable="false"><div class="fbTx"><b></b><i></i></div>' + timeIcon(time);
         const img = t.querySelector('img'); img.src = fishSnapshot(f.id);
-        t.querySelector('b').textContent = th ? f.th : f.en; t.querySelector('i').textContent = '×' + n;
+        t.querySelector('b').textContent = th ? f.th : f.en; t.querySelector('i').textContent = i18n.t('fb_n', { n });   /* words, not ×: the Thai head font draws × like * */
         t.onclick = () => { this.sel = f.id; this.draw(); };
       } else {
         t.innerHTML = timeIcon(time) + '<div class="fbTx"><b></b><i></i></div>'; t.querySelector('b').textContent = i18n.t('fb_' + h); t.querySelector('i').textContent = i18n.t('fb_' + time);

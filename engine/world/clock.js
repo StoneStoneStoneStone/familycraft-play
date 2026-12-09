@@ -39,7 +39,7 @@ export class Clock {
   show(on){ this.lamps.forEach(L => this.g.scene.remove(L.l)); this.lamps = []; this.on = on; if (on) this.g.scene.add(this.glow); else this.glow.removeFromParent(); if (this.el) this.el.hidden = !on; if (!on) this.reset(); else this.apply(); }
   running(){ const g = this.g; return this.on && !document.hidden && !(g.npcs && g.npcs.talking); }
   update(dt){ if (!this.running()) return; const h0 = this.h; this.h = (this.h + dt * 24 / (Math.max(1, TUNING.clock.dayMinutes) * 60)) % 24;
-    if (h0 <= this.h ? h0 < DAWN && this.h >= DAWN : h0 < DAWN || this.h >= DAWN) this.d++; this.apply(); }
+    if (!this.g.guest && (h0 <= this.h ? h0 < DAWN && this.h >= DAWN : h0 < DAWN || this.h >= DAWN)) this.d++;   /* a guest takes the day only from the host (net hour(h, dy)), so the stall never flickers */ this.apply(); }
   // blend between the two moments around the current hour (wrapping past midnight)
   sample(){ const h = this.h; let i = KEYS.length - 1; for (let k = 0; k < KEYS.length; k++) if (h >= KEYS[k][0]) i = k;
     const a = KEYS[i], b = KEYS[(i + 1) % KEYS.length], span = ((b[0] - a[0]) + 24) % 24 || 24, f = (((h - a[0]) + 24) % 24) / span, s = f * f * (3 - 2 * f);

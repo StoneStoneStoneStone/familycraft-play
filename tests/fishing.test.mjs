@@ -117,7 +117,7 @@ try {
   await W(400);
   C.caughtShowsFact = await p.evaluate(async () => { const P = document.getElementById('fishBookP'), { FISH } = await import(new URL('engine/rooms/fishing-rules.js', location.href).href), f = FISH.find(x => x.id === 'squid'), caught = [...P.querySelectorAll('.fbT.caught')];
     const tile = P.querySelector('.fbT[data-id="squid"]'); tile.click(); const d = P.querySelector('.fbDetail');
-    return caught.length === 5 && P.querySelectorAll('.fbT.blank').length === 7 && caught.every(e => /^data:image\/png/.test(e.querySelector('img').src) && e.querySelector('img').naturalWidth > 0) && d.textContent.includes(f.factTh) && d.textContent.includes('หมึกกล้วย') && tile.textContent.includes('2') && !!tile.querySelector('svg.fbIc'); });
+    return caught.length === 5 && P.querySelectorAll('.fbT.blank').length === 7 && caught.every(e => /^data:image\/png/.test(e.querySelector('img').src) && e.querySelector('img').naturalWidth > 0) && d.textContent.includes(f.factTh) && d.textContent.includes('หมึกกล้วย') && tile.textContent.includes('2 ตัว') && !/×/.test(P.textContent) && !!tile.querySelector('svg.fbIc'); });
   C.noClip844 = (await noClip()).ok; await p.screenshot({ path: OUT('book.jpg'), type: 'jpeg', quality: 88 });
   await p.evaluate(() => { document.querySelector('#fishBookP .fbT[data-id="eel"]').click(); }); await W(150); C.noClipFact844 = (await noClip()).ok;
   C.snapshotOnce = await p.evaluate(async () => { const m = await import(new URL('engine/ui/fishbook.js', location.href).href); return m.fishSnapshot('squid') === m.fishSnapshot('squid') && m.fishSnapshot('squid').startsWith('data:image/png'); });
@@ -149,10 +149,20 @@ try {
   C.dryLoop = await p.evaluate(() => { const g = window.__g, k = K.k(), n = k.npc, B = g.player.body, keep = [B.x, B.z]; B.x += 40; let wet = 0, moved = 0, paused = 0; const p0 = n.p.clone();
     for (let s = 0; s < 600; s++){ k.update(.05); if (!K.dry(K.cell(n.p))) wet++; if (n.p.distanceTo(p0) > .5) moved = 1; if (k.wait > 0) paused++; }
     B.x = keep[0]; B.z = keep[1]; return wet === 0 && moved === 1 && paused > 100 && Math.abs(k.pauseSec - 3) < 1e-6; });
-  /* every one of the 5 stops: the stall on its pad, 8 dry stops, a walk that never touches water */
+  /* every one of the 5 stops, 200 s of walking each (many full loops, the wrap-round leg included): the stall on its pad, 8 dry stops,
+     his cell never water, berth, trade boat or the stall's own cell (fix round 1: the old detour walked through the stall at pads 2 and 3) */
   C.allPadsDry = await p.evaluate(() => { const g = window.__g, k = K.k(), n = k.npc, B = g.player.body, keep = [B.x, B.z], bad = []; B.x += 60;
-    for (let i = 0; i < 5; i++){ k.place(i); let wet = 0; for (let s = 0; s < 500; s++){ k.update(.05); if (!K.dry(K.cell(n.p))) wet++; } if (wet || k.loop.length !== 8 || !k.loop.every(K.dry) || !K.inPad(k.stall, i)) bad.push(i); }
-    k.place(g.day.d % 5); B.x = keep[0]; B.z = keep[1]; if (bad.length) console.log('bad pads', bad); return bad.length === 0; });
+    for (let i = 0; i < 5; i++){ k.place(i); let wet = 0, onStall = 0, laps = 0, stops = 0; for (let s = 0; s < 4000; s++){ const w = k.wait; k.update(.05); if (k.wait > w) stops++; const c = K.cell(n.p); if (!K.dry(c)) wet++; if (c[0] === k.stall[0] && c[1] === k.stall[1]) onStall++; }
+      laps = stops / 8; if (wet || onStall || laps < 2 || k.loop.length !== 8 || !k.loop.every(K.dry) || !K.inPad(k.stall, i)) bad.push([i, wet, onStall, laps, k.loop.length].join(':')); }
+    k.place(g.day.d % 5); B.x = keep[0]; B.z = keep[1]; window.__badPads = bad; return bad.length === 0; });
+  if (!C.allPadsDry) console.log('bad pads', await p.evaluate(() => window.__badPads));
+  /* dawn while his shop is open: the panel and the talk close as he moves */
+  C.dawnClosesShop = await p.evaluate(() => { const g = window.__g, k = K.k(), d0 = g.day.d; K.s().open(); const open = document.getElementById('kradokP').classList.contains('on');
+    g.day.d = d0 + 1; g.room.update(g, .016, 1); const shut = !document.getElementById('kradokP').classList.contains('on') && k.pad === (d0 + 1) % 5;
+    g.day.d = d0; g.room.update(g, .016, 1); return open && shut && k.pad === d0 % 5; });
+  /* a guest's dawn comes only from the host: the local clock passing 05:00 does not move the stall */
+  C.guestDayFromHost = await p.evaluate(() => { const g = window.__g, d0 = g.day.d, h0 = g.day.h; g.guest = true; g.day.set(4.995); g.day.update(1); const same = g.day.d === d0;
+    g.net.hour(7, d0 + 1); const host = g.day.d === d0 + 1; g.guest = false; g.day.d = d0; g.day.set(12); g.room.update(g, .016, 1); return same && host; });
   C.movesNextDay = await p.evaluate(() => { const g = window.__g, k = K.k(), d0 = g.day.d; g.day.set(4.995); g.day.update(1); const d1 = g.day.d; g.room.update(g, .016, 1); const i = d1 % 5;
     const ok = d1 === d0 + 1 && k.pad === i && K.inPad(K.cell(k.npc.prop.position), i) && k.loop.every(K.dry);
     g.day.d = d0; g.day.set(12); g.room.update(g, .016, 1); return ok && k.pad === d0 % 5; });
@@ -167,6 +177,13 @@ try {
   C.talkOpensShop = await p.evaluate(async () => { const g = window.__g, n = K.k().npc; g.npcs.talk(n); await new Promise(r => setTimeout(r, 600));
     const b = document.querySelector('.npc-dlg .bust'); window.__bustOk = !!b && (b.naturalWidth > 0 || getComputedStyle(b).visibility === 'hidden'); for (let k = 0; k < 12 && g.npcs.talking; k++){ g.npcs.next(); g.npcs.next(); }
     const P = document.getElementById('kradokP'), open = !!P && P.classList.contains('on') && !g.npcs.talking; K.s().close(); return open && !P.classList.contains('on') && window.__bustOk; });
+  /* fix round 1 (Important 1): a guest's bag is never saved but coins are, so guests cannot trade: buttons off, a TH/EN line, no free rod, nothing changes */
+  C.guestNoTrade = await p.evaluate(async () => { const g = window.__g, I = g.inv, S = K.s(), F = T.F(), n = K.k().npc; T.reset(); g.coins.n = 30; g.coins.save(); I.add('fish_squid', 2, true); const r0 = I.count('rod_wood'), fr = F.freeRod; F.freeRod = false; g.guest = true;
+    const keep = JSON.stringify(I.slots), buy = S.buy('worm') === false, sell = S.sell('squid', 1) === 0; S.open('sell'); const P = document.getElementById('kradokP');
+    const off = [...P.querySelectorAll('.kItem button')].length > 0 && [...P.querySelectorAll('.kItem button')].every(b => b.disabled) && P.querySelector('.kMsg').textContent === 'ซื้อขายได้ที่เกาะของตัวเองนะ';
+    P.querySelector('.kItem[data-id="squid"] .kAll').click(); S.tab('bait'); const offB = [...P.querySelectorAll('.kBuy')].every(b => b.disabled); P.querySelector('.kBuy').click(); S.close();
+    g.npcs.talk(n); await new Promise(r => setTimeout(r, 60)); const noRod = I.count('rod_wood') === r0 && F.freeRod === false && !g.npcs.cards.some(c => /คันเบ็ด/.test(c.text)); g.npcs.end();
+    const same = g.coins.get() === 30 && JSON.stringify(I.slots) === keep; g.guest = false; F.freeRod = fr; I.remove('fish_squid', 2); return buy && sell && off && offB && noRod && same; });
   /* bait: coins down by the TUNING price, +1 bait; refused when short, nothing changes */
   C.buyBait = await p.evaluate(() => { const g = window.__g, I = g.inv, S = K.s(); T.reset(); g.coins.n = 5; g.coins.save();
     const P = { worm: 1, shrimp: 3, glow: 6 }, w0 = I.count('bait_worm'), ok1 = S.buy('worm') === true && g.coins.get() === 5 - P.worm && I.count('bait_worm') === w0 + 1;
@@ -200,7 +217,7 @@ try {
   const nb = await kNoClip(); C.panelNoClip = nb.ok; if (!nb.ok) console.log('bait 844', nb); await p.screenshot({ path: kOut('kradok-shop-bait.jpg'), type: 'jpeg', quality: 88 });
   await p.evaluate(() => K.s().tab('sell')); await W(400);
   C.sellTab = await p.evaluate(async () => { const { TUNING } = await import(new URL('engine/data/tuning.js', location.href).href); const P = document.getElementById('kradokP'), it = [...P.querySelectorAll('.kItem')], sq = P.querySelector('.kItem[data-id="squid"]');
-    return it.length === 5 && !!sq && sq.textContent.includes('2') && sq.textContent.includes(String(TUNING.fishing.sellSquid)) && sq.querySelectorAll('button').length === 2 && /img\/items\/fish_squid/.test(sq.querySelector('img.kIc').src) && P.querySelector('.kTotal').textContent.includes(String(2 * 10 + 4 * 1 + 2 + 10 + 2 * 6)); });
+    return it.length === 5 && !!sq && sq.textContent.includes('2 ตัว') && !/×/.test(P.textContent) && sq.textContent.includes(String(TUNING.fishing.sellSquid)) && sq.querySelectorAll('button').length === 2 && /img\/items\/fish_squid/.test(sq.querySelector('img.kIc').src) && P.querySelector('.kTotal').textContent.includes(String(2 * 10 + 4 * 1 + 2 + 10 + 2 * 6)); });
   const ns = await kNoClip(); C.panelNoClip = C.panelNoClip && ns.ok; if (!ns.ok) console.log('sell 844', ns); await p.screenshot({ path: kOut('kradok-shop-sell.jpg'), type: 'jpeg', quality: 88 });
   C.sellButtons = await p.evaluate(() => { const g = window.__g, I = g.inv, P = document.getElementById('kradokP'), c0 = g.coins.get(); P.querySelector('.kItem[data-id="mackerel"] .kOne').click(); const one = I.count('fish_mackerel') === 3 && g.coins.get() === c0 + 1;
     P.querySelector('.kItem[data-id="mackerel"] .kAll').click(); return one && I.count('fish_mackerel') === 0 && g.coins.get() === c0 + 4 && !P.querySelector('.kItem[data-id="mackerel"]') && P.querySelector('.kPurse').textContent.includes(String(c0 + 4)); });

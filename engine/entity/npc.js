@@ -9,7 +9,6 @@ import { i18n } from '../core/i18n.js';
 import { TUNING } from '../data/tuning.js';
 import { TALK_SONGS } from '../fx/songs.js';
 import { boot } from '../core/boot.js';
-import { kradokModel, basketStall } from '../rooms/fishing-look.js';
 
 // Where the mini-games live. In dev serve.mjs mounts ../familycraft-home at /home/; in production deploy it at the same path.
 const GAMES = 'home/';
@@ -44,17 +43,6 @@ export const NPCS = {
     },
     words: { th: { talk: 'คุยกับ', pick: 'เลือกระดับงาน', subject: 'ระดับ', level: '', next: 'ต่อไป', go: 'ไปสร้างสะพาน!', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้ลุงบีเวอร์อีกนิด', wage: 'ลุงบีเวอร์จ่ายค่าแรง {n} เหรียญ', broken: 'เพิงช่างยังพังอยู่' },
              en: { talk: 'Talk to', pick: 'Pick a level', subject: 'Level', level: '', next: 'Next', go: "Let's build!", later: 'Not now', close: 'Close', closer: 'Walk a little closer to Uncle Beaver', wage: 'Uncle Beaver paid you {n} coins', broken: 'The workshop is still broken' } }
-  },
-  // Kradok (กระดก, fishing design 2026-12-10): the bamboo-basket fisher cat. He carries his basket stall to the next fishing stop at each dawn,
-  // gives each player one wood rod (once), sells bait and buys fish (engine/rooms/kradok.js). His talk is cards from KradokShop.script().
-  // ready:false = no GLB yet (Task 10): the low-poly stand-in (standIn) is used and no file is fetched. bustOne: one bust picture for every face.
-  // No bust art yet: bust stays null (no request, the card shows no picture) until it is set to 'img/npc/kradok/bust.webp'; a picture that fails to load is hidden, never shown broken.
-  kradok: {
-    id: 'kradok', file: 'models/npc-kradok.glb', ready: false, standIn: kradokModel, size: 1.45, th: 'กระดก', en: 'Kradok', bust: null, bustOne: true, voice: 'music/voice/kradok/',
-    prop: 'basketStall', propR: .85, subjects: [], levels: [],
-    lines: { th: () => [['smug', null, 'สวัสดี ฉันกระดก แมวตกปลา']], en: () => [['smug', null, "Hi, I'm Kradok the fishing cat."]] },
-    words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้กระดกอีกนิดนะ', shop: 'ร้าน / Shop' },
-             en: { talk: 'Talk to', next: 'Next', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Kradok', shop: 'Shop / ร้าน' } }
   }
 };
 
@@ -117,7 +105,9 @@ export function workshop(){
   const sign = box(1, .36, .06, sun, 0, 1.9, .92); sign.rotation.x = -.1;                                              // sign board
   g.scale.setScalar(.75); return g;
 }
-const PROPS = { kart: crateKart, workshop, basketStall };
+const PROPS = { kart: crateKart, workshop };
+/* a room adds its own islander (def) and their props at build time, so this engine part stays free of any one game (Kradok: home.js) */
+export function registerNpc(def, props = {}){ NPCS[def.id] = def; Object.assign(PROPS, props); }
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
 export class Npcs {

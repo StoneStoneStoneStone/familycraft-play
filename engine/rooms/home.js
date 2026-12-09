@@ -11,7 +11,8 @@ import { FoxQuest } from './quest-fox.js';
 import { BeaverQuest } from './quest-beaver.js';
 import { spotMarker } from './fishing-look.js';
 import { Fishing } from './fishing.js';
-import { Kradok, KradokShop } from './kradok.js';
+import { Kradok, KradokShop, KRADOK, KRADOK_PROPS } from './kradok.js';
+import { registerNpc } from '../entity/npc.js';
 import { SPOT_HABITAT } from './fishing-rules.js';
 import { ISLAND, locked, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
 import { LAYOUT, isWater } from './island-layout.js';
@@ -77,8 +78,9 @@ export default {
     // Uncle Beaver and his workshop (bridge game); his real bridge spans the creek east of his plot (cells x36-39, row z58)
     const B = ISLAND.hosts.beaver; this.beaver = null; game.npcs.add('beaver', B.at[0], B.at[1], { face: B.face, prop: [B.at[0] + 1, B.at[1] - 2], propFace: B.face }).then(n => { if (n) this.beaver = new BeaverQuest(game, n, saved && saved.beaver, [ISLAND.bridge.span[0], ISLAND.bridge.span[1], ISLAND.bridge.span[2]]); });
     /* Kradok the fisher cat and his basket stall (Task 6): today's fishing stop, a new stop each dawn */
-    const kp = LAYOUT.catPads[game.day.d % LAYOUT.catPads.length]; this.kradok = this.kradokShop = null; game.npcs.add('kradok', kp[0], kp[1], { prop: [kp[0], kp[1] - 1] }).then(n => { if (!n) return;
-      this.kradokShop = n.quest = new KradokShop(game, n, this.fishing, saved && saved.fishing); this.kradok = new Kradok(game, n, this); });
+    const kp = LAYOUT.catPads[game.day.d % LAYOUT.catPads.length]; this.kradok = this.kradokShop = null; registerNpc(KRADOK, KRADOK_PROPS); game.npcs.add('kradok', kp[0], kp[1], { prop: [kp[0], kp[1] - 1] }).then(n => { if (!n) return;
+      this.kradokShop = n.quest = new KradokShop(game, n, this.fishing, saved && saved.fishing); this.kradok = new Kradok(game, n, this);
+      this.kradok.onMove = () => { this.kradokShop.close(); if (game.npcs.talking === n) game.npcs.end(); };   /* dawn moves him: his shop and talk close */ });
     if (!saved || !saved.player){ game.cam.yaw = Math.PI; game.cam.pitch = .38; game.player.face = Math.PI; }
     if (saved) for (const [id, n, x, y, z] of saved.drops || []) game.drops.spawn(id, x, y, z, { n, pop: false });
     this.got = new Set(saved ? saved.stars || [] : []); this.meshes = [];
