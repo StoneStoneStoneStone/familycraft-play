@@ -4,7 +4,7 @@ import { TUNING } from '../data/tuning.js';
 // Yaw: 0 = +z (south), PI = north, PI / 2 = east.
 import * as THREE from 'three';
 import { BLOCK } from '../world/voxel.js';
-import { clay } from '../fx/materials.js';
+import { clay, roundBox } from '../fx/materials.js';
 import { rng } from '../core/core.js';
 import { buildTradeBoat } from '../world/trade-boat.js';
 import { SEA } from '../physics/body.js';
@@ -70,8 +70,8 @@ export function buildTerrain(game, tree){
   addOres(W, r);
   const plank = (x, z) => { const y = W.top(x, z); if (y) W.set(x, y - 1, z, BLOCK.planks); };
   LAYOUT.boardwalk.forEach(([x0, x1, z0, z1]) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) plank(x, z); });
-  // the pier deck and the yard slip are planks at y2 over open water (deck top 3)
-  const [px0, px1, pz0, pz1] = LAYOUT.pier; for (let x = px0; x <= px1; x++) for (let z = pz0; z <= pz1; z++) W.set(x, 2, z, BLOCK.planks);
+  // the pier deck: an invisible solid row at y2 (deck top 3) people walk on; buildPier draws the boards and piles over open water (owner 2026-12-09, plan B). The yard slip stays planks.
+  const [px0, px1, pz0, pz1] = LAYOUT.pier; for (let x = px0; x <= px1; x++) for (let z = pz0; z <= pz1; z++) W.set(x, 2, z, BLOCK.boat_deck);
   const [dx, dz] = LAYOUT.yard.dockEnd; for (let x = LAYOUT.yard.slip[0]; x <= dx + 1; x++) for (let z = dz; z <= dz + 1; z++) if (!W.top(x, z)) W.set(x, 2, z, BLOCK.planks);
   const rock = foxSpots().rock; if (rock) { const y = W.top(rock[0], rock[1]); if (y) W.set(rock[0], y, rock[1], BLOCK.stone); }
   islandTrees().forEach(([x, z, h]) => tree(W, x, z, h, r));
@@ -129,29 +129,40 @@ function pierExtrude(shape, depth, bevel){
 function pierMesh(group, geometry, color){
   const mesh = new THREE.Mesh(geometry, mat(color)); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh;
 }
+// Plain wooden bench (owner 2026-12-09: minimal wood, no cloud back): three seat slats on two slab ends, two straight back slats behind the sitter (+x).
 function pierBench(seatY){
-  const bench = new THREE.Group(); bench.name = 'pier bench';
-  const back = new THREE.Shape(); back.moveTo(-.81, -.07); back.lineTo(.81, -.07);
-  back.bezierCurveTo(.91, .03, .94, .24, .79, .32); back.bezierCurveTo(.67, .405, .49, .409, .32, .356);
-  back.bezierCurveTo(.18, .474, -.18, .474, -.32, .356); back.bezierCurveTo(-.49, .409, -.67, .405, -.79, .32);
-  back.bezierCurveTo(-.94, .24, -.91, .03, -.81, -.07); back.closePath();
-  const panel = pierExtrude(back, .062, .016); panel.rotateY(-Math.PI / 2); panel.rotateZ(-.12); panel.translate(.195, .336, 0); pierMesh(bench, panel, C.cream);
-  const end = new THREE.Shape(); end.moveTo(-.22, .014);
-  end.bezierCurveTo(-.26, .03, -.23, .08, -.17, .08); end.quadraticCurveTo(-.12, .15, -.16, .27);
-  end.bezierCurveTo(-.19, .35, -.255, .38, -.23, .445); end.bezierCurveTo(-.20, .518, -.07, .509, .015, .475);
-  end.quadraticCurveTo(.125, .43, .185, .515); end.quadraticCurveTo(.263, .52, .238, .445);
-  end.bezierCurveTo(.211, .31, .127, .145, .197, .085); end.bezierCurveTo(.255, .067, .248, .012, .199, .014);
-  end.lineTo(.116, .014); end.quadraticCurveTo(.075, .035, .09, .14); end.quadraticCurveTo(.102, .223, .043, .237);
-  end.lineTo(-.035, .237); end.quadraticCurveTo(-.09, .22, -.073, .138); end.quadraticCurveTo(-.055, .028, -.127, .014); end.closePath();
-  const opening = new THREE.Path(); opening.moveTo(-.081, .306);
-  opening.bezierCurveTo(-.12, .337, -.161, .429, -.103, .432); opening.quadraticCurveTo(-.03, .441, .022, .408);
-  opening.quadraticCurveTo(.059, .391, .108, .411); opening.quadraticCurveTo(.162, .42, .128, .37);
-  opening.bezierCurveTo(.103, .31, .074, .297, -.081, .306); opening.closePath(); end.holes.push(opening);
-  const frame = pierExtrude(end, .076, .013); [-.912, .836].forEach(z => { pierMesh(bench, frame, C.cream).position.z = z; });
-  const slat = new THREE.Shape(); slat.moveTo(-.087, -.047); slat.lineTo(.087, -.047); slat.lineTo(.087, -.01); slat.lineTo(-.087, -.01); slat.closePath();
-  const rail = pierExtrude(slat, 1.73, .01); rail.translate(0, 0, -.865);
-  [-.124, .081].forEach(x => { pierMesh(bench, rail, C.teal).position.set(x, seatY, 0); });
+  const bench = new THREE.Group(); bench.name = 'pier bench'; const frame = '#8A5634', slat = '#C08655';
+  const seat = roundBox(.15, .05, 1.8, .015); [-.17, 0, .17].forEach(x => { pierMesh(bench, seat, slat).position.set(x, seatY - .025, 0); });
+  const end = roundBox(.44, seatY - .05, .07, .015); [-.8, .8].forEach(z => { pierMesh(bench, end, frame).position.set(0, (seatY - .05) / 2, z); });
+  const post = roundBox(.06, .44, .07, .012), back = roundBox(.05, .1, 1.8, .015);
+  [-.8, .8].forEach(z => { const p = pierMesh(bench, post, frame); p.position.set(.235, seatY + .2, z); p.rotation.z = -.1; });
+  [.2, .34].forEach(y => { const b = pierMesh(bench, back, slat); b.position.set(.245 + y * .1, seatY + y, 0); b.rotation.z = -.1; });
   return bench;
+}
+// Pier deck, plan B "Thai fishing-village jetty" (owner 2026-12-09): lengthwise boards with staggered butt joints on projecting crossheads,
+// three round piles per bent down to the sea floor, side ties, X braces on the open east side and the sea end, a cleat by the gangplank.
+// Drawn only: people walk on the invisible boat_deck row at y2. Two instanced meshes (timber boxes, piles).
+function pierDeck(g, W, gp){
+  const [x0, x1, z0, z1] = LAYOUT.pier, ex0 = W.wx(x0) - .5, ex1 = W.wx(x1) + .5, ez0 = W.wx(z0) - .5, ez1 = W.wx(z1) + .5, cx = (ex0 + ex1) / 2;
+  const bents = [ez0 + .2, ez0 + 2.65, ez0 + 5.25, ez1 - .2], px = [ex0 + .2, cx, ex1 - .2];   // bent rows; the outer pile lines are the lantern rail line
+  const boxes = [], piles = [], oak = ['#CF9461', '#C98C58', '#D69C69'], beam = '#9A6440';
+  const B = (x, y, z, w, h, d, c, rx = 0, rz = 0) => boxes.push([x, y, z, w, h, d, c, rx, rz]);
+  for (let i = 0; i < 11; i++){ const x = ex0 + .17 + i * .366, j = bents[i % 2 ? 2 : 1];   // 11 runs of .34 boards, .026 gaps, joints alternate over the inner bents
+    [[ez0, j - .01], [j + .01, ez1]].forEach(([a, b], k) => B(x, 2.915, (a + b) / 2, .34, .17, b - a, oak[(i + k * 2) % 3])); }
+  bents.forEach(z => B(cx, 2.645, z, ex1 - ex0 + .3, .37, .25, beam));   // crossheads, heads poke out past the deck edge
+  [ex0 - .03, ex1 + .03].forEach(x => B(x, 2.35, (ez0 + ez1) / 2, .18, .22, ez1 - ez0 - .1, beam));   // side ties
+  bents.forEach((z, r) => px.forEach((x, c) => { if (c !== 1 && (r === 0 || r === 3)) return; piles.push([x, z]); }));   // the four corner piles are the lantern piles (drawn with the rail)
+  const X = (a, b, y0, y1, along, at) => { const len = Math.hypot(b - a, y1 - y0), ang = Math.atan2(b - a, y1 - y0), m = (a + b) / 2, y = (y0 + y1) / 2;
+    [ang, -ang].forEach(t => along === 'z' ? B(at, y, m, .12, len, .15, beam, t, 0) : B(m, y, at, .15, len, .12, beam, 0, -t)); };
+  for (let r = 0; r < 3; r++) X(bents[r] + .14, bents[r + 1] - .14, .9, 2.24, 'z', ex1 + .03);   // east side, every bay
+  [[px[0] + .14, px[1] - .14], [px[1] + .14, px[2] - .14]].forEach(([a, b]) => X(a, b, .9, 2.24, 'x', ez1 - .05));   // the sea end
+  B(ex0 + .17, 2.4, gp, .3, .85, .9, beam);   // landing riser under the gangplank step
+  B(ex0 + .14, 3.03, gp - .9, .12, .06, .3, C.ink); B(ex0 + .14, 3.1, gp - .9, .07, .05, .44, C.ink);   // cleat
+  const tim = new THREE.InstancedMesh(roundBox(1, 1, 1, .06), clay('#ffffff'), boxes.length), o = new THREE.Object3D(), col = new THREE.Color();
+  boxes.forEach(([x, y, z, w, h, d, c, rx, rz], i) => { o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.scale.set(w, h, d); o.updateMatrix(); tim.setMatrixAt(i, o.matrix); tim.setColorAt(i, col.set(c)); });
+  const pil = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .15, 1, 12), mat(C.bark), piles.length);
+  piles.forEach(([x, z], i) => { o.position.set(x, 1.23, z); o.rotation.set(0, 0, 0); o.scale.set(1, 2.46, 1); o.updateMatrix(); pil.setMatrixAt(i, o.matrix); });
+  [tim, pil].forEach(m => { m.castShadow = m.receiveShadow = true; g.add(m); }); tim.name = 'pier deck'; pil.name = 'pier piles';
 }
 function pierLathe(profile, segments){
   return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments);
@@ -187,8 +198,9 @@ export function buildPier(game){
   const RX = { [x0]: wx(x0) - .3, [x1]: wx(x1) + .3 }, cz0 = wx(z0) - .3, cz1 = wx(z1) + .3, gp = wx(TRADE_BOAT.plankZ);
   const railZ = { [x1]: [0, 1, 2, 3, 4].map(i => cz0 + i * (cz1 - cz0) / 4), [x0]: [cz0, cz0 + (cz1 - cz0) / 4, gp - .55, gp + .55, gp + .55 + (cz1 - gp - .55) / 2, cz1] };
   [x0, x1].forEach(x => { const zsr = railZ[x], X = RX[x];
-    zsr.forEach((Z, i) => { const corner = i === 0 || i === zsr.length - 1; if (corner){ cyl(g, .12, 2.05, C.bark, X, 2.375, Z); return; } cyl(g, .06, .5, C.oak, X, 3.25, Z, 8); });   // corners: piles that carry the lanterns
+    zsr.forEach((Z, i) => { const corner = i === 0 || i === zsr.length - 1; if (corner){ cyl(g, .15, 3.4, C.bark, X, 1.7, Z, 12, .14); return; } cyl(g, .06, .5, C.oak, X, 3.25, Z, 8); });   // corners: piles that carry the lanterns
     for (let i = 0; i < zsr.length - 1; i++){ const a = zsr[i], b = zsr[i + 1]; if (x === x0 && a < gp && b > gp) continue; rope(g, V(X, 3.32, a), V(X, 3.32, b)); } });   // skip only the gangplank gap
+  pierDeck(g, W, gp);
   // West-facing cushion seats stand back toward the lane (owner 2026-12-09, plan A).
   const deckY = W.top(x1, z0), seatY = TUNING.pier.seatHeight, seats = g.userData.seats = [], bench = pierBench(seatY);
   [90, 93.65].forEach(z => { const placed = z === 90 ? bench : bench.clone(); placed.position.set(wx(54.85), deckY, wx(z)); g.add(placed);
