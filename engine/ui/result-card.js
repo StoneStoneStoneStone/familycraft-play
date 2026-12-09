@@ -1,4 +1,14 @@
 let serial = 0;
+const starTitles = {
+  th: ['ผ่านแล้ว!', 'เก่งมาก!', 'สุดยอด!'],
+  en: ['Cleared!', 'Great!', 'Perfect!']
+};
+
+export function resultCardTitle(title, lang, stars){
+  const earned = stars.filter(star => star.earned).length;
+  return (lang === 'en' ? starTitles.en : starTitles.th)[earned - 1] ?? title;
+}
+
 const star = 'M60 8Q65 7 69 15L81 37L106 42Q119 44 111 55L93 75L97 101Q99 114 87 109L60 97L34 109Q21 115 23 101L27 75L9 55Q1 44 14 42L39 37L51 15Q55 8 60 8Z';
 
 function glossyStar(){
@@ -57,20 +67,14 @@ export function createResultCard(root){
     control.onclick = run;
     return control;
   }
-  function show({title,lang,badge,stars = [],reward,details,primary,back,extra = [],animate = true,onStar}){
+  function show({title,lang,stars = [],reward,details,primary,back,extra = [],animate = true,onStar}){
     close();
     dialog.lang = lang;
     dialog.classList.toggle('resultCardNoStars',!stars.length);
     const frame = node('div','resultCardFrame');
     const header = node('header','resultCardHeader');
-    const heading = node('h2','resultCardTitle',title);
+    const heading = node('h2','resultCardTitle',resultCardTitle(title,lang,stars));
     heading.id = titleId;
-    if (badge){
-      const emblem = node('span','resultCardBadge');
-      emblem.setAttribute('aria-hidden','true');
-      emblem.innerHTML = badge;
-      header.append(emblem);
-    }
     header.append(heading);
     frame.append(header);
     if (stars.length){

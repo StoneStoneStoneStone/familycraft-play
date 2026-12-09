@@ -495,7 +495,6 @@ export function createCodePanel(options){
       result.show({
         lang:i18n.lang,
         title:local(['เก็บเสบียงให้เกาะแล้ว!','Supplies saved for the island!']),
-        badge:carrot,
         stars:[
           {earned:awards.goal,label:local(['ผ่านภารกิจ','Finished'])},
           {earned:awards.par,label:local(['ไม่เกิน '+budget+' คำสั่ง','Within '+budget+' commands'])},

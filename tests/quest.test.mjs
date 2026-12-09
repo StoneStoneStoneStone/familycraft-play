@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 let fails = 0;
 const check = async (name, fn) => { try { await fn(); console.log('PASS ' + name); } catch (e) { fails++; console.log('FAIL ' + name + ' -> ' + e.message); } };
 
+await check('result card titles use earned stars and preserve titles without stars', async () => {
+  const { resultCardTitle } = await import('../engine/ui/result-card.js');
+  for (const [lang, titles] of [
+    ['th', ['ผ่านแล้ว!', 'เก่งมาก!', 'สุดยอด!']],
+    ['en', ['Cleared!', 'Great!', 'Perfect!']]
+  ]){
+    const original = 'Race result';
+    assert.equal(resultCardTitle(original, lang, []), original);
+    for (const [index, title] of titles.entries()){
+      const stars = [2, 0, 1].map(rank => ({earned: rank <= index}));
+      assert.equal(resultCardTitle(original, lang, stars), title);
+    }
+  }
+});
+
 await check('common.js: getBand / seeded / QUEST_DEFAULTS', async () => {
   const { getBand, seeded, QUEST_DEFAULTS } = await import('../engine/rooms/quest/common.js');
   assert.equal(getBand('?band=a', null), 'a');
