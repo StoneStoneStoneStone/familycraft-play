@@ -105,16 +105,21 @@ if (KAYLOOK && typeof document !== 'undefined'){
   const L = new THREE.TextureLoader(), img = n => { const u = new URL(`../../img/kayblocks/${n}.png`, import.meta.url).href, t = L.load(u); t.userData.url = u; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
   const K = { grass_top: 'dirt_with_grass_top', grass_side: 'dirt_with_grass_side', soil: 'dirt_side', stone: 'stone_side', sand: 'sand_A_side', log_side: 'wood_side', log_top: 'wood_top',
     brick: 'bricks_B_side', gold: 'stone_with_gold_side', copper_ore: 'stone_with_copper_side', silver_ore: 'stone_with_silver_side', bedrock: 'stone_dark_side',
-    path_brick_top: 'fc_path_brick_top', path_brick_side: 'fc_path_brick_side', ochre_clay: 'dirt_side', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', lava_top: 'lava_top', shell_limestone: 'sand_B_side', chalk_sand: 'sand_B_side', ripple_sand: 'sand_A_side' };
+    path_brick_top: 'fc_path_brick_top', path_brick_side: 'fc_path_brick_side', ochre_clay: 'dirt_side', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', lava_top: 'lava_top', lava_side: 'lava_side', shell_limestone: 'sand_B_side', chalk_sand: 'sand_B_side', ripple_sand: 'sand_A_side' };
   for (const [k, n] of Object.entries(K)) if (T[k]) T[k] = img(n);
 }
 const tex = (k, v = 0) => Array.isArray(T[k]) ? T[k][v % VARIANTS] : T[k];
+// flowing lava (owner 2026-12-09): the lava pictures repeat, so sliding them makes the lava creep along the stream on top and pour down the sides; it glows and slowly breathes
+for (const k of ['lava_top', 'lava_side']) if (T[k]) T[k].wrapS = T[k].wrapT = THREE.RepeatWrapping;
+const LAVA_MATS = [];
+export function lavaTick(t){ const a = T.lava_top, b = T.lava_side; if (a) a.offset.set(t * .045, t * .045); if (b) b.offset.set(0, t * .22);
+  const k = .85 + Math.sin(t * 1.7) * .12 + Math.sin(t * 4.3) * .05; for (const m of LAVA_MATS) m.emissiveIntensity = k; }
 const faces = b => Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex);
 export const blockMaterials = BLOCKS.map(b => { if (!b.tex) return null; const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k), roughness: .92, metalness: 0 }))); });
 // world materials: vertex colours carry the top-to-bottom shading of look E; leaves stay matte
 const variantsOf = b => faces(b).some(k => Array.isArray(T[k])) ? VARIANTS : 1;
 const worldMaterials = (b, v) => { const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k, v), vertexColors: true, roughness: b.id === 'leaves' ? 1 : .88, metalness: 0,
-  ...(b.glow && /top/.test(k) && { emissive: b.glow, emissiveIntensity: .9, emissiveMap: tex(k, v) }) }))); };   /* lava glows (its top only), day and night */
+  ...(b.glow && { emissive: b.glow, emissiveIntensity: .9, emissiveMap: tex(k, v) }) }))).map(m => { if (b.glow && !LAVA_MATS.includes(m)) LAVA_MATS.push(m); return m; }); };   /* lava glows on every face, day and night */
 export function blockIcon(id){ const b = BLOCKS[BLOCK[id]]; if (!b || !b.tex) return ''; const f = Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex); return [tex(f[2]), tex(f[0])].map(t => t.image && t.image.toDataURL ? t.image.toDataURL() : t.userData && t.userData.url || ''); }   // KayKit-look tiles are pictures: hand back their URL
 
 const LOCKED = new THREE.Color(.80, .77, .72), FREE = new THREE.Color(1, 1, 1), TINT = new THREE.Color();

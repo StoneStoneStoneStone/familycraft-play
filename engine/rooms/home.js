@@ -24,8 +24,8 @@ import { Zones } from './island-zones.js';
 export default {
   id: 'home', persist: true, size: ISLAND.size, height: ISLAND.height, saveVer: ISLAND.ver,   // v5: the 104 x 104 island with the monster zones (island-layout.js); a v4 save is carried over (island-migrate.js)
   migrate: s => migrateSave(s, ISLAND.ver),
-  words: { th: { home_hint: 'เดินตามทางไม้ขึ้นเกาะ แล้วไปหาจิ้งจอกซิ่ง', lava_hot: 'ร้อน! ลาวาเหยียบไม่ได้นะ', home_done: 'เก็บดาวครบแล้ว เก่งมาก', home_locked: 'ตรงนี้เป็นที่ของชาวเกาะ ขุดหรือสร้างไม่ได้' },
-           en: { home_hint: 'Follow the boardwalk and find Zoomy Fox', lava_hot: 'Hot! No stepping on lava', home_done: 'All stars collected. Well done', home_locked: 'This spot belongs to an islander. No digging or building here' } },
+  words: { th: { home_hint: 'เดินตามทางไม้ขึ้นเกาะ แล้วไปหาจิ้งจอกซิ่ง', lava_hot: 'ร้อน! โดนลาวาเลือดลดนะ', home_done: 'เก็บดาวครบแล้ว เก่งมาก', home_locked: 'ตรงนี้เป็นที่ของชาวเกาะ ขุดหรือสร้างไม่ได้' },
+           en: { home_hint: 'Follow the boardwalk and find Zoomy Fox', lava_hot: 'Hot! Lava hurts', home_done: 'All stars collected. Well done', home_locked: 'This spot belongs to an islander. No digging or building here' } },
   rules: { build: true, damage: true },
   carry: ['fox'],   // a rebuilt island starts a fresh world but keeps the inventory and Zoomy Fox's progress (game.js, save version mismatch)
   start: { pickaxe: 1, axe: 1, shovel: 1, sword: 1, hoe: 1, can: 1, seeds: 6, planks: 8, apple: 2 },

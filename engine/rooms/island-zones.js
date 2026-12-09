@@ -3,11 +3,11 @@
 //   moss cubes in the moss forest, lava rocks on the volcano, corn critters in the corn field, water drops in the knee-deep upper creek.
 // Each zone also has one mini-boss: the same critter, bigger (owner: "just bigger, add nothing"), tougher, slower, coming back after longer.
 // Also here: the corn field (rows of real corn that grow back after picking), the scarecrow training dummy (wobbles, never falls),
-// and the lava, which never hurts: stepping on it gives a hot puff and a hop back to where you stood.
+// and the lava, which flows and glows: stepping on it costs lavaDamage hearts, a hot puff and a hop back to where you stood.
 // Every number is TUNING.zone (tuning.js, admin.html).
 import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
-import { BLOCK } from '../world/voxel.js';
+import { BLOCK, lavaTick } from '../world/voxel.js';
 import { LAYOUT, zoneCells, fieldRow, topAt, cellKind } from './island-layout.js';
 
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
@@ -37,7 +37,11 @@ export class Zones {
     }
     // the scarecrow: a training dummy in the corn field
     const [sx, sz] = LAYOUT.field.scarecrow; this.dummy = M.add(sx, sz, { kind: 'dummy', respawn: 1e9, roam: 0 });
+    // the lava's warm light on the rock round the crater and the pool (brighter at night, flickering)
+    const W = game.world, V = LAYOUT.volcano, at = (x, z) => new THREE.Vector3(W.wx(x), topAt(Math.round(x), Math.round(z)) + 1.2, W.wx(z));
+    this.lavaLights = [at(V.peak[0], V.peak[1]), at((V.pool[0] + V.pool[1]) / 2, (V.pool[2] + V.pool[3]) / 2)].map(p => { const l = new THREE.PointLight('#ff7a2a', 0, 8, 1.6); l.position.copy(p); game.scene.add(l); return l; });
   }
+  dispose(){ (this.lavaLights || []).forEach(l => l.removeFromParent()); }
   // a random cell of the pool that no player stands near and no other critter sits on
   pick(pool){
     const g = this.g, W = g.world, T = TUNING.zone, P = g.player && g.player.body, peers = g.net && g.net.remotes ? [...g.net.remotes.values()].map(r => r.pos).filter(Boolean) : [];
@@ -61,11 +65,12 @@ export class Zones {
         if (left <= 0){ if (F.plant(x, y, z, 'corn', this.planted ? 0 : 3)) F.share(x, y, z, 'crop', F.at(x, y, z)); this.empty.delete(k); } else this.empty.set(k, left); }
       this.planted = true; }
     // lava: a hot puff and a hop back to the last safe footing
+    lavaTick(t); const night = (g.day && g.day.night) || 0; this.lavaLights.forEach((l, i) => l.intensity = (T.lavaLight + night * T.lavaLight * 2) * (.85 + Math.sin(t * 5.1 + i * 2) * .1 + Math.sin(t * 13 + i) * .05));
     const P = g.player.body; this.lavaCd -= dt;
     if (P.ground){ const x = Math.round(P.x + W.H0), z = Math.round(P.z + W.H0), under = W.get(x, Math.round(P.y) - 1, z);
       if (under === BLOCK.lava){ if (this.lavaCd <= 0 && this.safe){ this.lavaCd = T.lavaCooldown; P.x = this.safe[0]; P.z = this.safe[1]; P.y = this.safe[2] + .05; P.vy = 5; P.vx = P.vz = 0;
           g.particles.burst(new THREE.Vector3(W.wx(x), Math.round(P.y), W.wx(z)), { color: '#FFB347', n: 12, speed: 2.5, up: 2 }); g.particles.burst(new THREE.Vector3(W.wx(x), Math.round(P.y) + .4, W.wx(z)), { color: '#F5E6D3', n: 8, speed: 1.5, up: 2.5 });
-          g.sound.play('hurt'); g.hud.say(g.t('lava_hot'), 1800); g.cam.shake = .25; } }
+          g.player.hurt(Math.max(0, T.lavaDamage | 0), 'lava'); g.hud.say(g.t('lava_hot'), 1800); } }
       else this.safe = [P.x, P.z, P.y]; }
     // the scarecrow wobbles back to upright after a hit
     const D = this.dummy; if (D && D.g){ D.wv = (D.wv || 0) + (-(D.wa || 0) * 60 - (D.wv || 0) * 5) * dt; D.wa = Math.max(-.45, Math.min(.45, (D.wa || 0) + D.wv * dt)); D.g.rotation.z = D.wa; D.g.rotation.x = D.wa * .4; }
