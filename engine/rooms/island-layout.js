@@ -85,8 +85,11 @@ const KIND_OF = {
 };
 const tileChar = (x, z) => (inB(x, z) ? MAP[z >> 2][x >> 2] : '~');
 
+// hand fills on top of the tile map: the beach behind Zoomy's start light became grass, and the sea in front became new sand (owner 2026-12-09)
+const FILLS = [[[16, 19, 52, 63], 'land'], [[12, 15, 52, 63], 'beach']];
 export function cellKind(x, z) {
   if (!inB(x, z) || inRect(LAYOUT.pier, x, z)) return 'sea';
+  for (const [r, k] of FILLS) if (inRect(r, x, z)) return k;
   return KIND_OF[tileChar(x, z)] || 'sea';
 }
 export const isWater = (x, z) => { const k = cellKind(x, z); return k === 'sea' || k === 'creek' || k === 'pond'; };
@@ -286,6 +289,7 @@ export function treeCells(seed = 7) {
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
     const k = cellKind(x, z);
     if (k !== 'land' && k !== 'hill') continue;
+    if (FILLS.some(([fr]) => inRect(fr, x, z))) continue;   // hand-filled ground takes no random tree and draws nothing, so the rest of the island keeps its trees
     const roll = r(), hgt = 3 + Math.floor(r() * 3);   // always drawn, so the stream does not depend on the rules below
     if (isPath(x, z) || locked(x, z) || inRect(LAYOUT.meadow, x, z) || spawnAt.has(x + ',' + z)) continue;
     const p = inRect(LAYOUT.forest, x, z) ? .5 : k === 'hill' ? .08 : .05;

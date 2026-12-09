@@ -197,9 +197,16 @@ function deckTufts(g, img, rect, area, at, avoid, n = 70, seed = 11){
 }
 // Fox props: start-marker mast, patched tyre stack, two cones (prop schedule in the design doc)
 function launchYardProps(g, at){
-  const mast = new THREE.Group(); rbox(mast, .16, 1.25, .16, P.bark, 0, 0, 0, .05); rbox(mast, .42, .08, .35, P.bark, 0, 0, 0, .03);
-  [[1.02, P.sun], [.74, P.cream]].forEach(([y, c]) => { const d = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .06, 20), mat(c)); d.rotation.x = Math.PI / 2; d.position.set(0, y, .1); d.castShadow = true; mast.add(d); const r = new THREE.Mesh(new THREE.TorusGeometry(.17, .025, 8, 20), mat(P.bark)); r.position.set(0, y, .13); mast.add(r); });
-  mast.position.copy(at(19, 62)); mast.rotation.y = .5; g.add(mast);
+  // start light: a chunky post with a rounded ink housing, three lamps behind hood visors, striped foot (rebuilt 2026-12-09: the first one read as two flat discs)
+  const mast = new THREE.Group(); rbox(mast, .4, .1, .4, P.ink, 0, 0, 0, .04); rbox(mast, .3, .06, .3, P.cream, 0, .1, 0, .025);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, .95, 14), mat(P.cream)); post.position.y = .6; post.castShadow = true; mast.add(post);
+  [.32, .62].forEach(y => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.072, .072, .1, 14), mat(P.berry)); b.position.y = y; mast.add(b); });
+  rbox(mast, .34, .92, .26, P.ink, 0, 1.0, 0, .09); rbox(mast, .26, .84, .03, '#3E3026', 0, 1.04, .125, .02);
+  [[1.69, P.berry, '#FF5A50'], [1.42, P.sun, '#FFC94D'], [1.15, '#3FAE5A', '#6BE07F']].forEach(([y, c, glow]) => {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.095, 18, 12), new THREE.MeshStandardMaterial({ color: c, emissive: glow, emissiveIntensity: .55, roughness: .35 })); lamp.scale.z = .55; lamp.position.set(0, y, .14); mast.add(lamp);
+    const hood = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .1, 18, 1, true, -Math.PI / 2, Math.PI), mat(P.ink)); hood.rotation.x = Math.PI / 2; hood.position.set(0, y + .01, .17); hood.material.side = THREE.DoubleSide; mast.add(hood); });
+  rbox(mast, .4, .05, .3, P.berry, 0, 1.92, 0, .02);
+  mast.position.copy(at(19.2, 62.2)); mast.rotation.y = .6; g.add(mast);
   const ty = new THREE.Group(); [0, 1, 2].forEach(i => { const t = new THREE.Mesh(new THREE.TorusGeometry(.17, .075, 10, 20), mat(P.ink)); t.rotation.x = Math.PI / 2; t.position.y = .075 + i * .14; t.castShadow = true; ty.add(t); });
   rbox(ty, .16, .1, .04, P.cream, .1, .3, .2, .02); ty.position.copy(at(22, 63.7)); g.add(ty);
   [[25.25, 68.15], [25.25, 69.05]].forEach(([cx, cz]) => { const c = new THREE.Group(); rbox(c, .22, .04, .22, P.ink, 0, 0, 0, .015); const cn = new THREE.Mesh(new THREE.CylinderGeometry(.025, .09, .27, 14), mat(P.berry)); cn.position.y = .175; cn.castShadow = true; c.add(cn); const b = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, .05, 14), mat(P.cream)); b.position.y = .17; c.add(b); c.position.copy(at(cx, cz)); g.add(c); });
