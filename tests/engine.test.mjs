@@ -19,7 +19,7 @@ C.v5MeadowGrass = await run('return W.topBlock(55,68)?.b === BL.grass');
 C.v5NoHostsForSites = await run('return !g.npcs.list.some(n => ["mole","pangolin","frog"].includes(n.def.id))');
 C.v5FoxAtWest = await run('const n = g.npcs.list.find(n => n.def.id === "sing"); return !!n && Math.abs(W.cellOf(n.p.x, 0, n.p.z)[0] - 22) <= 1');
 C.creekHasWater = await run('return !!g.room.water && g.room.water.count > 0');
-C.v5PierDeck = await run(`const d=g.room.pier.getObjectByName('pier deck'), p=g.room.pier.getObjectByName('pier piles'); return W.get(53,2,92) === BL.boat_deck && W.get(54,2,88) === BL.boat_deck && W.top(54,94) === 3 && W.get(53,1,92) === 0 && d?.count >= 30 && p?.count === 8`);
+C.v5PierDeck = await run(`const d=g.room.pier.getObjectByName('pier deck'), p=g.room.pier.getObjectByName('pier piles'); return W.get(53,2,92) === BL.boat_deck && W.get(54,2,88) === BL.boat_deck && W.top(54,94) === 3 && W.get(53,1,92) === 0 && d?.count >= 30 && p?.count === 12 && [82,84,86,87].every(z => W.top(54,z) === 3 && W.get(55,2,z) === BL.boat_deck) && W.get(54,1,87) === 0`);   // boardwalk: same deck, level all the way, open under the dip
 C.v5NoRowboat = await run('return !!g.room.pier && !g.room.pier.userData.boat');   // owner 2026-12-08: the small boat beside the spawn is gone
 // Promenade props and sit/stand (owner 2026-12-09).
 C.v5PierBenches = await run(`const seats=g.room.pier.userData.seats, near=(a,b)=>Math.abs(a-b)<.001;

@@ -68,10 +68,7 @@ export function buildTerrain(game, tree){
     }
   }
   addOres(W, r);
-  const plank = (x, z) => { const y = W.top(x, z); if (y) W.set(x, y - 1, z, BLOCK.planks); };
-  LAYOUT.boardwalk.forEach(([x0, x1, z0, z1]) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) plank(x, z); });
-  // the pier deck: an invisible solid row at y2 (deck top 3) people walk on; buildPier draws the boards and piles over open water (owner 2026-12-09, plan B). The yard slip stays planks.
-  const [px0, px1, pz0, pz1] = LAYOUT.pier; for (let x = px0; x <= px1; x++) for (let z = pz0; z <= pz1; z++) W.set(x, 2, z, BLOCK.boat_deck);
+  deckCells(W);   // pier + boardwalk floor (buildPier sets it again on every load, so saved worlds get it too). The yard slip stays planks.
   const [dx, dz] = LAYOUT.yard.dockEnd; for (let x = LAYOUT.yard.slip[0]; x <= dx + 1; x++) for (let z = dz; z <= dz + 1; z++) if (!W.top(x, z)) W.set(x, 2, z, BLOCK.planks);
   const rock = foxSpots().rock; if (rock) { const y = W.top(rock[0], rock[1]); if (y) W.set(rock[0], y, rock[1], BLOCK.stone); }
   islandTrees().forEach(([x, z, h]) => tree(W, x, z, h, r));
@@ -139,6 +136,16 @@ function pierBench(seatY){
   [.2, .34].forEach(y => { const b = pierMesh(bench, back, slat); b.position.set(.245 + y * .1, seatY + y, 0); b.rotation.z = -.1; });
   return bench;
 }
+// The pier and the boardwalk are timber drawn over an invisible solid row at y2 (deck top 3) that people walk on (owner 2026-12-09, plan B, "make the boardwalk match").
+// Under the boardwalk the beach comes back as it is beside it, so the last rows stand on short piles where the sand dips. Protected cells, so this is safe on every load.
+export const boardwalkGround = z => Math.min(3, columnAt(LAYOUT.boardwalk[0][1] + 1, z).top);
+function deckCells(W){
+  const [px0, px1, pz0, pz1] = LAYOUT.pier; for (let x = px0; x <= px1; x++) for (let z = pz0; z <= pz1; z++) W.set(x, 2, z, BLOCK.boat_deck);
+  LAYOUT.boardwalk.forEach(([x0, x1, z0, z1]) => { for (let z = z0; z <= z1; z++){ const c = columnAt(x1 + 1, z), gnd = boardwalkGround(z);
+    for (let x = x0; x <= x1; x++){ for (let y = 0; y < 3; y++) W.set(x, y, z, y >= gnd ? 0 : y === gnd - 1 ? BLOCK[c.surface] : y === 0 ? BLOCK.bedrock : BLOCK[UNDER[c.surface] || c.under]);
+      for (let y = 3; y < W.H; y++) if (W.get(x, y, z)) W.set(x, y, z, 0);
+      W.set(x, 2, z, BLOCK.boat_deck); } } });
+}
 // Pier deck, plan B "Thai fishing-village jetty" (owner 2026-12-09): lengthwise boards with staggered butt joints on projecting crossheads,
 // three round piles per bent down to the sea floor, side ties, X braces on the open east side and the sea end, a cleat by the gangplank.
 // Drawn only: people walk on the invisible boat_deck row at y2. Two instanced meshes (timber boxes, piles).
@@ -158,10 +165,21 @@ function pierDeck(g, W, gp){
   [[px[0] + .14, px[1] - .14], [px[1] + .14, px[2] - .14]].forEach(([a, b]) => X(a, b, .9, 2.24, 'x', ez1 - .05));   // the sea end
   B(ex0 + .17, 2.4, gp, .3, .85, .9, beam);   // landing riser under the gangplank step
   B(ex0 + .14, 3.03, gp - .9, .12, .06, .3, C.ink); B(ex0 + .14, 3.1, gp - .9, .07, .05, .44, C.ink);   // cleat
+  // the boardwalk up to the island: the same boards (5 runs) and crossheads; a dark sill fills under the boards where the sand is level with the deck, short piles where it dips
+  LAYOUT.boardwalk.forEach(([bx0, bx1, bz0c, bz1c]) => { const a0 = W.wx(bx0) - .5, a1 = W.wx(bx1) + .5, z0w = W.wx(bz0c) - .5, z1w = W.wx(bz1c) + .5, mx = (a0 + a1) / 2, n = Math.round((a1 - a0) / .4);
+    const gAt = z => boardwalkGround(Math.min(bz1c, Math.max(bz0c, Math.round(z - W.wx(0)))));
+    const bb = [z0w + .25, z0w + 2.25, z0w + 4.5, z0w + 5.5];
+    for (let i = 0; i < n; i++){ const x = a0 + .2 + i * .4, j = bb[i % 2 ? 2 : 1];
+      [[z0w, j - .01], [j + .01, z1w]].forEach(([a, b], k) => B(x, 2.915, (a + b) / 2, .37, .17, b - a, oak[(i + k * 2 + 1) % 3])); }
+    bb.forEach(z => B(mx, 2.645, z, a1 - a0 + .3, .37, .25, beam));
+    let lvl = z0w; while (lvl < z1w && gAt(lvl + .5) >= 3) lvl += 1;   // the level part runs from the island end to the first dip
+    if (lvl > z0w) B(mx, 2.23, (z0w + lvl) / 2, a1 - a0 - .1, .46, lvl - z0w, beam);
+    if (lvl < z1w) [a0 - .03, a1 + .03].forEach(x => B(x, 2.35, (lvl + z1w) / 2, .18, .22, z1w - lvl - .05, beam));
+    bb.forEach(z => { const gy = gAt(z); if (gy < 3) [a0 + .2, a1 - .2].forEach(x => piles.push([x, z, gy])); }); });
   const tim = new THREE.InstancedMesh(roundBox(1, 1, 1, .06), clay('#ffffff'), boxes.length), o = new THREE.Object3D(), col = new THREE.Color();
   boxes.forEach(([x, y, z, w, h, d, c, rx, rz], i) => { o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.scale.set(w, h, d); o.updateMatrix(); tim.setMatrixAt(i, o.matrix); tim.setColorAt(i, col.set(c)); });
   const pil = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .15, 1, 12), mat(C.bark), piles.length);
-  piles.forEach(([x, z], i) => { o.position.set(x, 1.23, z); o.rotation.set(0, 0, 0); o.scale.set(1, 2.46, 1); o.updateMatrix(); pil.setMatrixAt(i, o.matrix); });
+  piles.forEach(([x, z, y0 = 0], i) => { o.position.set(x, (y0 + 2.46) / 2, z); o.rotation.set(0, 0, 0); o.scale.set(1, 2.46 - y0, 1); o.updateMatrix(); pil.setMatrixAt(i, o.matrix); });
   [tim, pil].forEach(m => { m.castShadow = m.receiveShadow = true; g.add(m); }); tim.name = 'pier deck'; pil.name = 'pier piles';
 }
 function pierLathe(profile, segments){
@@ -200,7 +218,7 @@ export function buildPier(game){
   [x0, x1].forEach(x => { const zsr = railZ[x], X = RX[x];
     zsr.forEach((Z, i) => { const corner = i === 0 || i === zsr.length - 1; if (corner){ cyl(g, .15, 3.4, C.bark, X, 1.7, Z, 12, .14); return; } cyl(g, .06, .5, C.oak, X, 3.25, Z, 8); });   // corners: piles that carry the lanterns
     for (let i = 0; i < zsr.length - 1; i++){ const a = zsr[i], b = zsr[i + 1]; if (x === x0 && a < gp && b > gp) continue; rope(g, V(X, 3.32, a), V(X, 3.32, b)); } });   // skip only the gangplank gap
-  pierDeck(g, W, gp);
+  deckCells(W); pierDeck(g, W, gp);
   // West-facing cushion seats stand back toward the lane (owner 2026-12-09, plan A).
   const deckY = W.top(x1, z0), seatY = TUNING.pier.seatHeight, seats = g.userData.seats = [], bench = pierBench(seatY);
   [90, 93.65].forEach(z => { const placed = z === 90 ? bench : bench.clone(); placed.position.set(wx(54.85), deckY, wx(z)); g.add(placed);
