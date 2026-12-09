@@ -8,6 +8,7 @@ import { clay } from '../fx/materials.js';
 import { i18n } from '../core/i18n.js';
 import { TUNING } from '../data/tuning.js';
 import { TALK_SONGS } from '../fx/songs.js';
+import { attachHostResults } from '../ui/host-results.js';
 import { boot } from '../core/boot.js';
 
 // Where the mini-games live. In dev serve.mjs mounts ../familycraft-home at /home/; in production deploy it at the same path.
@@ -205,6 +206,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   openGame(n, theme, lv){
     this.voice(null); this.dlg.remove(); this.dlg = null; this.result = null; this.g.music && this.g.music.stop();
     const back = new URL('back.html', location.href).href, f = this.frameEl = el('iframe', 'npc-game'); f.allow = 'autoplay; fullscreen';
+    if (n.def.id === 'sing' || n.def.id === 'beaver') attachHostResults(f, n.def.id, i18n.lang, () => this.g.sound.play('star'));
     f.src = n.def.url ? n.def.url(n, theme) : n.def.game + '?auto=1&theme=' + theme + '&lv=' + lv + '&back=' + encodeURIComponent(back); document.body.appendChild(f); f.focus();
     // a close button on the overlay itself, outside the frame: the child can always leave, even if the game page never loads
     const x = this.closeEl = el('button', 'npc-game-x', '<svg viewBox="0 0 32 32"><path d="M9 9l14 14M23 9 9 23" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'); x.setAttribute('aria-label', this.w(n, 'close')); x.onclick = () => this.closeGame(); document.body.appendChild(x);

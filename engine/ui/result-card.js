@@ -84,6 +84,7 @@ export function createResultCard(root){
         const item = node('div','resultCardAward');
         const jewel = node('span','resultCardJewel');
         jewel.innerHTML = glossyStar();
+        item.setAttribute('role','img');
         item.setAttribute('aria-label',label + (earned ? ' ✓' : ' –'));
         item.append(jewel,node('span','resultCardCaption',label));
         if (earned && animate){

@@ -50,6 +50,7 @@
   line-height: 1.23;
   margin: 0;
 }
+.resultCard:lang(en) .resultCardTitle { font-size: calc(6.7 * var(--unit)); }
 .resultCardBadge {
   display: grid;
   place-items: center;
@@ -65,11 +66,18 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: 1fr auto;
   align-items: end;
   min-height: calc(41 * var(--unit));
   margin-bottom: calc(1.7 * var(--unit));
 }
-.resultCardAward { position: relative; }
+.resultCardAward {
+  position: relative;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  align-items: end;
+}
 .resultCardJewel {
   display: block;
   width: min(94%, calc(27 * var(--unit)));
@@ -93,7 +101,14 @@
   filter: drop-shadow(0 0 calc(1.7 * var(--unit)) #ffbf19) drop-shadow(0 calc(1.1 * var(--unit)) calc(1.1 * var(--unit)) #71360491);
 }
 .resultCardJewel svg { display: block; width: 100%; overflow: visible; }
-.resultCardCaption { display: grid; place-items: center; min-height: calc(6 * var(--unit)); }
+.resultCardCaption {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+  min-height: calc(6 * var(--unit));
+  font-size: calc(4.2 * var(--unit));
+  line-height: 1.2;
+}
 .resultCardPop svg { animation: resultCardPop .36s cubic-bezier(.2,.8,.35,1) both; }
 .resultCardSweep { transform: translateX(-45px); }
 .resultCardPop .resultCardSweep { animation: resultCardSweep .58s .1s ease-out both; }
@@ -108,11 +123,11 @@
 }
 .resultCardRays {
   position: absolute;
-  z-index: -1;
+  z-index: -2;
   inset: calc(10 * var(--unit)) 5% auto;
   height: calc(49 * var(--unit));
   background: repeating-conic-gradient(from 4deg at 50% 77%, #ffdc64bb 0deg 13deg, transparent 16deg 34deg);
-  mask-image: radial-gradient(ellipse 49% 73% at 50% 65%, #000 12%, transparent 95%);
+  mask-image: radial-gradient(ellipse 49% 73% at 50% 65%, #000 23%, transparent 100%);
 }
 .resultCardRays i {
   position: absolute;
@@ -179,5 +194,10 @@
 .resultCardFooter button { min-height: 44px; }
 .resultCardFooter .resultCardExtra { min-width: 44px; display: grid; place-items: center; }
 .resultCardReplaced { display: none !important; }
-.resultCardRaceDetails img:first-child { max-width: 20%; max-height: 24dvh; }
+.resultCardRaceDetails > img:first-child { max-width: 20%; max-height: 20dvh; }
 .resultCardRaceDetails .hsbox { clear: both; }
+.resultCardRaceDetails .hsbox { padding: 3px 9px; margin-top: 4px; }
+.resultCardRaceDetails .hs { margin-block: 2px; }
+.resultCardRaceDetails .hs li { padding-block: 0; }
+.resultCardRaceDetails .note { font-size: .86em; line-height: 1.25; margin-top: 4px; }
+.bridgeResultOverlay .resultCard { --unit: min(.88dvh, 1.15vw, 5.46px); }
