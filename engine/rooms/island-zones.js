@@ -7,7 +7,7 @@
 // Every number is TUNING.zone (tuning.js, admin.html).
 import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
-import { BLOCK, lavaTick } from '../world/voxel.js';
+import { BLOCK } from '../world/voxel.js';
 import { LAYOUT, zoneCells, fieldRow, topAt, cellKind } from './island-layout.js';
 
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
@@ -65,7 +65,7 @@ export class Zones {
         if (left <= 0){ if (F.plant(x, y, z, 'corn', this.planted ? 0 : 3)) F.share(x, y, z, 'crop', F.at(x, y, z)); this.empty.delete(k); } else this.empty.set(k, left); }
       this.planted = true; }
     // lava: a hot puff and a hop back to the last safe footing
-    lavaTick(t); const night = (g.day && g.day.night) || 0; this.lavaLights.forEach((l, i) => l.intensity = (T.lavaLight + night * T.lavaLight * 2) * (.85 + Math.sin(t * 5.1 + i * 2) * .1 + Math.sin(t * 13 + i) * .05));
+    const night = (g.day && g.day.night) || 0; this.lavaLights.forEach((l, i) => l.intensity = (T.lavaLight + night * T.lavaLight * 2) * (.85 + Math.sin(t * 5.1 + i * 2) * .1 + Math.sin(t * 13 + i) * .05));
     const P = g.player.body; this.lavaCd -= dt;
     if (P.ground){ const x = Math.round(P.x + W.H0), z = Math.round(P.z + W.H0), under = W.get(x, Math.round(P.y) - 1, z);
       if (under === BLOCK.lava){ if (this.lavaCd <= 0 && this.safe){ this.lavaCd = T.lavaCooldown; P.x = this.safe[0]; P.z = this.safe[1]; P.y = this.safe[2] + .05; P.vy = 5; P.vx = P.vz = 0;

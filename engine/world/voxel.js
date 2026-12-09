@@ -40,7 +40,7 @@ export const BLOCKS = [
   // the volcano (island v6, owner 2026-12-09, design/zones): coal in the black rock (a pickaxe digs it out, it builds like any block) and lava, which glows,
   // cannot be dug and never hurts: stepping on it gives a hot puff and a hop back (home.js)
   { id: 'coal_ore', solid: true, tool: 'pickaxe', hard: 5, drop: 'coal_ore', needs: 'pickaxe', tex: 'coal_ore', terrain: true },
-  { id: 'lava',     solid: true, tool: 'none',    hard: Infinity, drop: null, tex: ['lava_side', 'lava_side', 'lava_top', 'lava_side', 'lava_side', 'lava_side'], terrain: true, glow: '#ff6a1f' }
+  { id: 'lava',     solid: true, tool: 'none',    hard: Infinity, drop: null, terrain: true }   /* no picture: an unseen floor you stand on; the flowing liquid on it is drawn by engine/world/lava.js */
 ];
 export const BLOCK = Object.fromEntries(BLOCKS.map((b, i) => [b.id, i]));
 
@@ -89,8 +89,6 @@ const T = {
   })])),
   coal_ore: V(s => tile(g => { const r = rnd(s * 11 + 79); g.fillStyle = '#5E5650'; g.fillRect(0, 0, 16, 16); clumps(g, r, 3, ['#6A625B', '#524B46'], 1, 3);
     [[2, 2], [9, 4], [4, 10], [11, 11]].forEach(([x, y], i) => { if (i === 3 && s % 2) return; const w = 3 + (r() * 2 | 0); g.fillStyle = '#2E2A27'; g.fillRect(x, y + 1, w + 1, 3); g.fillStyle = '#141211'; g.fillRect(x, y, w, 3); g.fillStyle = '#6F6A66'; g.fillRect(x, y, 1, 1); }); })),
-  lava_top: tile(g => { const r = rnd(83); g.fillStyle = '#F47B32'; g.fillRect(0, 0, 16, 16); clumps(g, r, 6, ['#FFB347', '#E5484D', '#FFD27A'], 1, 4); g.fillStyle = '#B33A2A'; g.fillRect(2, 5, 6, 1); g.fillRect(9, 11, 5, 1); }),
-  lava_side: tile(g => { const r = rnd(89); g.fillStyle = '#5E5650'; g.fillRect(0, 0, 16, 16); clumps(g, r, 3, ['#6A625B', '#524B46'], 1, 3); g.fillStyle = '#F47B32'; g.fillRect(0, 0, 16, 4); g.fillStyle = '#FFB347'; g.fillRect(0, 0, 16, 1); g.fillStyle = '#E5484D'; g.fillRect(3, 4, 2, 2); g.fillRect(10, 4, 3, 1); }),
   bedrock: tile(g => { const r = rnd(31); g.fillStyle = '#55565E'; g.fillRect(0, 0, 16, 16); clumps(g, r, 8, ['#63646D', '#45464D']); }),
   farm_dry:   tile(g => { noise(g, '#b47a46', .12, 43); g.fillStyle = 'rgba(70,35,10,.45)'; [2, 6, 10, 14].forEach(y => g.fillRect(0, y, 16, 1)); g.fillStyle = 'rgba(255,220,170,.18)'; [1, 5, 9, 13].forEach(y => g.fillRect(0, y, 16, 1)); edge(g); }),
   farm_wet:   tile(g => { noise(g, '#6e4424', .12, 47); g.fillStyle = 'rgba(30,12,0,.5)'; [2, 6, 10, 14].forEach(y => g.fillRect(0, y, 16, 1)); g.fillStyle = 'rgba(160,200,255,.18)'; [1, 5, 9, 13].forEach(y => g.fillRect(0, y, 16, 1)); edge(g); }),
@@ -105,21 +103,16 @@ if (KAYLOOK && typeof document !== 'undefined'){
   const L = new THREE.TextureLoader(), img = n => { const u = new URL(`../../img/kayblocks/${n}.png`, import.meta.url).href, t = L.load(u); t.userData.url = u; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
   const K = { grass_top: 'dirt_with_grass_top', grass_side: 'dirt_with_grass_side', soil: 'dirt_side', stone: 'stone_side', sand: 'sand_A_side', log_side: 'wood_side', log_top: 'wood_top',
     brick: 'bricks_B_side', gold: 'stone_with_gold_side', copper_ore: 'stone_with_copper_side', silver_ore: 'stone_with_silver_side', bedrock: 'stone_dark_side',
-    path_brick_top: 'fc_path_brick_top', path_brick_side: 'fc_path_brick_side', ochre_clay: 'dirt_side', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', lava_top: 'lava_top', lava_side: 'lava_side', shell_limestone: 'sand_B_side', chalk_sand: 'sand_B_side', ripple_sand: 'sand_A_side' };
+    path_brick_top: 'fc_path_brick_top', path_brick_side: 'fc_path_brick_side', ochre_clay: 'dirt_side', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', shell_limestone: 'sand_B_side', chalk_sand: 'sand_B_side', ripple_sand: 'sand_A_side' };
   for (const [k, n] of Object.entries(K)) if (T[k]) T[k] = img(n);
 }
 const tex = (k, v = 0) => Array.isArray(T[k]) ? T[k][v % VARIANTS] : T[k];
-// flowing lava (owner 2026-12-09): the lava pictures repeat, so sliding them makes the lava creep along the stream on top and pour down the sides; it glows and slowly breathes
-for (const k of ['lava_top', 'lava_side']) if (T[k]) T[k].wrapS = T[k].wrapT = THREE.RepeatWrapping;
-const LAVA_MATS = [];
-export function lavaTick(t){ const a = T.lava_top, b = T.lava_side; if (a) a.offset.set(t * .045, t * .045); if (b) b.offset.set(0, t * .22);
-  const k = .85 + Math.sin(t * 1.7) * .12 + Math.sin(t * 4.3) * .05; for (const m of LAVA_MATS) m.emissiveIntensity = k; }
 const faces = b => Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex);
 export const blockMaterials = BLOCKS.map(b => { if (!b.tex) return null; const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k), roughness: .92, metalness: 0 }))); });
 // world materials: vertex colours carry the top-to-bottom shading of look E; leaves stay matte
 const variantsOf = b => faces(b).some(k => Array.isArray(T[k])) ? VARIANTS : 1;
 const worldMaterials = (b, v) => { const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k, v), vertexColors: true, roughness: b.id === 'leaves' ? 1 : .88, metalness: 0,
-  ...(b.glow && { emissive: b.glow, emissiveIntensity: .9, emissiveMap: tex(k, v) }) }))).map(m => { if (b.glow && !LAVA_MATS.includes(m)) LAVA_MATS.push(m); return m; }); };   /* lava glows on every face, day and night */
+  }))); };
 export function blockIcon(id){ const b = BLOCKS[BLOCK[id]]; if (!b || !b.tex) return ''; const f = Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex); return [tex(f[2]), tex(f[0])].map(t => t.image && t.image.toDataURL ? t.image.toDataURL() : t.userData && t.userData.url || ''); }   // KayKit-look tiles are pictures: hand back their URL
 
 const LOCKED = new THREE.Color(.80, .77, .72), FREE = new THREE.Color(1, 1, 1), TINT = new THREE.Color();
@@ -190,7 +183,7 @@ export class VoxelWorld {
     const N = this.N, H = this.H;
     for (let y = 0; y < H; y++) for (let z = 0; z < N; z++) for (let x = 0; x < N; x++){
       const b = this.get(x, y, z); if (!b || !this.nv[b] || this.idx(x, y, z) === this.hiddenIdx) continue;
-      const leafy = b2 => !b2 || b2 === BLOCK.leaves;
+      const leafy = b2 => !b2 || b2 === BLOCK.leaves || b2 === BLOCK.lava;   // lava is drawn as a liquid, so the rock round it must show
       const open = leafy(this.get(x + 1, y, z)) || leafy(this.get(x - 1, y, z)) || leafy(this.get(x, y + 1, z)) || leafy(this.get(x, y, z + 1)) || leafy(this.get(x, y, z - 1)) || (y > 0 && leafy(this.get(x, y - 1, z)));
       if (!open) continue;
       const h = hash(x, y, z), key = b + '_' + (this.nv[b] > 1 ? h & 3 : 0), m = this.meshes[key];

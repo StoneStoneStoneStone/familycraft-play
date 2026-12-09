@@ -17,9 +17,10 @@ import { buildBoat, boatCells } from '../world/boat.js';
 import { SEA } from '../physics/body.js';
 import { Regrow, crossed, NIGHT_HOUR, DAWN_HOUR, liftTrees } from '../world/regrow.js';
 import { islandTrees } from './home-island.js';
-import { columnAt } from './island-layout.js';
+import { columnAt, lavaAt } from './island-layout.js';
 import { migrateSave, overlayV5 } from './island-migrate.js';
 import { Zones } from './island-zones.js';
+import { buildLava } from '../world/lava.js';
 
 export default {
   id: 'home', persist: true, size: ISLAND.size, height: ISLAND.height, saveVer: ISLAND.ver,   // v5: the 104 x 104 island with the monster zones (island-layout.js); a v4 save is carried over (island-migrate.js)
@@ -66,6 +67,7 @@ export default {
     this.offFell?.(); this.offFell = game.bus.on('block_break', e => { if (game.room === this && !game.net.guest && this.regrow.felled(e.x, e.y, e.z)) game.saveSoon(); });   /* a guest's chop reaches the host as a blk message, which emits block_break there too */
     // the creek and the pond hold water quads just above their beds (the sea plane only reaches the island's edge)
     this.water = buildWater(game);
+    { const W = game.world, cells = []; for (let z = 0; z < W.N; z++) for (let x = 0; x < W.N; x++) if (lavaAt(x, z)) cells.push([x, z]); this.lava = buildLava(W, cells, (x, z) => W.top(x, z)); game.scene.add(this.lava); }   /* liquid lava on the volcano */
     this.pier = buildPier(game); this.racePlot = buildRacePlot(game); this.hostScenes = buildHostScenes(game);
     const progress = store.get(HOME_SAVE) || {};
     this.bonebudWon = progress.bonebud_won === true;
