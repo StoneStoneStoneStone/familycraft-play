@@ -13,6 +13,8 @@ import skull from './rooms/skull.js';
 import { mountTogether } from './ui/together.js';
 import { loadData } from './data/tuning.js';
 import { boot } from './core/boot.js';
+import { profilesOn } from './data/profiles.js';
+import { mountStart } from './ui/dressing-room.js';
 boot.progress(.35, 'island');
 
 const ROOMS = { home, tower, blueprint, dig, escape, code, obby, dungeon, skull };
@@ -27,11 +29,14 @@ if (pl){ try{ localStorage.setItem('fc-avatar', JSON.stringify(WHO[pl] || pl)); 
 const back = QS.get('back'); let backOk = false; try{ const u = new URL(back); backOk = (u.protocol === 'https:' && /(^|\.)familyjourney\.io$/.test(u.hostname)) || /^(localhost|127\.0\.0\.1)$/.test(u.hostname); }catch(e){}
 if (backOk){ const a = document.getElementById('backFJ'); a.href = back; a.hidden = false; }
 const game = new Game(document.getElementById('c'));
+// start screen (who is playing) + dressing room; the island keeps loading behind it (start-screen PLAN-dressing-room.md)
+let ready = () => {}; const readyP = new Promise(r => { ready = r; }); if (profilesOn()) mountStart(game, readyP);
 if (/[?&]debug/.test(location.search)) window.__g = game;
 if (/[?&]fresh/.test(location.search)) localStorage.removeItem('fc-save-' + id);
 loadData().then(() => { boot.progress(.45, 'island'); return game.enter(ROOMS[id] || home); }).then(() => {
   const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 700);
   mountTogether(game); i18n.apply();
+  ready();
   const join = (location.search.match(/join=([A-Za-z]{4})/) || [])[1]; if (join) game.net.join(join);
   const host = QS.get('host'); if (!join && /^[A-Za-z]{4}$/.test(host || '')) game.net.start(host.toUpperCase(), true);
 });

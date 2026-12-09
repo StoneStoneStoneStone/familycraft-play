@@ -25,7 +25,7 @@ const { TUNING, apply } = await import(tuningUrl).finally(() => hooks.deregister
 
 const expected = {
   dungeon: { ringSec: 10, goFirstSec: 20, repeatCoins: 15, chestCoins: 5, critters: 3, firstWinBones: 3, firstWinApples: 3, firstWinCoins: 20, repeatBonesMin: 1, repeatBonesMax: 2 },
-  boss: { scale: 2.2, hp: 40, guestDamageCap: 9, hpPerExtra: .6, backMult: 2, backDeg: 200, telegraph: 1, dizzySec: 2, reviveSec: 2, soloReturnSec: 4, touchDmg: 1, boneDmg: 1, spinDmg: 2, minionHp: 1, minions: 3, speed: 1.6, boneRange: 7, boneWidth: 1, spinRange: 4, restSec: 1.2 },
+  boss: { scale: 2.2, hp: 96, guestDamageCap: 9, hpPerExtra: .5, hitDamageCap: 6, backMult: 1.5, backDeg: 160, telegraph: 1.6, dizzySec: 3, reviveSec: 2, soloReturnSec: 4, touchDmg: 0, boneDmg: 1, spinDmg: 1, minionHp: 1, minions: 3, speed: 1.6, boneRange: 7, boneWidth: 1, spinRange: 3.2, restSec: 2, phase2Hp: .5, phase2PauseSec: 2, returnWarnSec: 1.2, spinAfterBoneCycles: 1, phase2SpeedMult: 1.15 },
 };
 
 test('dungeon and boss tuning match the defaults', () => {
@@ -62,9 +62,9 @@ const chase = () => {
 };
 
 test('hpScales', () => {
-  assert.equal(bossHp(T, 1), 40);
-  assert.equal(bossHp(T, 4), 112);
-  assert.equal(bossHp({ ...T, hp: 41 }, 2), 66);
+  assert.equal(bossHp(T, 1), 96);
+  assert.equal(bossHp(T, 4), 240);
+  assert.equal(bossHp({ ...T, hp: 41 }, 2), 62);
 });
 
 test('backZone', () => {
@@ -82,9 +82,10 @@ test('backZoneDefaultsToTuning', () => {
 });
 
 test('backDamage', () => {
-  assert.equal(hitDamage(T, 3, true), 6);
-  assert.equal(hitDamage(T, 3, true, 1.25), 7.5);
-  assert.equal(hitDamage(T, 3, false), 3);
+  assert.equal(hitDamage(T, 20, true, 1.25, 'chase'), 6);
+  assert.equal(hitDamage(T, 20, true, 1.25, 'dizzy'), 11.25);
+  assert.equal(hitDamage(T, 3, true, 1.25, 'dizzy'), 5.625);
+  assert.equal(hitDamage(T, 3, false, 1.25, 'dizzy'), 3);
 });
 
 test('aggro', () => {
@@ -106,10 +107,16 @@ test('telegraphFirst', () => {
   assert.equal(attack.move, 'bone');
   assert.equal(attack.area.len, T.boneRange);
   assert.equal(attack.pass, 1);
-  const [returnAttack] = brain.step(T.restSec, ctx);
+  assert.deepEqual(brain.step(T.restSec, ctx), [
+    { type: 'tele', move: 'bone', x: 0, z: 0, face: 0, len: T.boneRange, pass: 2 },
+  ]);
+  assert.deepEqual(brain.step(T.returnWarnSec / 2, ctx), []);
+  const [returnAttack] = brain.step(T.returnWarnSec / 2, ctx);
   assert.deepEqual(returnAttack, { ...attack, pass: 2 });
   assert.deepEqual(brain.step(T.restSec * .5, ctx), []);
-  assert.equal(brain.step(T.restSec * .5, ctx)[0].type, 'tele');
+  assert.deepEqual(brain.step(T.restSec * .5, ctx), []);
+  ctx.players[0].z = T.spinRange;
+  assert.equal(brain.step(0, ctx)[0].move, 'spin');
 });
 
 test('spinThenDizzy', () => {
@@ -138,27 +145,38 @@ test('boneUsesTunedWidth', () => {
 
 test('partyHpBeforeFirstStep', () => {
   const brain = new BossBrain(T, undefined, 4);
-  assert.equal(brain.maxHp, 112);
+  assert.equal(brain.maxHp, 240);
   assert.deepEqual(brain.hurt(40), []);
-  assert.equal(brain.hp, 72);
+  assert.equal(brain.hp, 200);
   brain.step(0, context([player('first', 8)]));
-  assert.equal(brain.hp, 72);
-  assert.equal(brain.maxHp, 112);
+  assert.equal(brain.hp, 200);
+  assert.equal(brain.maxHp, 240);
 });
 
-test('summonAtHalf', () => {
+test('phase 2 finishes the current action, stomps, and holds while minions live', () => {
   const brain = new BossBrain(T);
-  brain.step(0, context([player('first', 8), player('second', 9)]));
+  const ctx = context([player('first', 2), player('second', 9)]);
+  assert.equal(brain.step(0, ctx)[0].move, 'spin');
   assert.equal(brain.maxHp, bossHp(T, 2));
-  assert.deepEqual(brain.hurt(brain.maxHp / 2), [{ type: 'summon', n: T.minions }]);
+  assert.deepEqual(brain.hurt(brain.maxHp * T.phase2Hp), []);
+  brain.step(T.telegraph, ctx);
+  assert.equal(brain.step(0, ctx)[0].move, 'spin');
+  assert.deepEqual(brain.step(T.dizzySec, ctx), [{ type: 'stomp' }]);
+  assert.deepEqual(brain.step(T.phase2PauseSec / 2, ctx), []);
   assert.deepEqual(brain.hurt(1), []);
+  assert.deepEqual(brain.step(T.phase2PauseSec / 2, ctx), [{ type: 'summon', n: T.minions }]);
+  assert.deepEqual(brain.step(20, { ...ctx, minionsAlive: true }), []);
+  assert.deepEqual(brain.hurt(1), []);
+  assert.equal(brain.step(0, ctx)[0].move, 'spin');
+  assert.equal(brain.speed, T.speed * T.phase2SpeedMult);
 });
 
-test('summonCrossingBelowHalf', () => {
-  const brain = new BossBrain(T);
-  assert.deepEqual(brain.hurt(brain.maxHp / 2 - 1), []);
-  assert.deepEqual(brain.hurt(2), [{ type: 'summon', n: T.minions }]);
-  assert.deepEqual(brain.hurt(1), []);
+test('crossing below the threshold during chase starts the stomp before another attack', () => {
+  const brain = new BossBrain(T, undefined, 1);
+  const ctx = context([player('first', 2)]);
+  brain.hurt(brain.maxHp * T.phase2Hp - 1);
+  brain.hurt(2);
+  assert.deepEqual(brain.step(0, ctx), [{ type: 'stomp' }]);
 });
 
 test('sulkThenDead', () => {
@@ -204,7 +222,7 @@ test('Bone Sword has the card-gated recipe and back-hit bonus', () => {
   assert.deepEqual(RECIPES.find(r => r.out === 'sword_bone'), {
     out: 'sword_bone', n: 1, need: { bone_bud_bone: 6, planks: 1 }, needsCard: 'bonebud',
   });
-  assert.equal(hitDamage(TUNING.boss, sword.melee.dmg, true, sword.backBonus), 7.5);
+  assert.equal(hitDamage(TUNING.boss, sword.melee.dmg, true, sword.backBonus, 'dizzy'), 5.625);
 });
 
 
@@ -253,4 +271,19 @@ test('owning Bone Bud persists once, tracks the unlock, and enables crafting', a
     if (oldStorage) Object.defineProperty(globalThis, 'localStorage', oldStorage);
     else delete globalThis.localStorage;
   }
+});
+
+test('Hearthstone Vault uses the selected lighting values', () => {
+  const light = TUNING.dungeonLight;
+  assert.ok(light);
+  assert.deepEqual([light.ambientScale, light.hemiScale, light.hemiSky, light.hemiGround, light.fogColor],
+    [.42, .5, '#A7C0C5', '#574436', '#292E2D']);
+  assert.deepEqual([light.torchColor, light.torchIntensity, light.torchDistance, light.torchDecay, light.torchFlicker],
+    ['#FFB66B', 12, 4.5, 2, .05]);
+  assert.deepEqual([light.brazierIntensity, light.stoneTint, light.heroFill, light.heroFillDistance, light.heroFillToCamera],
+    [6, 1, .8, 3, 1.2]);
+  assert.deepEqual([light.stoneUpper, light.stoneBody, light.stoneJoint, light.floorJoint],
+    ['#777069', '#625B53', '#4A443E', '#4E5254']);
+  assert.deepEqual([light.goldColor, light.goldGlow, light.runeColor, light.runeGlow],
+    ['#FFC94D', .22, '#FFD47A', .55]);
 });

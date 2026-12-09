@@ -11,6 +11,7 @@ const SEA = '#1fb0dd', SHALLOW = '#3fcdf0';
 const COL = { grass: '#6cc05a', soil: '#c8935a', stone: '#a7a59c', log: '#8a5530', planks: '#e0ad6c', leaves: '#3c9443', sand: '#f2d98f', brick: '#c8583e',
   gold: '#e9c04a', bedrock: '#5d6a7a', bed: '#e8574a', farmland: '#93603a', farmwet: '#6a4424', iron_ore: '#b39c8a', copper_ore: '#c0896a', silver_ore: '#b9bcc4', diamond_ore: '#8fd0d0',
   packed_trail: '#d9a466', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e' };
+const DUN = { rock: '#17130F', rim: '#3E362F', floor: '#5E554C', cleared: '#887D70', here: '#B9AC97', door: '#FFC94D' };   // dungeon map colours (art pass A)
 const FAMILY = ['#2FB39E', '#EA7658', '#8E6BD8', '#4A9BD8', '#E5484D'];
 const ICON = {
   map: '<svg viewBox="0 0 32 32"><path d="M4 8.5 11 6l10 3 7-2.5v17L21 26l-10-3-7 2.5Z" fill="#FFF8EC" stroke="#3A1F08" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 6v17M21 9v17" stroke="#3A1F08" stroke-width="1.8"/><path d="M5.5 15c2-1 3.5 1 5.5 0M12.5 18c2.5-2 5 1 8-1" fill="none" stroke="#6BAF5D" stroke-width="2.4" stroke-linecap="round"/><path d="M22.5 13c1.5.5 3 .5 4-.5" fill="none" stroke="#4A9BD8" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="12" r="2.6" fill="#E5484D" stroke="#3A1F08" stroke-width="1.6"/></svg>',
@@ -36,6 +37,8 @@ export class Minimap {
     this.full = el('div', 'mm-full'); this.card = el('div', 'mm-card'); this.fcv = el('canvas', 'mm-fcv'); this.card.appendChild(this.fcv);
     this.card.insertAdjacentHTML('beforeend', `<button class="mm-close" aria-label="close">${ICON.close}</button>`); this.full.appendChild(this.card);
     root.append(this.tuckBtn, this.mini, this.full); document.body.appendChild(root);
+    const keyBadge = document.getElementById('dungeon-key-slot');
+    if (keyBadge){ root.classList.add('vault-map'); root.append(keyBadge); }
     this.tuckBtn.onclick = () => this.set('mini');
     this.mini.onclick = e => { if (e.target.closest('.mm-tuck')) this.set('tuck'); else this.set('full'); };
     this.full.onclick = e => { if (e.target === this.full || e.target.closest('.mm-close')) this.set(this.back); };
@@ -58,8 +61,10 @@ export class Minimap {
     for (const id of ['stars', 'coins', 'clock', 'gear', 'togChip']){ const e = document.getElementById(id); if (!e || e.hidden) continue; const b = e.getBoundingClientRect();
       if (b.width && b.height && b.right > R - m - 4 && b.left < R) top = Math.max(top, b.bottom + 8); }
     const act = document.getElementById('act'), low = act ? Math.min(...[...act.children].map(c => c.getBoundingClientRect()).filter(b => b.height && b.right > R - m).map(b => b.top), innerHeight) : innerHeight;
-    m = Math.max(84, Math.min(m, Math.floor(low - top - 18))); this.root.style.setProperty('--mm-top', Math.round(top) + 'px');
+    const badgeSpace = this.root.classList.contains('vault-map') ? TUNING.dungeonUi.keyHeight + TUNING.dungeonUi.keyGap : 0;
+    m = Math.max(84, Math.min(m, Math.floor(low - top - 18 - badgeSpace))); this.root.style.setProperty('--mm-top', Math.round(top) + 'px');
     this.mini.style.width = this.mini.style.height = m + 'px';
+    if (badgeSpace) this.root.style.setProperty('--vault-map-size', m + 'px');
     if (this.cv.width !== Math.round(m * dpr)){ this.cv.width = this.cv.height = Math.round(m * dpr); }
     const f = Math.max(160, Math.floor(Math.min(innerHeight - 36, innerWidth - 150))); this.card.style.width = this.card.style.height = f + 'px';
     if (this.fcv.width !== Math.round(f * dpr)){ this.fcv.width = this.fcv.height = Math.round(f * dpr); }
@@ -78,6 +83,29 @@ export class Minimap {
       let k = .84 + .32 * (y / Math.max(1, W.H - 1)); const nw = x && z ? tops[i - N - 1] : y;
       if (nw > y) k *= .84; else if (nw < y) k *= 1.07;
       c.fillStyle = shade(col, k); c.fillRect(x, z, 1, 1); }
+    const room = this.g.room;
+    this.bg = SEA; this.bounds = null;
+    if (room.mapFloor){   // dungeon, art direction A "Hearthstone Vault" (owner 2026-12-09): dark rock, warm stone rooms with a rim, lit current room, brass doors
+      const floor = (x, z) => x >= 0 && z >= 0 && x < N && z < N && room.mapFloor(x, z);
+      this.bg = DUN.rock; this.room = room.currentRoom;
+      let b = [N, N, 0, 0]; for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (floor(x, z)) b = [Math.min(b[0], x), Math.min(b[1], z), Math.max(b[2], x + 1), Math.max(b[3], z + 1)];
+      this.bounds = [b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2];   // the full map frames the dungeon, not the empty world around it
+      c.fillStyle = DUN.rock; c.fillRect(0, 0, N, N);
+      c.fillStyle = DUN.rim;
+      for (let z = 0; z < N; z++) for (let x = 0; x < N; x++)
+        if (!floor(x, z) && (floor(x - 1, z) || floor(x + 1, z) || floor(x, z - 1) || floor(x, z + 1) || floor(x - 1, z - 1) || floor(x + 1, z + 1) || floor(x - 1, z + 1) || floor(x + 1, z - 1))) c.fillRect(x, z, 1, 1);
+      const shadeRoom = (box, col) => { const [x0, z0, x1, z1] = box; c.fillStyle = col;
+        for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (floor(x, z)) c.fillRect(x, z, 1, 1); };
+      c.fillStyle = DUN.floor;
+      for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) if (floor(x, z)) c.fillRect(x, z, 1, 1);
+      for (const r of room.rooms) if (r.cleared) shadeRoom(r.box, DUN.cleared);
+      const here = room.rooms.find(r => r.id === room.currentRoom); if (here) shadeRoom(here.box, DUN.here);
+      c.fillStyle = DUN.door;
+      for (const door of Object.values(room.doors)){
+        if (door.open) continue;
+        for (const [x, y, z] of door.cells) if (y === door.cells[0][1]) c.fillRect(x, z, 1, 1);
+      }
+    }
     this.dirty = false; this.paintT = 0;
   }
   update(dt){
@@ -85,6 +113,7 @@ export class Minimap {
     if (this.vw !== innerWidth || this.vh !== innerHeight || (this.placeT -= dt) < 0){ this.vw = innerWidth; this.vh = innerHeight; this.placeT = 1; this.size(); }   /* re-place once a second: the top row changes with the goal sign */
     this.root.classList.toggle('mm-off', document.body.classList.contains('talking'));
     if ((this.paintT += dt) > T.repaintSec) this.dirty = true;
+    if (this.g.room?.mapFloor && this.g.room.currentRoom !== this.room) this.dirty = true;   // the dungeon map lights the room you are in
     if ((this.t -= dt) > 0) return; this.t = 1 / Math.max(1, T.fps);
     if (this.dirty) this.paint(); this.draw();
   }
@@ -98,14 +127,15 @@ export class Minimap {
     const cv = this.cv, c = cv.getContext('2d'), S = cv.width, W = this.g.world, P = this.g.player.body;
     const r = Math.min(TUNING.minimap.radius, W.N / 2), k = S / (r * 2), [px, pz] = this.cell(P.x, P.z);
     const tf = (x, z) => [(x - px) * k + S / 2, (z - pz) * k + S / 2];
-    c.imageSmoothingEnabled = false; c.fillStyle = SEA; c.fillRect(0, 0, S, S);
+    c.imageSmoothingEnabled = false; c.fillStyle = this.bg || SEA; c.fillRect(0, 0, S, S);
     c.drawImage(this.land, (0 - px) * k + S / 2, (0 - pz) * k + S / 2, W.N * k, W.N * k);
     this.markers(c, tf, this.dpr * 1, false, S);
   }
   drawFull(){
-    const cv = this.fcv, c = cv.getContext('2d'), S = cv.width, N = this.g.world.N, pad = 6 * this.dpr, k = (S - pad * 2) / N;
-    const tf = (x, z) => [pad + x * k, pad + z * k];
-    c.imageSmoothingEnabled = false; c.fillStyle = SEA; c.fillRect(0, 0, S, S); c.drawImage(this.land, pad, pad, N * k, N * k);
+    const cv = this.fcv, c = cv.getContext('2d'), S = cv.width, N = this.g.world.N, pad = 6 * this.dpr, [bx0, bz0, bx1, bz1] = this.bounds || [0, 0, N, N];
+    const span = Math.max(bx1 - bx0, bz1 - bz0), k = (S - pad * 2) / span, ox = pad + (span - (bx1 - bx0)) * k / 2 - bx0 * k, oz = pad + (span - (bz1 - bz0)) * k / 2 - bz0 * k;
+    const tf = (x, z) => [ox + x * k, oz + z * k];
+    c.imageSmoothingEnabled = false; c.fillStyle = this.bg || SEA; c.fillRect(0, 0, S, S); c.drawImage(this.land, ox, oz, N * k, N * k);
     this.markers(c, tf, this.dpr * Math.max(1.25, Math.min(1.8, k / this.dpr / 3.5)), true, S);
   }
   // you, the family, islanders and critters; `big` adds names (full map)
@@ -120,6 +150,7 @@ export class Minimap {
       if (!big){ x = Math.max(e, Math.min(S - e, x)); y = Math.max(e, Math.min(S - e, y)); }   /* family off the corner map wait at its edge too */
       const fr = (big ? 10 : 7.5) * u; this.player(c, r.av, x, y, fr, col);   /* the people playing with you show their own face (owner 2026-12-05), ringed in their family colour */
       if (big && r.s.nm) labels.push([r.s.nm, x, y, fr + 2 * u, col]); }
+    if (g.room?.mapFloor) this.dungeonMarks(c, tf, u);
     const P = g.player.body, f = g.player.face, [x, y] = tf(...this.cell(P.x, P.z));
     c.save(); c.translate(x, y); c.rotate(Math.atan2(Math.cos(f), Math.sin(f)));   // facing (sin f, cos f) in x/z; +z is down on the map
     c.beginPath(); c.moveTo(8 * u, 0); c.lineTo(-5.5 * u, 6 * u); c.lineTo(-2.5 * u, 0); c.lineTo(-5.5 * u, -6 * u); c.closePath();
@@ -134,6 +165,20 @@ export class Minimap {
       const box = spots.find(b => !busy.some(o => hit(b, o))) || spots[0]; busy.push(box);
       c.fillStyle = 'rgba(58,31,8,.85)'; this.pill(c, box[0], box[1], tw, h, h / 2); c.fill();
       c.fillStyle = col; c.fillText(t, box[0] + tw / 2, box[1] + fs * .26); }
+  }
+  // dungeon: Bone Bud's room (a little skull) until he is beaten, and the key while it lies free (drawn icons, art pass A)
+  dungeonMarks(c, tf, u){
+    const room = this.g.room, B = room.boss, K = room.key;
+    if (B?.center && !['won', 'done'].includes(room.fight)){ const [x, y] = tf(...this.cell(B.center.x, B.center.z)), r = 6 * u;
+      c.beginPath(); c.arc(x, y - r * .1, r, 0, 7); c.rect(x - r * .55, y + r * .4, r * 1.1, r * .55); c.fillStyle = '#F5E6D3'; c.fill();
+      c.lineWidth = 1.6 * u; c.strokeStyle = '#3A1F08'; c.stroke();
+      c.fillStyle = '#3A1F08'; for (const s of [-1, 1]){ c.beginPath(); c.arc(x + s * r * .38, y - r * .05, r * .24, 0, 7); c.fill(); } }
+    if (K && K.carrier === null && room.keyModel?.visible){ const [x, y] = tf(...this.cell(K.x, K.z));
+      c.save(); c.translate(x, y); c.rotate(-.6); c.lineCap = 'round'; c.lineWidth = 4.2 * u; c.strokeStyle = '#3A1F08';
+      c.beginPath(); c.moveTo(-1 * u, 0); c.lineTo(7 * u, 0); c.moveTo(5 * u, 0); c.lineTo(5 * u, 2.5 * u); c.stroke();
+      c.beginPath(); c.arc(-3 * u, 0, 3 * u, 0, 7); c.stroke();
+      c.lineWidth = 2 * u; c.strokeStyle = '#FFC94D'; c.beginPath(); c.moveTo(-1 * u, 0); c.lineTo(7 * u, 0); c.moveTo(5 * u, 0); c.lineTo(5 * u, 2.5 * u); c.stroke();
+      c.beginPath(); c.arc(-3 * u, 0, 3 * u, 0, 7); c.stroke(); c.restore(); }
   }
   pill(c, x, y, w2, h, r){ c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w2, y, x + w2, y + h, r); c.arcTo(x + w2, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w2, y, r); c.closePath(); }
   // someone playing with you: their character's face (img/face-<id>.png, the same picture as the top-left card) in a ring of their colour

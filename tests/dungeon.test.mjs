@@ -7,13 +7,13 @@ const b = await puppeteer.launch({
   args: ['--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu']
 });
 const errs = [], C = {};
-async function open(room = "dungeon"){
+async function open(room = "dungeon", query = ""){
   const p = await b.newPage();
   await p.setViewport({ width: 1180, height: 620 });
   p.on('pageerror', e => errs.push(String(e)));
   p.on('response', r => { if (r.status() >= 400 && !/favicon|audio\/bgm/.test(r.url())) errs.push(r.status() + ' ' + r.url()); });
-  await p.goto((process.env.BASE || 'http://localhost:8787/') + 'game.html?room=' + room + '&debug&fresh', { waitUntil: 'networkidle0', timeout: 90000 });
-  await p.waitForFunction(() => !document.getElementById('load'));
+  await p.goto((process.env.BASE || 'http://localhost:8787/') + 'game.html?room=' + room + '&debug&fresh' + query, { waitUntil: 'networkidle0', timeout: 90000 });
+  await p.waitForFunction(() => !document.getElementById('load'), { polling: 200 });
   return p;
 }
 const run = (p, code) => p.evaluate(new Function(`return (async()=>{
@@ -32,13 +32,100 @@ const run = (p, code) => p.evaluate(new Function(`return (async()=>{
     const THREE=await import('three');
     return {pos:new THREE.Vector3(P.x,0,P.z),balloon:false,update(){},remove(){}};
   };
+  const until=async test=>{ for(let i=0;i<250;i++){ if(test()) return true; await wait(40); } return false; };
+  const walk=async (x,z)=>{
+    const tx=W.wx(x), tz=W.wx(z);
+    try { return await until(()=>{
+      const dx=tx-P.x, dz=tz-P.z, n=Math.hypot(dx,dz);
+      if(n<.25) return true;
+      const dir=Math.atan2(dx,dz)-g.cam.yaw;
+      g.input.stick={x:-Math.sin(dir)*.8,y:-Math.cos(dir)*.8}; return false;
+    }); } finally { g.input.stick={x:0,y:0}; }
+  };
   ${code}
 })()`));
 try {
   const p = await open();
-  C.loads = await run(p, "return R.id==='dungeon' && R.rooms.length===6");
+  C.loads = await run(p, "return R.id==='dungeon' && R.rooms.length===7");
   if (!C.loads) throw new Error('Dungeon room failed to load');
   await run(p, 'await R.ready');
+  const dungeonHemi = await run(p, 'return g.hemi.intensity');
+  const stylePage = await b.newPage();
+  await stylePage.setViewport({ width: 1180, height: 620 });
+  C.voxelDefault = C.kitAndHybridDebugOnly = true;
+  for (const [query, expected, check] of [
+    ['', [false, false, true, true], 'voxelDefault'],
+    ['&style=kit', [false, false, true, true], 'kitAndHybridDebugOnly'],
+    ['&style=hybrid', [false, false, true, true], 'kitAndHybridDebugOnly'],
+    ['&debug&style=voxel', [false, false, true, true], 'voxelDefault'],
+    ['&debug&style=hybrid', [true, false, false, true], 'kitAndHybridDebugOnly'],
+    ['&debug&style=kit', [true, true, false, false], 'kitAndHybridDebugOnly']
+  ]){
+    await stylePage.goto((process.env.BASE || 'http://localhost:8787/') + 'game.html?room=dungeon' + query,
+      { waitUntil: 'networkidle0', timeout: 90000 });
+    await stylePage.waitForFunction(() => !document.getElementById('load'), { polling: 200 });
+    const actual = await stylePage.evaluate(async () => {
+      const { default: room } = await import('./engine/rooms/dungeon.js');
+      await room.ready;
+      const visible = name => !!room.group.getObjectByName(name)?.visible;
+      const batch = name => room.game.world.meshes['dungeon_' + name];
+      const active = name => batch(name)?.isInstancedMesh && batch(name).count > 0;
+      return [visible('Dungeon tiled floor'), visible('Dungeon KayKit walls'),
+        !!(active('floor') && active('floorAlt')), !!(active('wall') && active('cap') && active('frame'))];
+    });
+    C[check] &&= actual.every((value, i) => value === expected[i]);
+  }
+  await stylePage.close();
+  const noBlue = `const THREE=await import('three');
+    const colors=[g.scene.fog.color, g.scene.background, g.hemi.groundColor];
+    g.scene.traverse(o=>{ if(o.isPointLight && o.intensity>0) colors.push(o.color); });
+    return colors.every(color=>{
+      const {r,g:gr,b}=color.getRGB(new THREE.Color(), THREE.SRGBColorSpace);
+      return b<=Math.max(r,gr)+.02;
+    });`;
+  C.noBlueMood = await run(p, noBlue);
+  C.voxelGridAndFloorHeight = await run(p, `
+    const { FLOOR, SPAWN, BOSS, SIZE } = await import('./engine/rooms/dungeon/layout.js');
+    const { BLOCK } = await import('./engine/world/voxel.js');
+    const [x,z]=SPAWN;
+    const floor=W.meshes.dungeon_floor, alt=W.meshes.dungeon_floorAlt;
+    let tiles=0;
+    for(let row=0;row<SIZE;row++) for(let col=0;col<SIZE;col++){
+      if(!R.mapFloor(col,row)) continue;
+      tiles++;
+      if(!W.solid(col,FLOOR-1,row) || W.renderBlock?.(col,FLOOR-1,row)!==BLOCK.stone) return false;
+    }
+    return floor?.count+alt?.count===tiles &&
+      W.cells[W.idx(x,FLOOR-1,z)]===W.get(x,FLOOR-1,z) &&
+      W.top(x,z)===FLOOR &&
+      W.top(...BOSS)===FLOOR && Math.abs(P.y-FLOOR)<.05;`);
+  const greyFloor = `const floor=R.group.getObjectByName('Dungeon tiled floor');
+    if (!floor?.material.map) return false;
+    const {r,g:gr,b}=floor.material.color;
+    return Math.max(r,gr,b)-Math.min(r,gr,b)<.12 &&
+      floor.material.color.getHexString() === (location.search.includes('look=cool') ? 'a9aeb4' : 'b9b2aa');`;
+  const cool = await open('dungeon', '&style=kit&look=cool');
+  try {
+    await run(cool, 'await R.ready');
+    C.debugCoolGreyKayKitFloor = await run(cool, greyFloor);
+    C.coolMood = await run(cool, noBlue) && await run(cool, `
+      const {TUNING:{dungeonLight:L}}=await import('./engine/data/tuning.js');
+      return g.scene.background.getHexString()==='1b1d20' &&
+        g.scene.fog.color.getHexString()===L.fogColor.slice(1).toLowerCase() &&
+        g.hemi.color.getHexString()===L.hemiSky.slice(1).toLowerCase();`);
+  } finally { await cool.close(); }
+  await p.bringToFront();
+  C.softRenderKeepsDungeonLight = await run(p, `const look=g.look, renderer=g.renderer, style=look.style;
+    look.setStyle('soft');
+    const sky=g.hemi.color.getHex(), ground=g.hemi.groundColor.getHex(), intensity=g.hemi.intensity;
+    const render=renderer.render, seen=[];
+    renderer.render=function(scene, camera){
+      if (scene===g.scene) seen.push(g.hemi.color.getHex()===sky && g.hemi.groundColor.getHex()===ground && g.hemi.intensity===intensity);
+      return render.call(this, scene, camera);
+    };
+    try { look.render(g.clock.elapsedTime); }
+    finally { renderer.render=render; look.setStyle(style); }
+    return seen.length>0 && seen.every(Boolean);`);
   C.fallbackSword = await run(p, "return g.inv.count('sword')===1");
   const equippedContext = await b.createBrowserContext();
   const equipped = await equippedContext.newPage();
@@ -50,11 +137,12 @@ try {
     ] }));
   });
   await equipped.goto((process.env.BASE || 'http://localhost:8787/') + 'game.html?room=dungeon&debug');
-  await equipped.waitForFunction(() => !document.getElementById('load'), { timeout: 45000 });
+  await equipped.waitForFunction(() => !document.getElementById('load'), { timeout: 45000, polling: 200 });
   await equipped.removeScriptToEvaluateOnNewDocument(seed.identifier);
   C.swordsCarryInWithoutDuplicates = await run(equipped, `await R.ready;
     const swords=g.inv.save().filter(Boolean);
     g.inv.wear();
+    R.open('chest');
     await stand(R.secretChest.position);
     R.secretChest.open();
     const save=JSON.parse(localStorage.getItem('fc-save2-home'));
@@ -66,9 +154,10 @@ try {
     .flatMap(m=>m.g.userData.inner.children.filter(o=>/nub$/i.test(o.userData.part || '')));
     return nubs.every(o=>o.material.color.getHexString()==='b57a4e');`);
   C.fog = await run(p, `const {TUNING}=await import("./engine/data/tuning.js");
-    const f=g.scene.fog;
-    return f.near <= 3 && f.far <= 16 && f.far <= TUNING.dungeonFx?.fogFar && f.near===TUNING.dungeonFx.fogNear &&
-      f.color.getHexString()==='1e2a40';`);
+    const f=g.scene.fog, L=TUNING.dungeonLight, hex=value=>value.slice(1).toLowerCase();
+    return f.near<=3 && f.far<=16 && f.near===TUNING.dungeonFx.fogNear && f.far===TUNING.dungeonFx.fogFar &&
+      f.color.getHexString()===hex(L.fogColor) && g.scene.background.getHexString()==='1e1b18' &&
+      g.hemi.color.getHexString()===hex(L.hemiSky) && g.hemi.groundColor.getHexString()===hex(L.hemiGround);`);
   C.groundMist = await run(p, `const mist=g.scene.getObjectsByProperty('name','Dungeon ground mist');
     const opacity=mist.map(o=>o.material.opacity);
     const flat=mist.every(o=>{ if(o.isSprite) return false; o.geometry.computeBoundingBox(); const b=o.geometry.boundingBox; return b.max.y-b.min.y<.01; });
@@ -86,14 +175,27 @@ try {
     return flames.length>=10 && flames.every(o=>o.children.filter(m=>m.isSprite).length===3) &&
       embers.length>=3*flames.length && embers.length<=5*flames.length &&
       embers.every(o=>o.isSprite);`);
-  C.torchLightsOnFlames = await run(p, `const {Vector3}=await import('three'); const T=(await import('./engine/data/tuning.js')).TUNING.dungeonFx;
+  C.torchLightsOnFlames = await run(p, `const {Vector3}=await import('three'); const {TUNING:{dungeonFx:T,dungeonLight:L}}=await import('./engine/data/tuning.js');
     const sprites=g.scene.getObjectsByProperty('name','Dungeon flame').flatMap(o=>o.children)
       .filter(o=>o.isSprite && o.visible).map(o=>o.getWorldPosition(new Vector3()));
-    const lights=[];
-    g.scene.traverse(o=>{ if(o.isPointLight) lights.push(o); });
+    const lights=g.scene.getObjectsByProperty('name','Dungeon flame light');
     const active=lights.filter(o=>o.visible && o.intensity>0);
-    return lights.length<=8 && active.length>0 && lights.every(o=>!o.castShadow) &&
+    return lights.length<=8 && active.length>0 && lights.every(o=>!o.castShadow && o.color.getHexString()===L.torchColor.slice(1).toLowerCase() &&
+        o.distance===L.torchDistance && o.decay===L.torchDecay) &&
+      Math.max(...active.map(o=>o.intensity))<=L.torchIntensity*(1+L.torchFlicker) &&
       active.every(o=>sprites.some(p=>p.distanceTo(o.getWorldPosition(new Vector3()))<=.2+Math.hypot(T.fireLightOut,T.fireLightLift)));`);
+  C.heroFillFollowsPlayer = await run(p, `const {Vector3}=await import('three');
+    const {TUNING:{dungeonLight:L}}=await import('./engine/data/tuning.js');
+    const fill=g.scene.getObjectByName('Dungeon hero fill');
+    const follows=()=>{ return fill.getWorldPosition(new Vector3()).distanceTo(R.heroFillPoint(new Vector3()))<.05 && fill.position.distanceTo(g.player.eye())<L.heroFillToCamera+.05; };
+    if (!fill?.isPointLight || fill.intensity!==L.heroFill || fill.distance!==L.heroFillDistance ||
+        fill.color.getHexString()!==L.torchColor.slice(1).toLowerCase() || !follows()) return false;
+    const start=g.player.eye();
+    const z=start.z > W.wx(7) ? 6 : 8;
+    try {
+      await stand({x:W.wx(20),z:W.wx(z)});
+      return start.distanceTo(g.player.eye())>.1 && follows();
+    } finally { await stand(start); }`);
   C.noLumpFlames = await run(p, `const flames=g.scene.getObjectsByProperty('name','Dungeon flame');
     let lumps=0;
     for(const flame of flames) flame.traverse(o=>{
@@ -107,7 +209,7 @@ try {
     const props=R.group.getObjectsByProperty('name','Dungeon decor');
     return R.rooms.every(r=>{
       const count=props.filter(o=>o.userData.room===r.id).length;
-      return count>=8 && count<=12;
+      return r.id==='key' ? count===4 : count>=8 && count<=12;
     }) && props.every(o=>{
       const {x,z}=o.position;
       return o.children.length && blocked.every(([bx,bz])=>Math.abs(x-bx)>=.5 || Math.abs(z-bz)>=.5) &&
@@ -129,22 +231,59 @@ try {
     g.player.target={x:c[0],y:c[1],z:c[2],b:block}; g.player.dig(10);
     return g.rules.build===false && block===BLOCK.bedrock && W.get(...c)===block && !g.player.mineT;`);
   C.m1Locked = await run(p, "return R.critters.some(m=>!m.dead) && locked('m1')");
-  C.arrowsPoint = await run(p, `const a=R.arrows[0], door=d('m1'), target=a.userData.target;
+  C.voxelGateAndMinimap = await run(p, `
+    const door=d('m1'), [x,y,z]=door.cells[0];
+    const pixel=()=>{
+      g.minimap.paint();
+      return [...g.minimap.land.getContext('2d').getImageData(x,z,1,1).data].join();
+    };
+    return locked('m1') && W.solid(x,y,z) && W.renderBlock(x,y,z)!==0 &&
+      pixel()==='255,201,77,255';`);
+  C.arrowsPoint = await run(p, `const a=R.arrows[1], door=d('m1'), target=a.userData.target;
     const yaw=Math.atan2(door.x-a.position.x,door.z-a.position.z);
     return target?.x===door.x && target?.z===door.z && Math.cos(yaw-a.rotation.y)>.999999;`);
   C.lastDoor = await run(p, `const route=d('mouth');
-    Object.assign(P,{x:route.x,z:route.z+5,y:2.01,vy:0});
-    await wait(550); const last=R.lastDoor(P); return last.x===route.x && last.z===route.z;`);
+    resetBalloonCheck();
+    await stand({x:route.x,z:route.z-2});
+    if (!await walk(20,17)) return false; const last=R.lastDoor(P); return last.x===route.x && last.z===route.z;`);
   await p.screenshot({ path: 'design/dungeon/shot-m1.jpg', type: 'jpeg', quality: 88 });
-  C.m1Opens = await run(p, `for(const m of R.critters) g.mobs.hit(m,9999,P);
-    const deadline=performance.now()+1000;
-    while(performance.now()<deadline){
-      if(opened('m1') && R.rooms.find(r=>r.id==='m1').cleared) return true;
-      await wait(20);
+  C.wavesAndRoute = await run(p, `const {contains}=await import('./engine/rooms/dungeon/layout.js');
+    const alive=()=>R.critters.filter(m=>!m.dead);
+    const kill=()=>alive().forEach(m=>g.mobs.hit(m,9999,P));
+    if (!await until(()=>alive().some(m=>m.kind==='jelly'))) return false;
+    kill();
+    if (!locked('m1') || !await until(()=>alive().some(m=>m.kind==='spiky'))) return false;
+    kill();
+    if (!await until(()=>opened('m1'))) return false;
+    const [x,y,z]=d('m1').cells[0];
+    g.minimap.paint();
+    const gatePixel=[...g.minimap.land.getContext('2d').getImageData(x,z,1,1).data].join();
+    if(W.solid(x,y,z) || W.renderBlock(x,y,z)!==0 || gatePixel==='255,201,77,255') return false;
+    if (!await walk(20,18) || !await walk(6,18) || !await walk(6,26)) return false;
+    if (!await until(()=>alive().some(m=>m.kind==='beetle'))) return false;
+    const red=alive().find(m=>m.kind==='beetle');
+    const eye=[...red.g.userData.pupils,...red.g.userData.night].find(o=>
+      o.visible && o.material?.emissive?.getHexString()==='ff2010' && o.material.emissiveIntensity===3);
+    if(red.hp!==4 || !eye) return false;
+    await stand({x:red.body.x,z:red.body.z});
+    resetBalloonCheck();
+    const hp=g.player.hp;
+    if (!await until(()=>g.player.hp<hp) || g.player.hp!==hp-2) return false;
+    if (!await walk(6,23)) return false;
+    for(let i=0;i<30;i++){
+      const [x,,z]=W.cellOf(red.body.x,2,red.body.z);
+      if(!contains(R.roomById('m2'),x,z)) return false;
+      await wait(100);
     }
-    return false;`);
+    if (!await walk(6,27)) return false;
+    kill();
+    if (!locked('m2') || !await until(()=>alive().length===2)) return false;
+    kill();
+    if (!await until(()=>opened('m2'))) return false;
+    return await walk(6,28) && await walk(17,28) && R.roomById('m2').cleared && W.get(20,2,24)!==0;`);
   C.leverKeyDoor = await run(p, `if(!locked('key') || !locked('bigDoor')) return false;
-    await stand(R.lever); if(!R.lever.on || !opened('key')) return false;
+    if(!await walk(22,28) || !R.lever.on || !opened('key')) return false;
+    if(!await until(()=>R.keyLights.every(light=>light.visible))) return false;
     const gate=d('bigDoor');
     const approach=async reached=>{
       await stand({x:gate.x,z:gate.z-3});
@@ -158,8 +297,16 @@ try {
       } finally { g.input.stick={x:0,y:0}; }
     };
     if(!await approach(()=>R.prompt==='dunLocked') || R.bigDoor.open || !locked('bigDoor') || R.key.carrier!==null) return false;
-    await stand(R.key); if(R.key.carrier !== (g.net.on ? g.net.id : 'me')) return false;
-    return approach(()=>R.bigDoor.open && opened('bigDoor'));`);
+    if(!await walk(20,29) || !await walk(27,29) || !await until(()=>R.keySpot.state.ready)) return false;
+    if(!await walk(29,29) || !await until(()=>R.key.carrier === (g.net.on ? g.net.id : 'me'))) return false;
+    const badge=document.querySelector('#dungeon-key-slot'), map=document.querySelector('.mm-mini');
+    if (!await until(()=>!badge.hidden) || !await until(()=>badge.getAnimations().length===0)) return false;
+    const keyBox=badge.getBoundingClientRect(), mapBox=map.getBoundingClientRect();
+    if (keyBox.width!==96 || keyBox.height!==48 || Math.abs(keyBox.top-mapBox.bottom-8)>1 ||
+        Math.abs((keyBox.left+keyBox.right-mapBox.left-mapBox.right)/2)>1 || !badge.querySelector('svg')) return false;
+    if(!await walk(20,29)) return false;
+    return await approach(()=>R.bigDoor.open && opened('bigDoor')) && await walk(20,34) &&
+      locked('chest') && R.explore.snapshot.found.length===0;`);
   C.balloonNotRespawn = await run(p, `const player=g.player, at={x:W.wx(20),z:W.wx(6)};
     resetBalloonCheck();
     await stand(at);
@@ -233,9 +380,43 @@ try {
       i18n.set('en');
       const english=card.querySelector('small').textContent;
       return height>=2*playerH &&
-        label.textContent==='BONE BUD' && card.querySelector('strong').textContent==='BONE BUD' &&
-        thai==='เจ้ากระดูกขี้โม้' && english==='the bragging bone' && card.children.length===2;
+        label.textContent==='Bone Bud' && card.querySelector('strong').textContent==='Bone Bud' &&
+        thai==='เจ้ากระดูกขี้โม้' && english==='the bragging bone' && !!card.querySelector('svg');
     } finally { i18n.set(old); }`);
+  C.vaultUiLayout = true;
+  for (const [width, height] of [[1180, 620], [844, 390]]){
+    await fight.setViewport({ width, height });
+    C.vaultUiLayout &&= await run(fight, `const {i18n}=await import('./engine/core/i18n.js');
+      const old=i18n.lang, sign=document.querySelector('#hint'), chip=document.querySelector('.explore-hud');
+      const valid=(el,w,h)=>{ const r=el.getBoundingClientRect(); return r.width===w && r.height===h &&
+        r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight; };
+      try {
+        g.hud.setDungeonGoal('');
+        g.hud.hideHint();
+        await wait(35);
+        const sockets=[...chip.querySelectorAll('.vault-socket')];
+        if (sign.getClientRects().length || !valid(chip,220,52) || sockets.length!==3) return false;
+        if (!sockets.every(socket => {
+          const style=getComputedStyle(socket), rect=socket.getBoundingClientRect();
+          return rect.width>=22 && rect.height>=22 && style.borderTopWidth==='2px' &&
+            style.borderTopStyle==='solid' && rect.bottom <= chip.getBoundingClientRect().bottom;
+        })) return false;
+        for(const lang of ['th','en']){
+          i18n.set(lang);
+          g.hud.setDungeonGoal(g.t('dunGoal'));
+          const text=sign.querySelector('.hTxt');
+          if (!valid(sign,360,56) || text.scrollHeight>sign.clientHeight || text.scrollWidth>text.clientWidth) return false;
+          R.toast('dunFight',g.t('dunFight'));
+          const toast=document.querySelector('.vault-toast[data-kind="dunFight"]');
+          if (!valid(toast,312,56) || !toast.querySelector('svg')) return false;
+        }
+        return true;
+      } finally {
+        i18n.set(old);
+        g.hud.setDungeonGoal('');
+      }`);
+  }
+  await fight.setViewport({ width: 1180, height: 620 });
   const enter = `const {BOSS}=await import('./engine/rooms/dungeon/layout.js');
     R.open('bigDoor'); await stand({x:W.wx(BOSS[0]),z:W.wx(BOSS[1])});`;
   const ringIntro = run(fight, `const {TUNING}=await import('./engine/data/tuning.js');
@@ -245,25 +426,50 @@ try {
       ${enter}
       while(R.fight!=='on' && performance.now()-start < (TUNING.dungeon.ringSec+4)*1000) await wait(20);
       const bar=document.querySelector('#bossbar');
-      return seen.has('ring') && seen.has('intro') && R.fight==='on' && !bar?.hidden &&
-        bar?.querySelector('progress').value===R.boss.brain.maxHp;
+      const bounds=bar.getBoundingClientRect();
+      const track=bar.querySelector('.vault-hp-track').getBoundingClientRect();
+      const label=bar.querySelector('label'), titleStyle=getComputedStyle(label);
+      return bounds.x===410 && bounds.y===20 && bounds.width===360 && bounds.height===64 &&
+        track.x===430 && track.y===63 && track.width===320 && track.height===12 &&
+        label.querySelector('svg').getBoundingClientRect().width===22 &&
+        titleStyle.fontSize==='30px' && titleStyle.webkitTextStrokeWidth==='1px' &&
+        titleStyle.textShadow==='none' && seen.has('ring') && seen.has('intro') && R.fight==='on' && !bar?.hidden &&
+        bar?.querySelector('progress').value===R.boss.brain.maxHp &&
+        bar.querySelector('.vault-hp-track').style.getPropertyValue('--vault-hp')==='100%' &&
+        getComputedStyle(bar.querySelector('.vault-hp-track'), '::after').backgroundColor==='rgb(229, 72, 77)' &&
+        titleStyle.color==='rgb(245, 230, 211)';
     } finally { clearInterval(timer); }`);
   const introShot = (async () => {
     await fight.waitForFunction(() => {
       const intro = document.querySelector('#bossIntro[data-card]:not([hidden])');
-      return intro && Number(getComputedStyle(intro.querySelector('.boss-card')).opacity) === 1;
-    }, { timeout: 5000 });
+      if (!intro || Number(getComputedStyle(intro.querySelector('.boss-card')).opacity) !== 1) return false;
+      const card = intro.querySelector('.boss-card'), bounds = card.getBoundingClientRect();
+      const subtitle = card.querySelector('[data-t="bossSubtitle"]');
+      const title = getComputedStyle(card.querySelector('strong')), style = getComputedStyle(subtitle);
+      const shield = card.querySelector('.vault-icon').getBoundingClientRect();
+      const aura = window.__g.room.boss.aura;
+      return aura.root.visible && aura.smoke.some(sprite => sprite.visible && !sprite.material.depthWrite) &&
+        aura.embers.some(sprite => sprite.visible) && bounds.x === 360 && bounds.y === 430 && bounds.width === 460 && bounds.height === 120 &&
+        shield.width === 72 && shield.height === 72 && title.fontSize === '50px' &&
+        title.webkitTextStrokeWidth === '1px' && title.color === 'rgb(245, 230, 211)' &&
+        subtitle.textContent.length > 0 && style.fontSize === '22px' && style.color === 'rgb(255, 201, 77)' &&
+        style.webkitTextStrokeWidth === '0px' && style.textShadow === 'none' &&
+        getComputedStyle(intro, '::after').backgroundColor === 'rgb(14, 12, 10)';
+    }, { timeout: 5000, polling: 200 });
     await fight.screenshot({path:'design/dungeon/shot-intro.jpg',type:'jpeg',quality:90});
   })();
   [C.ringIntro] = await Promise.all([ringIntro, introShot]);
-  C.arenaPresentation = await run(fight, `const B=R.boss;
+  C.arenaPresentation = await run(fight, `const {TUNING}=await import("./engine/data/tuning.js"), B=R.boss;
     const shaft=R.group.getObjectByName('Bone Bud light shaft');
     const materials=[];
     B.model.traverse(o=>{ if(o.isSkinnedMesh) materials.push(...[o.material].flat()); });
     return shaft && shaft.material.color.getHexString() !== 'e5484d' &&
-      B.runeMaterials.length===1 && B.runeMaterials[0].color.getHexString()==='e5484d' &&
-      materials.some(m=>m.name!=='Orange eyes' && !m.fog && m.emissiveIntensity>=.15) &&
-      g.camera.position.y>P.y && g.hemi.color.getHexString()==='ffe6c2';`);
+      B.runeMaterials.length===1 && B.runeMaterials[0].color.getHexString()===(TUNING.dungeonFx.floorWarn ? 'e5484d' : 'ffc94d') &&   // red runes only while floor warnings are on (owner 2026-12-09)
+      g.hemi.intensity===(TUNING.dungeonRoom.fillLight+TUNING.bossFx.arenaFill)*TUNING.dungeonLight.hemiScale &&
+      materials.some(m=>m.name==='Bone Bud B' && !m.fog && m.map && m.color.getHex()===0xffffff && m.emissive.getHex()===0) &&
+      g.camera.position.y>P.y && g.hemi.color.getHexString()===TUNING.dungeonLight.hemiSky.slice(1).toLowerCase() &&
+      B.runeMaterials[0].emissive.getHexString()===TUNING.dungeonLight.runeColor.slice(1).toLowerCase() &&
+      B.runeMaterials[0].emissiveIntensity===TUNING.dungeonLight.runeGlow;`);
   C.arenaCameraPitch = await run(fight, `const THREE=await import('three'), B=R.boss;
     await stand({x:B.x+1.35,z:B.z-1.7});
     const direction=g.camera.getWorldDirection(new THREE.Vector3());
@@ -275,9 +481,9 @@ try {
     player.safe=0; player.hp=player.maxHp;
     await stand({x:B.x,z:B.z});
     const separated=Math.hypot(P.x-B.x,P.z-B.z)>=B.hitRadius+P.r-1e-6;
-    const hurt=player.hp===player.maxHp-B.T.touchDmg;
+    const unhurt=player.hp===player.maxHp && player.safe===0;
     player.hp=player.maxHp; player.safe=0; P.kx=P.kz=0;
-    return separated && hurt;`);
+    return separated && unhurt;`);
   const bothInFrame = `const THREE=await import('three'), B=R.boss;
     const bounds=new THREE.Box3().setFromObject(B.model,true);
     const points=[new THREE.Vector3(P.x,P.y,P.z), new THREE.Vector3(P.x,P.y+P.h,P.z),
@@ -305,7 +511,7 @@ try {
         const step=B.brain.step;
         B.brain.step=function(...args){ return B.telegraph ? [] : step.apply(this,args); };
         await stand({x:B.x+1.35,z:B.z-1.7});`);
-      await fight.waitForFunction(() => !!window.__g.room.boss.telegraph, { timeout: 3000 });
+      await fight.waitForFunction(() => !!window.__g.room.boss.telegraph, { timeout: 3000, polling: 200 });
       await run(fight, 'await wait(500);');
       C.bossFrame = await run(fight, bothInFrame);
       C.playerInView = await run(fight, playerInView);
@@ -321,12 +527,81 @@ try {
     }
   }
   const skip = await open();
-  C.secretChest = await run(skip, `await R.ready; await stand(R.secretChest?.position || {x:0,z:0});
-    if(!R.secretChest) return false;
+  await skip.setViewport({ width: 844, height: 390 });
+  C.secretChest = await run(skip, `await R.ready;
+    const query=selector=>document.querySelector(selector);
+    const click=key=>query('.explore-dialog [data-focus="'+key+'"]')?.click();
+    const press=()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',bubbles:true}));   // a real key starts at the page, so the dungeon's window-capture E handler wins over the bag key
+    const button=()=>query('.explore-target:not([hidden])');
+    const at=async (x,z)=>{ await stand({x:W.wx(x),z:W.wx(z)}); };
+    const {i18n}=await import('./engine/core/i18n.js');
+    i18n.set('th');
+    const remembered=g.sound.on; g.sound.on=false;
+    if(!locked('chest')) return false;
+    await stand(R.secretChest.position);
+    R.secretChest.open();
+    if(R.secretChest.opened || !R.secretChest.button.hidden) return false;
+    await at(23,23);
+    if(button()?.dataset.target==='m1-crest') return false;
+    await at(22,11);
+    if(!await until(()=>button()?.dataset.target==='mouth-banner') || button().getBoundingClientRect().height<48) return false;
+    button().click();
+    if(!query('.explore-dialog[open]')?.textContent.includes('แตะที่มีประกายเพื่อสำรวจ')) return false;
+    click('close');
+    i18n.set('en');
+    g.sound.on=true;
+    R.receiveDoor('m1'); R.receiveDoor('m2');
+    await at(24,18);
+    if(!await until(()=>button()?.dataset.target==='chest')) return false;
+    press();
+    if(!query('[data-focus="submit"]')?.disabled) return false;
+    click('map-0');
+    if(getComputedStyle(query('.explore-map')).position!=='static') return false;
+    click('close');
+    for(const [id,x,z] of [['m1-crest',23,23],['m2-note',4,27],['lever-note',16,30]]){
+      await at(x,z);
+      if(!await until(()=>button()?.dataset.target===id)) return false;
+      press();
+      if(!query('.explore-dialog[open]')) return false;
+      click('close');
+    }
+    if(R.lever.on || !query('.explore-hud').textContent.includes('Explored 4/5')) return false;
+    // Follow the bend back from the candle table to the west side of the code door.
+    for(const [x,z] of [[16,28],[6,28],[6,18],[20,18],[24,18]]) if(!await walk(x,z)) return false;
+    press();
+    const control=key=>query('.explore-dialog [data-focus="'+key+'"]');
+    click('band-b');
+    if(R.explore.door.band!=='b' || !R.explore.door.clues.every(Boolean)) return false;
+    click('band-c');
+    if(!query('.explore-dialog').textContent.includes('3 clues and 2 answer slots')) return false;
+    click('band-a');
+    query('.explore-dialog').style.filter='grayscale(1)';
+    if(![...document.querySelectorAll('.explore-option')].every(b=>b.querySelector('.explore-shape') &&
+        b.textContent.trim().length>1 && b.getBoundingClientRect().height>=48)) return false;
+    const wrong=R.explore.door.options.find(o=>o.id!==R.explore.door.clues[0].id);
+    for(let i=1;i<=3;i++){
+      for(let slot=0;slot<3;slot++) click('opt-'+wrong.id);
+      click('submit');
+      if(R.explore.door.tries!==i || !!query('.explore-hint')!==(i>=2) || !!control('assist')!==(i>=3)) return false;
+    }
+    for(let slot=0;slot<3;slot++) click('assist');
+    click('submit');
+    if(!opened('chest') || !R.doors.chest.model || R.doors.chest.model.visible || query('.explore-dialog[open]')) return false;
+    if(!await walk(27,18) || !await walk(30,19)) return false;
     const before=g.inv.count('sword_stone');
-    const press=()=>dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE'}));
-    press(); press();
-    return R.secretChest.opened && g.inv.count('sword_stone')===before+1;`);
+    press();   // one E opens the chest; a second E is the bag key
+    if(!R.secretChest.opened || g.inv.count('sword_stone')!==before+1) return false;
+    const save=JSON.parse(localStorage.getItem('fc-save2-home'));
+    if(!save.dungeonLoot?.sword_stone) return false;
+    await at(28,22);
+    if(!await until(()=>button()?.dataset.target==='chest-banner')) return false;
+    button().click();
+    g.sound.on=remembered;
+    return query('.explore-hud').textContent.includes('Explored 5/5') &&
+      query('.explore-dialog[open]').textContent.includes('This is Bone Bud’s treasure nook.');
+  `);
+  await run(skip, `R.explore.close();`);
+  await skip.setViewport({ width: 1180, height: 620 });
   C.introSkip = await run(skip, `${enter}
     const deadline=performance.now()+1500;
     while(R.fight!=='intro' && performance.now()<deadline) await wait(10);
@@ -361,18 +636,24 @@ try {
     const reach=B.hitRadius+.75;
     Object.assign(P,{x:B.x-reach*Math.sin(B.face), z:B.z-reach*Math.cos(B.face)});
     player.face=B.face; player.action=null;
+    B.brain.state='dizzy';
+    B.brain.remaining=B.T.dizzySec;
     const before=B.brain.hp;
     player.strikeMob();
     if (!player.action?.boss) return false;
     player.strike(player.action);
     player.action=null;
-    return before-B.brain.hp===7.5 && inv.slots[0].d===139;`);
+    return before-B.brain.hp===5.625 && inv.slots[0].d===139;`);
   const combat = await run(fight, `if(!R.boss) return {};
     const {TUNING:{boss:T}}=await import('./engine/data/tuning.js'), B=R.boss;
     B.reset();
     const side=k=>({x:B.x+k*Math.sin(B.face),z:B.z+k*Math.cos(B.face)});
+    const standingBack=B.hitFrom(999,side(-1),'me');
+    B.brain.state='dizzy';
+    B.brain.remaining=T.dizzySec;
     const back=B.hitFrom(3,side(-1),'me'), front=B.hitFrom(3,side(1),'me');
-    const backHitDouble=back.dmg===6 && back.back && front.dmg===3 && !front.back;
+    const backHitOnlyWhileDizzy=standingBack.dmg===6 && !standingBack.back &&
+      back.dmg===4.5 && back.back && front.dmg===3 && !front.back;
     const player=g.player;
     const damage=async (distance, amount)=>{
       B.reset(); await stand({x:B.x,z:B.z-distance});
@@ -389,16 +670,22 @@ try {
     const [telegraphShown,boneHit]=await damage((T.spinRange+T.boneRange)/2,T.boneDmg);
     const [,spinHit]=await damage(2,T.spinDmg);
     const [,outside]=await damage(2,0);
-    B.reset(); B.hitFrom(B.brain.maxHp*.51,side(1),'me');
-    const minionsAtHalf=B.minions.length===T.minions && B.minions.every(m=>m.kind==='bonelet');
+    B.reset();
+    const strike=B.hitFrom.bind(B,999,side(1),'me');
+    const hits=Math.ceil(B.brain.maxHp/T.hitDamageCap);
+    for(let i=0;i<hits && B.brain.hp>B.brain.maxHp*T.phase2Hp;i++) strike();
+    const delayed=B.minions.length===0;
+    await wait((T.phase2PauseSec+.3)*1000);
+    const minionsAtHalf=delayed && B.brain.state==='hold' &&
+      B.minions.length===T.minions && B.minions.every(m=>m.kind==='bonelet');
     const events=[], old=g.track; g.track=(name,data)=>{ events.push(name); old.call(g,name,data); };
     try {
-      B.hitFrom(999,side(1),'me');
+      for(let i=0;i<hits && B.brain.hp>0;i++) strike();
       await wait((T.restSec+.2)*1000);
-      return {backHitDouble,telegraphShown,attackHurts:boneHit && spinHit && outside,minionsAtHalf,
-        wins:R.fight==='won' && document.querySelector('#bossbar').hidden && events.includes('boss_win')};
+      return {backHitOnlyWhileDizzy,telegraphShown,attackHurts:boneHit && spinHit && outside,minionsAtHalf,
+        wins:R.fight==='won' && !R.boss.aura.root.visible && document.querySelector('#bossbar').hidden && events.includes('boss_win')};
     } finally { g.track=old; }`);
-  for(const name of ['backHitDouble','telegraphShown','attackHurts','minionsAtHalf','wins']) C[name]=!!combat[name];
+  for(const name of ['backHitOnlyWhileDizzy','telegraphShown','attackHurts','minionsAtHalf','wins']) C[name]=!!combat[name];
   await fight.setViewport({ width: 1180, height: 620 });
   const rewardBefore = async () => run(fight, `return {
     bones:g.inv.count('bone_bud_bone'), apples:g.inv.count('apple'), coins:g.coins.get()
@@ -453,7 +740,9 @@ try {
   }
   const repeat = await rewardBefore();
   C.firstVsRepeat = await run(fight, `R.fight='on'; R.boss.reset(); R.boss.startedAt=g.clock.elapsedTime-70;
-    R.boss.hitFrom(999,{x:R.boss.x,z:R.boss.z+1},'me');
+    const B=R.boss, from={x:B.x,z:B.z+1};
+    const hits=Math.ceil(B.brain.maxHp/B.T.hitDamageCap);
+    for(let i=0;i<hits && B.brain.hp>0;i++) B.hitFrom(999,from,'me');
     for(let t=0;t<80 && R.fight!=='won';t++) await wait(100);   // the boss sulks before he falls
     await wait(200);
     const chest=document.querySelector('.reward-world:not([hidden])');
@@ -464,15 +753,17 @@ try {
   const repeated = await rewardBefore();
   C.firstVsRepeat &&= [1,2].includes(repeated.bones-repeat.bones) && repeated.apples===repeat.apples &&
     repeated.coins-repeat.coins===15;
-  C.secretChestRepeat = await run(p, `await stand(R.secretChest?.position || {x:0,z:0});
+  C.secretChestRepeat = await run(p, `const card=document.querySelector('#bossIntro'); if(card) card.hidden=true;   // the earlier checks reset this page to fight 'wait' with the card up; in play the intro pulls everyone into the boss room
+    R.open('chest'); await stand(R.secretChest?.position || {x:0,z:0});
     if(!R.secretChest) return false;
     const {TUNING}=await import('./engine/data/tuning.js');
     const before=g.coins.get(), swords=g.inv.count('sword_stone');
-    const press=()=>dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE'}));
-    press(); press();
+    const press=()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',bubbles:true}));
+    press();   // one E opens the chest; a second E is the bag key
     return R.secretChest.opened && g.coins.get()===before+TUNING.dungeon.chestCoins &&
       g.inv.count('sword_stone')===swords;`);
   const skull = await open('skull');   /* the best-time sign stands by the dungeon arch on the skull island since 2026-12-05 */
+  C.darkerMood = dungeonHemi < .7 * await run(skull, 'return g.hemi.intensity');
   C.bestTime = await run(skull, `const save=JSON.parse(localStorage.getItem('fc-save2-home'));
     const sign=g.scene.getObjectByName('Cave best time');
     const expected=[Math.floor(save?.bonebud_best/60),Math.floor(save?.bonebud_best)%60]
@@ -480,6 +771,7 @@ try {
     return save?.bonebud_won===true && /^\\d{2}:\\d{2}$/.test(sign?.userData.time) &&
       sign.userData.time===expected;`);
   const home = await open('home');
+  C.noIslandBeetle = await run(home, "return !g.mobs.list.some(m=>m.kind==='beetle')");
   C.islandUnchanged = await run(home, `const player=g.player;
     P.x+=3; player.safe=0; player.hurt(player.hp, 'test');
     return player.balloon===undefined && player.hp===player.maxHp &&

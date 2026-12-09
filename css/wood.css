@@ -13,6 +13,11 @@ body{font-family:var(--fc-font-body)}
 #pcard #whoName{font:700 19px/1.05 var(--fc-font-head);letter-spacing:.3px}
 #pcard #hearts,#pcard #stam{position:static!important;left:auto;top:auto!important}
 #pcard #hearts{display:flex;gap:4px!important;padding:0!important;background:none;width:auto!important}
+.heartRow{display:flex;align-items:center;gap:6px}
+.foodBuff{position:relative;display:grid;place-items:center;width:28px;height:25px;flex:none;border-radius:8px;background:#593a28}
+.foodBuff[hidden]{display:none}
+.foodBuff svg{width:22px;height:22px}
+.foodBuff .buffSun{position:absolute;right:-5px;bottom:-3px;width:15px;height:15px}
 #pcard #hearts svg{width:22px!important;height:22px!important}
 #pcard #stam{width:100%!important;min-width:136px;height:12px;border-width:2px}
 
@@ -291,3 +296,30 @@ body.skin-c #knob,#knob{width:47%!important;height:47%!important;margin:-23.5%!i
 #load .pbar{width:100%;height:20px;border:3px solid var(--fc-ink);border-radius:12px;background:#5a3414;box-shadow:inset 0 3px 0 rgba(0,0,0,.3);overflow:hidden}
 #load .pbar i{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(#ffe08a,var(--fc-sun) 55%,#e5a92e);box-shadow:inset 0 2px 0 rgba(255,255,255,.6)}
 #load .ld small{font:700 15px var(--fc-font-head);opacity:.9}
+
+/* ---------- top sign, design C (owner 2026-12-08): cream card, dark text, topic icon pops up on the left (no circle),
+   headings sit on their own brown tag with white text. Overrides every earlier #hint skin. ---------- */
+html body #hint#hint{background:linear-gradient(#FFF8EC,#F5E6D3)!important;border:5px solid #B57A4E!important;border-image:none!important;border-radius:14px!important;
+  box-shadow:0 0 0 3px var(--fc-ink),inset 0 2px 0 #fff,0 5px 0 var(--fc-ink),0 10px 16px rgba(40,20,5,.35)!important;
+  color:var(--fc-ink)!important;text-shadow:none!important;font-weight:700!important;padding:8px 18px!important;overflow:visible!important;display:block!important}
+html body #hint#hint .hTxt{display:block}
+html body #hint#hint.hasHead .hTxt{text-align:left;text-wrap:wrap}
+html body #hint#hint.hasIcon{max-width:min(50vw,640px)!important;font-size:20px!important}
+html body #hint#hint.hasHead{margin-top:12px;padding-top:14px!important}
+html body #hint#hint .hHead{position:absolute;top:-15px;left:14px;background:linear-gradient(#7A4A22,#5A3414);color:#fff;font:700 17px/1 var(--fc-font-body);
+  padding:6px 14px 7px;border-radius:9px;box-shadow:0 0 0 3px var(--fc-ink),inset 0 2px 0 rgba(255,220,170,.35),0 3px 0 var(--fc-ink);white-space:nowrap;letter-spacing:.2px}
+html body #hint#hint.hasIcon{padding-left:70px!important}
+html body #hint#hint.hasIcon .hHead{left:62px}
+html body #hint#hint .hIcon{position:absolute;left:-14px;top:50%;width:76px;height:76px;object-fit:contain;transform:translateY(-50%);
+  filter:drop-shadow(0 3px 0 rgba(58,31,8,.55)) drop-shadow(0 6px 6px rgba(40,20,5,.3));animation:hIconPop .55s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes hIconPop{0%{transform:translateY(-30%) scale(.2) rotate(-25deg);opacity:0}100%{transform:translateY(-50%) scale(1) rotate(-6deg);opacity:1}}
+@media (max-height:500px),(max-width:720px) and (orientation:portrait){
+  html body #hint#hint{overflow:visible!important;display:block!important;-webkit-line-clamp:unset}
+  html body #hint#hint .hTxt{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  html body #hint#hint .hHead{font-size:12px;padding:4px 10px 5px;top:-12px}
+  html body #hint#hint.hasHead{margin-top:10px;padding-top:11px!important}
+  html body #hint#hint.hasIcon{padding-left:50px!important;max-width:50vw!important;font-size:14px!important}
+  html body #hint#hint.hasIcon .hTxt{-webkit-line-clamp:4}
+  html body #hint#hint.hasIcon .hHead{left:44px}
+  html body #hint#hint .hIcon{width:54px;height:54px;left:-12px}
+}

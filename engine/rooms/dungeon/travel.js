@@ -1,7 +1,12 @@
+import { TUNING } from '../../data/tuning.js';
+
 export function travel(game, room, role){
   const { net } = game;
   if (net.traveling) return;
   net.traveling = true;
+  const fading = !!game.room.audio?.bed;
+  game.room.audio?.stop();
+  game.music?.setDuck(1);
   game.save();
   sessionStorage.setItem('fc-arrive', game.room.id);   /* the next room places the player by where they came from (skull: forecourt from the dungeon; home: the jetty from the skull island) */
   const url = new URL(location.href);
@@ -9,7 +14,8 @@ export function travel(game, room, role){
   url.searchParams.set('room', room);
   if (role) url.searchParams.set(role, net.code);
   if (role === 'join') url.searchParams.set('from', game.room.id);
-  location.assign(url);
+  if (fading) setTimeout(() => location.assign(url), TUNING.dungeonFx.ambientFadeSec * 1000);
+  else location.assign(url);
 }
 
 export async function leadTravel(game, room){

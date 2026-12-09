@@ -34,15 +34,27 @@ export class Clock {
     this.glow = new THREE.PointLight('#bcd2ff', 0, 16, 1)   /* wide and faint: a spot of light only round the player looked odd (owner 2026-12-04), the moon lights the island evenly instead */; game.scene.add(this.glow); this.lamps = []; }
   // a lamp in the world: its glowing material brightens at night and it gets a real light (pier lanterns, later torches)
   lamp(pos, mat){ const l = new THREE.PointLight('#ffc46b', 0, 10, 1.4); l.position.copy(pos); this.g.scene.add(l); this.lamps.push({ l, mat, base: mat ? mat.emissiveIntensity : 0 }); }
-  set(h){ this.h = ((+h || TUNING.clock.startHour) % 24 + 24) % 24; this.apply(); }
+  set(h){ this.h = ((+(h ?? TUNING.clock.startHour) % 24) + 24) % 24; this.apply(); }
   show(on){ this.lamps.forEach(L => this.g.scene.remove(L.l)); this.lamps = []; this.on = on; if (on) this.g.scene.add(this.glow); else this.glow.removeFromParent(); if (this.el) this.el.hidden = !on; if (!on) this.reset(); else this.apply(); }
   running(){ const g = this.g; return this.on && !document.hidden && !(g.npcs && g.npcs.talking); }
-  update(dt){ if (!this.running()) return; this.h = (this.h + dt * 24 / (Math.max(1, TUNING.clock.dayMinutes) * 60)) % 24; this.apply(); }
+  hoursUntil(hour){ return ((hour - this.h + 24) % 24) || 24; }
+  advance(hours){
+    const p = this.g.player;
+    if (p?.buff && hours >= this.hoursUntil(p.buff.until)) p.setBuff(null);
+    this.h = (this.h + hours) % 24; this.apply();
+  }
+  sync(h){
+    const hours = (h - this.h + 24) % 24;
+    // A small backwards correction from the host must not count as a whole day.
+    if (hours <= 12) this.advance(hours); else this.set(h);
+  }
+  update(dt){ if (this.running()) this.advance(dt * 24 / (Math.max(1, TUNING.clock.dayMinutes) * 60)); }
   // blend between the two moments around the current hour (wrapping past midnight)
   sample(){ const h = this.h; let i = KEYS.length - 1; for (let k = 0; k < KEYS.length; k++) if (h >= KEYS[k][0]) i = k;
     const a = KEYS[i], b = KEYS[(i + 1) % KEYS.length], span = ((b[0] - a[0]) + 24) % 24 || 24, f = (((h - a[0]) + 24) % 24) / span, s = f * f * (3 - 2 * f);
     const L = (x, y) => x + (y - x) * s, ang = (x, y) => { let d = ((y - x + 540) % 360) - 180; return x + d * s; };
-    const C = TUNING.clock, fn = v => v ? v * C.fogK : C.nightFogNear, ff = v => v ? v * C.fogK : C.nightFogFar;   /* fogK: daytime haze is nearer than the table (owner 2026-12-05: you could see too far) */
+    const C = TUNING.clock, fog = this.g.player?.buff?.id === 'nightEyes' ? TUNING.crops.buff.nightEyesFog : 1,
+      fn = v => v ? v * C.fogK : C.nightFogNear * fog, ff = v => v ? v * C.fogK : C.nightFogFar * fog;   /* fogK: daytime haze is nearer than the table (owner 2026-12-05: you could see too far) */
     return { el: L(a[1], b[1]), az: ang(a[2], b[2]), sky: cA.set(a[3]).lerp(cB.set(b[3]), s).getHex(), sun: new THREE.Color(a[4]).lerp(new THREE.Color(b[4]), s).getHex(), k: L(a[5], b[5]), fill: L(a[6], b[6]), near: L(fn(a[7]), fn(b[7])), far: L(ff(a[8]), ff(b[8])), hs: cA.set(a[9]).lerp(cB.set(b[9]), s).getHex(), hg: cA.set(a[10]).lerp(cB.set(b[10]), s).getHex() }; }
   apply(){ if (!this.on) return; const g = this.g, S = this.sample(), el = Math.max(8, S.el) * Math.PI / 180, az = S.az * Math.PI / 180;
     g.scene.background.setHex(S.sky); g.scene.fog.color.setHex(S.sky); if (g.water && g.water.material && g.water.material.color && !g.water.userData.c0) g.water.userData.c0 = g.water.material.color.getHex();
@@ -58,7 +70,7 @@ export class Clock {
     this.glow.intensity = n * TUNING.clock.playerGlow * 12;
     if (this.moon){ const ma = az + Math.PI, me = 48 * Math.PI / 180; this.dir.set(Math.sin(ma) * Math.cos(me), Math.sin(me), -Math.cos(ma) * Math.cos(me)); }
     else this.dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
-    this.dial(); }
+    this.dial(); g.hud?.buff(); }
   // keep the star dome on the camera, the moon opposite the sun, and the soft glow on the player (called every frame)
   follow(cam, p){ this.sea.update(this.on ? this.night : 0); if (!this.on) return; const az = this.sample().az * Math.PI / 180 + Math.PI;
     this.sky.follow(cam, SEA, az); this.glow.position.set(p.x, p.y + TUNING.clock.glowHigh, p.z);   /* high above the player, so the head and the ground round them get the same soft light (just above the head it lit only the top of the head, owner 2026-12-05) */ }

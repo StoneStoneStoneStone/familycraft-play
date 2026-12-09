@@ -93,9 +93,9 @@ function awning(g, w, d, h){
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => { cyl(a, .08, h, C.cream, sx * (w / 2 - .1), h / 2, sz * (d / 2 - .1), 10); cyl(a, .11, .08, C.oak, sx * (w / 2 - .1), .04, sz * (d / 2 - .1), 10); });
   for (let i = 0; i < n; i++){ const u = (i + .5) / n * 2 - 1, y = h + .12 + arch * (1 - u * u), slope = -2 * arch * u / (w / 2);
     const s = rbox(a, sw + .02, .12, d + .3, .05, fabric[i % 2], u * w / 2, y, 0); s.rotation.z = Math.atan(slope); }
-  const scal = (x, z, i, ry) => { const m = ball(a, .15, fabric[i % 2], x, 0, z); m.scale.set(1, .75, .45); m.rotation.y = ry; return m; };
-  for (let i = 0; i < n; i++){ const u = (i + .5) / n * 2 - 1, y = h + .02 + arch * (1 - u * u); [-1, 1].forEach(sz => { scal(u * w / 2, d / 2 * sz + .15 * sz, i, 0).position.y = y; }); }
-  for (let j = 0; j < 7; j++){ const z = -d / 2 + (j + .5) * d / 7; [-1, 1].forEach(sx => { scal(sx * (w / 2 + .03), z, j + 1, Math.PI / 2).position.y = h + .02; }); }
+  const scal = (x, z, i, ry) => { const m = ball(a, .09, fabric[i % 2], x, 0, z); m.scale.set(1, .7, .4);   /* small, tucked under the awning edge so they never cover the trader's face (owner 2026-12-09) */ m.rotation.y = ry; return m; };
+  for (let i = 0; i < n; i++){ const u = (i + .5) / n * 2 - 1, y = h + .02 + arch * (1 - u * u); [-1, 1].forEach(sz => { scal(u * w / 2, d / 2 * sz + .15 * sz, i, 0).position.y = y + .07; }); }
+  for (let j = 0; j < 7; j++){ const z = -d / 2 + (j + .5) * d / 7; [-1, 1].forEach(sx => { scal(sx * (w / 2 + .03), z, j + 1, Math.PI / 2).position.y = h + .1; }); }
   ball(a, .12, C.sun, 0, h + .12 + arch + .1, -d / 2 - .1);
   g.add(a); return a;
 }
@@ -149,10 +149,12 @@ function marketBoat(g){
   rbox(ctr, .62, .78, 2.2, .1, boatMaterial('paint', C.cream), 0, .39, 0);
   for (let z = -.84; z <= .85; z += .42) rbox(ctr, .06, .56, .36, .025, boatMaterial('paint', C.hull), .32, .4, z);
   rbox(ctr, .8, .1, 2.4, .05, boatMaterial('oak', C.oak), .04, .83, 0);
-  produce(ctr, .05, .88, -.8, C.carrot); produce(ctr, .05, .88, -.22, C.berry, .1); produce(ctr, .05, .88, .36, C.cabbage, -.1);
+  produce(ctr, .05, .88, -.15, C.carrot); produce(ctr, .05, .88, .25, C.berry, .1); produce(ctr, .05, .88, .62, C.cabbage, -.1);   /* goods stay at the stern end, clear of the trader's face (he stands at z -.85) */
   const sc = new THREE.Group(); sc.position.set(.05, .88, .86); ctr.add(sc); cyl(sc, .05, .3, C.steel, 0, .15, 0, 8); bar(sc, new THREE.Vector3(0, .32, -.22), new THREE.Vector3(0, .32, .22), .02, C.steel);
   [-.22, .22].forEach(z => { cyl(sc, .11, .03, C.sun, 0, .22, z, 14); });
-  cyl(ctr, .07, .08, C.sun, .3, .92, .1, 12, .03); ball(ctr, .03, C.bark, .3, .98, .1);
+  cyl(ctr, .07, .08, C.sun, .3, .92, .45, 12, .03); ball(ctr, .03, C.bark, .3, .98, .45);
+  // a low wooden step behind the counter: the trader stands on it so his face and waistcoat show over the counter from the pier (owner 2026-12-09: he looked too small)
+  rbox(g, .8, .42, .8, .06, boatMaterial('oak', C.oak), 0, dy + .21, -.85);
   // back shelf of goods behind the trader
   rbox(g, .45, .06, 2.2, .03, boatMaterial('oak', C.oak), -1.35, dy + .7, -.25); [-1.0, .5].forEach(z => cyl(g, .04, .7, C.oak, -1.35, dy + .35, z, 8));
   [-1.05, -.6, -.15, .3].forEach((z, i) => { const j = cyl(g, .12, .26, [C.sun, C.carrot, C.glass, C.berry][i], -1.35, dy + .86, z, 14); cyl(g, .13, .06, C.oak, -1.35, dy + 1.01, z, 14); j.material = clay([C.sun, C.carrot, C.glass, C.berry][i]); });
@@ -182,7 +184,7 @@ function marketBoat(g){
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   bunting(g, V(0, dy + 2.1, -2.7), V(.15, dy + 2.6, -2.0), .15, 4);
   bunting(g, V(.15, dy + 2.6, .9), V(0, dy + 2.05, 1.55), .08, 3);
-  return { top: V(fx, fy + 1.25, fz), merchant: V(0, dy, -.85), deckTop: dy };
+  return { top: V(fx, fy + 1.25, fz), merchant: V(0, dy + .42, -.85), step: .42, deckTop: dy };
 }
 
 export function buildTradeBoat(){

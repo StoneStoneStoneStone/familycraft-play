@@ -16,3 +16,16 @@ export const WARDROBE = [
 ];
 export const owned = () => { const o = new Set(store.get('fc-owned', [])); WARDROBE.forEach(w => { if (!(w.price() > 0)) o.add(w.id); }); return o; };
 export const own = id => { const o = owned(); o.add(id); store.set('fc-owned', [...o]); };
+// Gear planned for the dressing room's Gear tab (room-v3/DESIGN.md, owner pick 2026-12-08 "panel like the reference"). Shown locked with
+// where it will come from; none can be earned or worn yet (no 3D, no grant). Stats are the design's and live in TUNING.gearItems once built.
+export const PLANNED_GEAR = [
+  { id: 'bonecap',           slot: 'hat',    set: 'bonebud', th: 'หมวกปุ่มกระดูก',       en: 'Bonecap',            stat: 'LUK +2' },
+  { id: 'rib_padding',       slot: 'top',    set: 'bonebud', th: 'เสื้อบุลายซี่โครง',      en: 'Rib Padding',        stat: 'DEF +2' },
+  { id: 'knuckle_knees',     slot: 'pants',  set: 'bonebud', th: 'กางเกงสนับข้อกระดูก',   en: 'Knuckle Knees',      stat: 'DODGE +6%' },
+  { id: 'bone_petal_shield', slot: 'shield', set: 'bonebud', th: 'โล่กลีบกระดูก',        en: 'Bone Petal Shield',  stat: 'DEF +2' },
+  { id: 'ranger_hat',        slot: 'hat',    set: 'ranger',  th: 'หมวกผู้พิทักษ์ป่า',      en: 'Ranger Hat',         stat: 'LUK +1' },
+  { id: 'acorn_vest',        slot: 'top',    set: 'ranger',  th: 'เสื้อกั๊กลูกโอ๊ก',        en: 'Acorn Vest',         stat: 'DEF +1' },
+  { id: 'sprout_shorts',     slot: 'pants',  set: 'ranger',  th: 'กางเกงต้นกล้า',        en: 'Sprout Shorts',      stat: 'DODGE +5%' },
+  { id: 'puddle_boots',      slot: 'shoes',  set: 'ranger',  th: 'รองเท้าบูตลุยแอ่งน้ำ',   en: 'Puddle Boots',       stat: 'SPD +8%' }
+];
+export const GEAR_FROM = { bonebud: { th: 'ชนะ Bonebud', en: 'Beat Bonebud', short: 'Bonebud' }, ranger: { th: 'ภารกิจผู้พิทักษ์ป่า', en: 'Ranger quests', short: { th: 'พิทักษ์ป่า', en: 'Ranger' } } };

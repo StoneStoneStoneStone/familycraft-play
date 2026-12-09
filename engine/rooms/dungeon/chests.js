@@ -1,3 +1,4 @@
+import { cue } from './audio.js';
 import * as THREE from 'three';
 import { store } from '../../core/core.js';
 import { TUNING } from '../../data/tuning.js';
@@ -28,14 +29,20 @@ function chest(room, position, label, claim, hasModel = false){
 
 function withinReach(room, target){
   const { player, talking } = room.game, p = player.body, q = target.position;
+  if (target === room.secretChest && (!room.doors.chest.open || room.explore.blocked())) return false;
   return !talking && !player.balloon && !target.opened &&
     Math.abs(p.y - FLOOR) < TUNING.dungeonRoom.reach &&
     Math.hypot(p.x - q.x, p.z - q.z) <= TUNING.dungeonRoom.reach;
 }
 
+export function reachableChests(room){
+  return [room.rewardChest, room.secretChest].filter(target => target && withinReach(room, target));
+}
+
 export function mountSecretChest(room){
   const g = room.game;
   room.secretChest = chest(room, { x: g.world.wx(30), z: g.world.wx(19) }, 'เปิดหีบลับ / Open secret chest', () => {
+    cue(g, 'chest');
     const save = homeSave(), items = secretLoot(!!save.dungeonChestOpened);
     save.dungeonChestOpened = true;
     carryLoot(save, items);
@@ -43,14 +50,6 @@ export function mountSecretChest(room){
     const [{ id, n }] = items;
     g.hud.say(n + ' × ' + rewardName(id), 2300);
   }, true);
-  addEventListener('keydown', event => {
-    if (event.code !== 'KeyE' || event.repeat || event.target.closest?.('input,textarea,[contenteditable]')) return;
-    const target = [room.rewardChest, room.secretChest].find(target => target && withinReach(room, target));
-    if (!target) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    target.open();
-  }, { capture: true });
 }
 
 export function finishBoss(room, seconds){
