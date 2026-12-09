@@ -191,7 +191,7 @@ export class Minimap {
   }
   // an islander: their own face in a round sun-coloured badge (a plain badge until the picture has loaded)
   face(c, def, x, y, r){
-    let im = this.faces[def.id]; if (im === undefined && def.bust){ im = this.faces[def.id] = new Image(); im.src = def.bust + 'smug' + (def.ext || '.png'); }
+    let im = this.faces[def.id]; if (im === undefined && def.bust){ im = this.faces[def.id] = new Image(); im.src = def.mapFace || def.bust + 'smug' + (def.ext || '.png'); }   /* mapFace: an islander whose busts are numbered poses (the robots) */
     c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#FFC94D'; c.fill();
     if (im && im.complete && im.naturalWidth){ c.clip(); const s = im.naturalWidth * .64, sx = im.naturalWidth * .54 - s / 2, sy = im.naturalHeight * .36 - s / 2;   /* the busts' faces sit about here */ c.drawImage(im, sx, sy, s, s, x - r, y - r, r * 2, r * 2); }
     c.restore(); c.beginPath(); c.arc(x, y, r, 0, 7); c.lineWidth = Math.max(1.5, r * .22); c.strokeStyle = '#3A1F08'; c.stroke();

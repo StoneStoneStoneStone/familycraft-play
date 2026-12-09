@@ -305,7 +305,7 @@ const nearWater = (x, z) => [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], 
 export function robotSpots() {
   const [ax, az] = LAYOUT.rabbitTurtle.arch, P = LAYOUT.rabbitTurtle.plot, inPlot = (x, z) => inRect(P, x, z) && dryFlat(x, z) && !isPath(x, z);
   const [bx0, , bz0] = LAYOUT.bridge.approaches[0], foot = LAYOUT.routes.lookout[4], M = LAYOUT.sites.mole;
-  const off = (x, z) => dryFlat(x, z) && !isPath(x, z) && !inRect(M, x, z) && !Object.values(LAYOUT.hosts).some(h => inRect(h.plot, x, z));
+  const off = (x, z) => dryFlat(x, z) && !isPath(x, z) && ![...Object.values(LAYOUT.sites), ...LAYOUT.bridge.approaches, LAYOUT.bridge.span, LAYOUT.rabbitTurtle.plot, ...Object.values(LAYOUT.hosts).map(h => [h.plot[0] - 2, h.plot[1] + 2, h.plot[2] - 2, h.plot[3] + 2])].some(r => inRect(r, x, z));   /* 2 cells clear of every islander's plot, so a part never hides in Beaver's workshop */
   return {
     robobit: nearestCell(ax - 2, az - 2, inPlot), turbot: nearestCell(ax + 2, az - 2, inPlot),
     body: nearestCell(bx0, bz0, (x, z) => off(x, z) && nearWater(x, z)),

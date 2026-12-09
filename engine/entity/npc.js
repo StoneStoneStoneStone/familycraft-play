@@ -62,6 +62,22 @@ export const NPCS = {
     },
     words: { th: { talk: 'คุยกับ', pick: 'เลือกระดับงาน', subject: 'ระดับ', level: '', next: 'ต่อไป', go: 'ไปสร้างสะพาน!', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้ลุงบีเวอร์อีกนิด', wage: 'ลุงบีเวอร์จ่ายค่าแรง {n} เหรียญ', broken: 'เพิงช่างยังพังอยู่' },
              en: { talk: 'Talk to', pick: 'Pick a level', subject: 'Level', level: '', next: 'Next', go: "Let's build!", later: 'Not now', close: 'Close', closer: 'Walk a little closer to Uncle Beaver', wage: 'Uncle Beaver paid you {n} coins', broken: 'The workshop is still broken' } }
+  },
+  // Robobit + TurBot (spec docs/superpowers/specs/2026-12-02-coding-robots-design.md §4; lines design/npc-coder/robots-script.md, owner-tuned 2026-12-10).
+  // Their unlock quest (rooms/quest-robots.js) gives every card; finished, the cards end in their code room (game.html?room=code).
+  // ownAnim: the quest plays the GLB's own clips (idle, sleep, hop, win); bust + card face = img/npc/robots/robobit-<pose>.webp. No voice yet (owner's order).
+  robobit: {
+    id: 'robobit', file: 'models/robobit-anim.glb', get size(){ return TUNING.robots.rabbitSize; }, th: 'โรโบบิท', en: 'Robobit', bust: 'img/npc/robots/robobit-', ext: '.webp', mapFace: 'img/npc/robots/robobit-face-greet.webp', still: true, ownAnim: true,
+    near: { th: ['หวัดดี! ดูตรงนี้ ๆ กองที่กะพริบตาได้นี่ไง!'], en: ['Hi! Over here, look! I’m the pile that blinks!'] },
+    subjects: [], levels: [], lines: { th: () => [], en: () => [] },
+    words: { th: { talk: 'คุยกับ', next: 'ต่อไป', close: 'ปิด', later: 'ไว้ก่อน', closer: 'เดินเข้าไปใกล้โรโบบิทอีกนิด' },
+             en: { talk: 'Talk to', next: 'Next', close: 'Close', later: 'Not now', closer: 'Walk a little closer to Robobit' } }
+  },
+  turbot: {
+    id: 'turbot', file: 'models/turbot-anim.glb', get size(){ return TUNING.robots.turtleSize; }, th: 'เทอร์บอท', en: 'TurBot', bust: 'img/npc/robots/turbot-', ext: '.webp', mapFace: 'img/npc/robots/turbot-face-greet.webp', still: true, ownAnim: true,
+    near: null, subjects: [], levels: [], lines: { th: () => [], en: () => [] },
+    words: { th: { talk: 'คุยกับ', next: 'ต่อไป', close: 'ปิด', later: 'ไว้ก่อน', closer: 'เดินเข้าไปใกล้เทอร์บอทอีกนิด' },
+             en: { talk: 'Talk to', next: 'Next', close: 'Close', later: 'Not now', closer: 'Walk a little closer to TurBot' } }
   }
 };
 
@@ -172,7 +188,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
       if (n.prop){ const kx = P.x - n.prop.position.x, kz = P.z - n.prop.position.z, kd = Math.hypot(kx, kz), R = n.def.propR || .8; if (kd < R && kd > 1e-4){ P.x = n.prop.position.x + kx / kd * R; P.z = n.prop.position.z + kz / kd * R; } }
       n.t += dt; const wave = d < TUNING.npc.noticeRange && !this.talking && !n.def.still;
       this.greet(n, d);
-      if (!n.m.userData.flat) n.anim.update(dt, { model: n.m, speed: 0, phase: 0, ground: true, vy: 0, action: wave ? { type: 'wave', t: n.t, dur: 99 } : null, hold: null, plainHands: true, face: n.face, t });
+      if (!n.m.userData.flat && !n.def.ownAnim) n.anim.update(dt, { model: n.m, speed: 0, phase: 0, ground: true, vy: 0, action: wave ? { type: 'wave', t: n.t, dur: 99 } : null, hold: null, plainHands: true, face: n.face, t });
       if (n.def.still){ const N = TUNING.npc, r = Math.PI / 180, w = 2 * Math.PI * n.t / (N.swaySec || 3.2), seen = d < N.noticeRange && !this.talking ? 1 : 0;   /* whole-body idle: a slow side sway, and a little nod hello while someone is near */
         n.nod = (n.nod || 0) + (seen - (n.nod || 0)) * Math.min(1, dt * 3); n.m.rotation.order = 'YXZ'; n.m.rotation.z = Math.sin(w) * (N.swayDeg || 0) * r; n.m.rotation.x = n.nod * Math.max(0, Math.sin(w * 2)) * (N.nodDeg || 0) * r; }
       if (close && (!near || d < near.d)) near = { n, d };
@@ -218,7 +234,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   }
   showCard(){
     const n = this.talking, d = this.dlg, c = this.cards[this.ci], last = this.ci === this.cards.length - 1, p = d.querySelector('.line');
-    d.querySelector('.bust').src = n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png'); d.classList.remove('picking'); d.querySelector('.pick').innerHTML = ''; d.querySelector('.note').textContent = '';
+    d.querySelector('.bust').src = c.bust || n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png'); d.querySelector('.who').textContent = c.who || n.def[i18n.lang];   /* c.who / c.bust: another speaker on this card (the robots answer each other) */ d.classList.remove('picking'); d.querySelector('.pick').innerHTML = ''; d.querySelector('.note').textContent = '';
     d.querySelector('.next').textContent = last ? (c.ok || this.w(n, 'close')) : this.w(n, 'next'); const lt = d.querySelector('.later'); lt.style.visibility = last && c.later ? '' : 'hidden'; if (c.later) lt.textContent = c.later;
     clearInterval(this.tw); this.voice(c.voice ? c.voice + '-' + i18n.lang : null); const txt = this.full = c.text; let k = 0; this.fitLine(p, txt); this.note = c.note || '';
     this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; d.querySelector('.note').textContent = this.note; } }, 24);
