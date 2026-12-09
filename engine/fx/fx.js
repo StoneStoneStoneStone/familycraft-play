@@ -68,7 +68,7 @@ export class Floaters {      // "+1" style labels that rise and fade over a 3D p
 }
 
 /* monster hits (owner 2026-12-05): each kind sounds like what it is made of. Kind -> sound key played through Sound.play; unknown kinds get the soft thud */
-export const HIT_BY_KIND = { bonelet: 'hit-bone', boss: 'hit-bone', jelly: 'hit-squish', frost: 'hit-ice', beetle: 'hit-shell', spiky: 'hit-leaf', moss: 'hit-moss' };
+export const HIT_BY_KIND = { bonelet: 'hit-bone', boss: 'hit-bone', jelly: 'hit-squish', frost: 'hit-ice', beetle: 'hit-shell', spiky: 'hit-leaf', moss: 'hit-moss', dummy: 'hit-leaf' };
 
 export class Sound {
   constructor(){ this.on = store.get('fc-sound', true); this.ctx = null; const unlock = () => { this.ensure(); removeEventListener('pointerdown', unlock); }; addEventListener('pointerdown', unlock); }

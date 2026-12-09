@@ -16,7 +16,7 @@ export const ITEMS = {
   log:     { place: BLOCK.log,    stack: 64 }, planks: { place: BLOCK.planks, stack: 64 }, leaves: { place: BLOCK.leaves, stack: 64 },
   sand:    { place: BLOCK.sand,   stack: 64 }, brick: { place: BLOCK.brick, stack: 64 }, gold: { place: BLOCK.gold, stack: 64 },
   packed_trail: { place: BLOCK.packed_trail, stack: 64 }, ochre_clay: { place: BLOCK.ochre_clay, stack: 64 }, moss_turf: { place: BLOCK.moss_turf, stack: 64 }, pebble_bed: { place: BLOCK.pebble_bed, stack: 64 },
-  basalt:  { place: BLOCK.basalt, stack: 64 }, shell_limestone: { place: BLOCK.shell_limestone, stack: 64 }, chalk_sand: { place: BLOCK.chalk_sand, stack: 64 }, ripple_sand: { place: BLOCK.ripple_sand, stack: 64 },
+  basalt:  { place: BLOCK.basalt, stack: 64 }, coal_ore: { place: BLOCK.coal_ore, stack: 64 }, shell_limestone: { place: BLOCK.shell_limestone, stack: 64 }, chalk_sand: { place: BLOCK.chalk_sand, stack: 64 }, ripple_sand: { place: BLOCK.ripple_sand, stack: 64 },
   apple:   { icon: 'apple', food: { heal: 2 }, stack: 16 },
   shovel:  { icon: 'shovel',  tool: 'shovel',  melee: { dmg: 1, reach: 1.5 }, stack: 1, dur: 120 },
   axe:     { icon: 'axe',     tool: 'axe',     melee: { dmg: 2, reach: 1.5 }, stack: 1, dur: 120 },
@@ -26,6 +26,8 @@ export const ITEMS = {
   can:     { icon: 'can',     stack: 1, farm: 'water', dur: 150 },
   seeds:   { icon: 'seeds',   stack: 64, farm: 'plant', crop: 'carrot' },
   carrot:  { icon: 'carrot',  food: { heal: 3 }, stack: 32 },
+  corn:    { icon: 'corn',    food: { heal: 3 }, stack: 32 },                           // from the corn field (island v6) or corn grown at home
+  corn_seeds: { icon: 'corn_seeds', stack: 64, farm: 'plant', crop: 'corn' },
   gel:     { icon: 'gel', stack: 64 },
   rope:    { icon: 'rope', stack: 64 },   // for Uncle Beaver's workshop roof; twisted from leaves
   plan_beaver: { icon: 'plan', stack: 1, quest: true }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox

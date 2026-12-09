@@ -18,11 +18,14 @@ import { SEA } from '../physics/body.js';
 import { Regrow, crossed, NIGHT_HOUR, DAWN_HOUR, liftTrees } from '../world/regrow.js';
 import { islandTrees } from './home-island.js';
 import { columnAt } from './island-layout.js';
+import { migrateSave, overlayV5 } from './island-migrate.js';
+import { Zones } from './island-zones.js';
 
 export default {
-  id: 'home', persist: true, size: ISLAND.size, height: ISLAND.height, saveVer: ISLAND.ver,   // v4: the 96 x 96 island, Layout A (island-layout.js)
-  words: { th: { home_hint: 'เดินตามทางไม้ขึ้นเกาะ แล้วไปหาจิ้งจอกซิ่ง', home_done: 'เก็บดาวครบแล้ว เก่งมาก', home_locked: 'ตรงนี้เป็นที่ของชาวเกาะ ขุดหรือสร้างไม่ได้' },
-           en: { home_hint: 'Follow the boardwalk and find Zoomy Fox', home_done: 'All stars collected. Well done', home_locked: 'This spot belongs to an islander. No digging or building here' } },
+  id: 'home', persist: true, size: ISLAND.size, height: ISLAND.height, saveVer: ISLAND.ver,   // v5: the 104 x 104 island with the monster zones (island-layout.js); a v4 save is carried over (island-migrate.js)
+  migrate: s => migrateSave(s, ISLAND.ver),
+  words: { th: { home_hint: 'เดินตามทางไม้ขึ้นเกาะ แล้วไปหาจิ้งจอกซิ่ง', lava_hot: 'ร้อน! ลาวาเหยียบไม่ได้นะ', home_done: 'เก็บดาวครบแล้ว เก่งมาก', home_locked: 'ตรงนี้เป็นที่ของชาวเกาะ ขุดหรือสร้างไม่ได้' },
+           en: { home_hint: 'Follow the boardwalk and find Zoomy Fox', lava_hot: 'Hot! No stepping on lava', home_done: 'All stars collected. Well done', home_locked: 'This spot belongs to an islander. No digging or building here' } },
   rules: { build: true, damage: true },
   carry: ['fox'],   // a rebuilt island starts a fresh world but keeps the inventory and Zoomy Fox's progress (game.js, save version mismatch)
   start: { pickaxe: 1, axe: 1, shovel: 1, sword: 1, hoe: 1, can: 1, seeds: 6, planks: 8, apple: 2 },
@@ -53,9 +56,10 @@ export default {
   build(game, saved){ this.saved = saved;
     const W = game.world;
     game.day.set(saved && saved.clock != null ? saved.clock : TUNING.clock.startHour); if (saved && saved.world){ W.load(saved.world); scatter(game, 9); if (!saved.ores) addOres(W); this.liftOld(W, saved); }   // islands saved before ores get them once
-    else this.terrain(game);
+    else { this.terrain(game); if (saved && saved.v5world){ const n = overlayV5(W.cells, W.N, W.H, saved.v5world); W.dirty = true; this.liftOld(W, saved); console.info('[island] carried', n, 'v5 columns into v6'); } }
     W.lock = (x, z) => locked(x, z) || (this.boatBuilt && this.deckCell(x, z));   /* islanders' plots, the pier and the green cannot be dug or built on (owner, 2026-11-26); nor can the boat deck */
     this.spawners.forEach(s => game.mobs.add(s.x, s.z, s));
+    this.zones = new Zones(game);   /* monster zones, the corn field, the scarecrow and the lava (island-zones.js) */
     /* felled trees grow back (owner 2026-12-08): a sapling at the sunrise after a night, the full tree a night later (engine/world/regrow.js) */
     this.regrow = new Regrow({ world: W, trees: islandTrees(), groundTop: (x, z) => columnAt(x, z).top, B: { log: BLOCK.log, leaves: BLOCK.leaves }, ground: [...TREE_GROUND, BLOCK.soil],   /* under a trunk the grass turns to soil */
       build: (w, x, y0, z, h) => this.treeAt(w, x, y0, z, h), tuning: TUNING.regrow, saved: saved && saved.regrow }); this.lastHour = null; this.growT = 0;
@@ -178,7 +182,7 @@ export default {
     game.saveSoon();
   },
   update(game, dt, t){
-    this.updateRegrow(game, dt);
+    this.updateRegrow(game, dt); this.zones && this.zones.update(dt, t);
     if (this.boatRing && !this.sail) this.boatRing.update(dt); this.updateSail(game, dt);
     if (this.buildBtn){ const Q = game.player.body, near = !this.boatBuilt && !game.net.guest && Math.hypot(Q.x - this.boardAt.x, Q.z - this.boardAt.z) < 2.6 && Math.abs(Q.y - this.boardAt.y) < 1.5; this.buildBtn.hidden = !near; if (near) this.drawBoard(game); }
     const P = game.player.body; this.fox && this.fox.update(dt, t); this.beaver && this.beaver.update(dt, t);

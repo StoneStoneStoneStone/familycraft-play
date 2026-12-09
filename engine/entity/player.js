@@ -108,7 +108,7 @@ export class Player {
   digStrike(a){ const g = this.g, W = g.world, t = a.target, lv = a.level || 0, face = a.face, C = TUNING.charge, J = TUNING.juice; if (!t || !g.rules.build) return;
     if (!this.inReach(t) || W.get(t.x, t.y, t.z) !== t.b) return;   /* the block it was swung at moved away or changed: a miss */
     if (W.lock && W.lock(t.x, t.z)){ this.lockedSay(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn('seeds', p.x, p.y + .2, p.z); } return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } return; }
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity) return;
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / (it.tool && it.tool === bb.tool ? (it.dig || 4) : TUNING.dig.wrongTool) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
@@ -160,7 +160,7 @@ export class Player {
     if (W.lock && W.lock(t.x, t.z)){ this.lockedSay(); this.stopDig(); return; }
     // weapons (melee, no tool) only fight; they never dig or break blocks (user, 2026-11-22)
     const held = g.inv.item; if (held.melee && !held.tool){ if (!this.noDigT || performance.now() - this.noDigT > 900){ this.noDigT = performance.now(); g.sound.play('no'); } this.stopDig(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn('seeds', p.x, p.y + .2, p.z); } this.mining = false; return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } this.mining = false; return; }
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity){ this.stopDig(); return; }
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const J = TUNING.juice;
@@ -192,7 +192,7 @@ export class Player {
     g.sound.crumble(b.id, rare); g.cam.shake = Math.max(g.cam.shake, J.breakShake); g.hitStop(J.breakStopMs);
     const item = drops ? (typeof b.drop === 'function' ? b.drop() : b.drop) : null; if (item) g.drops.spawn(item, p.x, p.y, p.z, { hop: rare ? J.rareHop : 1 });
     if (b.id === 'grass' && Math.random() < .3) g.drops.spawn('seeds', p.x, p.y, p.z);
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn('seeds', p.x, p.y + .5, p.z); g.farm.remove(crop); }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .5, p.z); g.farm.remove(crop); }
     g.track('block_break', { block: b.id, x: t.x, y: t.y, z: t.z, tool: g.inv.item.id, dropped: !!item }); g.bus.emit('block_break', { x: t.x, y: t.y, z: t.z, b: 0 });
   }
   // use button / right mouse: place the held block on the aimed face, or eat
@@ -229,9 +229,9 @@ export class Player {
     g.track('farm', { action: what, crop: it.crop || '' }); g.saveSoon();
   }
   harvest(c){
-    const g = this.g, F = g.farm, K = { carrot: { give: 'carrot', seeds: 'seeds' } }[c.type] || {}, p = c.m.position.clone().add(new THREE.Vector3(0, .3, 0));
+    const g = this.g, F = g.farm, K = F.CROPS[c.type] || {}, p = c.m.position.clone().add(new THREE.Vector3(0, c.type === 'corn' ? 1 : .3, 0));
     F.remove(c); F.share(c.x, c.y, c.z, 'crop', { type: c.type, stage: -1 });
-    const n = 1 + (Math.random() * 2 | 0), s = 1 + (Math.random() < .5 ? 1 : 0); g.drops.spawn(K.give, p.x, p.y, p.z, { n }); g.drops.spawn(K.seeds, p.x, p.y, p.z, { n: s });
+    const rn = ([a, b]) => a + (Math.random() * (b - a + 1) | 0), n = rn(K.n || [1, 2]), s = rn(K.s || [1, 2]); g.drops.spawn(K.give, p.x, p.y, p.z, { n }); g.drops.spawn(K.seeds, p.x, p.y, p.z, { n: s });
     g.particles.burst(p, { color: '#ff8a2a', n: 10, speed: 2 }); g.sound.play('harvest'); this.swing = .3;   // pulling the plant: a leafy rustle (the loot then sounds as it lands in the bag)
     g.track('farm', { action: 'harvest', crop: c.type, n }); g.track('skill', { skill: 'growing', detail: c.type }); g.saveSoon();
   }
@@ -251,7 +251,7 @@ export class Player {
     const CR = TUNING.crit, crit = a.crit ?? (Math.random() < ((a.id ? a.jump : a.jump || !this.body.ground) ? CR.jumpChance : CR.chance)); a.crit = crit;   /* critical hit (gameplay.html item 9, option A): 10% on the ground, 30% when the swing starts in the air */
     if (crit && !a.critDone){ a.critDone = true; a = { ...a, melee: { ...a.melee, dmg: Math.round(a.melee.dmg * CR.mult) } }; g.hitStop(CR.stopMs); g.particles.burst(pos, { color: '#ffd21f', n: CR.stars, shape: 'star', speed: 5.5 }); }
     g.particles.burst(pos, { color: '#fff6c8', n: 8, shape: 'star', speed: 3.5 }); g.sound.mobHit(m.kind, a.crit); if ((a.level || 0) >= 2) g.sound.play('slam'); g.cam.shake = a.crit ? TUNING.crit.shake : .3; g.floaters.add(pos, (a.crit ? '★' : '-') + a.melee.dmg, a.crit ? 'dmg crit' : 'dmg', (.9 + Math.min(a.melee.dmg, 6) * .12) * (a.crit ? TUNING.crit.textSize : 1));
-    if (g.net && g.net.guest){ m.flash = .2; g.sound.play('mob-hurt'); g.net.send({ k: 'hit', i: g.mobs.list.indexOf(m), dmg: a.melee.dmg, x: this.body.x, z: this.body.z }); return; }
+    if (g.net && g.net.guest){ m.flash = .2; g.sound.play('mob-hurt'); if (m.K.dummy) g.mobs.hit(m, a.melee.dmg, this.body); g.net.send({ k: 'hit', i: g.mobs.list.indexOf(m), dmg: a.melee.dmg, x: this.body.x, z: this.body.z }); return; }
     this.wearTool(); const down = g.mobs.hit(m, a.melee.dmg, this.body, a.crit ? TUNING.crit.knock : 1); g.sound.play(down ? 'mob-die' : 'mob-hurt'); if (down){ g.drops.spawn(m.K.drop, pos.x, pos.y, pos.z); g.particles.burst(pos, { color: mobColor(m), n: 14, speed: 4 }); g.particles.burst(pos, { color: '#FFF8EC', n: 6, speed: 3 }); g.track('mob_defeat', { mob: m.kind, weapon: g.inv.item.id, hits: m.hits }); g.bus.emit('mob_defeat', m); }
   }
   hurt(n, cause, from){
@@ -325,7 +325,7 @@ export class Player {
         if (this.running){ const s = Math.hypot(b.vx, b.vz) || 1; g.particles.runDust(new THREE.Vector3(v.x, b.y, v.z), b.vx / s, b.vz / s, tint(id), D); } } } }
 }
 
-function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34', packed_trail: '#c9563f', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e' }[id] || '#fff3df'; }
+function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34', packed_trail: '#c9563f', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e', coal_ore: '#2e2a27', lava: '#f47b32' }[id] || '#fff3df'; }
 // glow colour of the cracks just before a block breaks: ores glow in their own colour, everything else warm cream
 const GLOW = { iron_ore: '#ffc58a', copper_ore: '#ff9b5c', silver_ore: '#e4f6ff', diamond_ore: '#7ff3ff', gold: '#ffd84a' };
 function cracks(glow){   /* finer cracks (owner 2026-12-05): one branching crack drawn at 128 px that grows with each stage; each line is a thin dark groove with a pale lip under it, thinner towards its tips. glow: the main lines get a lit core in the glow colour */

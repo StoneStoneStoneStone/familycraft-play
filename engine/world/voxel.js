@@ -36,7 +36,11 @@ export const BLOCKS = [
   { id: 'chalk_sand',      solid: true, tool: 'shovel',  hard: .75, drop: 'chalk_sand',      tex: 'chalk_sand',      terrain: true },
   { id: 'ripple_sand',     solid: true, tool: 'shovel',  hard: .75, drop: 'ripple_sand',     tex: 'ripple_sand',     terrain: true },
   // the trading boat's floor and walls (owner 2026-12-05): solid but never drawn (no tex), cannot be dug; the boat mesh is what you see
-  { id: 'boat_deck', solid: true, tool: 'none', hard: Infinity }
+  { id: 'boat_deck', solid: true, tool: 'none', hard: Infinity },
+  // the volcano (island v6, owner 2026-12-09, design/zones): coal in the black rock (a pickaxe digs it out, it builds like any block) and lava, which glows,
+  // cannot be dug and never hurts: stepping on it gives a hot puff and a hop back (home.js)
+  { id: 'coal_ore', solid: true, tool: 'pickaxe', hard: 5, drop: 'coal_ore', needs: 'pickaxe', tex: 'coal_ore', terrain: true },
+  { id: 'lava',     solid: true, tool: 'none',    hard: Infinity, drop: null, tex: ['lava_side', 'lava_side', 'lava_top', 'lava_side', 'lava_side', 'lava_side'], terrain: true, glow: '#ff6a1f' }
 ];
 export const BLOCK = Object.fromEntries(BLOCKS.map((b, i) => [b.id, i]));
 
@@ -83,6 +87,10 @@ const T = {
     const r = rnd(sd); g.fillStyle = '#A9B0B8'; g.fillRect(0, 0, 16, 16); clumps(g, r, 3, ['#B4BBC2', '#A0A7AF'], 1, 3);
     [[2, 2], [9, 3], [4, 9], [11, 10], [7, 13]].forEach(([x, y], i) => { if (k === 'diamond_ore' && i > 3) return; const w = 2 + (r() * 2 | 0); g.fillStyle = '#6E757D'; g.fillRect(x, y + 1, w + 1, 2); g.fillStyle = d; g.fillRect(x, y, w, 2); g.fillStyle = a; g.fillRect(x, y, w - 1, 1); g.fillStyle = '#FFFFFF'; g.fillRect(x, y, 1, 1); });
   })])),
+  coal_ore: V(s => tile(g => { const r = rnd(s * 11 + 79); g.fillStyle = '#5E5650'; g.fillRect(0, 0, 16, 16); clumps(g, r, 3, ['#6A625B', '#524B46'], 1, 3);
+    [[2, 2], [9, 4], [4, 10], [11, 11]].forEach(([x, y], i) => { if (i === 3 && s % 2) return; const w = 3 + (r() * 2 | 0); g.fillStyle = '#2E2A27'; g.fillRect(x, y + 1, w + 1, 3); g.fillStyle = '#141211'; g.fillRect(x, y, w, 3); g.fillStyle = '#6F6A66'; g.fillRect(x, y, 1, 1); }); })),
+  lava_top: tile(g => { const r = rnd(83); g.fillStyle = '#F47B32'; g.fillRect(0, 0, 16, 16); clumps(g, r, 6, ['#FFB347', '#E5484D', '#FFD27A'], 1, 4); g.fillStyle = '#B33A2A'; g.fillRect(2, 5, 6, 1); g.fillRect(9, 11, 5, 1); }),
+  lava_side: tile(g => { const r = rnd(89); g.fillStyle = '#5E5650'; g.fillRect(0, 0, 16, 16); clumps(g, r, 3, ['#6A625B', '#524B46'], 1, 3); g.fillStyle = '#F47B32'; g.fillRect(0, 0, 16, 4); g.fillStyle = '#FFB347'; g.fillRect(0, 0, 16, 1); g.fillStyle = '#E5484D'; g.fillRect(3, 4, 2, 2); g.fillRect(10, 4, 3, 1); }),
   bedrock: tile(g => { const r = rnd(31); g.fillStyle = '#55565E'; g.fillRect(0, 0, 16, 16); clumps(g, r, 8, ['#63646D', '#45464D']); }),
   farm_dry:   tile(g => { noise(g, '#b47a46', .12, 43); g.fillStyle = 'rgba(70,35,10,.45)'; [2, 6, 10, 14].forEach(y => g.fillRect(0, y, 16, 1)); g.fillStyle = 'rgba(255,220,170,.18)'; [1, 5, 9, 13].forEach(y => g.fillRect(0, y, 16, 1)); edge(g); }),
   farm_wet:   tile(g => { noise(g, '#6e4424', .12, 47); g.fillStyle = 'rgba(30,12,0,.5)'; [2, 6, 10, 14].forEach(y => g.fillRect(0, y, 16, 1)); g.fillStyle = 'rgba(160,200,255,.18)'; [1, 5, 9, 13].forEach(y => g.fillRect(0, y, 16, 1)); edge(g); }),
@@ -97,7 +105,7 @@ if (KAYLOOK && typeof document !== 'undefined'){
   const L = new THREE.TextureLoader(), img = n => { const u = new URL(`../../img/kayblocks/${n}.png`, import.meta.url).href, t = L.load(u); t.userData.url = u; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
   const K = { grass_top: 'dirt_with_grass_top', grass_side: 'dirt_with_grass_side', soil: 'dirt_side', stone: 'stone_side', sand: 'sand_A_side', log_side: 'wood_side', log_top: 'wood_top',
     brick: 'bricks_B_side', gold: 'stone_with_gold_side', copper_ore: 'stone_with_copper_side', silver_ore: 'stone_with_silver_side', bedrock: 'stone_dark_side',
-    path_brick_top: 'fc_path_brick_top', path_brick_side: 'fc_path_brick_side', ochre_clay: 'dirt_side', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', shell_limestone: 'sand_B_side', chalk_sand: 'sand_B_side', ripple_sand: 'sand_A_side' };
+    path_brick_top: 'fc_path_brick_top', path_brick_side: 'fc_path_brick_side', ochre_clay: 'dirt_side', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', lava_top: 'lava_top', shell_limestone: 'sand_B_side', chalk_sand: 'sand_B_side', ripple_sand: 'sand_A_side' };
   for (const [k, n] of Object.entries(K)) if (T[k]) T[k] = img(n);
 }
 const tex = (k, v = 0) => Array.isArray(T[k]) ? T[k][v % VARIANTS] : T[k];
@@ -105,7 +113,8 @@ const faces = b => Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex);
 export const blockMaterials = BLOCKS.map(b => { if (!b.tex) return null; const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k), roughness: .92, metalness: 0 }))); });
 // world materials: vertex colours carry the top-to-bottom shading of look E; leaves stay matte
 const variantsOf = b => faces(b).some(k => Array.isArray(T[k])) ? VARIANTS : 1;
-const worldMaterials = (b, v) => { const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k, v), vertexColors: true, roughness: b.id === 'leaves' ? 1 : .88, metalness: 0 }))); };
+const worldMaterials = (b, v) => { const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k, v), vertexColors: true, roughness: b.id === 'leaves' ? 1 : .88, metalness: 0,
+  ...(b.glow && /top/.test(k) && { emissive: b.glow, emissiveIntensity: .9, emissiveMap: tex(k, v) }) }))); };   /* lava glows (its top only), day and night */
 export function blockIcon(id){ const b = BLOCKS[BLOCK[id]]; if (!b || !b.tex) return ''; const f = Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex); return [tex(f[2]), tex(f[0])].map(t => t.image && t.image.toDataURL ? t.image.toDataURL() : t.userData && t.userData.url || ''); }   // KayKit-look tiles are pictures: hand back their URL
 
 const LOCKED = new THREE.Color(.80, .77, .72), FREE = new THREE.Color(1, 1, 1), TINT = new THREE.Color();

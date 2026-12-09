@@ -23,7 +23,7 @@ async function open(q){
       step(n = 1){ for (let i = 0; i < n; i++){ const dt = T.dt; g.clock.getDelta = () => dt; g.clock.elapsedTime += dt; const q = window.__q.splice(0); q.forEach(cb => cb(performance.now())); } },
       equip(id){ if (!I.count(id)) I.add(id, 1, true); const s = I.slots.findIndex(x => x?.id === id); if (s !== 0) I.swap(s, 0); I.select(0); I.slots[0].d = 999; },
       /* stand on a flat spot facing +z with a stone (or log) block in front at knee height, or aim at the ground cell in front */
-      setup(kind = 'stone'){ const { BLOCK: BL } = T.V; const cx = 12, cz = 12; let gy = W.top(cx, cz);
+      setup(kind = 'stone'){ const { BLOCK: BL } = T.V; const cx = 12, cz = 20; let gy = W.top(cx, cz);   /* island v6: v5 cell 12,12 moved to 12,20 */
         for (let x = cx - 2; x <= cx + 2; x++) for (let z = cz - 2; z <= cz + 3; z++){ for (let y = 1; y < gy; y++) if (!W.get(x, y, z)) W.set(x, y, z, BL.stone); W.set(x, gy - 1, z, BL.grass); for (let y = gy; y < gy + 4; y++) W.set(x, y, z, 0); }
         gy -= 1; P.spawn(W.wx(cx), W.wx(cz)); P.body.y = gy + 1.01; P.body.vy = 0; P.face = 0; P.action = null; P.chg = null; P.stopDig(); P.sp = P.maxSp; g.stopT = 0;
         let t; if (kind === 'ground') t = { x: cx, y: gy, z: cz + 1, n: [0, 1, 0] };

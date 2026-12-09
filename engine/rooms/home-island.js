@@ -10,7 +10,7 @@ import { clay } from '../fx/materials.js';
 import { rng } from '../core/core.js';
 import { buildTradeBoat } from '../world/trade-boat.js';
 import { SEA } from '../physics/body.js';
-import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, treeCells } from './island-layout.js';
+import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, treeCells, waterTop } from './island-layout.js';
 export { PROTECTED, locked };
 
 // the keys other files read (size, height, save version, pier, berth, spawn, hosts, spawners, stars) come straight from the layout
@@ -35,7 +35,7 @@ function tradeBoatCells(){
 // surfaces a block tree may root in (grass, the forest's moss turf and the clay by the creek)
 export const TREE_GROUND = [BLOCK.grass, BLOCK.moss_turf, BLOCK.ochre_clay];
 // what lies under a surface when it is not soil: bare rock and the creek bed sit on stone, beaches on sand
-const UNDER = { basalt: 'stone', shell_limestone: 'stone', pebble_bed: 'stone', chalk_sand: 'sand', ripple_sand: 'sand' };
+const UNDER = { basalt: 'stone', shell_limestone: 'stone', pebble_bed: 'stone', chalk_sand: 'sand', ripple_sand: 'sand', lava: 'basalt', coal_ore: 'basalt' };
 
 // the trees of the island: the layout's scatter minus any whose canopy (radius 2) would swallow the Trail Arch
 // (and the construction sites, whose fences and boards would otherwise sit under leaves)
@@ -58,14 +58,15 @@ export function foxSpots(){
 
 // lays the whole island into the voxel world (a fresh world; saved worlds are loaded instead): bedrock, stone, soil, then the layout's surface
 export function buildTerrain(game, tree){
-  const W = game.world, N = W.N, r = rng(7);
+  const W = game.world, N = W.N, r = rng(7), lock = W.lock; W.lock = null;   /* laying the ground is not digging: a lock left from an earlier build (the lava cells are locked) must not drop blocks */
   for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) {
     const c = columnAt(x, z), top = c.top; if (!top) continue;
-    const surf = BLOCK[c.surface], under = BLOCK[UNDER[c.surface] || c.under], deep = BLOCK[c.deep];
+    const volcano = cellKind(x, z) === 'volcano', surf = BLOCK[c.surface], under = BLOCK[UNDER[c.surface] || c.under], deep = BLOCK[c.deep];   /* the volcano is dark rock all through, so its lava channel shows no pale stone */
     for (let y = 0; y < top; y++) {
       let b = deep;
       if (y === top - 1) b = surf; else if (y === 0) b = BLOCK.bedrock; else if (y >= top - 1 - c.soilDepth) b = under;
       if (b === BLOCK.stone && r() < .06) b = BLOCK.gold;
+      if (volcano && y > 0 && y < top - 1) b = BLOCK.basalt;   // (after the gold roll, so the rest of the island draws the same random numbers as before)
       W.set(x, y, z, b);
     }
   }
@@ -77,16 +78,17 @@ export function buildTerrain(game, tree){
   const [dx, dz] = LAYOUT.yard.dockEnd; for (let x = LAYOUT.yard.slip[0]; x <= dx + 1; x++) for (let z = dz; z <= dz + 1; z++) if (!W.top(x, z)) W.set(x, 2, z, BLOCK.planks);
   const rock = foxSpots().rock; if (rock) { const y = W.top(rock[0], rock[1]); if (y) W.set(rock[0], y, rock[1], BLOCK.stone); }
   islandTrees().forEach(([x, z, h]) => tree(W, x, z, h, r));
+  W.lock = lock;
 }
 // flowers and grass tufts, only on grass: never on a path, a beach or a protected cell (Deco itself skips anything that is not a grass top)
 export function scatter(game, seed = 9, n = 700){ const r = rng(seed), N = game.world.N; for (let i = 0; i < n; i++){ const x = 4 + (r() * (N - 8) | 0), z = 4 + (r() * (N - 8) | 0);
-  if (!locked(x, z) && !isPath(x, z) && cellKind(x, z) !== 'beach') game.deco.add(x, z); }
+  if (!locked(x, z) && !isPath(x, z) && cellKind(x, z) !== 'beach' && cellKind(x, z) !== 'field') game.deco.add(x, z); }
   if (game.softGrass) game.softGrass.build(seed, (x, z) => !locked(x, z) && !isPath(x, z) && cellKind(x, z) !== 'beach'); }
 
-// the creek and the pond: one flat water quad per cell, just above its bed (creek bed top 1 -> water 1.6, pond bed top 2 -> water 2.6)
+// the creek and the pond: one flat water quad per cell, .6 above its bed (old creek bed 1 -> 1.6, shallow upper creek 4 -> 4.6, pond 2 -> 2.6)
 export function buildWater(game){
   const W = game.world, cells = [];
-  for (let x = 0; x < W.N; x++) for (let z = 0; z < W.N; z++) { const k = cellKind(x, z); if (k === 'creek') cells.push([x, z, 1.6]); else if (k === 'pond') cells.push([x, z, 2.6]); }
+  for (let x = 0; x < W.N; x++) for (let z = 0; z < W.N; z++) { const y = waterTop(x, z); if (y !== null) cells.push([x, z, y]); }   /* v6: the upper creek is knee deep (4.6) */
   const geo = new THREE.PlaneGeometry(1.02, 1.02); geo.rotateX(-Math.PI / 2);
   const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#2ec4ec', roughness: .2, transparent: true, opacity: .85 }), Math.max(1, cells.length));
   const M = new THREE.Matrix4(); cells.forEach(([x, z, y], i) => { M.makeTranslation(W.wx(x), y, W.wx(z)); m.setMatrixAt(i, M); });
