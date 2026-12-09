@@ -1,7 +1,6 @@
 // Liquid lava (owner 2026-12-09: "it should look like molten lava that flows all the time, now it looks like blocks").
 // The lava cells keep an unseen solid block to stand on (voxel.js 'lava'); on top of it this draws ONE glowing liquid surface.
-// Each corner of the surface takes the lowest lava level that meets there, so the stream slopes smoothly from step to step
-// like a river running downhill instead of stacking cubes. It is shaded in world space so cells join with no edges:
+// Flat runs joined by straight falls where the stream steps down (the Minecraft way). It is shaded in world space so cells join with no edges:
 // hot yellow-orange melt with dark crust plates drifting down the stream, turning into fast pouring streaks where it is steep.
 import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
@@ -23,39 +22,45 @@ function lavaMaterial(){
   m.userData.u = u;
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = 'attribute float steep;\nvarying vec3 vLw;\nvarying float vSteep;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vLw = (modelMatrix * vec4(transformed, 1.)).xyz; vSteep = steep;');
-    sh.fragmentShader = 'varying vec3 vLw;\nvarying float vSteep;\nuniform float uT, uFlow, uFall, uGlow, uCrustK;\nuniform vec3 uDeep, uHot, uGold, uCrust;\n' + NOISE + '\n' +
+    sh.vertexShader = 'attribute float steep;\nattribute vec2 flow;\nvarying vec3 vLw;\nvarying float vSteep;\nvarying vec2 vFlow;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vLw = (modelMatrix * vec4(transformed, 1.)).xyz; vSteep = steep; vFlow = flow;');
+    sh.fragmentShader = 'varying vec3 vLw;\nvarying float vSteep;\nvarying vec2 vFlow;\nuniform float uT, uFlow, uFall, uGlow, uCrustK;\nuniform vec3 uDeep, uHot, uGold, uCrust;\n' + NOISE + '\n' +
       sh.fragmentShader.replace('vec4 diffuseColor = vec4( diffuse, opacity );', `
-        // calm stretches: carried down the stream (south-east), slowly churning, dark crust plates with glowing seams
-        vec2 d = vec2(.7071), p = vLw.xz * .8;
+        // flat runs: carried along this cell's stream direction (none in the pool), slowly churning, dark crust plates with glowing seams
+        vec2 p = vLw.xz * .8;
         vec2 w = vec2(lvF(p * .8 + uT * .07), lvF(p * .8 + vec2(5.2, 1.3) - uT * .06));
-        vec2 q = p - d * uT * uFlow + (w - .5) * 1.4;
+        vec2 q = p - vFlow * uT * uFlow + (w - .5) * 1.4;
         float c0 = lvF(q * 1.6 + 3.7), n = lvF(q * 1.1) + (1. - smoothstep(.0, .06, abs(c0 - .55))) * .35;
         vec3 calm = lvCol(n, smoothstep(.55, .59, c0) * uCrustK);
-        // steep stretches: long streaks pouring downhill
+        // falls: long streaks pouring straight down
         vec2 s = vec2((vLw.x + vLw.z) * 1.6, vLw.y * .7 + uT * uFall);
         float c1 = lvF(vec2(s.x * 1.4 + 9., s.y * 2.)), m1 = lvF(vec2(s.x, s.y * 2.2)) + (1. - smoothstep(.0, .05, abs(c1 - .6))) * .3;
         vec3 pour = lvCol(m1 + .06, smoothstep(.6, .66, c1) * uCrustK * .7);
         float pulse = .94 + .06 * sin(uT * 1.6 + (vLw.x - vLw.z) * .7);
-        vec4 diffuseColor = vec4(mix(calm, pour, smoothstep(.12, .5, vSteep)) * uGlow * pulse, 1.);`);
+        vec4 diffuseColor = vec4(mix(calm, pour, vSteep) * uGlow * pulse, 1.);`);
   };
-  m.customProgramCacheKey = () => 'fc-lava-2';
+  m.customProgramCacheKey = () => 'fc-lava-3';
   return m;
 }
 
 // cells: [[x, z], ...] lava cells; top(x, z): the top of the unseen lava block there
+// Like Minecraft lava: every cell is a flat run just under its block top, and where the stream steps down a straight
+// vertical fall pours over the edge into the run below (owner 2026-12-09: flat, down, flat; no slanted slopes).
 export function buildLava(W, cells, top){
   const grp = new THREE.Group(); grp.name = 'lava'; if (!cells.length) return grp;
-  const L = TUNING.lava, lvl = new Map(cells.map(([x, z]) => [x + ',' + z, top(x, z) - L.sink])), corner = new Map();
-  // a corner sits at the lowest lava level of the (up to four) lava cells that meet there, so every step becomes a slope
-  for (const [x, z] of cells) for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]){ const k = (x + a) + ',' + (z + b), y = lvl.get(x + ',' + z);
-    corner.set(k, Math.min(corner.has(k) ? corner.get(k) : Infinity, y)); }
-  const P = [], S = [], I = [];
-  cells.forEach(([x, z], i) => { const h = (a, b) => corner.get((x + a) + ',' + (z + b)), y00 = h(0, 0), y10 = h(1, 0), y01 = h(0, 1), y11 = h(1, 1);
-    const st = Math.min(1, Math.max(y00, y10, y01, y11) - Math.min(y00, y10, y01, y11)), X = W.wx(x) - .5, Z = W.wx(z) - .5, k = i * 4;
-    P.push(X, y00, Z, X, y01, Z + 1, X + 1, y11, Z + 1, X + 1, y10, Z); S.push(st, st, st, st); I.push(k, k + 1, k + 2, k, k + 2, k + 3); });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('steep', new THREE.Float32BufferAttribute(S, 1)); g.setIndex(I); g.computeVertexNormals();
-  const mat = lavaMaterial(), surf = new THREE.Mesh(g, mat); surf.name = 'lava-top'; surf.frustumCulled = false; grp.add(surf);
+  const L = TUNING.lava, lvl = new Map(cells.map(([x, z]) => [x + ',' + z, top(x, z) - L.sink])), P = [], S = [], F = [], I = [];
+  // which way each cell runs: toward its neighbour nearer the pool at the foot of the stream (the lowest lava); the pool itself only churns
+  const low = Math.min(...lvl.values()), dist = new Map(), q = cells.filter(([x, z]) => lvl.get(x + ',' + z) - low < .01);
+  q.forEach(([x, z]) => dist.set(x + ',' + z, 0)); for (let i = 0; i < q.length; i++){ const [x, z] = q[i], d = dist.get(x + ',' + z);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const k = (x + dx) + ',' + (z + dz); if (lvl.has(k) && !dist.has(k)){ dist.set(k, d + 1); q.push([x + dx, z + dz]); } } }
+  const dirOf = (x, z) => { const d = dist.get(x + ',' + z); if (!d) return [0, 0]; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (dist.get((x + dx) + ',' + (z + dz)) === d - 1) return [dx, dz]; return [0, 0]; };
+  const quad = (v, st, f) => { const k = P.length / 3; v.forEach(p => P.push(...p)); S.push(st, st, st, st); F.push(...f, ...f, ...f, ...f); I.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+  for (const [x, z] of cells){ const y = lvl.get(x + ',' + z), X = W.wx(x), Z = W.wx(z), s = .5;
+    const f = dirOf(x, z); quad([[X - s, y, Z - s], [X - s, y, Z + s], [X + s, y, Z + s], [X + s, y, Z - s]], 0, f);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const y2 = lvl.get((x + dx) + ',' + (z + dz)); if (y2 == null || y - y2 < .3) continue;
+      const ex = X + dx * .5, ez = Z + dz * .5, px = dz !== 0 ? .5 : 0, pz = dx !== 0 ? .5 : 0, o = .03;   /* on the edge, a hair downstream so it never z-fights the rock */
+      quad([[ex - px + dx * o, y, ez - pz + dz * o], [ex + px + dx * o, y, ez + pz + dz * o], [ex + px + dx * o, y2, ez + pz + dz * o], [ex - px + dx * o, y2, ez - pz + dz * o]], 1, [dx, dz]); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('steep', new THREE.Float32BufferAttribute(S, 1)); g.setAttribute('flow', new THREE.Float32BufferAttribute(F, 2)); g.setIndex(I); g.computeVertexNormals();
+  const mat = lavaMaterial(), surf = new THREE.Mesh(g, mat); surf.name = 'lava'; surf.frustumCulled = false; grp.add(surf);
   surf.onBeforeRender = () => { mat.userData.u.uT.value = performance.now() / 1000; };
   grp.userData.count = cells.length; return grp;
 }
