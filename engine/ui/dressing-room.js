@@ -41,7 +41,7 @@ const SHOT = { body: 'body', name: 'body', gear: 'body', fash: 'body', hat: 'hea
 // feet land on the middle of the mat and its size follows the mat, whatever the screen shape.
 // Room A (owner pick 2026-12-08): the camera sits at a child's eye height, the daisy rug fills the front, the back of the room is soft.
 // x/y = the daisy centre the feet stand on, w = the rug width, in picture pixels; foot = how far up from the bottom edge the feet sit.
-const MAT = { x: 515, y: 664, w: 1180, imgW: 1536, imgH: 864, foot: .12 };
+const MAT = { x: 515, y: 664, w: 1180, imgW: 1536, imgH: 864, foot: .12 }, KID_H = 1.45;
 class Stage {
   constructor(root){
     this.root = root; this.cv = root.querySelector('.dr-cv');
@@ -51,11 +51,11 @@ class Stage {
     // that rims the hair and shoulders and lays a soft shadow forward and to the right across the rug; a warm front fill keeps the face
     // clear, and a faint bounce from the right softens the shadow side. Everything a little warm, like the picture.
     this.hemi = new THREE.HemisphereLight('#fff0d8', '#c98f55', 1.2); S.add(this.hemi);
-    const key = this.key = new THREE.DirectionalLight('#ffc978', 2.3); key.position.set(-3.2, 5.6, -2.4); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 9; key.shadow.blurSamples = 16; key.shadow.bias = -.0008; key.shadow.normalBias = .02;
-    Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .5, far: 14 }); S.add(key, key.target);
-    this.fill = new THREE.DirectionalLight('#ffeed6', 1.6); this.fill.position.set(.8, 2.2, 4); S.add(this.fill);
+    const key = this.key = new THREE.DirectionalLight('#ffc070', 2.8); key.position.set(-2.4, 3.4, -4.4);   /* lower sun = a longer soft shadow across the rug (owner 2026-12-09 "flat, pasted on") */ key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 9; key.shadow.blurSamples = 16; key.shadow.bias = -.0008; key.shadow.normalBias = .02;
+    Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: .5, far: 14 }); S.add(key, key.target);
+    this.fill = new THREE.DirectionalLight('#ffe4c0', 1.5); this.fill.position.set(.8, 2.2, 4); S.add(this.fill);
     this.rim = new THREE.DirectionalLight('#ffe2b8', .5); this.rim.position.set(3.4, 2.2, -1.5); S.add(this.rim);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ color: "#6a3a12", opacity: .45 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ color: "#6a3a12", opacity: .58 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor);
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
     gr.addColorStop(0, 'rgba(70,35,8,.7)'); gr.addColorStop(.5, 'rgba(70,35,8,.3)'); gr.addColorStop(1, 'rgba(70,35,8,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); this.blob.rotation.x = -Math.PI / 2; this.blob.position.y = .004; S.add(this.blob);
@@ -71,7 +71,7 @@ class Stage {
     const w = innerWidth, h = innerHeight, rail = 84, panel = Math.min(300, w * .36), cx = (rail + (w - panel - 12)) / 2;
     const k = Math.max(w / MAT.imgW, h / MAT.imgH) * (tune().bgZoom ?? 1), iw = MAT.imgW * k, ih = MAT.imgH * k;
     const ox = Math.max(w - iw, Math.min(0, cx - MAT.x * k)), oy = Math.max(h - ih, Math.min(0, h * (1 - MAT.foot) - MAT.y * k));
-    this.b = { w, h, iw, ih, ox, oy, fx: MAT.x * k + ox, fy: MAT.y * k + oy, ppu: MAT.w * k * (tune().charSize ?? .36) };
+    this.b = { w, h, iw, ih, ox, oy, fx: MAT.x * k + ox, fy: MAT.y * k + oy, ppu: (tune().bodyFrac ?? .57) * h / KID_H };   /* owner 2026-12-09 ("too close"): a kid fills about 57% of the screen height, with air above the head like the Animula reference; adults stand taller by their own size */
     const dpr = Math.min(devicePixelRatio || 1, 1.5); this.r.setPixelRatio(dpr); this.r.setSize(w, h, false);
     if (!this.v) this.v = this.goalShot(); this.apply();
     const kid = this.def ? this.def.size : 1.45; this.blob.scale.set(kid * .5, kid * .45, 1);
@@ -106,6 +106,14 @@ class Stage {
   spin(d){ this.goal = (this.goal ?? this.yaw) + d; }
   start(){ if (this.on) return; this.on = true; this.fit(); this.last = performance.now(); const loop = now => { if (!this.on) return; this.frame(now); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
   stop(){ this.on = false; }
+  // small signs of life on top of the idle clip (owner 2026-12-09 "stiff"): breathing in the chest, arms resting a little closer to the
+  // body, and now and then a glance up at the player with a tilt of the head
+  life(dt, tt){ const B = this.model.userData.bones || {}, k = this.sw ?? 1;
+    this.gl = (this.gl ?? 3) - dt; if (this.gl < -1.8) this.gl = 4 + Math.random() * 3;
+    const g = this.gl < 0 && !this.act ? Math.sin(Math.PI * Math.min(1, -this.gl / 1.8)) : 0, br = Math.sin(tt * 2.1);
+    if (B.chest) B.chest.b.rotateX(-.025 * br * k);
+    if (B.head){ B.head.b.rotateZ(.13 * g); B.head.b.rotateX(-.07 * g); B.head.b.rotateY(-this.turn.rotation.y * .7 * g); }
+    const tuck = (tune().armTuck ?? .14) * (this.act ? 0 : 1); if (B.armL) B.armL.b.rotateZ(-tuck); if (B.armR) B.armR.b.rotateZ(tuck); }
   frame(now){
     const dt = Math.min(.05, (now - this.last) / 1000); this.last = now;
     if (this.goal !== null){ this.yaw += (this.goal - this.yaw) * Math.min(1, dt * 9); if (Math.abs(this.goal - this.yaw) < .002){ this.yaw = this.goal; this.goal = null; } }
@@ -114,7 +122,7 @@ class Stage {
     this.turn.rotation.y = this.yaw + Math.sin(tt * .55) * .05 * this.sw; this.turn.rotation.z = Math.sin(tt * 1.15) * .022 * this.sw;
     if (this.b && this.v){ const g = this.goalShot(), e = 1 - Math.exp(-dt * 9), v = this.v; if (Math.abs(g.z - v.z) + Math.abs(g.fy - v.fy) + Math.abs(g.ay - v.ay) > .01){ v.z += (g.z - v.z) * e; v.fy += (g.fy - v.fy) * e; v.ay += (g.ay - v.ay) * e; this.apply(); } }
     if (this.act){ this.act.t += dt; if (this.act.t >= this.act.dur) this.act = null; }
-    if (this.model) this.anim.update(dt, { model: this.model, speed: 0, phase: 0, ground: true, vy: 0, action: this.act, hold: 'hand', face: 0, t: now / 1000 });
+    if (this.model){ this.anim.update(dt, { model: this.model, speed: 0, phase: 0, ground: true, vy: 0, action: this.act, hold: 'hand', face: 0, t: now / 1000 }); this.life(dt, tt); }
     this.r.render(this.scene, this.cam);
   }
 }
@@ -216,7 +224,7 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
   const R = shell(), RM = R.querySelector('.dr-room'); R.hidden = false; R.querySelector('.dr-pick').hidden = true; RM.hidden = false;
   R.classList.toggle('ingame', from === 'game');
   if (!STAGE) STAGE = new Stage(RM);
-  STAGE.yaw = 0;   /* faces the middle of the screen, like the owner reference (2026-12-09) */ STAGE.goal = null; STAGE.act = null; STAGE.shot = isNew ? 'body' : 'head'; STAGE.v = null;
+  STAGE.yaw = 0;   /* faces the middle of the screen, like the owner reference (2026-12-09) */ STAGE.goal = null; STAGE.act = null; STAGE.shot = 'body';   /* always opens on the whole body (owner 2026-12-09: the head-close opening looked cramped) */ STAGE.v = null;
   const draft = JSON.parse(JSON.stringify(profile)); let cat = isNew ? 'body' : 'fash', tried = null, chip = 'all', pick = null;
   const mine = new Set([...store.get('fc-owned', []), ...(profile.wear.hat ? [profile.wear.hat] : [])]), hats = WARDROBE.filter(w => w.slot === 'hat'), unseen = new Set(profiles.unseen(profile.id));
   if (!isNew) RM.classList.add('ready'); else RM.classList.remove('ready');
