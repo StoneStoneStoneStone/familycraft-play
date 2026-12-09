@@ -7,6 +7,8 @@ const browser = {
   three: 'export class CanvasTexture {} export class SpriteMaterial {} export class MeshStandardMaterial {} export class Raycaster {} export class Vector2 {} export class Vector3 { constructor(x,y,z){ Object.assign(this,{x,y,z}); } }',
   'three/addons/geometries/RoundedBoxGeometry.js': 'export class RoundedBoxGeometry {}',
   '../world/voxel.js': 'export const BLOCK = {}, BLOCKS = [];',
+  './voxel.js': 'export const BLOCK = {}, BLOCKS = [];',   // farm.js (player.js reads its CROPS)
+  'three/addons/utils/BufferGeometryUtils.js': 'export const mergeGeometries = null;',
   '../core/core.js': 'export const store = {}, angDiff = (a,b) => b-a;',
   './critter-models.js': 'export const critterModel = null, upgrade = null;',
   '../fx/materials.js': 'export const clay = null, shadowAll = null;',
@@ -50,7 +52,7 @@ check('crit chance identity, including an override above cap', () => {
 });
 
 const g = { inv: {}, mobs: {}, room: {}, net: {}, rules: { damage: true }, cam: { yaw: 0 },
-  sound: { play: noop, charge: noop }, hud: { say: noop, hurt: noop, hearts: noop, stamina: noop },
+  sound: { play: noop, charge: noop, mobHit: noop }, hud: { say: noop, hurt: noop, hearts: noop, stamina: noop },
   particles: { burst: noop }, floaters: { add: noop }, track: noop, hitStop: noop };
 const p = Object.assign(Object.create(Player.prototype), { g, sp: 100, face: 0, body: { x: 0, y: 2, z: 0, ground: true } });
 const mob = { kind: 'jelly', body: { x: 0, y: 2, z: 1 } };
@@ -136,9 +138,9 @@ check('critter spawn, damage and respawn use resolved stats', () => {
   assert.equal(jelly.hp, 2);
 });
 check('boss back hit, scaling and guest caps', () => {
-  assert.equal(hitDamage(TUNING.boss, p.activeMelee(ITEMS.sword_bone).dmg, true, ITEMS.sword_bone.backBonus), 7.5);
-  assert.equal(bossHp(TUNING.boss, 1), 40);
-  assert.equal(bossHp(TUNING.boss, 2), 64);
+  assert.equal(hitDamage(TUNING.boss, p.activeMelee(ITEMS.sword_bone).dmg, true, ITEMS.sword_bone.backBonus, 'dizzy'), 5.625);   // 3 atk x backMult 1.5 x bone sword 1.25   // the back bonus counts only while the boss is dizzy (dungeon rule)
+  assert.equal(bossHp(TUNING.boss, 1), TUNING.boss.hp);   // boss HP lives in tuning (dungeon chat moved it to 96)
+  assert.equal(bossHp(TUNING.boss, 2), Math.round(TUNING.boss.hp * (1 + TUNING.boss.hpPerExtra)));
   assert.equal(TUNING.boss.guestDamageCap, 9);
   assert.equal(TUNING.gear.guestMobDamageCap, 5);
 });
