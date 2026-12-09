@@ -1,0 +1,248 @@
+/* Start screen "Who's playing?" + dressing room (engine/ui/dressing-room.js). Landscape, 844 x 390 first.
+   CI: oak rings around glossy gems, Leaf = selected, Sun = new, cream panel, ink type, Fredoka + Mitr. No purple. */
+.dr{position:fixed;inset:0;z-index:3000;font-family:'Mitr','Fredoka',var(--fc-font-body);color:var(--fc-ink);user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;background:#f7e7cf}
+.dr[hidden],.dr [hidden]{display:none!important}
+.dr button{font-family:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dr button:focus-visible{outline:3px solid var(--fc-sky-dark);outline-offset:3px}
+.dr-ic{position:relative;display:block;width:100%;height:100%}
+.dr-ic img,.dr-ic svg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+
+/* ---------- picker ---------- */
+.dr-pick{position:absolute;inset:0;background:url(../img/dress/bg-island.jpg) center/cover no-repeat}
+.dr-pick::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 58%,rgba(255,250,240,.6),rgba(255,250,240,.12) 72%)}
+.dr-logo{position:absolute;left:calc(12px + env(safe-area-inset-left));top:8px;width:96px;filter:drop-shadow(0 3px 0 rgba(58,31,8,.35))}
+.dr-lang{position:absolute;right:calc(12px + env(safe-area-inset-right));top:12px;display:flex;height:44px;border:3px solid var(--fc-ink);border-radius:999px;overflow:hidden;box-shadow:0 3px 0 var(--fc-ink);background:#fff}
+.dr-lang button{border:0;background:#fff;font:600 15px 'Fredoka','Mitr';padding:0 14px;min-width:52px}
+.dr-lang button.on{background:var(--fc-sun)}
+.dr-title{position:absolute;left:0;right:0;top:min(11vh,46px);margin:0;text-align:center;font:600 clamp(28px,9vh,40px)/1.2 'Fredoka','Mitr';color:#fff;-webkit-text-stroke:1.8px var(--fc-ink);paint-order:stroke fill;text-shadow:0 3px 0 var(--fc-ink)}
+.dr-row{position:absolute;left:0;right:0;top:calc(min(11vh,46px) + clamp(52px,15vh,66px));display:flex;gap:18px;padding:8px max(16px,env(safe-area-inset-left)) 12px;overflow-x:auto;scrollbar-width:none;justify-content:safe center}
+.dr-row::-webkit-scrollbar{display:none}
+.dr-pf{flex:none;width:112px;display:flex;flex-direction:column;align-items:center;gap:9px;border:0;background:none;padding:0}
+.dr-pf .ring{position:relative;width:min(112px,27vh);height:min(112px,27vh);border-radius:50%;padding:5px;background:var(--fc-wood-round);box-shadow:0 0 0 3px var(--fc-ink),inset 0 3px 0 rgba(255,225,170,.55),0 5px 0 var(--fc-ink),0 10px 14px rgba(40,20,5,.3);transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.dr-pf .ring img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;border:3px solid #fff8ec;box-sizing:border-box}
+.dr-pf:hover .ring,.dr-pf:focus-visible .ring{transform:translateY(-5px) scale(1.05)}
+.dr-pf:active .ring{transform:translateY(2px) scale(.97)}
+.dr-pf b{max-width:124px;min-height:34px;padding:2px 14px;display:flex;align-items:center;justify-content:center;text-align:center;background:#fff;border:3px solid var(--fc-ink);border-radius:999px;box-shadow:0 2px 0 var(--fc-ink);font:600 16px/1.25 'Mitr','Fredoka';overflow-wrap:anywhere}
+.dr-pf.invite b{background:#fff8ec}
+.dr-pf.saved b{background:var(--fc-sun)}
+.dr-duo{display:flex;width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid #fff8ec;box-sizing:border-box}
+.dr-duo img{width:50%!important;height:100%!important;border:0!important;border-radius:0!important;object-fit:cover}
+.dr-duo img:first-child{object-position:58% 50%}.dr-duo img:last-child{object-position:42% 50%}
+.dr-pf.add .ring{background:rgba(255,255,255,.72);box-shadow:none;border:3px dashed var(--fc-ink);display:flex;align-items:center;justify-content:center}
+.dr-plus{width:54px;height:54px;border-radius:50%;background:var(--fc-teal);border:3px solid var(--fc-ink);box-shadow:0 3px 0 var(--fc-ink);display:flex;align-items:center;justify-content:center}
+.dr-pf.add b{background:rgba(255,255,255,.9)}
+.dr-new{position:absolute;left:-4px;top:-2px;font:600 12px/1 'Mitr';font-style:normal;background:var(--fc-sun);border:2px solid var(--fc-ink);border-radius:999px;padding:3px 8px;box-shadow:0 2px 0 var(--fc-ink)}
+.dr-sub{position:absolute;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));margin:0;text-align:center;font:500 15px 'Mitr'}
+.dr-sub span{background:rgba(255,250,240,.88);border-radius:999px;padding:5px 16px}
+
+/* ---------- room ---------- */
+.dr-room{position:absolute;inset:0;background:#d9a86a url(../img/dress/bg-room-a.jpg) no-repeat;overflow:hidden}
+.dr-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.dr-drag{position:absolute;left:84px;right:calc(min(300px,36vw) + 12px);top:64px;bottom:56px;touch-action:none;cursor:grab}
+.dr-drag:active{cursor:grabbing}
+.dr-head{position:absolute;left:calc(84px + env(safe-area-inset-left));top:12px;display:flex;gap:8px;align-items:center;max-width:calc(100vw - min(300px,36vw) - 110px)}
+.dr-back{height:44px;padding:0 16px 0 8px;display:flex;align-items:center;gap:4px;background:#fff;border:3px solid var(--fc-ink);border-radius:999px;box-shadow:0 3px 0 var(--fc-ink);font:600 15px 'Mitr'}
+.dr-back:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
+.dr-who{height:44px;min-width:0;padding:0 16px 0 4px;display:flex;align-items:center;gap:8px;background:rgba(255,250,240,.94);border:3px solid var(--fc-ink);border-radius:999px;font:600 16px 'Mitr','Fredoka'}
+.dr-who img{width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid var(--fc-ink);flex:none}
+.dr-who b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr-rail{position:absolute;left:calc(12px + env(safe-area-inset-left));top:12px;bottom:12px;width:60px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.dr-cat{position:relative;flex:none;width:56px;height:56px;border:0;background:none;padding:0;border-radius:50%;transition:transform .2s cubic-bezier(.3,1.6,.5,1);filter:drop-shadow(0 3px 0 rgba(58,31,8,.5))}
+.dr-cat .dr-ic svg{inset:12px;width:32px;height:32px}
+.dr-cat .dr-ic:has(svg)::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--fc-wood-round);box-shadow:0 0 0 3px var(--fc-ink) inset}
+.dr-cat .dr-ic:has(svg)::after{content:"";position:absolute;inset:7px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 0 9%,transparent 24%),linear-gradient(#fffaf0,#ecd7b8);border:2px solid rgba(58,31,8,.45);z-index:0}
+.dr-cat .dr-ic svg{z-index:1}
+.dr-cat.on{transform:scale(1.08)}
+.dr-cat.on::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:4px solid var(--fc-leaf);box-shadow:0 0 0 2px var(--fc-ink);pointer-events:none}
+.dr-cat:active{transform:translateY(2px) scale(.96)}
+.dr-dot{position:absolute;right:-2px;top:-2px;width:16px;height:16px;border-radius:50%;background:var(--fc-sun);border:2px solid var(--fc-ink)}
+.dr-done{margin-top:auto;width:60px;height:60px}
+.dr-donel{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);white-space:nowrap;font:600 15px/1 'Mitr';background:var(--fc-sun);border:3px solid var(--fc-ink);border-radius:999px;padding:7px 12px;box-shadow:0 3px 0 var(--fc-ink);pointer-events:none}
+.dr-room.ready .dr-done{animation:drPulse 1.6s ease-in-out infinite}
+@keyframes drPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+.dr-catlab{position:absolute;left:calc(76px + env(safe-area-inset-left));height:30px;padding:0 12px;display:flex;align-items:center;background:rgba(58,31,8,.86);color:#fff;border-radius:0 999px 999px 0;font:600 14px 'Mitr';white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s}
+.dr-catlab.on{opacity:1}
+.dr-panel{position:absolute;right:calc(12px + env(safe-area-inset-right));top:12px;bottom:12px;width:min(288px,35vw);background:#fffaf2;border:3px solid var(--fc-ink);border-radius:20px;box-shadow:0 4px 0 var(--fc-ink),0 10px 18px rgba(40,20,5,.25);padding:12px;display:flex;flex-direction:column}
+.dr-panel::before{content:"";position:absolute;inset:5px;border:2px dashed #e0c9a8;border-radius:15px;pointer-events:none}
+.dr-ptitle{position:relative;min-height:32px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px}
+.dr-ptitle b{font:600 21px/1.2 'Mitr','Fredoka'}
+.dr-ptitle small{font:500 14px 'Fredoka','Mitr';color:#8a6646}
+.dr-pbody{position:relative;flex:1;overflow-y:auto;margin-top:6px;padding:4px 4px 8px;scrollbar-width:thin;overscroll-behavior:contain}
+.dr-opt{position:relative;border:3px solid #dcc3a2;background:#f6ead8;font:500 16px/1.35 'Mitr';text-align:left}
+.dr-opt .tk{position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;background:var(--fc-leaf);border:2px solid var(--fc-ink);display:none;align-items:center;justify-content:center}
+.dr-opt.on{background:#e3f6da;border-color:var(--fc-leaf-dark);box-shadow:0 0 0 2px var(--fc-leaf) inset}
+.dr-opt.on .tk{display:flex}
+.dr-opt:active{transform:translateY(1px)}
+.dr-opt.row{width:100%;min-height:60px;margin-bottom:6px;border-radius:16px;display:flex;align-items:center;gap:10px;padding:5px 36px 5px 6px}
+.dr-opt.row img{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid var(--fc-ink);flex:none}
+.dr-opt.row .tk{top:50%;margin-top:-12px}
+.dr-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dr-opt.cell{min-height:88px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 4px;text-align:center;font-size:15px}
+.dr-opt.cell .pic{width:54px;height:44px}
+.dr-opt.cell.lock{background:#efe6da;border-style:dashed;color:#8a7560}
+.dr-opt.cell.lock .pic{opacity:.45;filter:grayscale(.5)}
+.dr-opt .lk{position:absolute;right:6px;top:6px}
+.dr-opt .dr-new{left:5px;top:5px}
+.dr-soon{margin:6px 0 4px;padding:8px 10px;border-radius:12px;background:#fff3cf;border:2px solid #f2cf73;font:500 14px/1.45 'Mitr';color:#6b4a2e}
+.dr-namel span{display:block;font:500 14px/1.4 'Mitr';color:#6b4a2e;margin:0 2px 6px}
+.dr-name{width:100%;box-sizing:border-box;height:50px;border-radius:14px;border:3px solid var(--fc-ink);background:#fff;font:500 19px 'Mitr','Fredoka';padding:0 12px;color:var(--fc-ink);user-select:text;-webkit-user-select:text}
+.dr-name:focus{outline:3px solid var(--fc-sun);outline-offset:1px}
+.dr-count{margin:6px 4px 0;text-align:right;font:500 13px 'Fredoka';color:#8a6646}
+.dr-foot{position:absolute;left:180px;right:calc(min(300px,36vw) + 12px);bottom:max(8px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:10px;pointer-events:none}
+.dr-foot>*{pointer-events:auto}
+.dr-arw{width:44px;height:44px;border-radius:50%;background:#fff;border:3px solid var(--fc-ink);box-shadow:0 3px 0 var(--fc-ink);display:flex;align-items:center;justify-content:center;padding:0}
+.dr-arw svg{width:26px;height:26px}
+.dr-arw:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
+.dr-tip{background:rgba(58,31,8,.8);color:#fff;border-radius:999px;padding:6px 14px;font:500 14px 'Mitr';white-space:nowrap}
+.dr-wait{position:absolute;left:84px;right:calc(min(300px,36vw) + 12px);top:45%;display:none;flex-direction:column;align-items:center;gap:8px;font:500 15px 'Mitr'}
+.dr-room.busy .dr-wait{display:flex}
+.dr-wait i{width:34px;height:34px;border-radius:50%;border:4px solid rgba(58,31,8,.2);border-top-color:var(--fc-ink);animation:drSpin .8s linear infinite}
+.dr-wait span{background:rgba(255,250,240,.9);border-radius:999px;padding:4px 12px}
+@keyframes drSpin{to{transform:rotate(360deg)}}
+.dr-toast{position:absolute;left:84px;right:calc(min(300px,36vw) + 12px);top:66px;margin:auto;width:max-content;max-width:60vw;background:#fff;border:3px solid var(--fc-ink);border-radius:14px;padding:5px 14px;font:600 15px 'Mitr';box-shadow:0 3px 0 var(--fc-ink);opacity:0;transition:opacity .2s;pointer-events:none}
+.dr-toast.on{opacity:1}
+
+/* ---------- modal (kid pick, name step) ---------- */
+.dr-modal{position:absolute;inset:0;background:rgba(58,31,8,.45);display:flex;align-items:center;justify-content:center;z-index:5;padding:10px}
+.dr-card{width:min(420px,92vw);max-height:calc(100vh - 20px);overflow:auto;background:#fffaf2;border:3px solid var(--fc-ink);border-radius:24px;box-shadow:0 5px 0 var(--fc-ink);padding:14px 18px 16px;text-align:center}
+.dr-card h2{margin:4px 0 2px;font:600 22px/1.3 'Mitr','Fredoka'}
+.dr-card p{margin:0 0 10px;font:400 14px/1.5 'Mitr';color:#6b4a2e}
+.dr-mpic{width:84px;height:84px;border-radius:50%;object-fit:cover;border:4px solid var(--fc-oak);box-shadow:0 0 0 2px var(--fc-ink)}
+.dr-two{display:flex;justify-content:center;gap:28px;margin:10px 0 4px}
+.dr-btns{display:flex;gap:10px;justify-content:center;margin-top:12px}
+.dr-btn{min-height:46px;min-width:110px;padding:0 18px;border-radius:999px;border:3px solid var(--fc-ink);box-shadow:0 3px 0 var(--fc-ink);font:600 16px 'Mitr';background:#fff}
+.dr-btn.go{background:linear-gradient(#8fd17f,#3f8f3a);color:#fff;text-shadow:0 2px 0 rgba(58,31,8,.6)}
+.dr-btn:disabled{opacity:.5;cursor:default}
+.dr-btn:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
+
+/* ---------- HUD: dress-up button under the player card ---------- */
+#dressBtn{position:absolute;left:4px;top:calc(100% - 6px);display:flex;align-items:center;gap:4px;height:34px;padding:0 12px 0 4px;border:3px solid var(--fc-ink);border-radius:999px;background:var(--fc-sun);box-shadow:0 3px 0 var(--fc-ink);font:600 14px 'Mitr',var(--fc-font-body);color:var(--fc-ink);cursor:pointer;pointer-events:auto}
+#dressBtn .dr-ic{width:30px;height:30px}
+#dressBtn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
+#dressBtn[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.dr *{animation:none!important;transition:none!important}}
+/* light motes drifting in front of the room and the swap puff (owner 2026-12-08, reference rooms) */
+.dr-motes{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.dr-motes i{position:absolute;width:7px;height:7px;border-radius:50%;background:radial-gradient(circle,#fff7dc 0,rgba(255,214,140,.75) 45%,rgba(255,214,140,0) 72%);opacity:0;animation:drMote 11s linear infinite}
+.dr-motes i:nth-child(1){left:22%;top:62%;animation-delay:0s}.dr-motes i:nth-child(2){left:31%;top:40%;animation-delay:-2s;transform:scale(1.4)}
+.dr-motes i:nth-child(3){left:44%;top:70%;animation-delay:-4s}.dr-motes i:nth-child(4){left:52%;top:30%;animation-delay:-6s}
+.dr-motes i:nth-child(5){left:60%;top:58%;animation-delay:-7.5s}.dr-motes i:nth-child(6){left:38%;top:22%;animation-delay:-9s}.dr-motes i:nth-child(7){left:27%;top:80%;animation-delay:-3s}
+@keyframes drMote{0%{opacity:0;translate:0 0}15%{opacity:.85}50%{translate:18px -34px}85%{opacity:.7}100%{opacity:0;translate:-6px -70px}}
+.dr-puff{position:absolute;width:0;height:0;pointer-events:none}
+.dr-puff i{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;background:#fff8ec;border:2px solid rgba(58,31,8,.18);opacity:0}
+.dr-puff.go i{animation:drPuff .5s cubic-bezier(.2,.8,.3,1) forwards}
+.dr-puff i:nth-child(1){--dx:-80px;--dy:-14px}.dr-puff i:nth-child(2){--dx:80px;--dy:-10px}.dr-puff i:nth-child(3){--dx:-52px;--dy:-60px}.dr-puff i:nth-child(4){--dx:54px;--dy:-58px}
+.dr-puff i:nth-child(5){--dx:0;--dy:-78px}.dr-puff i:nth-child(6){--dx:-66px;--dy:34px}.dr-puff i:nth-child(7){--dx:66px;--dy:32px}.dr-puff i:nth-child(8){--dx:0;--dy:44px}
+@keyframes drPuff{0%{opacity:.95;transform:translate(0,0) scale(.4)}60%{opacity:.8}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.5)}}
+@media (prefers-reduced-motion:reduce){.dr-motes{display:none}.dr-puff.go i{animation-duration:.01s}}
+
+/* ---------- owner pick 2026-12-08: UI A "clay on paper" ----------
+   The panel is a kraft card with torn edges and washi tape; buttons, tiles, ticks, padlocks and tags are puffy clay pieces pressed on
+   (GPT art, img/dress/ui, from familycraft-home/art/wardrobe/ui). Thai text stays live text. Pills are CSS clay: cream gradient,
+   a top highlight, a bottom shade and a soft drop shadow, no ink outline. */
+.dr-room{--clay:inset 0 3px 0 rgba(255,255,255,.65),inset 0 -4px 0 rgba(120,75,35,.25),0 3px 0 rgba(110,68,32,.55),0 6px 9px rgba(60,30,10,.22);--cream:linear-gradient(#fffbf2,#f0dfc2)}
+.dr-back,.dr-who,.dr-arw,.dr-toast,.dr-room .dr-btn,.dr-card .dr-btn{border:none;box-shadow:var(--clay);background:var(--cream)}
+.dr-who{background:linear-gradient(rgba(255,251,242,.96),rgba(240,223,194,.96))}
+.dr-who img{border:2px solid #fff8ec;box-shadow:0 1px 3px rgba(60,30,10,.35)}
+.dr-back{padding:0 16px 0 10px;gap:6px}
+.dr-backi{height:20px;width:auto;display:block}
+.dr-back:active,.dr-arw:active,.dr-btn:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 3px 0 rgba(255,255,255,.5),inset 0 -2px 0 rgba(120,75,35,.25),0 1px 0 rgba(110,68,32,.55),0 2px 4px rgba(60,30,10,.2)}
+/* rail: clay ring with the drawn picture inside; Done is the green clay tick */
+.dr-cat{filter:drop-shadow(0 3px 2px rgba(60,30,10,.35))}
+.dr-cat .dr-in{background:url(../img/dress/ui/gem.png) center/100% 100% no-repeat}
+.dr-cat .dr-in img,.dr-cat .dr-in svg{inset:12px;width:32px;height:32px;border-radius:50%}
+.dr-cat .dr-ic:has(svg)::before,.dr-cat .dr-ic:has(svg)::after{display:none}
+.dr-cat.on{transform:scale(1.08);filter:drop-shadow(0 0 3px #ffd35a) drop-shadow(0 0 6px rgba(255,211,90,.9)) drop-shadow(0 3px 2px rgba(60,30,10,.35))}
+.dr-cat.on::after{display:none}
+.dr-dot{border:none;background:radial-gradient(circle at 35% 30%,#fff3c2,#f6bb3a 60%);box-shadow:0 2px 0 rgba(110,68,32,.5)}
+.dr-done{width:62px;height:62px}
+.dr-donel{border:none;background:linear-gradient(#ffe089,#f6bb3a);box-shadow:var(--clay)}
+.dr-catlab{background:rgba(74,44,18,.9);box-shadow:0 3px 6px rgba(40,20,5,.25)}
+/* the kraft card */
+.dr-panel{background:url(../img/dress/ui/panel.png) 0 0/100% 100% no-repeat;border:none;border-radius:0;box-shadow:none;padding:24px 18px 20px;filter:drop-shadow(0 6px 8px rgba(60,30,10,.3))}
+.dr-panel::before{display:none}
+.dr-ptitle{padding:0 6px}
+.dr-ptitle small{background:var(--cream);box-shadow:var(--clay);border-radius:999px;padding:1px 10px;color:#6b4a2e}
+.dr-pbody{scrollbar-width:none}.dr-pbody::-webkit-scrollbar{display:none}
+/* options: clay pills (rows) and clay tiles (cells) */
+.dr-opt{border:none;background:var(--cream);box-shadow:var(--clay)}
+.dr-opt.row{margin-bottom:9px;padding:5px 40px 5px 7px}
+.dr-opt.row img{border:2px solid #fff8ec;box-shadow:0 1px 3px rgba(60,30,10,.35)}
+.dr-opt.on{background:linear-gradient(#f2fbe9,#d6edc6);border:none;box-shadow:var(--clay),0 0 0 3px rgba(107,175,93,.75)}
+.dr-opt .tk{display:none;width:26px;height:26px;border:none;border-radius:0;background:none}
+.dr-opt .tk img{width:100%;height:100%;display:block}
+.dr-opt.row .tk{margin-top:-13px}
+.dr-grid{gap:10px}
+.dr-opt.cell{background:url(../img/dress/ui/tile-fash.png) 0 0/100% 100% no-repeat;box-shadow:none;border-radius:16px;min-height:96px;padding:8px 6px 9px;filter:drop-shadow(0 3px 3px rgba(60,30,10,.22))}
+.dr-opt.cell[data-kind=gear]{background-image:url(../img/dress/ui/tile-gear.png)}
+.dr-opt.cell.on{background-image:url(../img/dress/ui/tile-fash.png);box-shadow:none;transform:translateY(-2px);filter:drop-shadow(0 0 3px #ffe24a) drop-shadow(0 0 5px rgba(255,214,80,.85)) drop-shadow(0 3px 3px rgba(60,30,10,.22))}
+.dr-opt.cell[data-kind=gear].on{background-image:url(../img/dress/ui/tile-sel.png)}
+.dr-opt.cell.lock{background:url(../img/dress/ui/tile-lock.png) 0 0/100% 100% no-repeat;border:none;color:#5f4a38}
+.dr-opt.cell.lock .pic{opacity:.45;filter:grayscale(.6)}
+.dr-opt.cell span{background:url(../img/dress/ui/label.png) center/100% 100% no-repeat;padding:1px 8px;font-size:13px;line-height:1.3;max-width:100%}
+.dr-opt .lk{right:5px;top:5px;width:24px;height:auto}
+.dr-opt .lk img{width:100%;display:block;filter:drop-shadow(0 2px 1px rgba(60,30,10,.35))}
+.dr-opt .dr-new{border:none;background:url(../img/dress/ui/tag.png) center/100% 100% no-repeat;box-shadow:none;color:#fff;text-shadow:0 1px 0 rgba(120,40,20,.5);padding:3px 9px 4px}
+.dr-soon{border:none;background:url(../img/dress/ui/label.png) center/100% 100% no-repeat;padding:10px 14px;border-radius:0}
+.dr-name{border:none;background:#fffdf7;box-shadow:inset 0 3px 4px rgba(120,75,35,.25),inset 0 -2px 0 rgba(255,255,255,.7),0 1px 0 rgba(255,255,255,.6)}
+/* foot: clay turn buttons and a soft tip */
+.dr-arw{width:46px;height:46px}
+.dr-tip{background:rgba(74,44,18,.78);box-shadow:0 3px 8px rgba(40,20,5,.2)}
+.dr-toast{border-radius:999px}
+/* modal card on the same kraft paper */
+.dr-card{background:url(../img/dress/ui/panel.png) 0 0/100% 100% no-repeat;border:none;border-radius:0;box-shadow:none;padding:28px 24px 22px;filter:drop-shadow(0 6px 10px rgba(40,20,5,.35))}
+.dr-btn.go{background:linear-gradient(#8fd17a,#4f9a43);color:#fff;text-shadow:0 1px 0 rgba(30,70,20,.5)}
+.dr-mpic{border:4px solid #fff8ec;box-shadow:0 2px 6px rgba(60,30,10,.35)}
+.dr-panel{padding:30px 18px 20px 22px}
+.dr-ptitle small:empty{display:none}
+.dr-cat.on{filter:drop-shadow(0 0 2px #ffd35a) drop-shadow(0 0 5px #ffd35a) drop-shadow(0 0 9px rgba(255,200,70,.85)) drop-shadow(0 3px 2px rgba(60,30,10,.35))}
+
+/* ---------- panel like the owner's reference (2026-12-09): kind tabs, slot chips + coins, 3-column clay tiles, info line ---------- */
+.dr-who{font:600 16px 'Mitr','Fredoka';cursor:pointer}
+.dr-who:active{transform:translateY(2px)}
+.dr-cat .dr-piece img{inset:11px;width:34px;height:34px;border-radius:0;object-fit:contain}
+.dr-arw{display:none}
+.dr-foot{transition:opacity .5s}.dr-foot.gone{opacity:0;pointer-events:none}
+.dr-panel{padding:26px 16px 16px 18px}
+.dr-pbody{display:flex;flex-direction:column;margin-top:0;padding:2px 2px 0}
+.dr-pbody:has(.dr-tabs){overflow:hidden}
+.dr-tabs{display:flex;gap:6px;flex:none}
+.dr-tt{flex:1;height:40px;border:none;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:5px;font:600 15px 'Mitr','Fredoka';background:var(--cream);box-shadow:var(--clay)}
+.dr-tt img{width:24px;height:24px;object-fit:contain}
+.dr-tt.ge.on{background:linear-gradient(#9cbde0,#5f88b6);color:#fff;text-shadow:0 1px 0 rgba(30,50,80,.5)}
+.dr-tt.fa.on{background:linear-gradient(#ffd77a,#f0aa2e);color:#3a1f08}
+.dr-tt:active{transform:translateY(2px)}
+.dr-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:8px;flex:none}
+.dr-chips{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none}.dr-chips::-webkit-scrollbar{display:none}
+.dr-chip{flex:none;border:none;border-radius:999px;padding:2px 9px;font:500 12.5px/1.5 'Mitr';background:var(--cream);box-shadow:var(--clay)}
+.dr-chip.on{background:linear-gradient(#ffe089,#f6bb3a)}
+.dr-coins{flex:none;display:flex;align-items:center;gap:3px;font:600 15px 'Fredoka';border-radius:999px;padding:1px 9px 1px 3px;background:var(--cream);box-shadow:var(--clay)}
+.dr-coins img{width:22px;height:22px}
+.dr-items{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;display:grid;grid-template-columns:repeat(3,1fr);gap:7px;align-content:start;margin-top:8px;padding:3px 2px 4px}
+.dr-items::-webkit-scrollbar{display:none}
+.dr-items .dr-soon{grid-column:1/-1}
+.dr-tile{position:relative;height:80px;border:none;padding:0;background:url(../img/dress/ui/tile-fash.png) 0 0/100% 100% no-repeat;filter:drop-shadow(0 2px 2px rgba(60,30,10,.22));display:flex;align-items:center;justify-content:center}
+.dr-tile.ge{background-image:url(../img/dress/ui/tile-gear.png)}
+.dr-tile.lock{background-image:url(../img/dress/ui/tile-lock.png)}
+.dr-tile.on{transform:translateY(-2px);filter:drop-shadow(0 0 2px #ffe24a) drop-shadow(0 0 5px rgba(255,214,80,.9)) drop-shadow(0 2px 2px rgba(60,30,10,.22))}
+.dr-tile.pk{filter:drop-shadow(0 0 2px #fff6d8) drop-shadow(0 0 5px rgba(255,240,190,.95)) drop-shadow(0 2px 2px rgba(60,30,10,.22))}
+.dr-tile:active{transform:translateY(1px)}
+.dr-tile .pic{width:58px;height:58px;object-fit:contain;margin-top:-10px;border-radius:10px}
+.dr-tile svg.pic{width:46px;height:38px}
+.dr-tile span.pic{display:flex;align-items:center;justify-content:center}
+.dr-tile.lock .pic{filter:brightness(.55) sepia(.3) opacity(.55)}
+.dr-tile .kd{position:absolute;left:5px;top:5px;width:18px;height:18px}
+.dr-tile .kd img{width:100%;height:100%;object-fit:contain;display:block}
+.dr-tile .nm{position:absolute;left:5px;right:5px;bottom:5px;font:500 10.5px/1.25 'Mitr';text-align:center;background:url(../img/dress/ui/label.png) center/100% 100% no-repeat;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr-tile .pr{position:absolute;left:50%;bottom:5px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;font:600 12px 'Fredoka';background:var(--cream);box-shadow:var(--clay);border-radius:999px;padding:0 7px 0 2px}
+.dr-tile .pr img{width:15px;height:15px}
+.dr-tile .lk{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:26px}
+.dr-tile .lk img{width:100%;display:block;filter:drop-shadow(0 2px 1px rgba(60,30,10,.35))}
+.dr-tile .tk{position:absolute;right:4px;top:4px;width:22px;height:22px}
+.dr-tile .tk img{width:100%;height:100%;display:block}
+.dr-tile .dr-new{left:auto;right:4px;top:4px;border:none;background:url(../img/dress/ui/tag.png) center/100% 100% no-repeat;box-shadow:none;color:#fff;font-size:10.5px;padding:2px 7px 3px}
+.dr-info{flex:none;margin-top:6px;padding:2px 4px 0;font:500 12.5px/1.4 'Mitr';color:#5a3a1c;min-height:36px}
+.dr-info b{display:block;font:600 14px/1.35 'Mitr';color:var(--fc-ink)}
+.dr-chips{gap:3px}.dr-chip{padding:2px 7px;font-size:12px}
+.dr-coins{font-size:14px;padding:1px 7px 1px 2px}.dr-coins img{width:20px;height:20px}
+.dr-tile.pk{transform:translateY(-2px);filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px #ffe9a8) drop-shadow(0 2px 2px rgba(60,30,10,.22))}

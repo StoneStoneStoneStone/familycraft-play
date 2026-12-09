@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="css/puzzle.css">
 <link rel="stylesheet" href="css/reward.css">
 <link rel="stylesheet" href="css/vault.css">
+<link rel="stylesheet" href="css/dressing-room.css">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
 <script>/* Start-up speed (2026-12-02): fetch the player's own character right away, in parallel with the scripts,
    instead of after the island is built. Same address and request type as the game's loader, so the browser reuses it. */
@@ -88,6 +89,8 @@
 <link rel="modulepreload" href="engine/rooms/quest/code-logic.js">
 <link rel="modulepreload" href="engine/rooms/quest/code-panel.js">
 <link rel="modulepreload" href="engine/ui/together.js">
+<link rel="modulepreload" href="engine/ui/dressing-room.js">
+<link rel="modulepreload" href="engine/data/profiles.js">
 </head>
 <body class="skin-c">
 
@@ -103,7 +106,7 @@
   window.FC_LOAD = { set: function(p, s){ if (p >= goal) goal = p; if (s && W[s]) step = s; cap = p >= 1 ? 1 : Math.min(.97, p + (s === 'hero' ? .33 : .12)); } };
   draw(); })();
 </script>
-<div id="pcard" class="hud clay"><div id="who" title="swap"><div class="face"><img id="faceImg" alt="" draggable="false"></div><i class="swap"></i></div><div class="col"><b id="whoName">ต้นกล้า</b><div id="hearts"></div><div id="stam"></div></div></div>
+<div id="pcard" class="hud clay"><div id="who" title="swap"><div class="face"><img id="faceImg" alt="" draggable="false"></div><i class="swap"></i></div><div class="col"><b id="whoName">ต้นกล้า</b><div id="hearts"></div><div id="stam"></div></div><button id="dressBtn" type="button" hidden></button></div>
 <div id="rotate" aria-live="polite"><div class="ph"><i></i></div><b data-th="หมุนจอเป็นแนวนอน" data-en="Turn your phone sideways">หมุนจอเป็นแนวนอน</b><small data-th="เกมนี้เล่นแนวนอน จะเห็นเกาะได้กว้างกว่า" data-en="This game plays in landscape so you can see more of the island">เกมนี้เล่นแนวนอน จะเห็นเกาะได้กว้างกว่า</small></div>
 <div id="fade"></div><div id="hurt"></div>
 <div id="hint" class="hud clay" ></div>

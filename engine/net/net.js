@@ -203,7 +203,7 @@ export class Net {
           if (death) g.sound.play('mob-die', { cue: 'critterDeath', rate: 1, vol: .5 });
         }
         break;
-      case 'hit': if (this.host){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.min(5, num(m.dmg)), { x: num(m.x), z: num(m.z) });
+      case 'hit': if (this.host){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.min(TUNING.gear.guestMobDamageCap, num(m.dmg)), { x: num(m.x), z: num(m.z) });
         if (g.room.id === 'dungeon'){
           g.sound.mobHit(mob.kind);
           if (killed) g.sound.play('mob-die', { cue: 'critterDeath', rate: 1, vol: .5 });

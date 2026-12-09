@@ -7,8 +7,20 @@ import { BLOCKS } from '../world/voxel.js';
 import { KINDS } from '../entity/things.js';
 import { store } from '../core/core.js';
 
+// Declaration functions let the catalogs read defaults during the circular module load.
+export function gearWeaponDefaults(id){
+  return { shovel: 1, axe: 2, pickaxe: 2, hoe: 1, sword: 2, sword_stone: 3, sword_iron: 4, sword_copper: 5, sword_silver: 6, sword_gold: 7, sword_diamond: 9, sword_bone: 3 }[id];
+}
+export function gearMobDefaults(kind){
+  const [hp, speed] = { bonelet: [1, 1.8], jelly: [2, 2.2], beetle: [3, 1.6], spiky: [4, 1.7], moss: [3, 1.8], frost: [3, 2.0] }[kind];
+  return { hp, speed };
+}
+
 export const TUNING = {
   dungeonLoot: { propHits: 2, emptyChance: .45, coinChance: .35, appleChance: .12, coinMin: 1, coinMax: 3, gelShare: .5, creamMix: .15, stoneMix: .20, woodGlow: .035, rimRange: 2.4, rimGlow: .12, propReach: 1.65, propHitHeight: 1.35, remoteReachPad: .5, wobbleSec: .24, wobbleSize: .16, chunkCount: 8, chunkSize: .65, chunkSec: .8, lootLift: .5 },
+  gear: { handAtk: 1, damageFloor: 1, atkCap: 99, atkBarMax: 12, defCap: 10, defPerPoint: 1, dodgeCap: .20, speedCap: 1.25, staBonusCap: 50, lukCap: 10, critPerLuck: .01, critCap: .45, rarePerLuck: .01, rareCap: .10, doublePerLuck: .02, doubleCap: .20, hotbarSlots: 8, bagSlots: 22, bagBonusCap: 12, mobContactAtk: 1, guestMobDamageCap: 5, hurtCooldownSec: 1.1 },
+  gearItems: { explorer: { sta: 5 }, explorer_fern: { luk: 1 }, explorer_sky: { critChance: .03 }, acorn_vest: { def: 1 }, duckling_shield: { def: 1 }, sprout_shorts: { dodge: .05 }, puddle_boots: { spd: .08 }, honey_pin: { luk: 2 }, oat_charm: { sta: 10 }, toast_pack: { bagExtra: 4 } },
+  gearMobs: Object.fromEntries(Object.keys(KINDS).map(kind => [kind, { def: 0, dodge: 0, luk: 0 }])),
   items: { swordBoneBackBonus: 1.25 },
   player: { hp: 10, stamina: 100, walk: 3.6, tiredWalk: 2.0, jump: 7.4, tiredJump: 6.2, run: 5.4, runAt: .85, runSteps: 1.35 },   /* run: speed when the stick is pushed past runAt (0-1) and there is stamina; runSteps = how much faster the feet go when running */
   runDust: { n: 4, size: .85, life: .5, back: 1.1, up: .8, spread: .26, light: .3, opacity: .9, lift: .07, plant: .025, runVol: 1.25 },   /* running dust (owner 2026-12-05, option B): little clay cubes in the colour of the ground, a puff comes out of each foot as it lands, n = cubes per puff, lift/plant = how high a foot must rise and how low it must come back (blocks) to count as a step, runVol = footstep loudness when running, back/up = how fast they drift behind and up, light = how much paler than the ground (0-1) */
@@ -31,6 +43,8 @@ export const TUNING = {
   coins: { start: 0, bridgeJob: 10 },
   shop: { hatSand: 0, hatFern: 15, hatSky: 20 },
   tradeBoat: { arrive: 6, docked: 6.5, warn: 18, leave: 18.5, gone: 19, sailSec: 20, stock: { apple: 3, rope: 4, planks: 5 }, stockCount: 3, stockMul: 1, orderMin: 4, orderMax: 8, orderKinds: [1, 2], orderCoins: 15, orderSeeds: 5, hornVol: .5, hornReach: 60 },   /* daily trading boat + Boss Otter (spec docs/superpowers/specs/2026-12-08-trade-boat-daily-design.md): hours it appears, docks, warns, leaves, is gone; sail-in seconds; shop items besides seeds (seeds cost crops.seedPrice, crops sell at crops.sellPrice); daily order size and reward; the soft ship horn when it comes and goes (loudness, heard up to this many cells away) */   // dress-up shop prices in coins (0 = free starter item)
+  shop: { hatSand: 0, hatFern: 15, hatSky: 20 },   // dress-up shop prices in coins (0 = free starter item)
+  dress: { charSize: .29, bgZoom: 1, cheerSec: 1.4, headZoom: 1.4, feetZoom: 1.7 },   /* dressing room: character height vs the rug, cheer length when an item goes on, how close the camera comes for hats and glasses (head) and for shoes (feet), how far the room picture is zoomed past filling the screen */
   // Uncle Beaver's bridge game (familycraft-home/bridge, spec docs/superpowers/specs/2026-11-26-bridge-guild-design.md); nested like bridge/rules.js DEFAULTS.
   // After changing cap, ball, price, spanStep or ropeStep run node familycraft-home/bridge/tests/jobs.test.mjs (a change can make a story job unsolvable).
   bridge: { cap: { straw: 1, wood: 4, stone: 8, rope: 6, iron: 12 }, ball: { beach: { w: 1, d: 2 }, marble: { w: .5, d: .5 }, wood: { w: 3, d: 1 }, stone: { w: 6, d: 1 }, iron: { w: 10, d: 1 } },

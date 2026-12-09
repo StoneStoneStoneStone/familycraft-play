@@ -85,6 +85,17 @@ Object.assign(TUNE_TH, { bossAura:'ควันรอบบอส', on:'เป�
 Object.assign(TUNE_TH, { auraSmokeColor:'สีควันรอบบอส' });
 Object.assign(TUNE_TH, { keyHeight:'ความสูงกุญแจเหนือพื้น', keyBob:'ระยะลอยขึ้นลงของกุญแจ', keyBobSec:'รอบการลอยของกุญแจ (วินาที)', keySpin:'ความเร็วหมุนกุญแจ (เรเดียนต่อวินาที)', keyFlySec:'เวลากุญแจลอยเข้าหาผู้เล่น (วินาที)', keyArc:'ความสูงช่วงโค้งของกุญแจ', keyBeltHeight:'ความสูงกุญแจที่เอว', keyHudPopMs:'เวลาขยายไอคอนกุญแจ (มิลลิวินาที)' });
 Object.assign(TUNE_TH, { tradeBoat:'เรือค้าขายรายวัน (เถ้าแก่นาก)', arrive:'เรือโผล่ (โมง)', docked:'เรือจอดเทียบท่า (โมง)', warn:'บอกใกล้ออกเรือ (โมง)', leave:'เรือออก (โมง)', gone:'เรือหายลับ (โมง)', sailSec:'เวลาแล่นเข้า/ออก (วินาที)', stock:'ของในร้าน (นอกจากเมล็ด) และราคา (เหรียญ)', stockCount:'ของในร้านกี่อย่างต่อวัน', stockMul:'คูณราคาของในร้าน', orderMin:'ใบสั่ง: ผลผลิตน้อยสุด (ชิ้น)', orderMax:'ใบสั่ง: ผลผลิตมากสุด (ชิ้น)', orderKinds:'ใบสั่ง: ผลผลิตกี่ชนิด [น้อย, มาก]', orderCoins:'รางวัลใบสั่ง (เหรียญ)', orderSeeds:'รางวัลใบสั่ง (ถุงเมล็ด)', hornVol:'เสียงหวูดเรือ ดังแค่ไหน (0 = ปิด)', hornReach:'ได้ยินหวูดเรือไกลสุดกี่ช่อง' });
+Object.assign(TUNE_TH, {
+  gear:'ระบบอุปกรณ์', gearItems:'โบนัสตามอุปกรณ์', gearMobs:'ค่าสถานะมอนสเตอร์',
+  handAtk:'โจมตีมือเปล่า', damageFloor:'ความเสียหายขั้นต่ำ', atkCap:'โจมตีสูงสุด', atkBarMax:'ค่าสูงสุดของแถบโจมตี',
+  defCap:'ป้องกันสูงสุด', defPerPoint:'ลดความเสียหายต่อแต้มป้องกัน', dodgeCap:'โอกาสหลบสูงสุด (0.20 = 20%)', speedCap:'ตัวคูณความเร็วสูงสุด', staBonusCap:'พลังงานเสริมสูงสุด', lukCap:'โชคสูงสุด',
+  critPerLuck:'โอกาสคริติคอลต่อแต้มโชค (0.01 = 1%)', critCap:'เพดานคริติคอลจากอุปกรณ์ (0.45 = 45%)', rarePerLuck:'โอกาสของพิเศษต่อแต้มโชค (0.01 = 1%)', rareCap:'โอกาสของพิเศษสูงสุด (0.10 = 10%)', doublePerLuck:'โอกาสของสองเท่าต่อแต้มโชค (0.02 = 2%)', doubleCap:'โอกาสของสองเท่าสูงสุด (0.20 = 20%)',
+  hotbarSlots:'ช่องลัด', bagSlots:'ช่องกระเป๋าพื้นฐาน', bagBonusCap:'ช่องกระเป๋าเสริมสูงสุด', mobContactAtk:'ความเสียหายเมื่อสัมผัสมอนสเตอร์', guestMobDamageCap:'เพดานความเสียหายของแขกต่อมอนสเตอร์', hurtCooldownSec:'เวลาพักระหว่างรับความเสียหาย (วินาที)',
+  atk:'โจมตี', def:'ป้องกัน', spd:'ความเร็ววิ่ง', dodge:'หลบหลีก (0.05 = 5%)', sta:'พลังงาน', luk:'โชค', critChance:'โอกาสคริติคอลเพิ่ม (0.03 = 3%)', bagExtra:'ช่องกระเป๋าเพิ่ม',
+  explorer:'หมวกสีทราย', explorer_fern:'หมวกสีใบไม้', explorer_sky:'หมวกสีฟ้า', acorn_vest:'เสื้อกั๊กลูกโอ๊ก', duckling_shield:'โล่ลูกเป็ด', sprout_shorts:'กางเกงต้นกล้า', puddle_boots:'รองเท้าบูตลุยแอ่งน้ำ', honey_pin:'เข็มกลัดน้ำผึ้ง', oat_charm:'เครื่องรางข้าวโอ๊ต', toast_pack:'เป้ขนมปังปิ้ง',
+  bonelet:'ลูกสมุนโบนบัด', jelly:TH.jelly, beetle:TH.beetle, spiky:TH.spiky, moss:TH.moss || 'เจลลี่มอส', frost:TH.frost
+});
+Object.assign(TUNE_TH, { dress:'ห้องแต่งตัว', charSize:'ห้องแต่งตัว: ตัวละครสูงเทียบกับความกว้างพรมดอกเดซี่ (0.29 = ลูกสูงราว 3 ใน 10 ของพรม)', bgZoom:'ห้องแต่งตัว: ซูมรูปห้องเกินขอบจอ (1 = พอดีจอ, มากขึ้น = พรมใหญ่ขึ้น)', cheerSec:'ห้องแต่งตัว: ท่าดีใจตอนใส่ของ ยาวกี่วินาที', headZoom:'ห้องแต่งตัว: กล้องซูมเข้าหัวตอนเลือกหมวก/แว่น (1 = ไม่ซูม)', feetZoom:'ห้องแต่งตัว: กล้องซูมลงเท้าตอนเลือกรองเท้า (1 = ไม่ซูม)' });
 Object.assign(TUNE_TH, { loadingFogNear:'ระยะเริ่มหมอกขณะโหลดดันเจี้ยน', loadingFogFar:'ระยะหมอกทึบขณะโหลดดันเจี้ยน', guestDamageCap:'ความเสียหายพื้นฐานสูงสุดที่แขกทำกับบอส' });
 Object.assign(TUNE_TH, { dungeon:'ดันเจี้ยน', boss:'บอส', ringSec:'วงเวทแดง: รอเพื่อนกี่วินาที', goFirstSec:'ปุ่ม "เข้าก่อน" โผล่หลังกี่วินาที', repeatCoins:'เหรียญเมื่อเล่นซ้ำ', chestCoins:'เหรียญในหีบ', dungeonFields:{ critters:'จำนวนมอนสเตอร์ในดันเจี้ยน' }, bossFields:{ hp:'พลังชีวิตบอส' }, hpPerExtra:'สัดส่วนพลังชีวิตบอสที่เพิ่มต่อผู้เล่นเพิ่มเติม', backMult:'ตีหลังแรงกี่เท่า', backDeg:'มุมด้านหลังที่นับว่าตีหลัง (องศา)', telegraph:'เวลาเตือนก่อนโจมตี (วินาที)', dizzySec:'เวลามึน (วินาที)', reviveSec:'เวลาชุบชีวิต (วินาที)', soloReturnSec:'เวลากลับมาเมื่อเล่นคนเดียว (วินาที)', touchDmg:'ความเสียหายเมื่อสัมผัสบอส', boneDmg:'ความเสียหายจากกระดูก', spinDmg:'ความเสียหายจากท่าหมุน', minionHp:'พลังชีวิตลูกสมุน', minions:'จำนวนลูกสมุน', speed:'ความเร็วบอส', boneRange:'ระยะขว้างกระดูก (ช่อง)', boneWidth:'ความกว้างแนวกระดูก (ช่อง)', spinRange:'ระยะท่าหมุน (ช่อง)', restSec:'เวลาพักหลังโจมตี (วินาที)' });
 Object.assign(TUNE_TH, { hitDamageCap:'เพดานดาเมจต่อฮิตก่อนคูณตีหลัง', phase2Hp:'สัดส่วนพลังชีวิตที่เริ่มช่วงสอง', phase2PauseSec:'เวลากระทืบก่อนเรียกลูกสมุน (วินาที)', returnWarnSec:'เวลาเตือนกระดูกขากลับ (วินาที)', spinAfterBoneCycles:'จำนวนรอบขว้างก่อนเดินเข้าหมุน', phase2SpeedMult:'ตัวคูณความเร็วบอสช่วงสอง' });
@@ -257,7 +268,7 @@ function render(){
     for (const [id, o] of Object.entries(D.items)){ if (o.dmg === undefined && o.dig === undefined && o.dur === undefined) continue;
       const it = ITEMS[id];
       row(tb, [`<div class="name"><b>${name(id)}</b><small>${id}${it.tool ? ' · เครื่องมือ' : ' · อาวุธ'}</small></div>`, o.dmg !== undefined ? inp(['items', id, 'dmg'], o.dmg, 1) : '–', o.reach !== undefined ? inp(['items', id, 'reach'], o.reach, .1) : '–', o.dig !== undefined ? inp(['items', id, 'dig'], o.dig, .5) : '<small>ขุดไม่ได้</small>', o.dur !== undefined ? inp(['items', id, 'dur'], o.dur, 10) : '–'],
-        () => { let h = KIND_IDS.map(k => chip(name(k), hitsToKill(D.items[id].dmg ?? 1, D.critters[k].hp) + ' ที')).join('');
+        () => { let h = KIND_IDS.map(k => chip(name(k), hitsToKill(D.items[id].dmg ?? D.tuning.gear.handAtk, k === 'bonelet' ? D.tuning.boss.minionHp : D.critters[k].hp) + ' ที')).join('');
           if (it.tool){ const tgt = { axe: 'log', pickaxe: 'stone', shovel: 'soil' }[it.tool]; if (tgt){ const r = digHits(id, tgt); h += chip(name(tgt), r.n + ' ที', 'good'); } }
           else h += chip('ขุด', 'ไม่ได้', 'no'); return h; });
     }
@@ -283,8 +294,8 @@ function render(){
     card.insertAdjacentHTML('beforeend', '<h2>มอนสเตอร์</h2><p class="lead">เลือด ความเร็ว ระยะมองเห็น (ช่อง) เวลาเกิดใหม่ (วินาที) และระยะเดินห่างจากจุดเกิด</p>');
     const tb = tbl(['มอนสเตอร์', 'เลือด', 'ความเร็ว', 'มองเห็น', 'เกิดใหม่', 'เดินห่าง', 'ผลลัพธ์']);
     for (const [id, o] of Object.entries(D.critters)){
-      row(tb, [`<div class="name"><b>${name(id)}</b><small>${id}</small></div>`, inp(['critters', id, 'hp'], o.hp, 1, '64px'), inp(['critters', id, 'speed'], o.speed, .1, '64px'), inp(['critters', id, 'sight'], o.sight, 1, '64px'), inp(['critters', id, 'respawn'], o.respawn, 1, '64px'), inp(['critters', id, 'roam'], o.roam, 1, '64px')],
-        () => ['hand', 'sword', 'axe'].map(w => chip(name(w), hitsToKill(D.items[w]?.dmg ?? 1, D.critters[id].hp) + ' ที')).join(''));
+      row(tb, [`<div class="name"><b>${name(id)}</b><small>${id}</small></div>`, inp(id === 'bonelet' ? ['tuning', 'boss', 'minionHp'] : ['critters', id, 'hp'], id === 'bonelet' ? D.tuning.boss.minionHp : o.hp, 1, '64px'), inp(id === 'bonelet' ? ['tuning', 'bossFx', 'minionSpeed'] : ['critters', id, 'speed'], id === 'bonelet' ? D.tuning.bossFx.minionSpeed : o.speed, .1, '64px'), inp(['critters', id, 'sight'], o.sight, 1, '64px'), inp(['critters', id, 'respawn'], o.respawn, 1, '64px'), inp(['critters', id, 'roam'], o.roam, 1, '64px')],
+        () => ['hand', 'sword', 'axe'].map(w => chip(name(w), hitsToKill(D.items[w]?.dmg ?? D.tuning.gear.handAtk, id === 'bonelet' ? D.tuning.boss.minionHp : D.critters[id].hp) + ' ที')).join(''));
     }
   }
   if (tab === 'player'){
@@ -292,7 +303,7 @@ function render(){
     const tb = tbl(['ค่า', 'ตัวเลข', 'ผลลัพธ์']);
     const flat = (o, path) => Object.entries(o).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, [...path, k]) : [[[...path, k], v]]);   // nested groups (bridge.cap.wood) show as one row each
     for (const [path, v] of flat(D.tuning, [])){ const g = path[0], f = path.at(-1), th = k => (g === 'swing' && SWING_TH[k]) || TUNE_TH[k] || k, label = path.length > 2 ? path.slice(1).map(th).join(' · ') : th(f);
-      row(tb, [`<div class="name"><b>${label}</b><small>${TUNE_TH[g] || g} · ${path.slice(1).join('.')}</small></div>`, inp(['tuning', ...path], v, g === 'swing' ? .001 : g === 'crops' && f === 'guardReduction' ? .01 : .1)], () => {
+      row(tb, [`<div class="name"><b>${label}</b><small>${TUNE_TH[g] || g} · ${path.slice(1).join('.')}</small></div>`, inp(['tuning', ...path], v, g === 'swing' ? .001 : ['gear', 'gearItems', 'gearMobs'].includes(g) ? .01 : g === 'crops' && f === 'guardReduction' ? .01 : .1)], () => {
         const T = D.tuning; if (g === 'player' && f === 'hp') return chip('หัวใจ', (T.player.hp / 2) + ' ดวง');
         if (g === 'stamina' && f === 'hit') return chip('ตีได้ก่อนหมดแรง', Math.floor(T.player.stamina / Math.max(.01, v)) + ' ที');
         if (g === 'stamina' && f === 'runPerSec') return chip('วิ่งได้นาน', Math.round(T.player.stamina / Math.max(.01, v)) + ' วิ');

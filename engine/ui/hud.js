@@ -6,6 +6,8 @@ import { BLOCKS, blockMaterials } from '../world/voxel.js';
 import { i18n } from '../core/i18n.js';
 import { vaultIcon } from '../rooms/dungeon/vault-ui.js';
 import { store } from '../core/core.js';
+import { profiles, profilesOn, ROLES } from '../data/profiles.js';
+import { gemIcon } from './dressing-room.js';
 
 const SVG = {
   plan: '<svg viewBox="0 0 32 32"><path d="M6 5h16l4 4v18H6Z" fill="#A7D8FF" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M10 21v-7l6-4 6 4v7Z" fill="none" stroke="#FFF8EC" stroke-width="2" stroke-linejoin="round"/><path d="M14 21v-4h4v4" fill="none" stroke="#FFF8EC" stroke-width="2"/></svg>',
@@ -84,7 +86,8 @@ export class Hud {
     document.querySelectorAll('#skins button').forEach(b => b.onclick = () => this.skin(b.dataset.s));
     this.skin((location.search.match(/skin=([abc])/) || [])[1] || store.get('fc-skin', 'c'));
     i18n.onChange(() => { this.syncSet(); this.who(); this.buff(); });
-    $('who').onclick = () => game.nextAvatar();
+    const dressOn = profilesOn(), db = $('dressBtn'); db.hidden = !dressOn; const sw = document.querySelector('#who .swap'); if (sw) sw.hidden = dressOn; db.onclick = e => { e.stopPropagation(); game.openDress && game.openDress(); };   /* the dressing room opens from the player card (owner pick A) */
+    $('who').onclick = () => dressOn ? game.openDress && game.openDress() : game.nextAvatar();
     $('bView').onclick = () => game.toggleView();
     $('craftX').onclick = () => this.craft(false); $('craftP').addEventListener('pointerdown', e => { if (e.target === $('craftP')) this.craft(false); });
     /* volume sliders (owner 2026-12-05): music and sound effects separately; 0-100 on screen, 0-1 saved */
@@ -142,7 +145,9 @@ export class Hud {
     requestAnimationFrame(() => requestAnimationFrame(() => { e.style.transform = `translate(${r.left + r.width / 2}px,${r.top + r.height / 2}px) translate(-50%,-50%) scale(.7)`; e.style.opacity = '.85'; }));
     setTimeout(() => { e.remove(); this.bump(slot); }, 380); }
   hurt(){ this.heartsEl.classList.remove('hit'); void this.heartsEl.offsetWidth; this.heartsEl.classList.add('hit'); $('hurt').classList.add('on'); setTimeout(() => $('hurt').classList.remove('on'), 120); }
-  who(){ const d = this.g.player.avatar; if (!d) return; $('whoName').textContent = d[i18n.lang]; $('faceImg').src = 'img/face-' + d.id + '.png'; }
+  who(){ const d = this.g.player.avatar; if (!d) return; const p = profilesOn() && profiles.active(), on = p && ROLES[p.role].base() === d.id;
+    $('whoName').textContent = on ? profiles.label(p, i18n.lang) : d[i18n.lang]; $('faceImg').src = on ? ROLES[p.role].pic : 'img/face-' + d.id + '.png';
+    const db = $('dressBtn'); if (db && !db.hidden) db.innerHTML = gemIcon('hanger') + `<span>${i18n.lang === 'en' ? 'Dress up' : 'แต่งตัว'}</span>`; }
   view(mode){ document.body.classList.toggle('fp', mode === 'first'); }
   goal(text){ $('goalN').textContent = text; $('stars').style.display = text ? 'flex' : 'none'; document.body.classList.toggle('goal-on', !!text); }
   // coin counter: counts up a little at a time and bounces when coins come in; shakes when there are not enough

@@ -7,7 +7,7 @@
 //   food:  { heal }        -> the use button eats it
 // Inventory: 6 hotbar slots + 24 bag slots, each { id, n } or null.
 import { BLOCK } from '../world/voxel.js';
-import { TUNING } from '../data/tuning.js';
+import { TUNING, gearWeaponDefaults } from '../data/tuning.js';
 import { cards } from '../data/cards.js';
 
 function cropFood(id, buff){
@@ -23,11 +23,11 @@ export const ITEMS = {
   basalt:  { place: BLOCK.basalt, stack: 64 }, shell_limestone: { place: BLOCK.shell_limestone, stack: 64 }, chalk_sand: { place: BLOCK.chalk_sand, stack: 64 }, ripple_sand: { place: BLOCK.ripple_sand, stack: 64 },
   coin:    { stack: 64 },
   apple:   { icon: 'apple', food: { heal: 2 }, stack: 16 },
-  shovel:  { icon: 'shovel',  tool: 'shovel',  melee: { dmg: 1, reach: 1.5 }, stack: 1, dur: 120 },
-  axe:     { icon: 'axe',     tool: 'axe',     melee: { dmg: 2, reach: 1.5 }, stack: 1, dur: 120 },
-  pickaxe: { icon: 'pickaxe', tool: 'pickaxe', melee: { dmg: 2, reach: 1.5 }, stack: 1, dur: 120 },
+  shovel:  { icon: 'shovel',  tool: 'shovel',  melee: { dmg: gearWeaponDefaults('shovel'), reach: 1.5 }, stack: 1, dur: 120 },
+  axe:     { icon: 'axe',     tool: 'axe',     melee: { dmg: gearWeaponDefaults('axe'), reach: 1.5 }, stack: 1, dur: 120 },
+  pickaxe: { icon: 'pickaxe', tool: 'pickaxe', melee: { dmg: gearWeaponDefaults('pickaxe'), reach: 1.5 }, stack: 1, dur: 120 },
   bed:     { place: BLOCK.bed, stack: 1 },
-  hoe:     { icon: 'hoe',     tool: 'hoe',     melee: { dmg: 1, reach: 1.5 }, stack: 1, farm: 'till', dur: 80 },
+  hoe:     { icon: 'hoe',     tool: 'hoe',     melee: { dmg: gearWeaponDefaults('hoe'), reach: 1.5 }, stack: 1, farm: 'till', dur: 80 },
   can:     { icon: 'can',     stack: 1, farm: 'water', dur: 150 },
   seeds:   { icon: 'seeds',   stack: 64, farm: 'plant', crop: 'carrot' },
   seeds_waterspinach: { icon: 'seeds_waterspinach', stack: 64, farm: 'plant', crop: 'waterspinach' },
@@ -66,18 +66,18 @@ export const MATS = {
   diamond: { th: 'เพชร',   en: 'Diamond', blade: '#A6EEF5', guard: '#53C3D6', grip: '#3A2E6B', wrap: '#8E6BD8', metal: .15 }
 };
 export const SWORDS = [   // [material, item id, damage, uses, recipe]
-  ['wood',    'sword',         2,  60, { planks: 2 }],
-  ['stone',   'sword_stone',   3, 100, { planks: 1, stone: 2 }],
-  ['iron',    'sword_iron',    4, 160, { planks: 1, iron: 2 }],
-  ['copper',  'sword_copper',  5, 200, { planks: 1, copper: 2 }],
-  ['silver',  'sword_silver',  6, 260, { planks: 1, silver: 2 }],
-  ['gold',    'sword_gold',    7, 320, { planks: 1, gold: 2 }],
-  ['diamond', 'sword_diamond', 9, 500, { planks: 1, diamond: 2 }]
+  ['wood',    'sword',         gearWeaponDefaults('sword'),  60, { planks: 2 }],
+  ['stone',   'sword_stone',   gearWeaponDefaults('sword_stone'), 100, { planks: 1, stone: 2 }],
+  ['iron',    'sword_iron',    gearWeaponDefaults('sword_iron'), 160, { planks: 1, iron: 2 }],
+  ['copper',  'sword_copper',  gearWeaponDefaults('sword_copper'), 200, { planks: 1, copper: 2 }],
+  ['silver',  'sword_silver',  gearWeaponDefaults('sword_silver'), 260, { planks: 1, silver: 2 }],
+  ['gold',    'sword_gold',    gearWeaponDefaults('sword_gold'), 320, { planks: 1, gold: 2 }],
+  ['diamond', 'sword_diamond', gearWeaponDefaults('sword_diamond'), 500, { planks: 1, diamond: 2 }]
 ];
 for (const m of ['iron', 'copper', 'silver', 'diamond']) ITEMS[m] = { icon: 'ore', mat: m, stack: 64, rare: true, look: BLOCK[m + '_ore'] };   // dug from ore blocks; shown as a small ore block
 SWORDS.forEach(([mat, id, dmg, dur, need], i) => { ITEMS[id] = { icon: id, kind: 'sword', line: 'sword', mat, melee: { dmg, reach: 1.5 }, stack: 1, dur }; RECIPES.splice(4 + i, 0, { out: id, n: 1, need }); });
 ITEMS.bone_bud_bone = { icon: 'bone_bud_bone', kind: 'mat', stack: 64 };
-ITEMS.sword_bone = { icon: 'sword_bone', kind: 'sword', mat: 'bone', melee: { dmg: 3, reach: 1.5 }, stack: 1, dur: 140, get backBonus(){ return TUNING.items.swordBoneBackBonus; } };
+ITEMS.sword_bone = { icon: 'sword_bone', kind: 'sword', mat: 'bone', melee: { dmg: gearWeaponDefaults('sword_bone'), reach: 1.5 }, stack: 1, dur: 140, get backBonus(){ return TUNING.items.swordBoneBackBonus; } };
 const boneSwordRecipe = { out: 'sword_bone', n: 1, need: { bone_bud_bone: 6, planks: 1 }, needsCard: 'bonebud' };
 RECIPES.push(boneSwordRecipe);
 

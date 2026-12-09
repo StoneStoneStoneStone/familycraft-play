@@ -30,7 +30,7 @@ function measure(model, B){
   // a grafted character has two meshes (body, head): use the one that owns the most head-bone vertices
   let sm = null, most = 0; model.traverse(o => { if (!o.isSkinnedMesh) return; const hi = o.skeleton.bones.indexOf(B.head.b); if (hi < 0) return;
     const si = o.geometry.attributes.skinIndex; let n = 0; for (let i = 0; i < si.count; i += 7) if (si.getX(i) === hi) n++; if (n > most){ most = n; sm = o; } });
-  if (!sm) return null;
+  if (!sm) return measureRigid(model, B);
   const bones = sm.skeleton.bones, hi = bones.indexOf(B.head.b);
   if (!sm.geometry.userData.own){ sm.geometry = sm.geometry.clone(); sm.geometry.userData.own = true; }      // this model may reshape its hair
   const g = sm.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position, v = new THREE.Vector3(), idx = [], pts = [];
@@ -44,6 +44,25 @@ function measure(model, B){
   let earX = 0, earZ = 0; for (let i = 0; i < pts.length; i += 3) if (pts[i + 1] > y0 + H * .15 && pts[i + 1] < y0 + H * .27 && Math.abs(pts[i]) > earX){ earX = Math.abs(pts[i]); earZ = pts[i + 2]; }
   const frame = new THREE.Group(); frame.applyMatrix4(sm.skeleton.boneInverses[hi]); B.head.b.add(frame);       // frame space = bind space
   const M = { sm, idx, pts, pos, bm, bmi, y0, H, faceZ, eyeY, mouthY, earX, earZ, eyeX: H * .17, frame, orig: null };
+  model.userData.head = M; model.userData.headFrame = frame; return M;
+}
+
+// The new family (design/family-v4, ?fam=A) is built of rigid pieces: the head with its hair is a plain mesh riding the head bone.
+// Same numbers as above, read from that mesh; frame space = the model's space at rest, carried by the head bone.
+function measureRigid(model, B){
+  let node = null; B.head.b.traverse(o => { if (!node && o !== B.head.b && /_Head\d*$/i.test(o.name)) node = o; }); if (!node) return null;
+  let mesh = null; node.traverse(o => { if (o.isMesh && !/^FC_Eye/.test(o.material.name) && (!mesh || o.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = o; }); if (!mesh) return null;
+  model.updateMatrixWorld(true);
+  const frame = new THREE.Group(); frame.matrixAutoUpdate = true; B.head.b.add(frame);
+  new THREE.Matrix4().copy(B.head.b.matrixWorld).invert().multiply(model.matrixWorld).decompose(frame.position, frame.quaternion, frame.scale); frame.updateMatrixWorld(true);
+  if (!mesh.geometry.userData.own){ mesh.geometry = mesh.geometry.clone(); mesh.geometry.userData.own = true; }
+  const bm = new THREE.Matrix4().copy(frame.matrixWorld).invert().multiply(mesh.matrixWorld), bmi = bm.clone().invert();
+  const pos = mesh.geometry.attributes.position, v = new THREE.Vector3(), idx = [], pts = [];
+  for (let i = 0; i < pos.count; i++){ v.fromBufferAttribute(pos, i).applyMatrix4(bm); idx.push(i); pts.push(v.x, v.y, v.z); }
+  let y0 = Infinity, y1 = -Infinity; for (let i = 1; i < pts.length; i += 3){ y0 = Math.min(y0, pts[i]); y1 = Math.max(y1, pts[i]); } const H = y1 - y0;
+  const faceZ = (x, y, r = H * .035) => { let z = -Infinity; for (let i = 0; i < pts.length; i += 3) if (Math.abs(pts[i] - x) < r && Math.abs(pts[i + 1] - y) < r && pts[i + 2] > z) z = pts[i + 2]; return z; };
+  let earX = 0, earZ = 0; for (let i = 0; i < pts.length; i += 3) if (pts[i + 1] > y0 + H * .15 && pts[i + 1] < y0 + H * .27 && Math.abs(pts[i]) > earX){ earX = Math.abs(pts[i]); earZ = pts[i + 2]; }
+  const M = { sm: mesh, idx, pts, pos, bm, bmi, y0, H, faceZ, eyeY: y0 + H * .27, mouthY: y0 + H * .135, earX, earZ, eyeX: H * .17, frame, orig: null, rigid: true };
   model.userData.head = M; model.userData.headFrame = frame; return M;
 }
 
