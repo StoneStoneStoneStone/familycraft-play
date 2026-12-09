@@ -56,9 +56,10 @@ export function createResultCard(root){
     timers = [];
     if (dialog.open) dialog.close();
   }
-  function action({label,run,icon},name){
+  function action({label,run,icon,expanded},name){
     const control = node('button',name,label);
     control.type = 'button';
+    if (expanded !== undefined) control.setAttribute('aria-expanded',String(expanded));
     if (icon){
       control.innerHTML = icon;
       control.title = label;
@@ -113,7 +114,7 @@ export function createResultCard(root){
         emblem.innerHTML = reward.icon;
         chip.append(emblem);
       }
-      chip.append(doc.createTextNode(reward.label));
+      chip.append(reward.content ?? reward.label);
       frame.append(chip);
     }
     frame.append(action(primary,'resultCardPrimary'));

@@ -10,19 +10,75 @@ function raceResult(doc,card,source,lang){
   const title = find('#rTitle')?.textContent;
   if (!title || !find('#again')) return false;
   const details = doc.createElement('div');
-  details.className = 'resultCardDetails resultCardRaceDetails';
-  for (const selector of ['#rFace','#rScore','#rSub','.norew','#skills','.hsbox','.note']){
-    const content = find(selector)?.cloneNode(true);
-    if (!content) continue;
-    content.removeAttribute('id');
-    details.append(content);
+  details.className = 'resultCardRaceDetails';
+  const summary = doc.createElement('div');
+  summary.className = 'raceResultSummary';
+  const fox = doc.createElement('div');
+  fox.className = 'raceResultFox';
+  const portrait = find('#rFace').cloneNode();
+  portrait.removeAttribute('id');
+  portrait.removeAttribute('style');
+  const rank = title.match(/\d+$/)?.[0];
+  const quote = doc.createElement('p');
+  quote.textContent = rank === '1' ? '“โห เร็วจริงด้วย!”' : '“พรุ่งนี้มาแก้มือใหม่นะ!”';
+  fox.append(portrait,quote);
+
+  const stats = doc.createElement('div');
+  stats.className = 'raceResultStats';
+  const score = find('#rScore').textContent.split(' · ');
+  [score[0],score[1],'อันดับ '+rank,score[2]].filter(Boolean).forEach(text => {
+    const line = doc.createElement('div');
+    line.textContent = text;
+    stats.append(line);
+  });
+  summary.append(fox,stats);
+
+  const leaderboard = find('.hsbox').cloneNode(true);
+  leaderboard.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+  leaderboard.hidden = true;
+  details.append(summary,leaderboard);
+
+  const loot = new Map([
+    ['ไม้','../../img/items/log.png'],
+    ['หิน','../../img/kayblocks/stone_top.png'],
+    ['เมล็ด','../../img/items/seeds.png'],
+    ['กล่องสุ่ม','../../home/img/ic-chest.png']
+  ]);
+  const rewards = doc.createDocumentFragment();
+  for (const item of source.querySelectorAll('#rew > div')){
+    const label = item.textContent.trim().replace(/\s*[×*]\s*/, ' ×');
+    const chip = doc.createElement('span');
+    const [name,count] = label.split(' ×');
+    const art = loot.get(name);
+    if (art){
+      const icon = doc.createElement('img');
+      icon.src = new URL(art,import.meta.url).href;
+      icon.alt = '';
+      if (name === 'หิน') icon.className = 'raceResultStone';
+      chip.append(icon);
+    }
+    chip.append(name);
+    if (count !== undefined){
+      const quantity = doc.createElement('b');
+      quantity.textContent = ' ×'+count;
+      chip.append(quantity);
+    }
+    rewards.append(chip);
   }
-  const reward = [...source.querySelectorAll('#rew > div')].map(item => item.textContent.trim()).join(' · ');
+  const noReward = find('.norew')?.textContent;
   const back = find('#backBtn');
   const replay = control(find('#again'));
-  card.show({lang,title,details,reward:reward ? {label:reward} : null,
-    primary:back && !back.hidden ? control(back) : replay,
-    extra:back && !back.hidden ? [replay] : []});
+  const canReturn = back && !back.hidden;
+  const scores = {label:'ตารางคะแนน',run(event){
+    const opening = leaderboard.hidden;
+    leaderboard.hidden = !opening;
+    summary.hidden = opening;
+    event.currentTarget.setAttribute('aria-expanded', String(opening));
+  },expanded:false};
+  card.show({lang,title,details,reward:rewards.childNodes.length ? {content:rewards} : noReward ? {label:noReward} : null,
+    primary:canReturn ? control(back) : replay,
+    back:canReturn ? replay : null,
+    extra:[scores]});
   return true;
 }
 
