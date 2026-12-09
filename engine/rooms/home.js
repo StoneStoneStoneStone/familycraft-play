@@ -9,7 +9,7 @@ import { clay } from '../fx/materials.js';
 import { rng, store } from '../core/core.js';
 import { FoxQuest } from './quest-fox.js';
 import { BeaverQuest } from './quest-beaver.js';
-import { ISLAND, locked, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
+import { ISLAND, locked, buildTerrain, scatter, buildPier, buildRacePlot, buildHostScenes, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
 import { LAYOUT } from './island-layout.js';
 import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
@@ -62,7 +62,7 @@ export default {
     this.offFell?.(); this.offFell = game.bus.on('block_break', e => { if (game.room === this && !game.net.guest && this.regrow.felled(e.x, e.y, e.z)) game.saveSoon(); });   /* a guest's chop reaches the host as a blk message, which emits block_break there too */
     // the creek and the pond hold water quads just above their beds (the sea plane only reaches the island's edge)
     this.water = buildWater(game);
-    this.pier = buildPier(game); this.racePlot = buildRacePlot(game);
+    this.pier = buildPier(game); this.racePlot = buildRacePlot(game); this.hostScenes = buildHostScenes(game);
     const progress = store.get(HOME_SAVE) || {};
     this.bonebudWon = progress.bonebud_won === true;
     this.dungeonChestOpened = progress.dungeonChestOpened === true;
@@ -86,10 +86,10 @@ export default {
       if (saved && saved.player) Object.assign(saved.player, { x, z, face: -Math.PI / 2 });
       game.cam.yaw = -Math.PI / 2; game.player.face = -Math.PI / 2;
     }
-    const F = ISLAND.hosts.sing; this.fox = null; game.npcs.add('sing', F.at[0], F.at[1], { face: F.face, prop: F.kart, propFace: 0 }).then(n => { if (n) this.fox = new FoxQuest(game, n, this.racePlot, saved && saved.fox, foxSpots()); });
+    const F = ISLAND.hosts.sing; this.fox = null; game.npcs.add('sing', F.at[0], F.at[1], { face: F.face, prop: F.kart, propFace: 0 }).then(n => { if (n) this.fox = new FoxQuest(game, n, this.racePlot, saved && saved.fox, foxSpots(), F.lap); });
     this.racePlot.userData.banner.visible = false;
     // Uncle Beaver and his workshop (bridge game); his real bridge spans the creek east of his plot (cells x36-39, row z58)
-    const B = ISLAND.hosts.beaver; this.beaver = null; game.npcs.add('beaver', B.at[0], B.at[1], { face: B.face, prop: [B.at[0] + 1, B.at[1] - 2], propFace: B.face }).then(n => { if (n) this.beaver = new BeaverQuest(game, n, saved && saved.beaver, [ISLAND.bridge.span[0], ISLAND.bridge.span[1], ISLAND.bridge.span[2]]); });
+    const B = ISLAND.hosts.beaver; this.beaver = null; game.npcs.add('beaver', B.at[0], B.at[1], { face: B.face, prop: B.hut, propFace: Math.PI }).then(n => { if (n) this.beaver = new BeaverQuest(game, n, saved && saved.beaver, [ISLAND.bridge.span[0], ISLAND.bridge.span[1], ISLAND.bridge.span[2]]); });
     if (!saved || !saved.player){ game.cam.yaw = Math.PI; game.cam.pitch = .38; game.player.face = Math.PI; }
     if (saved) for (const [id, n, x, y, z] of saved.drops || []) game.drops.spawn(id, x, y, z, { n, pop: false });
     this.got = new Set(saved ? saved.stars || [] : []); this.meshes = [];

@@ -3,6 +3,8 @@ import { TUNING } from '../data/tuning.js';
 // tested without a browser); this file lays them into the voxel world and builds the props. Cells are (x, z); north is -z.
 // Yaw: 0 = +z (south), PI = north, PI / 2 = east.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
 import { rng } from '../core/core.js';
@@ -148,13 +150,10 @@ export function buildPier(game){
     rope(g, V(wx(x0) - .3, 3.32, wx(T.cz + 3)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz + 3) - .2), .15, C.cream, .025); }
   game.scene.add(g); return g;
 }
-// Zoomy Fox's plot: a checkered start line, cones, a tyre stack, and the banner that rises when his kart is built. Laid out from his kart cell
-// (kart (kx, kz): line 2 south, cones 4 west and 1 south, tyres 1.2 east, banner 2 west and 2 north), all on the kart cell's top.
+// Zoomy Fox's plot: the banner that rises when his kart is built (2 west and 2 north of the kart cell). The ground art and props are in buildHostScenes.
 export function buildRacePlot(game){
-  const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), [kx, kz] = LAYOUT.hosts.sing.kart, y0 = W.top(kx, kz);
-  const line = new THREE.Group(); for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) box(line, .24, .02, .19, (r + i) % 2 ? C.paper : C.ink, -.36 + i * .24, 0, r * .19); line.position.set(wx(kx), y0 + .012, wx(kz + 2) + .04); g.add(line);
-  [-.24, .24].forEach(dz => { const c = new THREE.Group(); box(c, .25, .04, .25, C.bark, 0, .02, 0); cyl(c, .11, .33, C.berry, 0, .2, 0, 12, .02); cyl(c, .085, .06, C.cream, 0, .17, 0, 12, .068); c.position.set(wx(kx - 4) + .02, y0, wx(kz + 1) + dz); g.add(c); });
-  const t = new THREE.Group(); [0, 1, 2].forEach(i => cyl(t, .22, .15, C.ink, 0, .08 + i * .16, 0, 16)); cyl(t, .1, .02, C.bark, 0, .48, 0, 12); t.position.set(wx(kx + 1) + .22, y0, wx(kz)); g.add(t);
+  const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), [kx, kz] = LAYOUT.hosts.sing.kart.map(Math.round), y0 = W.top(kx, kz);
+  // start line, cones and tyres moved into the launch-yard scene (buildHostScenes)
 
   // start banner: two bark posts, a sun panel with checks at each end and a kart mark, bunting above
   const b = new THREE.Group(), bw = 2.84; [-1.48, 1.48].forEach(x => cyl(b, .09, 3.15, C.bark, x, 1.575, 0));
@@ -164,6 +163,84 @@ export function buildRacePlot(game){
   const V = (x, y) => new THREE.Vector3(x, y, 0); rope(b, V(-1.48, 3.1), V(1.48, 3.1), .16, C.cream, .018);
   [-1, -.5, 0, .5, 1].forEach((x, i) => { const f = new THREE.Mesh(new THREE.ConeGeometry(.12, .22, 3), mat([C.teal, C.berry, C.cream][i % 3])); f.rotation.x = Math.PI; f.scale.z = .2; f.position.set(x, 2.96 - (1 - Math.abs(x)) * .13, 0); b.add(f); });
   b.position.set(wx(kx - 2), y0, wx(kz - 2)); g.userData.banner = b;   // the big banner is not shown for now; the quest still drives it harmlessly
+  game.scene.add(g); return g;
+}
+
+// ---------- staged host plots (design/npc-plots/npc-plots-design.md, owner picks Fox A "Launch Yard" and Beaver A "Creekside Porch Home", 2026-12-09) ----------
+// Each deck is levelled in island-layout.js and gets ONE painted ground artwork laid over its block tops (a canvas on a plane, a hair above the
+// blocks), so the pattern runs across cell seams. Props are rounded clay shapes. Coordinates below are world cells (x east, z south).
+const P = { sun: '#FFC94D', berry: '#E5484D', teal: '#178F8A', oak: '#C98B5A', bark: '#8A5A34', cream: '#FFF1CF', ink: '#2E2118' };
+const rbox = (g, w, h, d, c, x, y, z, r = .05) => { const e = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - .001, h / 2 - .001, d / 2 - .001)), mat(c)); e.position.set(x, y + h / 2, z); e.castShadow = e.receiveShadow = true; g.add(e); return e; };
+// one painted texture (GPT-painted, design/npc-plots/paint) laid over a deck; its edges are feathered in the file so it melts into the blocks
+function deckArt(game, rect, top, url, onImage){
+  const W = game.world, nx = rect[1] - rect[0] + 1, nz = rect[3] - rect[2] + 1;
+  const mat = new THREE.MeshStandardMaterial({ transparent: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
+  new THREE.TextureLoader().load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; mat.map = t; mat.needsUpdate = true; if (onImage) onImage(t.image); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(nx, nz), mat);
+  m.rotation.x = -Math.PI / 2; m.position.set(W.wx((rect[0] + rect[1]) / 2), top + .006, W.wx((rect[2] + rect[3]) / 2)); m.receiveShadow = true; m.renderOrder = 1; return m;
+}
+// bushy grass tufts on the bare grass of a deck: read the painting's alpha and plant only where nothing is painted, away from the listed spots
+function bladeClump(){ const parts = [];
+  for (let i = 0; i < 9; i++){ const a = i / 9 * 6.283 + (i % 2) * .3, h = .22 + (i * 37 % 10) / 10 * .14, b = new THREE.ConeGeometry(.045, h, 5); b.translate(0, h / 2, 0); b.rotateZ(Math.cos(a) * .38); b.rotateX(Math.sin(a) * .38); b.translate(Math.cos(a) * .07, 0, Math.sin(a) * .07); parts.push(b); }
+  const core = new THREE.SphereGeometry(.1, 8, 6); core.scale(1, .7, 1); core.translate(0, .05, 0); parts.push(core); return mergeGeometries(parts); }
+function deckTufts(g, img, rect, area, at, avoid, n = 70, seed = 11){
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const x = cv.getContext('2d'); x.drawImage(img, 0, 0); const px = x.getImageData(0, 0, cv.width, cv.height).data;
+  const nx = rect[1] - rect[0] + 1, nz = rect[3] - rect[2] + 1, alphaAt = (wx, wz) => { const u = Math.round((wx - rect[0] + .5) / nx * (cv.width - 1)), v = Math.round((wz - rect[2] + .5) / nz * (cv.height - 1)); return u < 0 || v < 0 || u >= cv.width || v >= cv.height ? 0 : px[(v * cv.width + u) * 4 + 3]; };   // outside the painting: bare grass
+  let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, spots = [];
+  for (let t = 0; t < n * 12 && spots.length < n; t++){ const wx = area[0] - .4 + r() * (area[1] - area[0] + .8), wz = area[2] - .4 + r() * (area[3] - area[2] + .8);
+    if (alphaAt(wx, wz) > 8 || alphaAt(wx + .18, wz) > 8 || alphaAt(wx - .18, wz) > 8 || alphaAt(wx, wz + .18) > 8 || alphaAt(wx, wz - .18) > 8) continue;   // keep off the painted track
+    if (avoid.some(([ax, az, ar]) => Math.hypot(wx - ax, wz - az) < ar)) continue; spots.push([wx, wz]); }
+  const mesh = new THREE.InstancedMesh(bladeClump(), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .95 }), Math.max(1, spots.length)), M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+  const greens = ['#4f9a3c', '#5fae47', '#3f8a35', '#6cb84c', '#86c257'];
+  spots.forEach(([wx, wz], i) => { const k = .9 + r() * .8; q.setFromAxisAngle(up, r() * 6.283); sc.set(k, k * (.8 + r() * .5), k); M.compose(at(wx, wz), q, sc); mesh.setMatrixAt(i, M); mesh.setColorAt(i, c.set(greens[r() * greens.length | 0])); });
+  mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'deck-tufts'; g.add(mesh); return mesh;
+}
+// Fox props: start-marker mast, patched tyre stack, two cones (prop schedule in the design doc)
+function launchYardProps(g, at){
+  const mast = new THREE.Group(); rbox(mast, .16, 1.25, .16, P.bark, 0, 0, 0, .05); rbox(mast, .42, .08, .35, P.bark, 0, 0, 0, .03);
+  [[1.02, P.sun], [.74, P.cream]].forEach(([y, c]) => { const d = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .06, 20), mat(c)); d.rotation.x = Math.PI / 2; d.position.set(0, y, .1); d.castShadow = true; mast.add(d); const r = new THREE.Mesh(new THREE.TorusGeometry(.17, .025, 8, 20), mat(P.bark)); r.position.set(0, y, .13); mast.add(r); });
+  mast.position.copy(at(19, 62)); mast.rotation.y = .5; g.add(mast);
+  const ty = new THREE.Group(); [0, 1, 2].forEach(i => { const t = new THREE.Mesh(new THREE.TorusGeometry(.17, .075, 10, 20), mat(P.ink)); t.rotation.x = Math.PI / 2; t.position.y = .075 + i * .14; t.castShadow = true; ty.add(t); });
+  rbox(ty, .16, .1, .04, P.cream, .1, .3, .2, .02); ty.position.copy(at(22, 63.7)); g.add(ty);
+  [[25.25, 68.15], [25.25, 69.05]].forEach(([cx, cz]) => { const c = new THREE.Group(); rbox(c, .22, .04, .22, P.ink, 0, 0, 0, .015); const cn = new THREE.Mesh(new THREE.CylinderGeometry(.025, .09, .27, 14), mat(P.berry)); cn.position.y = .175; cn.castShadow = true; c.add(cn); const b = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, .05, 14), mat(P.cream)); b.position.y = .17; c.add(b); c.position.copy(at(cx, cz)); g.add(c); });
+}
+// Fox's pit corner in the middle of the oval (owner 2026-12-09: "a grey workshop with car parts and tools where the fox stands")
+function pitProps(g, at){
+  const steel = '#8E99A4', put = (o, x, z, ry = 0) => { o.position.copy(at(x, z)); o.rotation.y = ry; g.add(o); return o; };
+  const tb = new THREE.Group(); rbox(tb, .5, .3, .32, P.berry, 0, 0, 0, .05); rbox(tb, .46, .03, .3, '#B8323A', 0, .1, 0, .01); rbox(tb, .46, .03, .3, '#B8323A', 0, .2, 0, .01);
+  [-.12, .12].forEach(x => rbox(tb, .1, .03, .02, P.cream, x, .14, .165, .01)); rbox(tb, .3, .04, .05, P.ink, 0, .3, 0, .02); [-.15, .15].forEach(x => rbox(tb, .04, .08, .04, P.ink, x, .27, 0, .015)); put(tb, 20.95, 64.35, .25);
+  const jk = new THREE.Group(); rbox(jk, .2, .1, .46, P.sun, 0, .03, 0, .04); rbox(jk, .14, .1, .12, P.sun, 0, .12, -.15, .03);
+  [[-.1, .17], [.1, .17], [-.1, -.17], [.1, -.17]].forEach(([x, z]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .03, 12), mat(P.ink)); w.rotation.z = Math.PI / 2; w.position.set(x, .035, z); jk.add(w); });
+  bar(jk, new THREE.Vector3(0, .12, .2), new THREE.Vector3(0, .38, .55), .018, P.ink); put(jk, 23.0, 64.5, -.5);
+  const sw = new THREE.Group(); rbox(sw, .36, .06, .22, P.bark, 0, 0, 0, .02); [-.13, .13].forEach(x => rbox(sw, .05, .2, .05, P.bark, x, .04, 0, .015));
+  const ty = new THREE.Mesh(new THREE.TorusGeometry(.15, .065, 10, 20), mat(P.ink)); ty.position.set(0, .26, 0); ty.castShadow = true; sw.add(ty);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .1, 14), mat(steel)); hub.rotation.x = Math.PI / 2; hub.position.set(0, .26, 0); sw.add(hub); put(sw, 23.05, 67.15, .2);
+  const cr = new THREE.Group(); rbox(cr, .36, .3, .36, P.oak, 0, 0, 0, .04); [.08, .2].forEach(y => rbox(cr, .38, .04, .38, P.bark, 0, y, 0, .015));
+  const gear = new THREE.Mesh(new THREE.TorusGeometry(.08, .03, 6, 10), mat(steel)); gear.rotation.x = Math.PI / 2; gear.position.set(.04, .33, -.02); cr.add(gear);
+  [[-.08, .06], [.1, -.1]].forEach(([x, z]) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .05, 6), mat(steel)); b.position.set(x, .325, z); cr.add(b); }); put(cr, 21.0, 66.9, .35);
+  const oc = new THREE.Group(); const can = new THREE.Mesh(new THREE.CylinderGeometry(.08, .09, .2, 14), mat(P.sun)); can.position.y = .1; can.castShadow = true; oc.add(can);
+  rbox(oc, .17, .03, .17, P.berry, 0, .09, 0, .01); const sp = new THREE.Mesh(new THREE.CylinderGeometry(.012, .02, .16, 8), mat(steel)); sp.position.set(.06, .25, 0); sp.rotation.z = -.7; oc.add(sp); put(oc, 21.55, 67.4);
+  const tools = new THREE.Group(); const wr = rbox(tools, .36, .025, .05, steel, 0, 0, 0, .012); wr.rotation.y = .5;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.04, .014, 6, 12), mat(steel)); ring.rotation.x = Math.PI / 2; ring.position.set(.16, .015, -.09); tools.add(ring);
+  const sp2 = rbox(tools, .3, .025, .04, P.berry, .02, 0, .14, .012); sp2.rotation.y = -.3; put(tools, 22.85, 65.7);
+}
+// Beaver props: a little pegged bridge sample, a waiting perch, and timber edge stops along the river bank
+function porchProps(g, at){
+  const s = new THREE.Group(); [-.18, .18].forEach(z => rbox(s, .8, .06, .07, P.oak, 0, 0, z, .02));
+  [-.22, .22].forEach(xx => { const rib = new THREE.Mesh(new THREE.TorusGeometry(.2, .035, 8, 16, Math.PI), mat(P.bark)); rib.position.set(xx, .06, 0); rib.rotation.y = Math.PI / 2; rib.castShadow = true; s.add(rib); });
+  [-.27, -.09, .09, .27].forEach(xx => rbox(s, .16, .04, .44, P.oak, xx, .2 - Math.abs(xx) * .35, 0, .015));
+  [-.31, .31].forEach(xx => { const pg = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .1, 8), mat(P.cream)); pg.position.set(xx, .2, .2); s.add(pg); });
+  s.position.copy(at(32.7, 55.3)); g.add(s);
+  const p = new THREE.Group(); rbox(p, .66, .09, .31, P.oak, 0, .3, 0, .04); [-.24, .24].forEach(xx => rbox(p, .1, .3, .26, P.bark, xx, 0, 0, .03)); p.position.copy(at(32.4, 56.25)); p.rotation.y = Math.PI / 2; g.add(p);
+  [55.2, 56.1].forEach(z => { const e = new THREE.Group(); rbox(e, .2, .19, .62, P.bark, 0, 0, 0, .04); rbox(e, .22, .04, .64, P.cream, 0, .17, 0, .02); e.position.copy(at(35.36, z)); g.add(e); });
+}
+export function buildHostScenes(game){
+  const W = game.world, g = new THREE.Group(); g.name = 'host-scenes';
+  const at = (cx, cz) => new THREE.Vector3(W.wx(cx), W.top(Math.round(cx), Math.round(cz)), W.wx(cz));   // ground point under a fractional cell position
+  const F = LAYOUT.hosts.sing, B = LAYOUT.hosts.beaver;
+  const avoid = [[F.at[0], F.at[1], .7], [F.kart[0], F.kart[1], 1.3], [19, 62, .45], [22, 63.7, .5], [25.25, 68.6, .7]];   // fox, kart, mast, tyres, cones
+  g.add(deckArt(game, F.art, F.deckTop, 'img/plots/fox-track.webp', img => deckTufts(g, img, F.art, F.deck, at, avoid, 150))); launchYardProps(g, at); pitProps(g, at);
+  g.add(deckArt(game, [31, 35, 54, 57], B.deckTop, 'img/plots/beaver-deck.webp')); porchProps(g, at);
   game.scene.add(g); return g;
 }
 

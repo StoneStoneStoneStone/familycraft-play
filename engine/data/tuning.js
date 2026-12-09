@@ -14,7 +14,7 @@ export const TUNING = {
   crit: { chance: .1, jumpChance: .3, mult: 2, knock: 1.6, stopMs: 90, shake: .55, stars: 12, textSize: 1.5, airReachY: 2.2 },   /* critical hits: chance on the ground / when swinging in the air, damage x mult, knockback x knock, freeze-frame ms, camera shake, gold stars, size of the number, how far up/down a swing in the air still reaches */
   stamina: { jump: 3, hit: 5, airSwing: 1, digPerSec: 4, runPerSec: 1.2, sprintPerSec: 3, till: 3, restSit: 16, restIdle: 3 },
   npc: { talkRange: 2.6, noticeRange: 7 },   // hosts: the talk button shows within this many cells; they turn and wave within this many
-  fox: { framePlanks: 6, wheelStone: 1, rearPlanks: 4, deliveryRange: 2.6, rewardApples: 2 },   // Zoomy Fox's fix-my-kart quest (design/island/fox-quest-spec.md)
+  fox: { framePlanks: 6, wheelStone: 1, rearPlanks: 4, deliveryRange: 2.6, rewardApples: 2, kartScale: .5, lapSpeed: 1.8 },   // Zoomy Fox's fix-my-kart quest (design/island/fox-quest-spec.md)
   pickup: { magnet: 1.8, streakWindow: 1.2 },
   coins: { start: 0, bridgeJob: 10 },
   shop: { hatSand: 0, hatFern: 15, hatSky: 20 },   // dress-up shop prices in coins (0 = free starter item)

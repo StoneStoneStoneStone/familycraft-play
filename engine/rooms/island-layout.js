@@ -39,8 +39,11 @@ export const LAYOUT = {
   meadow: [44, 67, 56, 79], forest: [18, 31, 34, 51], pond: [64, 71, 44, 51],
   bridge: { span: [36, 39, 58, 59], approaches: [[34, 35, 58, 59], [40, 41, 58, 59]] },
   hosts: {
-    sing:   { plot: [18, 26, 62, 70], at: [22, 66], face: Math.PI / 2, kart: [24, 66], floor: [21, 23, 67, 69] },
-    beaver: { plot: [30, 35, 55, 59], at: [33, 57], face: Math.PI / 2, floor: [33, 35, 57, 59] }
+    // deck: the levelled part of the plot that carries the painted ground artwork (design/npc-plots, owner picks Fox A and Beaver A, 2026-12-09)
+    sing:   { plot: [17, 27, 61, 70], at: [22, 66], face: Math.PI / 2, kart: [24.15, 64.95], floor: [21, 23, 67, 69], deck: [17, 27, 61, 70], deckTop: 5, art: [19, 26, 62, 69],
+              lap: [22, 65.5, 2.15, 2.95, 1.88],
+              trees: [[21, 58, 5], [16, 66, 4]] },   // a few trees set back from the yard, uneven on purpose (owner 2026-12-09); the south stays open for the camera   // centre line of the painted oval: centre x, z, half width, half length, corner radius (the fixed kart drives it),
+    beaver: { plot: [30, 35, 55, 59], at: [33, 57], face: Math.PI / 2, floor: [33, 35, 57, 59], deck: [32, 35, 55, 57], deckTop: 4, hut: [34.25, 56.5] }
   },
   sites: { mole: [32, 35, 32, 35], pangolin: [74, 77, 52, 55], frog: [72, 75, 44, 47] },
   rabbitTurtle: { plot: [23, 29, 36, 41], arch: [26, 42] },
@@ -57,7 +60,8 @@ export const LAYOUT = {
     lookout:  [[30, 42], [30, 34], [28, 34], [28, 30], [20, 30], [20, 24], [30, 24], [30, 22]],
     yard:     [[54, 82], [70, 82], [70, 74], [82, 74]],
     pondLink: [[70, 74], [70, 58], [62, 58], [62, 46]],
-    join:     [[62, 54], [50, 54]]
+    join:     [[62, 54], [50, 54]],
+    foxLink:  [[30, 58], [26, 58], [26, 62]]                         // brick spur from the forest path into Zoomy's launch yard (design/npc-plots)
   },
   // kinds in order jelly, beetle, spiky, moss, jelly: wild ground on the west shoulder, the central north, the east shelf and the east flank
   spawners: [
@@ -239,6 +243,11 @@ const KIND = new Array(N);
     for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) { const k = KIND[idx(x, z)]; if (k === 'sea' || k === 'creek' || k === 'pond') continue; ids.push(idx(x, z)); sum += TOP[idx(x, z)]; }
     const t = Math.round(sum / ids.length); for (const i of ids) TOP[i] = t;
   }
+  // host decks are level at a fixed top, so the painted ground artwork lies flat over them
+  for (const h of Object.values(LAYOUT.hosts)) { const r = h.deck; if (!r) continue;
+    for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) { const k = KIND[idx(x, z)]; if (k !== 'sea' && k !== 'creek' && k !== 'pond') TOP[idx(x, z)] = k === 'beach' ? Math.min(h.deckTop, 4) : h.deckTop; }
+    // beach stays 3-4 and the coast keeps 1-block steps: beach touching the deck rises to 4
+    for (let z = r[2] - 1; z <= r[3] + 1; z++) for (let x = r[0] - 1; x <= r[1] + 1; x++) if (inB(x, z) && !inRect(r, x, z) && KIND[idx(x, z)] === 'beach') TOP[idx(x, z)] = Math.max(TOP[idx(x, z)], Math.min(h.deckTop, 4)); }
 
   // ripple sand: map tiles 4, and beach within 6 cells of the creek mouth (a creek cell that touches the sea)
   const mouth = [];
@@ -285,6 +294,12 @@ export function treeCells(seed = 7) {
     for (let dz = -1; dz <= 1 && !near; dz++) for (let dx = -1; dx <= 1; dx++) if (taken.has((x + dx) + ',' + (z + dz))) { near = true; break; }
     if (near) continue;
     taken.add(x + ',' + z); out.push([x, z, hgt]);
+  }
+  // hand-placed rings (Zoomy's race yard): same rules, and a random tree next to one gives way
+  for (const h of Object.values(LAYOUT.hosts)) for (const [x, z, hgt] of h.trees || []) {
+    const k = cellKind(x, z); if ((k !== 'land' && k !== 'hill') || isPath(x, z) || locked(x, z)) continue;
+    for (let i = out.length - 1; i >= 0; i--) if (Math.max(Math.abs(out[i][0] - x), Math.abs(out[i][1] - z)) <= 1) out.splice(i, 1);
+    out.push([x, z, hgt]);
   }
   return out;
 }

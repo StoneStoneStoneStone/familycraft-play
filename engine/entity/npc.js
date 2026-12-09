@@ -85,7 +85,7 @@ export function crateKart(){
   box(1.9, .46, .16, stripe, 0, .62, 1.42);                                                  // striped bumper
   cyl(.15, .1, yel, -.7, .62, 1.52, 'z'); cyl(.15, .1, yel, .7, .62, 1.52, 'z');             // tail lamps
   [-.34, .34].forEach(x => { cyl(.13, .5, steel, x, .36, 1.52, 'z'); cyl(.16, .1, rim, x, .36, 1.76, 'z'); });   // exhaust pipes
-  g.scale.setScalar(.6); return g;
+  g.scale.setScalar(TUNING.fox.kartScale); return g;
 }
 // Uncle Beaver's workshop: a small wooden hut on a stone base with a rope-tied roof, built as three assemblies (floor, walls, roof) so his quest
 // can show them as a ghost and fit them one by one (like the fox's kart)
@@ -103,6 +103,10 @@ export function workshop(){
   [-1, 1].forEach(sd => { const r = box(2.4, .12, 1.15, roofC, 0, 2.22, sd * .5); r.rotation.x = sd * .5; });       // red gable roof
   [-.7, 0, .7].forEach(x => { const t = new THREE.Mesh(new THREE.TorusGeometry(.13, .04, 6, 14), rope); t.position.set(x, 2.5, 0); t.rotation.y = Math.PI / 2; t.castShadow = true; cur.add(t); });   // rope ties on the ridge
   const sign = box(1, .36, .06, sun, 0, 1.9, .92); sign.rotation.x = -.1;                                              // sign board
+  // porch lantern on the front post: it comes with the roof, so the finished home lights its door (design/npc-plots, Beaver A)
+  box(.06, .06, .26, oakD, .9, 1.78, .95); box(.2, .05, .2, oakD, .9, 1.68, 1.05);
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(.1, 14, 10), new THREE.MeshStandardMaterial({ color: '#FFF1CF', emissive: '#FFC94D', emissiveIntensity: .8, roughness: .4 })); lamp.position.set(.9, 1.55, 1.05); lamp.scale.y = 1.25; cur.add(lamp);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(.13, .1, 12), oakD); cap.position.set(.9, 1.71, 1.05); cap.castShadow = true; cur.add(cap);
   g.scale.setScalar(.75); return g;
 }
 const PROPS = { kart: crateKart, workshop };
@@ -126,7 +130,7 @@ export class Npcs {
     const m = await loadCharacter(def); if (!m) return null;
     const p = new THREE.Vector3(W.wx(x), Math.max(W.top(x, z), 1), W.wx(z)); m.position.copy(p); m.rotation.y = face; this.g.scene.add(m);
     const n = { def, m, p, home: face, face, anim: new Animator(this.g.scene), tag: el('button', 'npc-tag'), t: 0 }; n.tag.onclick = () => this.talking || this.tryTalk(n);
-if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.position.set(W.wx(c[0]), Math.max(W.top(c[0], c[1]), 1), W.wx(c[1])); k.rotation.y = (propFace ?? face) + Math.PI; this.g.scene.add(k); n.prop = k; }   // the kart's nose is its -z end
+if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.position.set(W.wx(c[0]), Math.max(W.top(Math.round(c[0]), Math.round(c[1])), 1), W.wx(c[1]));   /* c may be fractional (Beaver's hut sits on the deck half a cell in) */ k.rotation.y = (propFace ?? face) + Math.PI; this.g.scene.add(k); n.prop = k; }   // the kart's nose is its -z end
     document.body.appendChild(n.tag); this.list.push(n); return n;
   }
   // screen rectangle of an islander (feet to a little above the head), for taps

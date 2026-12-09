@@ -27,7 +27,7 @@ export const BLOCKS = [
   { id: 'silver_ore',  solid: true, tool: 'pickaxe', hard: 7, drop: 'silver',  needs: 'pickaxe', tex: 'silver_ore' },
   { id: 'diamond_ore', solid: true, tool: 'pickaxe', hard: 9, drop: 'diamond', needs: 'pickaxe', tex: 'diamond_ore' },
   // island v5 terrain (ids 18-25, appended so old saves keep their blocks); terrain: true = big ground kind, gets a full-size mesh
-  { id: 'packed_trail',    solid: true, tool: 'shovel',  hard: .75, drop: 'packed_trail',    tex: 'packed_trail',    terrain: true },
+  { id: 'packed_trail',    solid: true, tool: 'none',    hard: Infinity, drop: null,        tex: ['path_brick_side', 'path_brick_side', 'path_brick_top', 'soil', 'path_brick_side', 'path_brick_side'], terrain: true },   /* walking paths: warm red brick that cannot be dug or broken (owner 2026-12-08, pick A1) */
   { id: 'ochre_clay',      solid: true, tool: 'shovel',  hard: .75, drop: 'ochre_clay',      tex: 'ochre_clay',      terrain: true },
   { id: 'moss_turf',       solid: true, tool: 'shovel',  hard: .75, drop: 'moss_turf',       tex: 'moss_turf',       terrain: true },
   { id: 'pebble_bed',      solid: true, tool: 'shovel',  hard: .75, drop: 'pebble_bed',      tex: 'pebble_bed',      terrain: true },
@@ -64,6 +64,8 @@ const T = {
   sand: V(s => tile(g => { const r = rnd(s * 11 + 23); g.fillStyle = '#F5D67F'; g.fillRect(0, 0, 16, 16); for (let i = 0; i < 4; i++){ const y = r() * 14 | 0, x = r() * 8 | 0; g.fillStyle = i % 2 ? '#E2C276' : '#F8E3A8'; g.fillRect(x, y, 5 + (r() * 5 | 0), 1); g.fillRect(x + 3, y + 1, 4, 1); } })),
   // island v5 terrain tiles, same clump look as soil/sand
   packed_trail: V(s => tile(g => { const r = rnd(s * 11 + 31); g.fillStyle = '#D9A466'; g.fillRect(0, 0, 16, 16); clumps(g, r, [3, 6, 2, 5][s % 4], ['#E4B67C', '#C99256', '#D09C5E'], 1, 4); g.fillStyle = '#B9803E'; for (let i = 0; i < 3; i++) g.fillRect(r() * 14 | 0, 2 + i * 5, 2, 1); })),
+  path_brick_top: tile(g => { g.fillStyle = '#EBC9A0'; g.fillRect(0, 0, 16, 16); [0, 4, 8, 12].forEach((y, r) => { const o = r % 2 ? -4 : 0; for (let i = -1; i < 3; i++){ g.fillStyle = (i + r) % 2 ? '#D9654D' : '#C9563F'; g.fillRect(o + i * 8 + 1, y + 1, 7, 3); g.fillStyle = '#F28B68'; g.fillRect(o + i * 8 + 2, y + 1, 3, 1); } }); }),
+  path_brick_side: tile(g => { g.fillStyle = '#DDB88E'; g.fillRect(0, 0, 16, 16); [0, 4, 8, 12].forEach((y, r) => { const o = r % 2 ? -4 : 0; for (let i = -1; i < 3; i++){ g.fillStyle = (i + r) % 2 ? '#BE513C' : '#AE4734'; g.fillRect(o + i * 8 + 1, y + 1, 7, 3); } }); }),
   ochre_clay: V(s => tile(g => { const r = rnd(s * 11 + 37); g.fillStyle = '#D49A4A'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#B97E34'; [3, 8, 13].forEach(y => g.fillRect(0, y + (s % 2), 16, 2)); clumps(g, r, [2, 4, 1, 3][s % 4], ['#E2AE62', '#C48A3C'], 1, 3); g.fillStyle = '#EDBF78'; g.fillRect(0, 0, 16, 1); })),
   moss_turf: V(s => tile(g => { const r = rnd(s * 7 + 41); g.fillStyle = '#4F9A3E'; g.fillRect(0, 0, 16, 16); clumps(g, r, 4, ['#418B34', '#5AA546'], 1, 3); for (let i = 0; i < 5; i++){ const x = 1 + (r() * 12 | 0), y = 1 + (r() * 12 | 0); g.fillStyle = '#2F6E2C'; g.fillRect(x, y, 3, 2); g.fillRect(x + 1, y + 2, 1, 1); g.fillStyle = '#8AD070'; g.fillRect(x + 1, y - 1, 1, 1); g.fillRect(x + 3, y, 1, 1); } })),
   pebble_bed: V(s => tile(g => { const r = rnd(s * 11 + 43); g.fillStyle = '#8D9AA6'; g.fillRect(0, 0, 16, 16); clumps(g, r, [3, 5, 2, 4][s % 4], ['#7C8995', '#9AA7B2'], 1, 3); for (let i = 0; i < 7; i++){ const x = r() * 13 | 0, y = r() * 13 | 0, w = 2 + (r() * 2 | 0); g.fillStyle = '#6F7C88'; g.fillRect(x, y + 1, w + 1, 2); g.fillStyle = i % 2 ? '#DDE4EA' : '#C9D3DB'; g.fillRect(x, y, w, 2); } })),
@@ -95,7 +97,7 @@ if (KAYLOOK && typeof document !== 'undefined'){
   const L = new THREE.TextureLoader(), img = n => { const u = new URL(`../../img/kayblocks/${n}.png`, import.meta.url).href, t = L.load(u); t.userData.url = u; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
   const K = { grass_top: 'dirt_with_grass_top', grass_side: 'dirt_with_grass_side', soil: 'dirt_side', stone: 'stone_side', sand: 'sand_A_side', log_side: 'wood_side', log_top: 'wood_top',
     brick: 'bricks_B_side', gold: 'stone_with_gold_side', copper_ore: 'stone_with_copper_side', silver_ore: 'stone_with_silver_side', bedrock: 'stone_dark_side',
-    packed_trail: 'dirt_top', ochre_clay: 'dirt_side', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', shell_limestone: 'sand_B_side', chalk_sand: 'sand_B_side', ripple_sand: 'sand_A_side' };
+    path_brick_top: 'fc_path_brick_top', path_brick_side: 'fc_path_brick_side', ochre_clay: 'dirt_side', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', shell_limestone: 'sand_B_side', chalk_sand: 'sand_B_side', ripple_sand: 'sand_A_side' };
   for (const [k, n] of Object.entries(K)) if (T[k]) T[k] = img(n);
 }
 const tex = (k, v = 0) => Array.isArray(T[k]) ? T[k][v % VARIANTS] : T[k];
