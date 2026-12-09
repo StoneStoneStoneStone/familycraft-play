@@ -28,7 +28,7 @@ C.oldClientIgnores = await run(Bp, `const n0=F.remoteCount(); N.recv({k:'zzz_fut
 C.unknownSenderIgnored = await run(Bp, `for(let k=0;k<20;k++) F.recvRemote({k:'fish',f:'FAKE'+k,e:'cast',x:1,z:1}); return F.remoteCount()===0`);
 C.catchSpamLimited = await run(Bp, `window.evs.length=0; const o=window.__g.net.remotes; for(let k=0;k<10;k++) F.recvRemote({k:'fish',f:'${hostId}',e:'catch',fi:'squid',x:1,z:1}); return window.evs.filter(e=>e[0]==='fish_cheer').length===1 && window.evs.filter(e=>e[0]==='fish_remote_pop').length===1 && F.pops.length<=1`);
 await W(900);
-C.bobberCapped = await run(Bp, `const real=N.remotes; for(let k=0;k<20;k++){ real.set('P'+k,{pos:new (g.player.body.constructor===Object?Object:Object)()}); F.recvRemote({k:'fish',f:'P'+k,e:'cast',x:1+k,z:1}); } const n=F.remoteCount(); for(let k=0;k<20;k++){ real.delete('P'+k); F.dropRemote('P'+k);} return n<=8`);
+C.bobberCapped = await run(Bp, `const real=N.remotes; for(let k=0;k<20;k++){ real.set('P'+k,{pos:{x:0,z:0}}); F.recvRemote({k:'fish',f:'P'+k,e:'cast',x:1+k,z:1}); } const n=F.remoteCount(); for(let k=0;k<20;k++){ real.delete('P'+k); F.dropRemote('P'+k);} return n<=8`);
 /* a cast on the host shows as a bobber on the guest, at the host's bobber spot */
 await run(Bp, `T.at(4)`); await W(400);
 await run(A, `T.go(1,.99); return F.state`); await W(900);
@@ -45,11 +45,12 @@ C.remoteCatchNoWrite = (await run(Bp, `return JSON.stringify([I.slots, F.book()]
 if (SHOT){ await run(Bp, `T.at(1); B.z-=1.5`); await W(500); await run(A, `T.go(1,0); T.bite(); window.evs.length=0; F.press()`); await W(150); await run(Bp, `const q=F.pops[0]; if(q){ g.cam.yaw=Math.atan2(q.a.x-B.x, q.a.z-B.z); g.cam.pitch=.45; g.cam.dist=9; g.cam.cur=9; }`); await W(60); await Bp.screenshot({ path: SHOT, type: 'jpeg', quality: 85 }); await W(900); }
 /* a hard catch (squid, difficulty 5) plays the cheer for the catcher and for a guest in range; a guest out of range does not hear it */
 await run(A, `window.evs.length=0; T.go(0,0)`); await run(Bp, `window.evs.length=0; T.at(0)`); await W(500);   /* guest on the sea pier beside the host: in range */
+await run(Bp, `F.lastCatch.clear()`);
 const hard = await run(A, `T.bite(); const id=F.fish.id, d=F.fish.diff; F.press(); return [id,d]`); await W(800);
 C.hardIsHard = hard[1] >= 4;
 C.cheerForHard = (await run(A, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 1 && (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 1;
 await run(Bp, `window.evs.length=0; T.at(4)`); await W(500);
-await run(A, `T.go(1,0); T.bite(); F.press()`); await W(800);
+await run(Bp, `F.lastCatch.clear()`); await run(A, `T.go(1,0); T.bite(); F.press()`); await W(800);
 C.farGuestNoCheer = (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 0 && (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_remote_pop').length`)) === 1;   /* still sees the pop, just no cheer */
 /* a miss and a reel-in take the remote bobber away */
 await run(A, `T.go(1,.99); `); await W(700); const seen1 = await run(Bp, `return !!F.remote('${hostId}')`);

@@ -146,7 +146,7 @@ export class Fishing {
     } else if (e === 'reel' || e === 'miss'){ this.dropRemote(id); }
     else if (e === 'catch'){
       const f = FISH.find(q => q.id === m.fi); this.dropRemote(id); if (!f) return;
-      const now = performance.now(); if (now - (this.lastCatch.get(id) || -1e9) < 1500 || this.pops.length >= 6) return; this.lastCatch.set(id, now);   /* one pop and cheer per sender per 1.5 s, at most 6 pops alive */   /* the animal id travels as `fi` because `f` is the sender on the wire; difficulty comes from our own table */
+      const now = performance.now(); if (now - (this.lastCatch.get(id) || -1e9) < 1500 || this.pops.length >= 6) return; this.lastCatch.set(id, now);   /* the cooldown intentionally drops a second catch pop from the same sender within 1.5 s (the bobber is still removed); at most 6 pops alive. The animal id travels as `fi` because `f` is the sender on the wire; difficulty comes from our own table */
       this.popFish(f.id, at, true, true); g.bus.emit('fish_remote_pop', { id, fish: f.id });
       if (f.diff >= 4){ const rp = g.net.remotes.get(id), c = rp ? rp.pos.clone().add(new THREE.Vector3(0, 1.4, 0)) : at.clone().add(new THREE.Vector3(0, 1.4, 0)); this.cheer(c, true); }
     }
