@@ -9,6 +9,7 @@ import { i18n } from '../core/i18n.js';
 import { SEA } from '../physics/body.js';
 import { ROD_POWER, tapWindow, pickAnimal, rollWait } from './fishing-rules.js';
 import { bobber, fishModel } from './fishing-look.js';
+import { FishBook, fishSnapshot } from '../ui/fishbook.js';
 
 const BAIT_ORDER = ['glow', 'shrimp', 'worm'];   // the best bait in the bag goes on the hook
 const WORDS = {
@@ -28,6 +29,7 @@ export class Fishing {
     this.line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#fff6e8', transparent: true, opacity: .8 }));
     this.line.visible = false; this.line.frustumCulled = false; game.scene.add(this.line);
     this.pops = [];
+    this.bookUI = new FishBook(game, this);   /* the 4x3 fish book (opened from the bag panel); it counts as an open panel */
   }
   rnd(){ return (this.debugRnd || Math.random)(); }
   book(){ return { ...this.bookData }; }
@@ -44,7 +46,7 @@ export class Fishing {
     return best && best.s;
   }
   rodSlot(){ const I = this.g.inv, s = I.slots[I.sel], it = s && ITEMS[s.id]; return it && it.kind === 'rod' ? s : null; }
-  panelOpen(){ const g = this.g; return !!(g.talking || (g.npcs && g.npcs.talking) || document.querySelector('#set.on, #craftP.on, #bagP.on')); }
+  panelOpen(){ const g = this.g; return !!(g.talking || (g.npcs && g.npcs.talking) || document.querySelector('#set.on, #craftP.on, #bagP.on, #fishBookP.on')); }
   waterY(x, z){ const h = this.g.room.waterHeight && this.g.room.waterHeight(x, z); return h ?? SEA; }   /* the Sea Pier casts to z=96, outside the grid: sea level there */
 
   /* the main button with a rod: true when fishing handled the press */
@@ -137,9 +139,11 @@ export class Fishing {
   /* catch card: name in the player's language (the other language small), the true fact, how many caught; held catchCardHold s */
   showCard(f, first){
     const th = i18n.lang === 'th', el = this.card || (this.card = Object.assign(document.createElement('div'), { id: 'fishCard', className: 'clay card' }));
-    el.innerHTML = ''; const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; el.append(e); };
-    if (first) add('b', this.g.t('fish_new'), 'new');
-    add('h3', th ? f.th : f.en); add('small', th ? f.en : f.th); add('p', th ? f.factTh : f.factEn); add('i', this.g.t('fish_count', { n: this.bookData[f.id] }), 'n');
+    el.innerHTML = ''; const add = (host, tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; host.append(e); return e; };
+    const img = document.createElement('img'); img.className = 'fcImg'; img.alt = ''; img.src = fishSnapshot(f.id); img.onerror = () => { img.onerror = null; img.src = 'img/items/fish_' + f.id + '.png'; }; el.append(img);
+    const tx = document.createElement('div'); tx.className = 'fcTx'; el.append(tx);
+    if (first) add(tx, 'b', this.g.t('fish_new'), 'new');
+    add(tx, 'h3', th ? f.th : f.en); add(tx, 'small', th ? f.en : f.th); add(tx, 'p', th ? f.factTh : f.factEn); add(tx, 'i', this.g.t('fish_count', { n: this.bookData[f.id] }), 'n');
     el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); if (!el.parentNode) document.body.append(el);
     this.cardT = TUNING.fishing.catchCardHold;
   }

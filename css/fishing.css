@@ -1,0 +1,34 @@
+/* Fish book + catch card (owner 2026-12-10). Wood frame, cream panel, Fredoka/Mitr/Prompt, locked palette. Landscape phones: 844x390 up. */
+#fishBookP{position:fixed;inset:0;z-index:8;display:none;place-items:center;background:rgba(40,22,8,.55);font-family:var(--fc-font-body);color:var(--fc-bark)}
+#fishBookP.on{display:grid}
+#fishBookP .card{box-sizing:border-box;width:min(96vw,880px);height:min(94vh,600px);display:flex;flex-direction:column;gap:6px;padding:10px 14px 12px;border:4px solid var(--fc-bark);border-radius:16px;
+  background:linear-gradient(var(--fc-paper),var(--fc-cream));box-shadow:0 0 0 5px var(--fc-oak),0 0 0 8px var(--fc-ink),0 14px 24px rgba(40,20,5,.45),inset 0 3px 7px rgba(90,50,15,.25)}
+#fishBookP .fbHead{display:flex;align-items:center;gap:12px;flex:none;min-height:34px}
+#fishBookP h2{margin:0;font:700 clamp(20px,3.4vh,28px)/1.1 var(--fc-font-head);color:var(--fc-bark)}
+#fishBookP .fbProg{flex:1;font:700 14px var(--fc-font-head);color:var(--fc-oak-dark)}
+#fishBookP .fbX{flex:none;border:2px solid var(--fc-ink);border-radius:14px;background:linear-gradient(#fff3d6,#edd3a0);color:var(--fc-bark);font:700 15px var(--fc-font-head);padding:4px 16px;min-height:32px;box-shadow:0 3px 0 var(--fc-ink);cursor:pointer}
+#fishBookP .fbX:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
+#fishBookP .fbGrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:6px}
+#fishBookP .fbT{box-sizing:border-box;position:relative;min-width:0;min-height:0;display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:12px;font:inherit;color:inherit;text-align:left;overflow:hidden;cursor:pointer}
+#fishBookP .fbT.caught{background:linear-gradient(#fffdf6,#f6e7c9);border:3px solid var(--fc-oak);box-shadow:0 3px 0 var(--fc-oak-dark)}
+#fishBookP .fbT.caught.on{border-color:var(--fc-sun);box-shadow:0 0 0 2px var(--fc-ink),0 3px 0 var(--fc-oak-dark)}
+#fishBookP .fbT.blank{background:rgba(181,122,78,.14);border:3px dashed rgba(122,74,34,.45);cursor:default}
+#fishBookP .fbImg{flex:none;height:92%;max-width:56%;aspect-ratio:8/5;object-fit:contain;pointer-events:none}
+#fishBookP .fbTx{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;overflow-wrap:anywhere;line-height:1.3;padding:3px 0}
+#fishBookP .fbTx b{font:700 clamp(12px,2.4vh,16px)/1.3 var(--fc-font-head)}
+#fishBookP .fbTx i{font-style:normal;font-weight:700;font-size:clamp(11px,2vh,14px);color:var(--fc-oak-dark)}
+#fishBookP .fbT.blank .fbTx{align-items:flex-start;opacity:.85}
+#fishBookP .fbT.blank .fbTx b{font-size:clamp(12px,2.3vh,15px)}
+#fishBookP .fbT .fbIc{flex:none;height:clamp(16px,3.6vh,24px);width:auto}
+#fishBookP .fbT.caught .fbIc{position:absolute;right:5px;top:3px;height:clamp(13px,2.8vh,18px)}
+#fishBookP .fbT.blank .fbIc{height:clamp(22px,5.4vh,34px);margin-left:2px}
+#fishBookP .fbDetail{flex:none;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:6px 12px;border-radius:12px;background:rgba(255,255,255,.7);border:2px solid var(--fc-oak);min-height:clamp(40px,11vh,64px);overflow-wrap:anywhere}
+#fishBookP .fbName{font:700 clamp(14px,2.6vh,18px)/1.2 var(--fc-font-head)}
+#fishBookP .fbFact{flex:1 1 60%;min-width:0;font-weight:600;font-size:clamp(12px,2.3vh,15px);line-height:1.35}
+#fishBookP .fbFact.hint{opacity:.7}
+#fishBookP .fbN{font-style:normal;font-weight:700;font-size:13px;color:var(--fc-oak-dark)}
+/* catch card: the fish render on the left, the words on the right */
+#fishCard{display:flex;align-items:center;gap:14px;width:min(86vw,470px)!important;box-sizing:border-box;text-align:left!important}
+#fishCard .fcImg{flex:none;width:clamp(96px,26vw,150px);aspect-ratio:8/5;object-fit:contain;filter:drop-shadow(0 3px 0 rgba(60,30,5,.35))}
+#fishCard .fcTx{flex:1;min-width:0;overflow-wrap:anywhere}
+#fishCard h3{font-family:var(--fc-font-head)}

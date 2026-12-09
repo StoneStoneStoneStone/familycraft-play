@@ -95,6 +95,48 @@ try {
   C.telemetry = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv, got = []; const tr = g.track; g.track = (type, d) => { if (type === 'fish') got.push(d); tr.call(g, type, d); };
     T.reset(); T.rod(30); T.place(0); F.press(); T.toBite(); F.press(); g.track = tr; const c = got.find(d => d.ev === 'catch');
     return got[0].ev === 'cast' && c && c.id === 'mackerel' && c.rod === 'rod_wood' && c.bait === 'none' && c.window === .65 && c.spot === 0; });
+  /* ---- Task 5: fish book (4x3) and the catch card with the shared fish render ---- */
+  const OUT = f => new URL('./out/' + f, import.meta.url).pathname;
+  const vp = (w, h) => p.setViewport({ width: w, height: h, deviceScaleFactor: w < 1000 ? 2 : 1.5 });
+  const lang = l => p.evaluate(async l => { const { i18n } = await import(new URL('engine/core/i18n.js', location.href).href); i18n.set(l); }, l);
+  const noClip = () => p.evaluate(() => { const P = document.getElementById('fishBookP'), card = P.querySelector('.card'), r = card.getBoundingClientRect(), bad = [];
+    for (const e of P.querySelectorAll('.card *')){ if (e instanceof SVGElement || e.clientWidth === 0) continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className + ':' + e.textContent.slice(0, 12) + ' ' + e.scrollWidth + '/' + e.clientWidth + ' ' + e.scrollHeight + '/' + e.clientHeight); }
+    const tiles = [...P.querySelectorAll('.fbT')].map(t => t.getBoundingClientRect()), inside = tiles.every(t => t.left >= r.left - 1 && t.right <= r.right + 1 && t.bottom <= r.bottom + 1 && t.top >= r.top - 1);
+    const tx = [...P.querySelectorAll('.fbT .fbTx')].every(e => { const t = e.closest('.fbT').getBoundingClientRect(), b = e.getBoundingClientRect(); return b.right <= t.right + 1 && b.bottom <= t.bottom + 1 && b.left >= t.left - 1 && b.top >= t.top - 1; });
+    return { ok: bad.length === 0 && inside && tx && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, bad }; });
+  const realBook = await p.evaluate(() => JSON.stringify(T.F().book()));
+  await p.evaluate(() => { const F = T.F(); T.reset(); F.bookData = {}; F.bookUI.open(); });
+  C.bookGrid12 = await p.evaluate(() => { const P = document.getElementById('fishBookP'), t = [...P.querySelectorAll('.fbT')], H = ['sea', 'creek', 'pond', 'mouth'], Tm = ['both', 'day', 'night'];
+    return P.classList.contains('on') && t.length === 12 && t.every((e, i) => e.dataset.h === H[i % 4] && e.dataset.time === Tm[Math.floor(i / 4)]) && getComputedStyle(P.querySelector('.fbGrid')).gridTemplateColumns.split(' ').length === 4; });
+  C.blankHint = await p.evaluate(() => { const P = document.getElementById('fishBookP'), L = { sea: 'ทะเล', creek: 'ลำธาร', pond: 'บ่อ', mouth: 'ปากแม่น้ำ' };
+    return [...P.querySelectorAll('.fbT')].every(e => e.classList.contains('blank') && e.querySelector('svg.fbIc') && e.textContent.includes(L[e.dataset.h]) && !/[\u{1F300}-\u{1FAFF}☀-➿]/u.test(e.textContent) && !e.querySelector('img')); });
+  C.bookEmptyNoClip = (await noClip()).ok;
+  await vp(844, 390); await W(500); C.noClipEmpty844 = (await noClip()).ok; await p.screenshot({ path: OUT('book-empty.jpg'), type: 'jpeg', quality: 88 });
+  /* five caught, one of them a night animal: the fish render (offscreen snapshot) shows, a tap opens the true fact */
+  await p.evaluate(() => { const F = T.F(); F.bookData = { mackerel: 3, puffer: 1, squid: 2, tilapia: 7, eel: 1 }; F.bookUI.draw(); });
+  await W(400);
+  C.caughtShowsFact = await p.evaluate(async () => { const P = document.getElementById('fishBookP'), { FISH } = await import(new URL('engine/rooms/fishing-rules.js', location.href).href), f = FISH.find(x => x.id === 'squid'), caught = [...P.querySelectorAll('.fbT.caught')];
+    const tile = P.querySelector('.fbT[data-id="squid"]'); tile.click(); const d = P.querySelector('.fbDetail');
+    return caught.length === 5 && P.querySelectorAll('.fbT.blank').length === 7 && caught.every(e => /^data:image\/png/.test(e.querySelector('img').src) && e.querySelector('img').naturalWidth > 0) && d.textContent.includes(f.factTh) && d.textContent.includes('หมึกกล้วย') && tile.textContent.includes('2') && !!tile.querySelector('svg.fbIc'); });
+  C.noClip844 = (await noClip()).ok; await p.screenshot({ path: OUT('book.jpg'), type: 'jpeg', quality: 88 });
+  await p.evaluate(() => { document.querySelector('#fishBookP .fbT[data-id="eel"]').click(); }); await W(150); C.noClipFact844 = (await noClip()).ok;
+  C.snapshotOnce = await p.evaluate(async () => { const m = await import(new URL('engine/ui/fishbook.js', location.href).href); return m.fishSnapshot('squid') === m.fishSnapshot('squid') && m.fishSnapshot('squid').startsWith('data:image/png'); });
+  await vp(1180, 560); await W(500); C.noClip1180 = (await noClip()).ok; await p.screenshot({ path: OUT('book-1180.jpg'), type: 'jpeg', quality: 88 });
+  await lang('en'); await vp(844, 390); await W(400); C.noClipEn844 = (await noClip()).ok && await p.evaluate(() => document.querySelector('#fishBookP .fbT[data-id="squid"]').textContent.includes('Squid')); await lang('th');
+  /* the book counts as an open panel: opening it mid-bite reels in at no cost, and a cast is refused while it is open */
+  C.bookReelsIn = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv; F.bookUI.close(); T.reset(); T.rod(30); T.place(0); I.add('bait_worm', 1, true); F.press(); T.toBite(); const bite = F.state === 'bite';
+    F.bookUI.open(); await new Promise(r => setTimeout(r, 150)); const idle = F.state === 'idle' && !F.ring.visible && !document.getElementById('bMine').classList.contains('bite');
+    const refused = F.press() === false && F.state === 'idle'; F.bookUI.close(); return bite && idle && refused && I.count('bait_worm') === 1 && T.d() === 30 && !document.getElementById('fishBookP').classList.contains('on'); });
+  /* the book opens from the bag panel and closes back to play */
+  C.bookFromBag = await p.evaluate(() => { const g = window.__g, B = document.getElementById('bagFish'); g.hud.bag(true); const shown = !!B && !B.hidden; B.click(); const open = document.getElementById('fishBookP').classList.contains('on') && !document.getElementById('bagP').classList.contains('on');
+    document.querySelector('#fishBookP .fbX').click(); return shown && open && !document.getElementById('fishBookP').classList.contains('on'); });
+  /* the catch card shows the same render, name, the new badge, the fact and the count */
+  C.catchCardImg = await p.evaluate(async () => { const g = window.__g, F = T.F(); T.reset(); F.bookData = {}; T.rod(30); T.place(0); F.press(); T.toBite(); F.press(); await new Promise(r => setTimeout(r, 700));
+    const c = F.card, img = c.querySelector('img'); return !c.hidden && !!img && /^data:image\/png/.test(img.src) && img.naturalWidth > 0 && c.textContent.includes('ปลาทู') && c.textContent.includes(g.t('fish_new')) && c.textContent.includes('1') && c.querySelector('p').textContent.length > 10; });
+  await W(300); await p.screenshot({ path: OUT('catch-card.jpg'), type: 'jpeg', quality: 88 });
+  C.cardInside844 = await p.evaluate(() => { const c = window.__g.room.fishing.card, r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && [...c.querySelectorAll('*')].every(e => e.scrollWidth <= e.clientWidth + 1); });
+  await vp(1180, 560);
+  await p.evaluate(rb => { const F = T.F(); F.bookData = JSON.parse(rb); F.card.hidden = true; T.reset(); }, realBook);
   /* two shots: stand near a marker, hide the player, turn the camera until the marker is nearest the middle of the screen */
   const shot = async (i, dx, dz, file, pitch = .3) => {
     await p.evaluate((i, dx, dz, pitch) => { const g = window.__g, W = g.world, s = g.room.fishSpots[i], B = g.player.body, x = s.stand[0] + dx, z = s.stand[1] + dz; B.x = W.wx(x); B.z = W.wx(z); B.y = W.top(x, z) + .01; g.cam.pitch = pitch; g.player.model.visible = false; }, i, dx, dz, pitch);

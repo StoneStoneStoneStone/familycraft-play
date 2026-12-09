@@ -1,0 +1,92 @@
+// Fish book (owner 2026-12-10): a 4 x 3 grid (columns sea / creek / pond / river mouth, rows anytime / day / night).
+// Blank tiles show the place and a drawn sun / moon hint; caught tiles show the fish render, name, count; a tap on a caught tile shows its true fact below the grid.
+// fishSnapshot(id) renders fishModel(id) once on ONE shared offscreen renderer and caches a dataURL (the catch card uses the same picture).
+import * as THREE from 'three';
+import { FISH } from '../rooms/fishing-rules.js';
+import { fishModel } from '../rooms/fishing-look.js';
+import { i18n } from '../core/i18n.js';
+
+const WORDS = {
+  th: { fb_title: 'สมุดปลา', fb_hint: 'แตะปลาที่จับได้ เพื่ออ่านเรื่องของมัน', fb_blank: 'ยังไม่เคยจับได้', fb_x: 'ปิด', fb_count: 'จับได้ {n}',
+    fb_sea: 'ทะเล', fb_creek: 'ลำธาร', fb_pond: 'บ่อ', fb_mouth: 'ปากแม่น้ำ', fb_both: 'ทั้งวัน', fb_day: 'กลางวัน', fb_night: 'กลางคืน' },
+  en: { fb_title: 'Fish book', fb_hint: 'Tap a fish you caught to read about it', fb_blank: 'Not caught yet', fb_x: 'Close', fb_count: 'Caught {n}',
+    fb_sea: 'Sea', fb_creek: 'Creek', fb_pond: 'Pond', fb_mouth: 'River mouth', fb_both: 'Anytime', fb_day: 'Day', fb_night: 'Night' },
+};
+const HABITATS = ['sea', 'creek', 'pond', 'mouth'], TIMES = ['both', 'day', 'night'];
+
+/* drawn hint icons in the locked palette (Sun, Sky, Ink): sun = day, moon = night, both side by side */
+const SUN = (x = 12) => `<circle cx="${x}" cy="12" r="5" fill="#FFC94D" stroke="#3A1F08" stroke-width="2"/><g stroke="#3A1F08" stroke-width="2" stroke-linecap="round">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => { const r = a * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return `<path d="M${(x + c * 8).toFixed(1)} ${(12 + s * 8).toFixed(1)}L${(x + c * 10.5).toFixed(1)} ${(12 + s * 10.5).toFixed(1)}"/>`; }).join('')}</g>`;
+const MOON = (x = 12) => `<path transform="translate(${x - 12} 0)" d="M15 3.5A9 9 0 1 0 20.5 15 7.2 7.2 0 0 1 15 3.5Z" fill="#A7D8FF" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/>`;
+export function timeIcon(time){
+  const body = time === 'day' ? SUN() : time === 'night' ? MOON() : SUN(11) + MOON(34);
+  return `<svg class="fbIc ${time}" viewBox="0 0 ${time === 'both' ? 46 : 24} 24" aria-hidden="true">${body}</svg>`;
+}
+
+/* ---- the shared fish render ---- */
+let R = null; const cache = new Map();
+const W = 256, H = 160;
+function setup(){
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true }); r.setSize(W, H, false); r.setClearColor(0x000000, 0);
+  const scene = new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xfff6e8, 0x9a8f80, 1.5)); const sun = new THREE.DirectionalLight(0xffffff, 2.1); sun.position.set(2, 4, 3); scene.add(sun);
+  return { r, scene, cam: new THREE.PerspectiveCamera(28, W / H, .05, 50) };
+}
+export function fishSnapshot(id){
+  if (cache.has(id)) return cache.get(id);
+  let url = 'img/items/fish_' + id + '.png';   /* only if the render fails */
+  try {
+    R = R || setup();
+    const m = fishModel(id); m.rotation.set(.22, -.5, 0); R.scene.add(m); m.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3()), t = Math.tan(R.cam.fov * Math.PI / 360);
+    const dist = Math.max(size.y / (2 * t), size.x / (2 * t * R.cam.aspect)) * 1.18 + size.z / 2;
+    R.cam.position.set(mid.x, mid.y, mid.z + dist); R.cam.lookAt(mid);
+    R.r.render(R.scene, R.cam); url = R.r.domElement.toDataURL('image/png');
+    R.scene.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); });   /* materials are the shared clay cache: kept */
+  } catch (e){ console.warn('fish snapshot failed', id, e); }
+  cache.set(id, url); return url;
+}
+
+export class FishBook {
+  constructor(game, fishing){
+    this.g = game; this.F = fishing; i18n.add(WORDS); this.sel = null;
+    const el = this.el = document.createElement('div'); el.id = 'fishBookP';
+    el.innerHTML = '<div class="card"><div class="fbHead"><h2></h2><span class="fbProg"></span><button class="fbX" type="button"></button></div><div class="fbGrid"></div><div class="fbDetail"></div></div>';
+    document.body.append(el);
+    this.grid = el.querySelector('.fbGrid'); this.detail = el.querySelector('.fbDetail');
+    el.querySelector('.fbX').onclick = () => this.close();
+    el.addEventListener('pointerdown', e => { if (e.target === el) this.close(); });
+    const B = document.getElementById('bagFish'); if (B){ B.hidden = false; B.onclick = () => this.open(); }
+    i18n.onChange(() => { this.label(); if (this.isOpen) this.draw(); });
+    this.label();
+  }
+  get isOpen(){ return this.el.classList.contains('on'); }
+  label(){ const B = document.getElementById('bagFish'); if (B) B.textContent = i18n.t('fb_title'); this.el.querySelector('h2').textContent = i18n.t('fb_title'); this.el.querySelector('.fbX').textContent = i18n.t('fb_x'); }
+  open(){
+    this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn();   /* the book is a panel: a line in the water is reeled in, no cost */
+    const book = this.F.book(); if (!this.sel || !book[this.sel]) this.sel = (FISH.find(f => book[f.id]) || {}).id || null;
+    this.el.classList.add('on'); this.draw();
+  }
+  close(){ this.el.classList.remove('on'); }
+  draw(){
+    const th = i18n.lang === 'th', book = this.F.book(), got = FISH.filter(f => book[f.id]).length;
+    this.el.querySelector('.fbProg').textContent = got + ' / ' + FISH.length; this.grid.innerHTML = '';
+    for (const time of TIMES) for (const h of HABITATS){
+      const f = FISH.find(x => x.habitat === h && x.time === time), n = book[f.id] || 0, t = document.createElement('button'); t.type = 'button';
+      t.className = 'fbT ' + (n ? 'caught' : 'blank') + (n && this.sel === f.id ? ' on' : ''); t.dataset.h = h; t.dataset.time = time; t.dataset.id = f.id;
+      if (n){
+        t.innerHTML = '<img class="fbImg" alt="" draggable="false"><div class="fbTx"><b></b><i></i></div>' + timeIcon(time);
+        const img = t.querySelector('img'); img.src = fishSnapshot(f.id);
+        t.querySelector('b').textContent = th ? f.th : f.en; t.querySelector('i').textContent = '×' + n;
+        t.onclick = () => { this.sel = f.id; this.draw(); };
+      } else {
+        t.innerHTML = timeIcon(time) + '<div class="fbTx"><b></b><i></i></div>'; t.querySelector('b').textContent = i18n.t('fb_' + h); t.querySelector('i').textContent = i18n.t('fb_' + time);
+        t.setAttribute('aria-label', i18n.t('fb_blank'));
+      }
+      this.grid.append(t);
+    }
+    const f = FISH.find(x => x.id === this.sel);
+    this.detail.innerHTML = ''; const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; this.detail.append(e); return e; };
+    if (f && book[f.id]){ add('b', (th ? f.th : f.en) + ' · ' + (th ? f.en : f.th), 'fbName'); add('span', th ? f.factTh : f.factEn, 'fbFact'); add('i', i18n.t('fb_count', { n: book[f.id] }), 'fbN'); }
+    else add('span', i18n.t('fb_hint'), 'fbFact hint');
+  }
+}
