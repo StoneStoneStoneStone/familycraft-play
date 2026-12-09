@@ -1,3 +1,4 @@
+import { createResultCard } from '../../ui/result-card.js';
 import { railTrace } from './code-feedback.js';
 import { CODE, appendCmd, countCmds, listAt, removeAt, setLoopCount } from './code-logic.js';
 import { validateDuo } from './duo-logic.js';
@@ -84,7 +85,7 @@ export function createCodePanel(options){
   root.id = 'cdWrap';
   document.body.append(root);
   const rails = {}, active = {}, done = {rabbit:new Set(),turtle:new Set()}, marks = new Map();
-  let speechTimer, starTimers = [];
+  let speechTimer;
   let level, programs, cursors, selected, replacement, pendingInsert, drag, locked = false;
   let dialogue = null;
   let controls = {mode:'solo',ready:{},predicting:false};
@@ -380,9 +381,7 @@ export function createCodePanel(options){
   celebration.className = 'cdCelebration'; celebration.hidden = true;
   celebration.innerHTML = goalPictures.carrot;
   root.append(celebration);
-  const result = document.createElement('dialog'); result.className = 'cdResult';
-  result.oncancel = event => event.preventDefault();
-  root.append(result);
+  const result = createResultCard(document.body);
   const sizeObserver = new ResizeObserver(() => options.onLayout?.());
   sizeObserver.observe(heading);
   sizeObserver.observe(controlsRow);
@@ -486,43 +485,29 @@ export function createCodePanel(options){
       celebration.hidden = false;
     },
     clearResult(){
-      starTimers.forEach(clearTimeout); starTimers = [];
       celebration.hidden = true;
-      if (result.open) result.close();
+      result.close();
     },
     showResult(awards,hasNext,budget,animate){
       this.clearResult();
-      const heading = document.createElement('h2');
-      heading.id = 'cdResultTitle';
-      heading.textContent = local(['เก็บเสบียงให้เกาะแล้ว!','Supplies saved for the island!']);
-      const badge = document.createElement('div'); badge.className = 'cdBadge'; badge.innerHTML = goalPictures.carrot;
-      const rewards = document.createElement('div'); rewards.className = 'cdRewards';
-      const captions = [['ผ่านภารกิจ','Finished'],['ไม่เกิน '+budget+' คำสั่ง','Within '+budget+' commands'],['ทายถูกก่อนเริ่ม','Correct prediction']];
-      let delay = 0;
-      for (const [index,key] of ['goal','par','prediction'].entries()){
-        const item = document.createElement('div');
-        item.innerHTML = ICONS.STAR;
-        const caption = document.createElement('small'); caption.textContent = local(captions[index]);
-        item.append(caption); rewards.append(item);
-        item.setAttribute('aria-label',caption.textContent+' · '+(awards[key] ? '✓' : '–'));
-        if (awards[key]){
-          if (animate) starTimers.push(setTimeout(() => {
-            item.classList.add('earned'); options.audio.star(index);
-          },delay += 210));
-          else item.classList.add('earned');
-        }
-      }
-      const back = button(local(['กลับเกาะ','Back to island']),local(['กลับเกาะ','Back to island']),options.onBack);
-      const primary = hasNext ? button(local(['ด่านถัดไป','Next level']),local(['ด่านถัดไป','Next level']),onNext) : back;
-      primary.className = 'cdPrimary';
-      const replay = icon('RESET',onReset);
-      replay.classList.add('cdGem','cdReplay');
-      replay.title = local(['เล่นด่านนี้อีกครั้ง','Replay level']);
-      replay.setAttribute('aria-label',replay.title);
-      result.replaceChildren(badge,heading,rewards,primary,replay);
-      if (hasNext) result.append(back);
-      result.setAttribute('aria-labelledby',heading.id);
-      result.showModal();
+      const carrot = goalPictures.carrot;
+      const back = {label:local(['กลับเกาะ','Back to island']),run:options.onBack};
+      result.show({
+        lang:i18n.lang,
+        title:local(['เก็บเสบียงให้เกาะแล้ว!','Supplies saved for the island!']),
+        badge:carrot,
+        stars:[
+          {earned:awards.goal,label:local(['ผ่านภารกิจ','Finished'])},
+          {earned:awards.par,label:local(['ไม่เกิน '+budget+' คำสั่ง','Within '+budget+' commands'])},
+          {earned:awards.prediction,label:local(['ทายถูกก่อนเริ่ม','Correct prediction'])}
+        ],
+        reward:{label:local(['แครอท +1','Carrot +1']),icon:carrot},
+        primary:hasNext ? {label:local(['ด่านถัดไป','Next level']),run:onNext} : back,
+        back:hasNext ? back : null,
+        extra:[{label:local(['เล่นด่านนี้อีกครั้ง','Replay level']),icon:ICONS.RESET,run:onReset}],
+        animate,
+        onStar:index => options.audio.star(index)
+      });
     },
     layout(width){
       if (root.classList.contains('compact')) width = Math.max(width,innerWidth*.64);
@@ -532,6 +517,6 @@ export function createCodePanel(options){
         left:rails.rabbit.getBoundingClientRect().right,right:rails.turtle.getBoundingClientRect().left,
         gap:parseFloat(getComputedStyle(root).columnGap)};
     },
-    destroy(){ this.clearResult(); clearTimeout(speechTimer); sizeObserver.disconnect(); root.remove(); }
+    destroy(){ result.destroy(); clearTimeout(speechTimer); sizeObserver.disconnect(); root.remove(); }
   };
 }
