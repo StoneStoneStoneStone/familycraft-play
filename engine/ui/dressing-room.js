@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { CHARACTERS, loadCharacter, Animator } from '../entity/character.js';
 import { wear } from '../entity/wearables.js';
-import { WARDROBE } from '../data/wardrobe.js';
+import { WARDROBE, PLANNED_GEAR, GEAR_FROM } from '../data/wardrobe.js';
 import { store } from '../core/core.js';
 import { profiles, ROLES, NAME_MAX, cleanName } from '../data/profiles.js';
 import { TUNING } from '../data/tuning.js';
@@ -14,11 +14,11 @@ import { i18n } from '../core/i18n.js';
 
 const W = {
   th: { who: 'ใครเล่นอยู่?', whoSub: 'แตะรูปของคุณเพื่อเริ่ม', kid: 'ลูก', addKid: 'เพิ่มลูก', pickKid: 'ลูกชายหรือลูกสาว?', back: 'กลับ', done: 'เสร็จแล้ว',
-        catBody: 'ตัวละคร', catName: 'ชื่อ', catHat: 'หมวก', catVoice: 'เสียง', drag: 'ลากเพื่อหมุน', tap: 'แตะเพื่อลอง', bare: 'ไม่ใส่หมวก', locked: 'ได้จากภารกิจ', isNew: 'ใหม่',
+        catBody: 'ตัวละคร', catName: 'ชื่อ', catHat: 'หมวก', catGear: 'อุปกรณ์', catFash: 'แฟชั่น', all: 'ทั้งหมด', fTop: 'เสื้อ', fShoes: 'รองเท้า', gearInfo: 'ได้จากการชนะบอสและช่วย NPC มีพลังจริง', fashInfo: 'ซื้อด้วยเหรียญ ใส่สวย ไม่เพิ่มพลัง', soonItem: 'เร็ว ๆ นี้', from: 'ได้จาก', price: 'ราคา', coinsW: 'เหรียญ', buyNote: 'ซื้อได้ที่ร้านแต่งตัว', emptyChip: 'ของหมวดนี้กำลังมา เร็ว ๆ นี้', ok: 'ตกลง', catVoice: 'เสียง', drag: 'ลากเพื่อหมุน', tap: 'แตะเพื่อลอง', bare: 'ไม่ใส่หมวก', locked: 'ได้จากภารกิจ', isNew: 'ใหม่',
         moreLooks: 'ชุดหน้าตาแบบอื่นกำลังมา เร็ว ๆ นี้', hatsNote: 'ทำภารกิจหรือซื้อที่ร้านแต่งตัว แล้วหมวกจะมาอยู่ที่นี่', nameQ: 'ตั้งชื่อให้ตัวละคร', nameHint: 'พิมพ์ชื่อเล่น ไทยหรืออังกฤษก็ได้',
         namePh: 'ชื่อเล่น', play: 'เล่นเลย', saveErr: 'บันทึกไม่ได้ ลองกดอีกครั้งนะ', loading: 'กำลังเรียกตัวละคร…', loadErr: 'โหลดตัวละครไม่ได้ ลองอีกครั้ง', turnL: 'หมุนซ้าย', turnR: 'หมุนขวา', dress: 'แต่งตัว', newP: 'ใหม่' },
   en: { who: "Who's playing?", whoSub: 'Tap your picture to start', kid: 'Kid', addKid: 'Add kid', pickKid: 'Son or daughter?', back: 'Back', done: 'Done',
-        catBody: 'Character', catName: 'Name', catHat: 'Hats', catVoice: 'Voice', drag: 'Drag to turn', tap: 'Tap to try', bare: 'No hat', locked: 'Earn it in a quest', isNew: 'New',
+        catBody: 'Character', catName: 'Name', catHat: 'Hats', catGear: 'Gear', catFash: 'Fashion', all: 'All', fTop: 'Tops', fShoes: 'Shoes', gearInfo: 'Won from bosses and helping NPCs. Real power', fashInfo: 'Bought with coins. Looks only, no power', soonItem: 'Coming soon', from: 'From', price: 'Price', coinsW: 'coins', buyNote: 'Buy it in the dress-up shop', emptyChip: 'Items for this one are coming soon', ok: 'OK', catVoice: 'Voice', drag: 'Drag to turn', tap: 'Tap to try', bare: 'No hat', locked: 'Earn it in a quest', isNew: 'New',
         moreLooks: 'More looks are coming soon', hatsNote: 'Finish quests or shop in the dress-up shop and your hats show up here', nameQ: 'Name your character', nameHint: 'Type a nickname, Thai or English',
         namePh: 'Nickname', play: 'Play', saveErr: 'Could not save. Please try again', loading: 'Calling your character…', loadErr: 'Could not load the character. Try again', turnL: 'Turn left', turnR: 'Turn right', dress: 'Dress up', newP: 'New' }
 };
@@ -34,14 +34,14 @@ let SND = null;   /* the game's Sound (engine/fx/fx.js), set by mountStart */
 // coins in the dressing room ('fashion'). Today's hats have no kind yet; the panel already tags each cell so the two can be shown apart later.
 const itemKind = w => w.kind || (TUNING.gearItems && TUNING.gearItems[w.id] && w.slot !== 'hat' ? 'gear' : 'fashion');
 // which camera shot and which reaction each category gets
-const SHOT = { body: 'body', name: 'body', hat: 'head', glasses: 'head', shoes: 'feet' }, REACT = { hat: ['wave', 1.6, 'head'], glasses: ['wave', 1.6, 'head'], top: ['wave', 1.8, 'body'], shoes: ['foottap', 1.6, 'feet'] };
+const SHOT = { body: 'body', name: 'body', gear: 'body', fash: 'body', hat: 'head', glasses: 'head', shoes: 'feet' }, REACT = { hat: ['wave', 1.6, 'head'], glasses: ['wave', 1.6, 'head'], top: ['wave', 1.8, 'body'], shoes: ['foottap', 1.6, 'feet'] };
 
 // ---------------------------------------------------------------- the 3D stage
 // The room picture is drawn by CSS. The character is drawn on a clear canvas over it, with an orthographic camera placed so its
 // feet land on the middle of the mat and its size follows the mat, whatever the screen shape.
 // Room A (owner pick 2026-12-08): the camera sits at a child's eye height, the daisy rug fills the front, the back of the room is soft.
 // x/y = the daisy centre the feet stand on, w = the rug width, in picture pixels; foot = how far up from the bottom edge the feet sit.
-const MAT = { x: 515, y: 664, w: 1180, imgW: 1536, imgH: 864, foot: .18 };
+const MAT = { x: 515, y: 664, w: 1180, imgW: 1536, imgH: 864, foot: .12 };
 class Stage {
   constructor(root){
     this.root = root; this.cv = root.querySelector('.dr-cv');
@@ -51,15 +51,15 @@ class Stage {
     // that rims the hair and shoulders and lays a soft shadow forward and to the right across the rug; a warm front fill keeps the face
     // clear, and a faint bounce from the right softens the shadow side. Everything a little warm, like the picture.
     this.hemi = new THREE.HemisphereLight('#fff0d8', '#c98f55', 1.2); S.add(this.hemi);
-    const key = this.key = new THREE.DirectionalLight('#ffc978', 2.3); key.position.set(-3.6, 3.4, -2.2); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 9; key.shadow.blurSamples = 16; key.shadow.bias = -.0008; key.shadow.normalBias = .02;
+    const key = this.key = new THREE.DirectionalLight('#ffc978', 2.3); key.position.set(-3.2, 5.6, -2.4); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.radius = 9; key.shadow.blurSamples = 16; key.shadow.bias = -.0008; key.shadow.normalBias = .02;
     Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .5, far: 14 }); S.add(key, key.target);
     this.fill = new THREE.DirectionalLight('#ffeed6', 1.6); this.fill.position.set(.8, 2.2, 4); S.add(this.fill);
     this.rim = new THREE.DirectionalLight('#ffe2b8', .5); this.rim.position.set(3.4, 2.2, -1.5); S.add(this.rim);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ color: "#6a3a12", opacity: .58 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ color: "#6a3a12", opacity: .45 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; S.add(floor);
     const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
     gr.addColorStop(0, 'rgba(70,35,8,.7)'); gr.addColorStop(.5, 'rgba(70,35,8,.3)'); gr.addColorStop(1, 'rgba(70,35,8,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); this.blob.rotation.x = -Math.PI / 2; this.blob.position.y = .004; S.add(this.blob);
-    this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 40); const el = 14 * Math.PI / 180; this.cam.position.set(0, Math.sin(el) * 20, Math.cos(el) * 20); this.cam.lookAt(0, 0, 0);
+    this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 40); const el = 5 * Math.PI / 180;   /* near eye level (owner 2026-12-09: at 14 degrees the character looked bowed) */ this.cam.position.set(0, Math.sin(el) * 20, Math.cos(el) * 20); this.cam.lookAt(0, 0, 0);
     this.turn = new THREE.Group(); S.add(this.turn); this.anim = new Animator(S);
     this.model = null; this.def = null; this.yaw = -.35; this.goal = null; this.act = null; this.token = 0; this.on = false; this.last = 0; this.idleT = 0; this.hgt = 1.4;
     this.shot = 'body'; this.v = null;
@@ -74,7 +74,7 @@ class Stage {
     this.b = { w, h, iw, ih, ox, oy, fx: MAT.x * k + ox, fy: MAT.y * k + oy, ppu: MAT.w * k * (tune().charSize ?? .36) };
     const dpr = Math.min(devicePixelRatio || 1, 1.5); this.r.setPixelRatio(dpr); this.r.setSize(w, h, false);
     if (!this.v) this.v = this.goalShot(); this.apply();
-    const kid = this.def ? this.def.size : 1.45; this.blob.scale.set(kid * .85, kid * .5, 1);
+    const kid = this.def ? this.def.size : 1.45; this.blob.scale.set(kid * .5, kid * .45, 1);
   }
   async show(baseId, hat){
     const my = ++this.token, def = CHARACTERS.find(c => c.id === baseId) || CHARACTERS[0];
@@ -134,7 +134,8 @@ export const gemIcon = k => `<span class="dr-ic">${ICON_SVG[k] || ''}<img src="$
 const ARROW = d => `<svg viewBox="0 0 32 32"><path d="${d < 0 ? 'M25 12a10 10 0 1 0 1 9' : 'M7 12a10 10 0 1 1-1 9'}" fill="none" stroke="#3A1F08" stroke-width="3.4" stroke-linecap="round"/><path d="${d < 0 ? 'M26 4v8h-8' : 'M6 4v8h8'}" fill="none" stroke="#3A1F08" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const BACK = `<img class="dr-backi" src="${UI('back')}" alt="" draggable="false">`;   /* clay pieces, owner pick 2026-12-08 "clay on paper" */
 // a rail button: the clay ring (ui/gem.png, by CSS) with the drawn picture from the old GPT button set inside it; Done is the green clay tick
-const railIcon = k => k === 'done' ? `<span class="dr-ic"><img src="${UI('done')}" alt="" draggable="false"></span>` : `<span class="dr-ic dr-in">${ICON_SVG[k] || ''}<img src="${UI('in-' + k)}" alt="" draggable="false" onload="this.previousElementSibling&&this.previousElementSibling.remove()" onerror="this.remove()"></span>`;
+const RAIL_PIECE = { gear: 'shield', fash: 'shirt' };
+const railIcon = k => RAIL_PIECE[k] ? `<span class="dr-ic dr-in dr-piece"><img src="${UI(RAIL_PIECE[k])}" alt="" draggable="false"></span>` : k === 'done' ? `<span class="dr-ic"><img src="${UI('done')}" alt="" draggable="false"></span>` : `<span class="dr-ic dr-in">${ICON_SVG[k] || ''}<img src="${UI('in-' + k)}" alt="" draggable="false" onload="this.previousElementSibling&&this.previousElementSibling.remove()" onerror="this.remove()"></span>`;
 const HAT = c => `<svg class="pic" viewBox="0 0 64 52"><ellipse cx="32" cy="38" rx="29" ry="8" fill="${c}" stroke="#3A1F08" stroke-width="3"/><path d="M15 37C15 18 22 10 32 10s17 8 17 27Z" fill="${c}" stroke="#3A1F08" stroke-width="3"/><path d="M16 31h32" stroke="#5A3414" stroke-width="5"/><circle cx="44" cy="31" r="3" fill="#FFC94D" stroke="#3A1F08" stroke-width="1.6"/></svg>`;
 const BARE = '<svg class="pic" viewBox="0 0 64 52"><circle cx="32" cy="27" r="17" fill="none" stroke="#B57A4E" stroke-width="4"/><path d="M20 39 44 15" stroke="#B57A4E" stroke-width="4" stroke-linecap="round"/></svg>';
 const TICK = `<img src="${UI('tick')}" alt="" draggable="false">`;
@@ -152,7 +153,7 @@ function shell(){
     <section class="dr-room" hidden>
       <canvas class="dr-cv"></canvas>
       <div class="dr-drag" aria-hidden="true"></div>
-      <div class="dr-head"><button class="dr-back" type="button">${BACK}<span></span></button><div class="dr-who"><img alt=""><b></b></div></div>
+      <div class="dr-head"><button class="dr-back" type="button">${BACK}<span></span></button><button class="dr-who" type="button"><img alt=""><b></b></button></div>
       <nav class="dr-rail" role="tablist"></nav>
       <div class="dr-catlab" aria-hidden="true"></div>
       <div class="dr-panel"><div class="dr-ptitle"><b></b><small></small></div><div class="dr-pbody"></div></div>
@@ -216,10 +217,10 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
   R.classList.toggle('ingame', from === 'game');
   if (!STAGE) STAGE = new Stage(RM);
   STAGE.yaw = -.35; STAGE.goal = null; STAGE.act = null; STAGE.shot = isNew ? 'body' : 'head'; STAGE.v = null;
-  const draft = JSON.parse(JSON.stringify(profile)); let cat = isNew ? 'body' : 'hat', tried = null;
+  const draft = JSON.parse(JSON.stringify(profile)); let cat = isNew ? 'body' : 'fash', tried = null, chip = 'all', pick = null;
   const mine = new Set([...store.get('fc-owned', []), ...(profile.wear.hat ? [profile.wear.hat] : [])]), hats = WARDROBE.filter(w => w.slot === 'hat'), unseen = new Set(profiles.unseen(profile.id));
   if (!isNew) RM.classList.add('ready'); else RM.classList.remove('ready');
-  const cats = [{ id: 'body', label: 'catBody' }, { id: 'name', label: 'catName' }, { id: 'hat', label: 'catHat', dot: () => unseen.size > 0 }];
+  const cats = [{ id: 'body', label: 'catBody' }, { id: 'gear', label: 'catGear' }, { id: 'fash', label: 'catFash', dot: () => unseen.size > 0 }];
   const curHat = () => tried !== null ? tried : (draft.wear.hat || null);
   let toastT = 0; const toast = s => { const n = RM.querySelector('.dr-toast'); n.textContent = s; n.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => n.classList.remove('on'), 1800); };
   const loadLook = async () => { RM.querySelector('.dr-wait span').textContent = t('loading'); const ok = await STAGE.show(ROLES[draft.role].base(), curHat()); if (ok) STAGE.react(isNew ? 'wave' : 'cheer', isNew ? 2.2 : 1.4); else toast(t('loadErr')); };
@@ -230,38 +231,50 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
       const n = RM.querySelector('.dr-rail');
       n.innerHTML = cats.map(c => `<button class="dr-cat${c.id === cat ? ' on' : ''}" type="button" role="tab" aria-selected="${c.id === cat}" aria-label="${t(c.label)}" data-c="${c.id}">${railIcon(c.id)}${c.dot && c.dot() ? '<i class="dr-dot"></i>' : ''}</button>`).join('')
         + `<button class="dr-cat dr-done" type="button" aria-label="${t('done')}">${railIcon('done')}<span class="dr-donel">${t('done')}</span></button>`;
-      n.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { cat = b.dataset.c; tried = null; STAGE.wear(curHat()); STAGE.view(SHOT[cat] || 'body'); rail(); panel(); };
+      n.querySelectorAll('[data-c]').forEach(b => { b.onclick = () => { cat = b.dataset.c; tried = null; chip = 'all'; pick = null; STAGE.wear(curHat()); STAGE.view(SHOT[cat] || 'body'); rail(); panel(); };
         b.onpointerenter = () => label(b); b.onfocus = () => label(b); b.onpointerleave = () => label(null); });
       n.querySelector('.dr-done').onclick = finish;
     };
     const label = b => { const l = RM.querySelector('.dr-catlab'); if (!b){ l.classList.remove('on'); return; } l.textContent = b.getAttribute('aria-label'); l.style.top = (b.getBoundingClientRect().top + b.offsetHeight / 2 - 15) + 'px'; l.classList.add('on'); };
     const panel = () => {
-      const c = cats.find(x => x.id === cat), body = RM.querySelector('.dr-pbody'); RM.querySelector('.dr-ptitle b').textContent = t(c.label); const sm = RM.querySelector('.dr-ptitle small'); sm.textContent = '';
+      const c = cats.find(x => x.id === cat), body = RM.querySelector('.dr-pbody'); RM.querySelector('.dr-ptitle').hidden = false; RM.querySelector('.dr-ptitle b').textContent = t(c.label); const sm = RM.querySelector('.dr-ptitle small'); sm.textContent = '';
       if (cat === 'body'){
         const roles = KIDS.includes(draft.role) ? KIDS : [draft.role];
         body.innerHTML = roles.map(r => `<button class="dr-opt row${r === draft.role ? ' on' : ''}" type="button" data-r="${r}"><img src="${ROLES[r].pic}" alt=""><span>${roleName(r)}</span><i class="tk">${TICK}</i></button>`).join('') + `<p class="dr-soon">${t('moreLooks')}</p>`;
         body.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { if (b.dataset.r === draft.role) return; draft.role = b.dataset.r; head(); panel(); loadLook(); });
-      } else if (cat === 'name'){
-        body.innerHTML = `<label class="dr-namel"><span>${t('nameHint')}</span><input class="dr-name" type="text" maxlength="${NAME_MAX * 3}" autocomplete="off" spellcheck="false" placeholder="${t('namePh')}"></label><p class="dr-count"></p>`;
-        const inp = body.querySelector('input'), cnt = body.querySelector('.dr-count'); inp.value = draft.name;
-        const upd = () => { const v = cleanName(inp.value); cnt.textContent = `${[...(Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(v) : v)].length}/${NAME_MAX}`; };
-        inp.addEventListener('input', e => { if (e.isComposing) return; draft.name = cleanName(inp.value); head(); upd(); });
-        inp.addEventListener('compositionend', () => { draft.name = cleanName(inp.value); head(); upd(); });
-        inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); inp.blur(); } }); upd();
-      } else if (cat === 'hat'){
-        const cur = curHat(), have = hats.filter(h => mine.has(h.id)).length;
-        sm.textContent = `${have}/${hats.length}`;
-        body.innerHTML = `<div class="dr-grid"><button class="dr-opt cell${!cur ? ' on' : ''}" type="button" data-h="">${BARE}<span>${t('bare')}</span><i class="tk">${TICK}</i></button>`
-          + hats.map(h => { const ok = mine.has(h.id); return `<button class="dr-opt cell${cur === h.id ? ' on' : ''}${ok ? '' : ' lock'}" type="button" data-h="${h.id}" data-kind="${itemKind(h)}" ${ok ? '' : 'aria-disabled="true"'}>${HAT(h.swatch)}<span>${esc(h[i18n.lang] || h.th)}</span>${ok ? `<i class="tk">${TICK}</i>` : `<i class="lk"><img src="${UI('lock')}" alt=""></i>`}${unseen.has(h.id) ? `<i class="dr-new">${t('isNew')}</i>` : ''}</button>`; }).join('') + '</div>'
-          + (have ? '' : `<p class="dr-soon">${t('hatsNote')}</p>`);
+      } else {
+        // Gear / Fashion, laid out like the owner's reference (2026-12-09): kind tabs, slot chips + coins, a 3-column grid, an info line
+        const fash = cat === 'fash', cur = curHat(), coins = Math.max(0, store.get('fc-coins', TUNING.coins.start) | 0);
+        const CHIPS = [['all', 'all'], ['hat', 'catHat'], ['top', 'fTop'], ['shoes', 'fShoes']];
+        const items = fash ? [{ id: '', slot: 'hat', bare: true }, ...hats] : PLANNED_GEAR;
+        const shown = items.filter(w => chip === 'all' || w.slot === chip);
+        const nm = w => w.bare ? t('bare') : esc(w[i18n.lang] || w.th);
+        const tile = w => {
+          if (w.bare) return `<button class="dr-tile fa${!cur ? ' on' : ''}" type="button" data-h=""><span class="pic">${BARE}</span><span class="nm">${t('bare')}</span>${!cur ? `<i class="tk">${TICK}</i>` : ''}</button>`;
+          if (fash){ const ok = mine.has(w.id), pr = w.price();
+            return `<button class="dr-tile fa${cur === w.id ? ' on' : ''}${ok ? '' : ' lock'}${pick === w.id ? ' pk' : ''}" type="button" data-h="${w.id}"><img class="pic" src="img/dress/items/${w.id}.png" alt="" draggable="false"><i class="kd"><img src="${UI('shirt')}" alt=""></i>`
+              + (ok ? `<span class="nm">${nm(w)}</span>` : (pr > 0 ? `<span class="pr"><img src="${UI('coin')}" alt="">${pr}</span>` : `<span class="nm">${t('locked')}</span>`) + `<i class="lk"><img src="${UI('lock')}" alt=""></i>`)
+              + (cur === w.id ? `<i class="tk">${TICK}</i>` : '') + (unseen.has(w.id) ? `<i class="dr-new">${t('isNew')}</i>` : '') + '</button>'; }
+          return `<button class="dr-tile ge lock${pick === w.id ? ' pk' : ''}" type="button" data-g="${w.id}"><img class="pic" src="img/dress/items/${w.id}.png" alt="" draggable="false"><i class="kd"><img src="${UI('shield')}" alt=""></i><span class="nm">${esc((sh => typeof sh === 'object' ? sh[i18n.lang] || sh.th : sh)(GEAR_FROM[w.set].short))}</span><i class="lk"><img src="${UI('lock')}" alt=""></i></button>`;
+        };
+        const p = pick && items.find(w => w.id === pick);
+        const info = p ? (fash ? (p.price() > 0 ? `<b>${nm(p)}</b>${t('price')} ${p.price()} ${t('coinsW')} · ${t('buyNote')}` : `<b>${nm(p)}</b>${t('locked')}`) : `<b>${nm(p)} · ${p.stat}</b>${t('from')}: ${esc(GEAR_FROM[p.set][i18n.lang] || GEAR_FROM[p.set].th)} · ${t('soonItem')}`)
+          : `<b>${t(fash ? 'catFash' : 'catGear')}</b>${t(fash ? 'fashInfo' : 'gearInfo')}`;
+        RM.querySelector('.dr-ptitle').hidden = true;
+        body.innerHTML = `<div class="dr-tabs"><button class="dr-tt ge${fash ? '' : ' on'}" type="button" data-t="gear"><img src="${UI('shield')}" alt="">${t('catGear')}</button><button class="dr-tt fa${fash ? ' on' : ''}" type="button" data-t="fash"><img src="${UI('shirt')}" alt="">${t('catFash')}</button></div>`
+          + `<div class="dr-meta"><div class="dr-chips">${CHIPS.map(([id, k]) => `<button class="dr-chip${chip === id ? ' on' : ''}" type="button" data-ch="${id}">${t(k)}</button>`).join('')}</div><span class="dr-coins"><img src="${UI('coin')}" alt="">${coins}</span></div>`
+          + `<div class="dr-items">${shown.length ? shown.map(tile).join('') : `<p class="dr-soon">${t('emptyChip')}</p>`}</div><div class="dr-info">${info}</div>`;
+        body.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { if (b.dataset.t === cat) return; cat = b.dataset.t; chip = 'all'; pick = null; rail(); panel(); });
+        body.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { chip = b.dataset.ch; pick = null; panel(); });
+        body.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { pick = b.dataset.g; panel(); });
         body.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const id = b.dataset.h || null;
-          if (id && !mine.has(id)){ toast(t('locked')); return; }
+          if (id && !mine.has(id)){ pick = id; panel(); return; }
           if (id && unseen.has(id)){ unseen.delete(id); profiles.seen(profile.id, id); rail(); }
-          draft.wear = id ? { hat: id } : {}; tried = null; STAGE.wear(id); STAGE.puff('head'); const r = id ? REACT.hat : ['cheer', tune().cheerSec ?? 1.4]; STAGE.react(r[0], r[1]); panel(); });
+          pick = null; draft.wear = id ? { hat: id } : {}; tried = null; STAGE.wear(id); STAGE.puff('head'); const r = id ? REACT.hat : ['cheer', tune().cheerSec ?? 1.4]; STAGE.react(r[0], r[1]); panel(); });
       }
     };
-    const nameStep = () => new Promise(res => {
-      const M = modal(`<img class="dr-mpic" src="${ROLES[draft.role].pic}" alt=""><h2>${t('nameQ')}</h2><p>${t('nameHint')}</p><input class="dr-name" type="text" autocomplete="off" spellcheck="false" placeholder="${t('namePh')}"><div class="dr-btns"><button class="dr-btn" data-x>${t('back')}</button><button class="dr-btn go" data-ok disabled>${t('play')}</button></div>`);
+    const nameStep = (okLabel = 'play') => new Promise(res => {
+      const M = modal(`<img class="dr-mpic" src="${ROLES[draft.role].pic}" alt=""><h2>${t('nameQ')}</h2><p>${t('nameHint')}</p><input class="dr-name" type="text" autocomplete="off" spellcheck="false" placeholder="${t('namePh')}"><div class="dr-btns"><button class="dr-btn" data-x>${t('back')}</button><button class="dr-btn go" data-ok disabled>${t(okLabel)}</button></div>`);
       const inp = M.c.querySelector('input'), ok = M.c.querySelector('[data-ok]'); inp.value = draft.name;
       const upd = () => { ok.disabled = !cleanName(inp.value); }; inp.addEventListener('input', upd); inp.addEventListener('compositionend', upd); upd();
       inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !ok.disabled){ e.preventDefault(); ok.click(); } });
@@ -275,6 +288,7 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
       close(saved);
     }
     RM.querySelector('.dr-back').onclick = () => close(null);
+    const who = RM.querySelector('.dr-who'); who.onclick = async () => { if (await nameStep('ok')) head(); };   /* the name is edited from the name pill (no Name tab in the reference) */
     const key = e => { if (!ROOT.querySelector('.dr-modal').hidden) return; if (e.key === 'Escape') close(null); else if (e.key === 'ArrowLeft' && e.target.tagName !== 'INPUT') STAGE.spin(-Math.PI / 4); else if (e.key === 'ArrowRight' && e.target.tagName !== 'INPUT') STAGE.spin(Math.PI / 4); };
     document.addEventListener('keydown', key);
     RM.querySelectorAll('.dr-arw').forEach(b => b.onclick = () => STAGE.spin(+b.dataset.d * Math.PI / 4));
@@ -284,6 +298,7 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
     drag.onpointerup = drag.onpointercancel = () => { px = null; };
     const relang = () => { head(); rail(); panel(); }; R.addEventListener('relang', relang);
     head(); rail(); panel(); STAGE.start(); loadLook();
+    const ft = RM.querySelector('.dr-foot'); ft.classList.remove('gone'); clearTimeout(ft._t); ft._t = setTimeout(() => ft.classList.add('gone'), 4000);   /* the turn hint shows for a moment, then the screen stays clean like the reference */
   });
 }
 
