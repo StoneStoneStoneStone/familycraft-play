@@ -10,7 +10,7 @@ import { store } from '../core/core.js';
 const SEA = '#1fb0dd', SHALLOW = '#3fcdf0';
 const COL = { grass: '#6cc05a', soil: '#c8935a', stone: '#a7a59c', log: '#8a5530', planks: '#e0ad6c', leaves: '#3c9443', sand: '#f2d98f', brick: '#c8583e',
   gold: '#e9c04a', bedrock: '#5d6a7a', bed: '#e8574a', farmland: '#93603a', farmwet: '#6a4424', iron_ore: '#b39c8a', copper_ore: '#c0896a', silver_ore: '#b9bcc4', diamond_ore: '#8fd0d0',
-  packed_trail: '#d9a466', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e' };
+  packed_trail: '#c9563f', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e', coal_ore: '#2e2a27', lava: '#f47b32' };
 const DUN = { rock: '#17130F', rim: '#3E362F', floor: '#5E554C', cleared: '#887D70', here: '#B9AC97', door: '#FFC94D' };   // dungeon map colours (art pass A)
 const FAMILY = ['#2FB39E', '#EA7658', '#8E6BD8', '#4A9BD8', '#E5484D'];
 const ICON = {

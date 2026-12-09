@@ -17,8 +17,8 @@ test('Map A keeps the branches and routes M1 through M2 before the lever', () =>
   assert.deepEqual(DOORS.find(d => d.id === 'key').joins, ['lever', 'key']);
 });
 
-test('the island has no red cube spawner', () => {
-  assert.deepEqual(LAYOUT.spawners.map(s => s.kind), ['jelly', 'spiky', 'moss', 'jelly']);
+test('the island has no fixed spawners (v6 monster zones place the critters, island-zones.js)', () => {
+  assert.deepEqual(LAYOUT.spawners, []);
 });
 
 

@@ -6,6 +6,7 @@ globalThis.document = { createElement: () => ({ getContext: () => ({ createRadia
 const browser = {
   three: 'export class CanvasTexture {} export class SpriteMaterial {} export class MeshStandardMaterial {} export class Raycaster {} export class Vector2 {} export class Vector3 { constructor(x,y,z){ Object.assign(this,{x,y,z}); } }',
   'three/addons/geometries/RoundedBoxGeometry.js': 'export class RoundedBoxGeometry {}',
+  'three/addons/loaders/GLTFLoader.js': 'export class GLTFLoader {}',   // things.js (island v6 scarecrow / props)
   '../world/voxel.js': 'export const BLOCK = {}, BLOCKS = [];',
   './voxel.js': 'export const BLOCK = {}, BLOCKS = [];',   // farm.js (player.js reads its CROPS)
   'three/addons/utils/BufferGeometryUtils.js': 'export const mergeGeometries = null;',
@@ -53,7 +54,7 @@ check('crit chance identity, including an override above cap', () => {
 
 const g = { inv: {}, mobs: {}, room: {}, net: {}, rules: { damage: true }, cam: { yaw: 0 },
   sound: { play: noop, charge: noop, mobHit: noop }, hud: { say: noop, hurt: noop, hearts: noop, stamina: noop },
-  particles: { burst: noop }, floaters: { add: noop }, track: noop, hitStop: noop };
+  particles: { burst: noop }, floaters: { add: noop }, track: noop, hitStop: noop, swordFx: { begin: noop, hit: noop } };   // swordFx: sword trail + hit ring (origin 2026-12-09)
 const p = Object.assign(Object.create(Player.prototype), { g, sp: 100, face: 0, body: { x: 0, y: 2, z: 0, ground: true } });
 const mob = { kind: 'jelly', body: { x: 0, y: 2, z: 1 } };
 g.mobs.list = [mob];

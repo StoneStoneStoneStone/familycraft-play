@@ -10,7 +10,7 @@ import { applyDef, critChance, currentWear, gearBonus, maxStamina, playerStats, 
 import { TUNING } from '../data/tuning.js';
 import * as THREE from 'three';
 import { Body, SEA } from '../physics/body.js';
-import { ITEMS } from '../items/items.js';
+import { ITEMS, toolTier } from '../items/items.js';
 import { BLOCKS, BLOCK } from '../world/voxel.js';
 import { angDiff } from '../core/core.js';
 import { levelAt, maxLevelFor, cellsFor, swingProfile } from './charge.js';
@@ -54,6 +54,9 @@ export class Player {
   // stamina: running uses a little, digging and fighting more; at zero you walk slowly until you rest
   tire(n){ if (this.g.rules.damage === false) return; const was = this.sp; this.sp = Math.max(0, this.sp - n); if (was > 0 && this.sp === 0){ this.g.hud.say(this.g.t('tired'), 2500); this.g.sound.play('no'); } }
   sit(){ if (this.sitting){ this.stand(); return; } if (!this.body.ground) return; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play('pop'); }
+  hayRest(t){ const W = this.g.world, c = W.center(t.x, t.y, t.z);
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => W.get(t.x + dx, t.y, t.z + dz) === BLOCK.hay && !W.get(t.x + dx, t.y + 1, t.z + dz))) return this.sleep();
+    this.stand(); const b = this.body; b.x = c.x; b.z = c.z; b.y = c.y + .5; b.vy = 0; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play("pop"); }
   stand(){ if (!this.sitting) return; this.sitting = false; if (this.restT > 1) this.g.track('rest', { kind: 'sit', sec: Math.round(this.restT) }); }
   sleep(){ const g = this.g; this.stand(); this.setBuff(null); g.hud.fade(() => { this.sp = this.maxSp; this.hp = Math.min(this.maxHp, this.hp + 4); g.hud.hearts(this.hp, this.maxHp); g.hud.stamina(this.sp, this.maxSp); g.room.spawn = [this.body.x, this.body.z]; g.hud.say(g.t('slept'), 2500); g.track('rest', { kind: 'sleep', sec: 0 }); }); }
   // mine button / left mouse: hit a critter in front if there is one, otherwise dig the aimed block while held
@@ -111,6 +114,7 @@ export class Player {
       const useTop = !side || (pr.tool === 'pickaxe' && open);
       if (useTop){ const k = .5 - (TUNING.swing?.chop?.pickInset ?? .2); a.aimPt = [c.x + nx * k, c.y + .5, c.z + nz * k]; a.aimN = [0, 1, 0]; }
       else { a.aimPt = [c.x + nx * .5, c.y + (TUNING.swing?.chop?.sideUp ?? 0), c.z + nz * .5]; a.aimN = [nx, 0, nz]; } }
+    if (pr.tool === 'sword') g.swordFx.begin(toolTier(it));   /* sword trail + swing ring (owner pick B, 2026-12-09) */
     this.action = a; return a; }
   /* moves the swing clock by dt, but never past the contact moment in one step; the first call only shows phase 0 */
   advanceSwing(dt){ const a = this.action; let contact = false;
@@ -122,9 +126,9 @@ export class Player {
   // one swing lands on the aimed block: a tap is one strike, a charged swing is strikesL1 strikes at once; levels 2 and 3 also reach the cells around
   digStrike(a){ const g = this.g, W = g.world, t = a.target, lv = a.level || 0, face = a.face, C = TUNING.charge, J = TUNING.juice; if (!t || !g.rules.build) return;
     if (!this.inReach(t) || W.get(t.x, t.y, t.z) !== t.b) return;   /* the block it was swung at moved away or changed: a miss */
-    if (W.lock && W.lock(t.x, t.z)){ this.lockedSay(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn(CROPS[crop.type].seeds, p.x, p.y + .2, p.z); } return; }
-    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity) return;
+    if (W.lock && W.lock(t.x, t.z)){ this.bonk(t); this.lockedSay(); return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } return; }
+    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (b && b.solid && b.hard === Infinity) return this.bonk(t, b); if (!b || !b.solid) return;
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / (it.tool && it.tool === bb.tool ? (it.dig || 4) : TUNING.dig.wrongTool) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
     const time = need(b), right = !!it.tool && it.tool === b.tool; this.mineT += cyc * n; this.crackUntil = performance.now() + C.crackHold * 1000;
@@ -143,8 +147,9 @@ export class Player {
   // A charged pour shares every watered cell and uses one can charge (owner 2026-12-05).
   waterStrike(lv, t = this.target){ const g = this.g, F = g.farm, W = g.world; let n = 0;
     if (t && g.rules.build){
-      if (!lv && W.lock && W.lock(t.x, t.z)){ this.lockedSay(); return this.nope(); }
-      for (const { x, y, z } of cellsFor(t, this.face, lv)){ if (W.lock && W.lock(x, z) || !F.water(x, y, z)) continue; n++;
+      const shut = (x, z) => W.lock && W.lock(x, z) && !(F.wildAt && F.wildAt(x, z));   /* the corn field is locked, but its corn can always be watered */
+      if (!lv && shut(t.x, t.z)){ this.lockedSay(); return this.nope(); }
+      for (const { x, y, z } of cellsFor(t, this.face, lv)){ if (shut(x, z) || !F.water(x, y, z)) continue; n++;
         g.particles.burst(W.center(x, y, z).add(new THREE.Vector3(0, 1, 0)), { color: '#7fd7ff', n: 12, speed: 1.2, up: .2, size: .5, gravity: 14 });
         F.share(x, y, z, 'water', null); } }
     if (n || !this.action){ this.action = { type: 'water', t: 0, dur: .9, at: 99 }; g.sound.play('water'); }
@@ -185,11 +190,11 @@ export class Player {
   }
   dig(dt){
     const g = this.g, W = g.world, t = this.target; if (!t || !g.rules.build){ this.stopDig(); return; }
-    if (W.lock && W.lock(t.x, t.z)){ this.lockedSay(); this.stopDig(); return; }
+    if (W.lock && W.lock(t.x, t.z)){ this.bonk(t); this.lockedSay(); this.stopDig(); return; }
     // weapons (melee, no tool) only fight; they never dig or break blocks (user, 2026-11-22)
     const held = g.inv.item; if (held.melee && !held.tool){ if (!this.noDigT || performance.now() - this.noDigT > 900){ this.noDigT = performance.now(); g.sound.play('no'); } this.stopDig(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn(CROPS[crop.type].seeds, p.x, p.y + .2, p.z); } this.mining = false; return; }
-    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity){ this.stopDig(); return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } this.mining = false; return; }
+    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity){ if (b && b.solid) this.bonk(t, b); this.stopDig(); return; }
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const J = TUNING.juice;
     const it = g.inv.item, right = !!it.tool && it.tool === b.tool, time = b.hard / (right ? (it.dig || 4) : TUNING.dig.wrongTool) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
@@ -220,13 +225,14 @@ export class Player {
     g.sound.crumble(b.id, rare); g.cam.shake = Math.max(g.cam.shake, J.breakShake); g.hitStop(J.breakStopMs);
     const item = drops ? (typeof b.drop === 'function' ? b.drop() : b.drop) : null; if (item) g.drops.spawn(item, p.x, p.y, p.z, { hop: rare ? J.rareHop : 1 });
     if (b.id === 'grass' && Math.random() < .3) g.drops.spawn('seeds', p.x, p.y, p.z);
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn(CROPS[crop.type].seeds, p.x, p.y + .5, p.z); g.farm.remove(crop); }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .5, p.z); g.farm.remove(crop); }
     g.track('block_break', { block: b.id, x: t.x, y: t.y, z: t.z, tool: g.inv.item.id, dropped: !!item }); g.bus.emit('block_break', { x: t.x, y: t.y, z: t.z, b: 0 });
   }
   // use button / right mouse: place the held block on the aimed face, or eat
   use(){
     const g = this.g, it = g.inv.item, t0 = this.target;
     if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.bed) return this.sleep();
+    if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.hay && !(g.inv.item && g.inv.item.place != null) && !g.world.get(t0.x, t0.y + 1, t0.z)) return this.hayRest(t0);   /* tap a hay bale (not holding a block to build): two side by side are a bed, one is a seat */
     if (t0){ const crop = g.farm.at(t0.x, t0.y, t0.z); if (crop && g.farm.ripe(crop)) return this.harvest(crop); }
     if (it.farm) return this.farmUse(it, t0);
     if (it.food){ if (this.action || (this.hp >= this.maxHp && !it.food.buff)) return this.nope(g.inv.sel); this.action = { type: 'eat', t: 0, dur: .9, at: .62, food: it }; g.sound.play('eat'); return; }
@@ -259,8 +265,9 @@ export class Player {
   harvest(c){
     const g = this.g, F = g.farm, K = CROPS[c.type], H = TUNING.crops.harvest;
     if (F.at(c.x, c.y, c.z) !== c || !F.ripe(c)) return;
-    const p = c.m.position.clone().add(new THREE.Vector3(0, .3, 0));
-    if (K.regrow){
+    const p = c.m.position.clone().add(new THREE.Vector3(0, c.type === 'corn' ? 1 : .3, 0)), wild = F.wild(c);
+    if (wild){ c.stage = 1; c.t = 0; c.regrowing = false; F.draw(c); F.share(c.x, c.y, c.z, 'crop', c); }   // free field corn (island v6) is never pulled up: it goes back to a young plant
+    else if (K.regrow){
       F.set(c.x, c.y, c.z, c.type, 2, true);
       F.share(c.x, c.y, c.z, 'crop', c);
     } else {
@@ -294,9 +301,10 @@ export class Player {
     if (a.type === 'eat'){ const s = g.inv.slots[g.inv.sel]; if (s && s.id === a.food.id){ g.inv.takeSel(); this.heal(a.food.food.heal); if (a.food.food.buff) this.setBuff(a.food.food.buff); g.track('item_use', { item: a.food.id, effect: 'heal', amount: a.food.food.heal }); } return; }
     const m = a.mob; if (!m || m.dead) return; if (a.id && Math.hypot(m.body.x - this.body.x, m.body.z - this.body.z) > (a.melee.reach || 1.5) + .6) return;   /* it got away before the blow landed */ const pos = new THREE.Vector3(m.body.x, m.body.y + .5, m.body.z);
     const CR = TUNING.crit, wear = currentWear(), crit = a.crit ?? (Math.random() < critChance((a.id ? a.jump : a.jump || !this.body.ground) ? CR.jumpChance : CR.chance, playerStats(undefined, wear).luk, gearBonus(wear).critChance)); a.crit = crit;   /* critical hit (gameplay.html item 9, option A): 10% on the ground, 30% when the swing starts in the air; LUK and gear add to it */
-    if (crit && !a.critDone){ a.critDone = true; a = { ...a, melee: { ...a.melee, dmg: Math.round(a.melee.dmg * CR.mult) } }; g.hitStop(CR.stopMs); g.particles.burst(pos, { color: '#ffd21f', n: CR.stars, shape: 'star', speed: 5.5 }); }
-    g.particles.burst(pos, { color: '#fff6c8', n: 8, shape: 'star', speed: 3.5 }); g.sound.mobHit(m.kind, a.crit); if ((a.level || 0) >= 2) g.sound.play('slam'); g.cam.shake = a.crit ? TUNING.crit.shake : .3; g.floaters.add(pos, (a.crit ? '★' : '-') + a.melee.dmg, a.crit ? 'dmg crit' : 'dmg', (.9 + Math.min(a.melee.dmg, 6) * .12) * (a.crit ? TUNING.crit.textSize : 1));
-    if (g.net && g.net.guest){ m.flash = .2; g.sound.play('mob-hurt'); g.net.send({ k: 'hit', i: g.mobs.list.indexOf(m), dmg: a.melee.dmg, x: this.body.x, z: this.body.z }); return; }
+    const swordHit = g.inv.item.kind === 'sword';   /* swords: cut line + ring + spark streaks instead of stars (owner 2026-12-09) */
+    if (crit && !a.critDone){ a.critDone = true; a = { ...a, melee: { ...a.melee, dmg: Math.round(a.melee.dmg * CR.mult) } }; g.hitStop(CR.stopMs); if (!swordHit) g.particles.burst(pos, { color: '#ffd21f', n: CR.stars, shape: 'star', speed: 5.5 }); }
+    if (swordHit) g.swordFx.hit(pos, toolTier(g.inv.item), a.crit, m.kind); else g.particles.burst(pos, { color: '#fff6c8', n: 8, shape: 'star', speed: 3.5 }); g.sound.mobHit(m.kind, a.crit); if ((a.level || 0) >= 2) g.sound.play('slam'); g.cam.shake = a.crit ? TUNING.crit.shake : .3; g.floaters.add(pos, (a.crit ? '★' : '-') + a.melee.dmg, a.crit ? 'dmg crit' : 'dmg', (.9 + Math.min(a.melee.dmg, 6) * .12) * (a.crit ? TUNING.crit.textSize : 1));
+    if (g.net && g.net.guest){ m.flash = .2; g.sound.play('mob-hurt'); if (m.K.dummy) g.mobs.hit(m, a.melee.dmg, this.body); g.net.send({ k: 'hit', i: g.mobs.list.indexOf(m), dmg: a.melee.dmg, x: this.body.x, z: this.body.z }); return; }
     this.wearTool(); const down = g.mobs.hit(m, a.melee.dmg, this.body, a.crit ? TUNING.crit.knock : 1); g.sound.play(down ? 'mob-die' : 'mob-hurt'); if (down){ g.drops.spawn(m.K.drop, pos.x, pos.y, pos.z); g.particles.burst(pos, { color: mobColor(m), n: 14, speed: 4 }); g.particles.burst(pos, { color: '#FFF8EC', n: 6, speed: 3 }); g.track('mob_defeat', { mob: m.kind, weapon: g.inv.item.id, hits: m.hits }); g.bus.emit('mob_defeat', m); }
   }
   setBuff(id){
@@ -329,6 +337,10 @@ export class Player {
     g.hud.hearts(this.hp, this.maxHp);
   }
   heal(n){ this.hp = Math.min(this.maxHp, this.hp + n); this.g.hud.hearts(this.hp, this.maxHp); this.g.floaters.add(new THREE.Vector3(this.body.x, this.body.y + 1.6, this.body.z), '+' + n, 'heal', 1 + Math.min(n, 6) * .1); this.g.sound.tone(660, 990, .18, 'sine', .3); }
+  /* the tool bounces off something it can't dig (bedrock, paths, boat deck, locked ground): a clear clang, a few sparks, a small shake (owner 2026-12-09) */
+  bonk(t, b){ const g = this.g, B = TUNING.blockedSfx, now = performance.now(); if (this.bonkT && now - this.bonkT < B.everyMs) return; this.bonkT = now;
+    const id = b ? b.id : g.world.get(t.x, t.y, t.z), bb = b || BLOCKS[id], it = g.inv.item; g.sound.blocked(bb ? bb.id : 'stone', it.tool || it.melee ? toolTier(it) : '');
+    g.particles.burst(g.world.center(t.x, t.y, t.z), { color: '#FFE9A8', n: B.sparks, speed: 3.2, up: 1.2 }); g.cam.shake = Math.max(g.cam.shake, B.shake); }
   lockedSay(){ const n = performance.now(); if (this.lockT && n - this.lockT < 2500) return; this.lockT = n; this.g.sound.play('no'); this.g.hud.say(this.g.t('home_locked'), 2500); }
   wearTool(){ const g = this.g, id = g.inv.item.icon; if (g.inv.wear(1)){ g.sound.play('no'); g.sound.tone(520, 180, .3, 'triangle', .3); g.cam.shake = .15;
       const p = new THREE.Vector3(this.body.x, this.body.y + .9, this.body.z); g.particles.burst(p, { color: '#c9d1d9', n: 10, speed: 3 }); g.hud.say(g.t('tool_broke'), 2500); g.track('tool_break', { item: id }); this.mineUp(); } }
@@ -395,7 +407,7 @@ export class Player {
         if (this.running){ const s = Math.hypot(b.vx, b.vz) || 1; g.particles.runDust(new THREE.Vector3(v.x, b.y, v.z), b.vx / s, b.vz / s, tint(id), D); } } } }
 }
 
-function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34', packed_trail: '#d9a466', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e' }[id] || '#fff3df'; }
+function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34', packed_trail: '#c9563f', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e', coal_ore: '#2e2a27', lava: '#f47b32' }[id] || '#fff3df'; }
 // glow colour of the cracks just before a block breaks: ores glow in their own colour, everything else warm cream
 const GLOW = { iron_ore: '#ffc58a', copper_ore: '#ff9b5c', silver_ore: '#e4f6ff', diamond_ore: '#7ff3ff', gold: '#ffd84a' };
 function cracks(glow){   /* finer cracks (owner 2026-12-05): one branching crack drawn at 128 px that grows with each stage; each line is a thin dark groove with a pale lip under it, thinner towards its tips. glow: the main lines get a lit core in the glow colour */

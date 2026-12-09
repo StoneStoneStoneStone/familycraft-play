@@ -10,12 +10,12 @@ async function open(i, q){ const p = await B[i].newPage(); await p.setViewport({
   await p.goto(base + q, { timeout: 90000 }); await wait(p, async () => { const g = window.__g; if (!g?.player?.model || document.querySelector('#load')) return false; await g.room.ready; return true; }, 90000); await W(1500); return p; }
 const give = p => p.evaluate(() => { const I = window.__g.inv; I.add('planks', 12, true); I.add('rope', 3, true); });
 const board = p => p.evaluate(() => { const g = window.__g, R = g.room.boatRing, P = g.player.body; P.x = R.x; P.z = R.z; P.y = R.y + .01; P.vy = 0; });
-const jetty = 'Math.hypot(x - __g.world.wx(85), z - (__g.world.wx(74) + .5)) < 3';
+const jetty = 'Math.hypot(x - __g.world.wx(85), z - (__g.world.wx(82) + .5)) < 3';
 try {
   /* 1. the home save after a trip puts the player on the jetty, not out at sea */
   let p = await open(0, '&fresh'); await give(p); await p.evaluate(() => __g.room.tryBuildBoat(__g)); await board(p);
   await wait(p, () => __g.room.id === 'skull');
-  C.savedOnJetty = await p.evaluate(() => { const { x, z } = JSON.parse(localStorage.getItem("fc-save2-home")).player; return Math.hypot(x - (85 - 47.5), z - (74 - 47.5 + .5)) < 3; });   /* home cells: wx(c) = c - 47.5 */
+  C.savedOnJetty = await p.evaluate(() => { const { x, z } = JSON.parse(localStorage.getItem("fc-save2-home")).player; return Math.hypot(x - (85 - 51.5), z - (82 - 51.5 + .5)) < 3; });   /* home cells: wx(c) = c - 51.5 (v6 island is 104 wide; the dock moved 8 rows south with the new north rows) */
   /* 1b. an old save already out at sea is moved to the jetty on load */
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('fc-save2-home')); s.player.x = 60; s.player.z = 40; localStorage.setItem('fc-save2-home', JSON.stringify(s)); sessionStorage.clear(); });
   await p.goto(base, { timeout: 90000 }); await wait(p, () => __g?.room?.id === 'home' && __g.player.model, 60000); await W(1500);

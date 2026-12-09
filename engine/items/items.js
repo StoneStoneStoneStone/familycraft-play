@@ -20,7 +20,7 @@ export const ITEMS = {
   log:     { place: BLOCK.log,    stack: 64 }, planks: { place: BLOCK.planks, stack: 64 }, leaves: { place: BLOCK.leaves, stack: 64 },
   sand:    { place: BLOCK.sand,   stack: 64 }, brick: { place: BLOCK.brick, stack: 64 }, gold: { place: BLOCK.gold, stack: 64 },
   packed_trail: { place: BLOCK.packed_trail, stack: 64 }, ochre_clay: { place: BLOCK.ochre_clay, stack: 64 }, moss_turf: { place: BLOCK.moss_turf, stack: 64 }, pebble_bed: { place: BLOCK.pebble_bed, stack: 64 },
-  basalt:  { place: BLOCK.basalt, stack: 64 }, shell_limestone: { place: BLOCK.shell_limestone, stack: 64 }, chalk_sand: { place: BLOCK.chalk_sand, stack: 64 }, ripple_sand: { place: BLOCK.ripple_sand, stack: 64 },
+  basalt:  { place: BLOCK.basalt, stack: 64 }, coal_ore: { place: BLOCK.coal_ore, stack: 64 }, shell_limestone: { place: BLOCK.shell_limestone, stack: 64 }, chalk_sand: { place: BLOCK.chalk_sand, stack: 64 }, ripple_sand: { place: BLOCK.ripple_sand, stack: 64 },
   coin:    { stack: 64 },
   apple:   { icon: 'apple', food: { heal: 2 }, stack: 16 },
   shovel:  { icon: 'shovel',  tool: 'shovel',  melee: { dmg: gearWeaponDefaults('shovel'), reach: 1.5 }, stack: 1, dur: 120 },
@@ -38,6 +38,8 @@ export const ITEMS = {
   tomato: { icon: 'tomato', food: cropFood('tomato', 'guard'), stack: 32 },
   corn: { icon: 'corn', food: cropFood('corn', 'energy'), stack: 32 },
   gel:     { icon: 'gel', stack: 64 },
+  straw:   { icon: 'straw', stack: 64 },   // shaken out of the scarecrow in the corn field; craft it into hay bales
+  hay:     { place: BLOCK.hay, stack: 64 },   // a hay bale block: build with it, tap it to sit, two side by side make a bed
   rope:    { icon: 'rope', stack: 64 },   // for Uncle Beaver's workshop roof; twisted from leaves
   plan_beaver: { icon: 'plan', stack: 1, quest: true }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
 };
@@ -51,7 +53,8 @@ export const RECIPES = [
   { out: 'brick',   n: 4, need: { stone: 2, sand: 2 } },
   { out: 'hoe',     n: 1, need: { planks: 2, stone: 1 } },
   { out: 'can',     n: 1, need: { planks: 3 } },   /* the wooden can; its other tiers are added below */
-  { out: 'rope',    n: 2, need: { leaves: 3 } }
+  { out: 'rope',    n: 2, need: { leaves: 3 } },
+  { out: 'hay',     n: 1, get need(){ return { straw: Math.max(1, TUNING.zone.hayStraw | 0) }; } }   /* read when shown (tuning.js loads after this file) */   /* a hay bale from the scarecrow's straw (owner 2026-12-09) */
 ];
 // Swords by material (owner 2026-11-27): one chunky short-sword shape, recoloured per material; better material = harder hit, lasts longer.
 // The first sword is wood (id 'sword', so old saves keep it). Iron, copper, silver and diamond are set up here but are not found in the world yet,
@@ -101,7 +104,7 @@ for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.k
   if (mat === 'wood'){ Object.assign(can, { line: 'can', mat, tier, dur }); RECIPES[canAt++].need = { planks: 3 }; continue; }
   const id = 'can_' + mat; ITEMS[id] = { ...can, icon: id, line: 'can', mat, tier, dur };
   RECIPES.splice(canAt++, 0, { out: id, n: 1, need: { planks: 2, [mat]: 2 } }); }
-export const ALIAS = { can_wood: 'can' };   // ids that were renamed: saves made 2026-12-05..08 hold can_wood, which is now 'can'
+export const ALIAS = { can_wood: 'can', corn_seeds: 'seeds_corn' };   // ids that were renamed: saves made 2026-12-05..08 hold can_wood, which is now 'can'; the web island v6 build (2026-12-09) gave corn_seeds, merged into seeds_corn 2026-12-10
 export const toolTier = it => (it && (it.tool || it.kind === 'sword') && it.mat) || 'wood';   // material of a held tool or sword; anything else counts as wood
 for (const [id, it] of Object.entries(ITEMS)){ it.id = id; if (it.place !== undefined) it.icon = 'block'; }
 export const HOTBAR = 8, BAG = 22;   // 8 shortcut slots (owner 2026-11-27); 30 slots in all, so older saves still fit

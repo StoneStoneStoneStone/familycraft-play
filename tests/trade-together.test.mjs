@@ -32,7 +32,7 @@ try {
   C.noDouble = (await run(A, `return g.coins.get()`)) === a0 + T && (await run(B, `return g.coins.get()`)) === b0 + T;
   /* review fixes */
   const bNow = await run(B, `return g.coins.get()`);
-  await B.goto(BASE + 'game.html?debug', { waitUntil: 'networkidle0', timeout: 90000 }); await B.waitForFunction(() => window.__g?.room?.shop?.n, { timeout: 90000 }); await W(1500);
+  await B.goto(BASE + 'game.html?debug', { waitUntil: 'load', timeout: 90000 });   /* 'load' + the shop check below: with the v6 island loading in two contexts, networkidle0 sometimes never fired (no request open, 2026-12-10) */ await B.waitForFunction(() => window.__g?.room?.shop?.n, { timeout: 90000 }); await W(1500);
   await run(B, `await N.join('${code}')`); await W(3500);
   C.guestReloadNoRepay = (await run(B, `return g.coins.get()`)) === bNow;
   await run(A, `R.newDay()`); await W(1500);

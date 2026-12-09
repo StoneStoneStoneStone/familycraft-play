@@ -27,7 +27,7 @@ export const BLOCKS = [
   { id: 'silver_ore',  solid: true, tool: 'pickaxe', hard: 7, drop: 'silver',  needs: 'pickaxe', tex: 'silver_ore' },
   { id: 'diamond_ore', solid: true, tool: 'pickaxe', hard: 9, drop: 'diamond', needs: 'pickaxe', tex: 'diamond_ore' },
   // island v5 terrain (ids 18-25, appended so old saves keep their blocks); terrain: true = big ground kind, gets a full-size mesh
-  { id: 'packed_trail',    solid: true, tool: 'shovel',  hard: .75, drop: 'packed_trail',    tex: 'packed_trail',    terrain: true },
+  { id: 'packed_trail',    solid: true, tool: 'none',    hard: Infinity, drop: null,        tex: ['path_brick_side', 'path_brick_side', 'path_brick_top', 'soil', 'path_brick_side', 'path_brick_side'], terrain: true },   /* walking paths: warm red brick that cannot be dug or broken (owner 2026-12-08, pick A1) */
   { id: 'ochre_clay',      solid: true, tool: 'shovel',  hard: .75, drop: 'ochre_clay',      tex: 'ochre_clay',      terrain: true },
   { id: 'moss_turf',       solid: true, tool: 'shovel',  hard: .75, drop: 'moss_turf',       tex: 'moss_turf',       terrain: true },
   { id: 'pebble_bed',      solid: true, tool: 'shovel',  hard: .75, drop: 'pebble_bed',      tex: 'pebble_bed',      terrain: true },
@@ -36,7 +36,13 @@ export const BLOCKS = [
   { id: 'chalk_sand',      solid: true, tool: 'shovel',  hard: .75, drop: 'chalk_sand',      tex: 'chalk_sand',      terrain: true },
   { id: 'ripple_sand',     solid: true, tool: 'shovel',  hard: .75, drop: 'ripple_sand',     tex: 'ripple_sand',     terrain: true },
   // the trading boat's floor and walls (owner 2026-12-05): solid but never drawn (no tex), cannot be dug; the boat mesh is what you see
-  { id: 'boat_deck', solid: true, tool: 'none', hard: Infinity }
+  { id: 'boat_deck', solid: true, tool: 'none', hard: Infinity },
+  // the volcano (island v6, owner 2026-12-09, design/zones): coal in the black rock (a pickaxe digs it out, it builds like any block) and lava, which glows,
+  // cannot be dug and never hurts: stepping on it gives a hot puff and a hop back (home.js)
+  { id: 'coal_ore', solid: true, tool: 'pickaxe', hard: 5, drop: 'coal_ore', needs: 'pickaxe', tex: 'coal_ore', terrain: true },
+  { id: 'lava',     solid: true, tool: 'none',    hard: Infinity, drop: null, terrain: true },
+  // a hay bale (owner 2026-12-09): crafted from the straw the scarecrow sheds; a block to build with, sit on (tap it), or two side by side make a bed
+  { id: 'hay',      solid: true, tool: 'any',     hard: .6, drop: 'hay', tex: ['hay_side', 'hay_side', 'hay_top', 'hay_top', 'hay_side', 'hay_side'] }   /* no picture: an unseen floor you stand on; the flowing liquid on it is drawn by engine/world/lava.js */
 ];
 export const BLOCK = Object.fromEntries(BLOCKS.map((b, i) => [b.id, i]));
 
@@ -64,6 +70,8 @@ const T = {
   sand: V(s => tile(g => { const r = rnd(s * 11 + 23); g.fillStyle = '#F5D67F'; g.fillRect(0, 0, 16, 16); for (let i = 0; i < 4; i++){ const y = r() * 14 | 0, x = r() * 8 | 0; g.fillStyle = i % 2 ? '#E2C276' : '#F8E3A8'; g.fillRect(x, y, 5 + (r() * 5 | 0), 1); g.fillRect(x + 3, y + 1, 4, 1); } })),
   // island v5 terrain tiles, same clump look as soil/sand
   packed_trail: V(s => tile(g => { const r = rnd(s * 11 + 31); g.fillStyle = '#D9A466'; g.fillRect(0, 0, 16, 16); clumps(g, r, [3, 6, 2, 5][s % 4], ['#E4B67C', '#C99256', '#D09C5E'], 1, 4); g.fillStyle = '#B9803E'; for (let i = 0; i < 3; i++) g.fillRect(r() * 14 | 0, 2 + i * 5, 2, 1); })),
+  path_brick_top: tile(g => { g.fillStyle = '#EBC9A0'; g.fillRect(0, 0, 16, 16); [0, 4, 8, 12].forEach((y, r) => { const o = r % 2 ? -4 : 0; for (let i = -1; i < 3; i++){ g.fillStyle = (i + r) % 2 ? '#D9654D' : '#C9563F'; g.fillRect(o + i * 8 + 1, y + 1, 7, 3); g.fillStyle = '#F28B68'; g.fillRect(o + i * 8 + 2, y + 1, 3, 1); } }); }),
+  path_brick_side: tile(g => { g.fillStyle = '#DDB88E'; g.fillRect(0, 0, 16, 16); [0, 4, 8, 12].forEach((y, r) => { const o = r % 2 ? -4 : 0; for (let i = -1; i < 3; i++){ g.fillStyle = (i + r) % 2 ? '#BE513C' : '#AE4734'; g.fillRect(o + i * 8 + 1, y + 1, 7, 3); } }); }),
   ochre_clay: V(s => tile(g => { const r = rnd(s * 11 + 37); g.fillStyle = '#D49A4A'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#B97E34'; [3, 8, 13].forEach(y => g.fillRect(0, y + (s % 2), 16, 2)); clumps(g, r, [2, 4, 1, 3][s % 4], ['#E2AE62', '#C48A3C'], 1, 3); g.fillStyle = '#EDBF78'; g.fillRect(0, 0, 16, 1); })),
   moss_turf: V(s => tile(g => { const r = rnd(s * 7 + 41); g.fillStyle = '#4F9A3E'; g.fillRect(0, 0, 16, 16); clumps(g, r, 4, ['#418B34', '#5AA546'], 1, 3); for (let i = 0; i < 5; i++){ const x = 1 + (r() * 12 | 0), y = 1 + (r() * 12 | 0); g.fillStyle = '#2F6E2C'; g.fillRect(x, y, 3, 2); g.fillRect(x + 1, y + 2, 1, 1); g.fillStyle = '#8AD070'; g.fillRect(x + 1, y - 1, 1, 1); g.fillRect(x + 3, y, 1, 1); } })),
   pebble_bed: V(s => tile(g => { const r = rnd(s * 11 + 43); g.fillStyle = '#8D9AA6'; g.fillRect(0, 0, 16, 16); clumps(g, r, [3, 5, 2, 4][s % 4], ['#7C8995', '#9AA7B2'], 1, 3); for (let i = 0; i < 7; i++){ const x = r() * 13 | 0, y = r() * 13 | 0, w = 2 + (r() * 2 | 0); g.fillStyle = '#6F7C88'; g.fillRect(x, y + 1, w + 1, 2); g.fillStyle = i % 2 ? '#DDE4EA' : '#C9D3DB'; g.fillRect(x, y, w, 2); } })),
@@ -81,10 +89,17 @@ const T = {
     const r = rnd(sd); g.fillStyle = '#A9B0B8'; g.fillRect(0, 0, 16, 16); clumps(g, r, 3, ['#B4BBC2', '#A0A7AF'], 1, 3);
     [[2, 2], [9, 3], [4, 9], [11, 10], [7, 13]].forEach(([x, y], i) => { if (k === 'diamond_ore' && i > 3) return; const w = 2 + (r() * 2 | 0); g.fillStyle = '#6E757D'; g.fillRect(x, y + 1, w + 1, 2); g.fillStyle = d; g.fillRect(x, y, w, 2); g.fillStyle = a; g.fillRect(x, y, w - 1, 1); g.fillStyle = '#FFFFFF'; g.fillRect(x, y, 1, 1); });
   })])),
+  coal_ore: V(s => tile(g => { const r = rnd(s * 11 + 79); g.fillStyle = '#5E5650'; g.fillRect(0, 0, 16, 16); clumps(g, r, 3, ['#6A625B', '#524B46'], 1, 3);
+    [[2, 2], [9, 4], [4, 10], [11, 11]].forEach(([x, y], i) => { if (i === 3 && s % 2) return; const w = 3 + (r() * 2 | 0); g.fillStyle = '#2E2A27'; g.fillRect(x, y + 1, w + 1, 3); g.fillStyle = '#141211'; g.fillRect(x, y, w, 3); g.fillStyle = '#6F6A66'; g.fillRect(x, y, 1, 1); }); })),
   bedrock: tile(g => { const r = rnd(31); g.fillStyle = '#55565E'; g.fillRect(0, 0, 16, 16); clumps(g, r, 8, ['#63646D', '#45464D']); }),
   farm_dry:   tile(g => { noise(g, '#b47a46', .12, 43); g.fillStyle = 'rgba(70,35,10,.45)'; [2, 6, 10, 14].forEach(y => g.fillRect(0, y, 16, 1)); g.fillStyle = 'rgba(255,220,170,.18)'; [1, 5, 9, 13].forEach(y => g.fillRect(0, y, 16, 1)); edge(g); }),
   farm_wet:   tile(g => { noise(g, '#6e4424', .12, 47); g.fillStyle = 'rgba(30,12,0,.5)'; [2, 6, 10, 14].forEach(y => g.fillRect(0, y, 16, 1)); g.fillStyle = 'rgba(160,200,255,.18)'; [1, 5, 9, 13].forEach(y => g.fillRect(0, y, 16, 1)); edge(g); }),
   soil_wet: tile(g => { const r = rnd(53); g.fillStyle = '#8A5A34'; g.fillRect(0, 0, 16, 16); clumps(g, r, 8, ['#7A4C2A', '#9A6A40']); }),
+  // hay bale: golden straw lying one way, two oak-brown cords round it
+  hay_top:  tile(g => { const r = rnd(53); g.fillStyle = '#F2C14E'; g.fillRect(0, 0, 16, 16); for (let i = 0; i < 22; i++){ g.fillStyle = ['#E0A83C', '#FFD877', '#D99A34'][i % 3]; g.fillRect(r() * 14 | 0, r() * 16 | 0, 2 + (r() * 3 | 0), 1); }
+    g.fillStyle = '#B57A4E'; g.fillRect(4, 0, 1, 16); g.fillRect(11, 0, 1, 16); g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(0, 15, 16, 1); g.fillRect(15, 0, 1, 16); }),
+  hay_side: tile(g => { const r = rnd(59); g.fillStyle = '#EDB947'; g.fillRect(0, 0, 16, 16); for (let i = 0; i < 22; i++){ g.fillStyle = ['#D99A34', '#FFD877', '#E0A83C'][i % 3]; g.fillRect(r() * 16 | 0, r() * 14 | 0, 1, 2 + (r() * 3 | 0)); }
+    g.fillStyle = '#B57A4E'; g.fillRect(4, 0, 1, 16); g.fillRect(11, 0, 1, 16); g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(0, 15, 16, 1); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, 16, 1); }),
   bed_top:    tile(g => { g.fillStyle = '#e8574a'; g.fillRect(0, 0, 16, 16); noise(g, '#e8574a', .08, 37, .6); g.fillStyle = '#fff6e8'; g.fillRect(1, 1, 14, 5); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 6, 16, 1); g.fillStyle = 'rgba(255,255,255,.25)'; for (let x = 2; x < 16; x += 4) g.fillRect(x, 9, 2, 5); }),
   bed_side:   tile(g => { noise(g, '#d29a5c', .1, 41); g.fillStyle = '#e8574a'; g.fillRect(0, 2, 16, 6); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(0, 8, 16, 1); g.fillStyle = '#8a5530'; g.fillRect(0, 12, 2, 4); g.fillRect(14, 12, 2, 4); })
 };
@@ -95,7 +110,7 @@ if (KAYLOOK && typeof document !== 'undefined'){
   const L = new THREE.TextureLoader(), img = n => { const u = new URL(`../../img/kayblocks/${n}.png`, import.meta.url).href, t = L.load(u); t.userData.url = u; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
   const K = { grass_top: 'dirt_with_grass_top', grass_side: 'dirt_with_grass_side', soil: 'dirt_side', stone: 'stone_side', sand: 'sand_A_side', log_side: 'wood_side', log_top: 'wood_top',
     brick: 'bricks_B_side', gold: 'stone_with_gold_side', copper_ore: 'stone_with_copper_side', silver_ore: 'stone_with_silver_side', bedrock: 'stone_dark_side',
-    packed_trail: 'dirt_top', ochre_clay: 'dirt_side', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', shell_limestone: 'sand_B_side', chalk_sand: 'sand_B_side', ripple_sand: 'sand_A_side' };
+    path_brick_top: 'fc_path_brick_top', path_brick_side: 'fc_path_brick_side', ochre_clay: 'dirt_side', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', shell_limestone: 'sand_B_side', chalk_sand: 'sand_B_side', ripple_sand: 'sand_A_side' };
   for (const [k, n] of Object.entries(K)) if (T[k]) T[k] = img(n);
 }
 const tex = (k, v = 0) => Array.isArray(T[k]) ? T[k][v % VARIANTS] : T[k];
@@ -103,7 +118,8 @@ const faces = b => Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex);
 export const blockMaterials = BLOCKS.map(b => { if (!b.tex) return null; const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k), roughness: .92, metalness: 0 }))); });
 // world materials: vertex colours carry the top-to-bottom shading of look E; leaves stay matte
 const variantsOf = b => faces(b).some(k => Array.isArray(T[k])) ? VARIANTS : 1;
-const worldMaterials = (b, v) => { const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k, v), vertexColors: true, roughness: b.id === 'leaves' ? 1 : .88, metalness: 0 }))); };
+const worldMaterials = (b, v) => { const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k, v), vertexColors: true, roughness: b.id === 'leaves' ? 1 : .88, metalness: 0,
+  }))); };
 export function blockIcon(id){ const b = BLOCKS[BLOCK[id]]; if (!b || !b.tex) return ''; const f = Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex); return [tex(f[2]), tex(f[0])].map(t => t.image && t.image.toDataURL ? t.image.toDataURL() : t.userData && t.userData.url || ''); }   // KayKit-look tiles are pictures: hand back their URL
 
 const LOCKED = new THREE.Color(.80, .77, .72), FREE = new THREE.Color(1, 1, 1), TINT = new THREE.Color();
@@ -176,7 +192,7 @@ export class VoxelWorld {
     const renderBlock = this.renderBlock || ((x, y, z) => this.get(x, y, z));
     for (let y = 0; y < H; y++) for (let z = 0; z < N; z++) for (let x = 0; x < N; x++){
       const b = renderBlock(x, y, z); if (!b || !this.nv[b] || this.idx(x, y, z) === this.hiddenIdx) continue;
-      const leafy = b2 => !b2 || b2 === BLOCK.leaves;
+      const leafy = b2 => !b2 || b2 === BLOCK.leaves || b2 === BLOCK.lava;   // lava is drawn as a liquid, so the rock round it must show
       const open = leafy(renderBlock(x + 1, y, z)) || leafy(renderBlock(x - 1, y, z)) || leafy(renderBlock(x, y + 1, z)) || leafy(renderBlock(x, y, z + 1)) || leafy(renderBlock(x, y, z - 1)) || (y > 0 && leafy(renderBlock(x, y - 1, z)));
       if (!open) continue;
       const h = hash(x, y, z), key = b + '_' + (this.nv[b] > 1 ? h & 3 : 0), m = this.meshes[key];

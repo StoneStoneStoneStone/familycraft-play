@@ -3,12 +3,14 @@ import { TUNING } from '../data/tuning.js';
 // tested without a browser); this file lays them into the voxel world and builds the props. Cells are (x, z); north is -z.
 // Yaw: 0 = +z (south), PI = north, PI / 2 = east.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
 import { rng } from '../core/core.js';
 import { buildTradeBoat } from '../world/trade-boat.js';
 import { SEA } from '../physics/body.js';
-import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, treeCells } from './island-layout.js';
+import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, treeCells, waterTop } from './island-layout.js';
 export { PROTECTED, locked };
 
 // the keys other files read (size, height, save version, pier, berth, spawn, hosts, spawners, stars) come straight from the layout
@@ -33,7 +35,7 @@ export function tradeBoatCells(){
 // surfaces a block tree may root in (grass, the forest's moss turf and the clay by the creek)
 export const TREE_GROUND = [BLOCK.grass, BLOCK.moss_turf, BLOCK.ochre_clay];
 // what lies under a surface when it is not soil: bare rock and the creek bed sit on stone, beaches on sand
-const UNDER = { basalt: 'stone', shell_limestone: 'stone', pebble_bed: 'stone', chalk_sand: 'sand', ripple_sand: 'sand' };
+const UNDER = { basalt: 'stone', shell_limestone: 'stone', pebble_bed: 'stone', chalk_sand: 'sand', ripple_sand: 'sand', lava: 'basalt', coal_ore: 'basalt' };
 
 // the trees of the island: the layout's scatter minus any whose canopy (radius 2) would swallow the Trail Arch
 // (and the construction sites, whose fences and boards would otherwise sit under leaves)
@@ -54,19 +56,31 @@ export function foxSpots(){
   return { tree, rock };
 }
 
+// one column of the layout: bedrock, stone (now and then gold), soil, then the surface
+function layColumn(W, x, z, r){
+  const c = columnAt(x, z), top = c.top; if (!top) return;
+  const volcano = cellKind(x, z) === 'volcano', surf = BLOCK[c.surface], under = BLOCK[UNDER[c.surface] || c.under], deep = BLOCK[c.deep];   /* the volcano is dark rock all through, so its lava channel shows no pale stone */
+  for (let y = 0; y < top; y++) {
+    let b = deep;
+    if (y === top - 1) b = surf; else if (y === 0) b = BLOCK.bedrock; else if (y >= top - 1 - c.soilDepth) b = under;
+    if (b === BLOCK.stone && r() < .06) b = BLOCK.gold;
+    if (volcano && y > 0 && y < top - 1) b = BLOCK.basalt;   // (after the gold roll, so the rest of the island draws the same random numbers as before)
+    W.set(x, y, z, b);
+  }
+}
+// an island saved before the corn field was made smaller (owner 2026-12-09): lay the field's corner of the island again from the layout
+// (the grass round the field, the east coast pushed out, its trees); nothing was built there yet, the field only came in today
+export const FIELD_AREA = [60, 99, 32, 57];
+export function relayFieldArea(game, tree){
+  const W = game.world, r = rng(91), lock = W.lock; W.lock = null; const [x0, x1, z0, z1] = FIELD_AREA;
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++){ for (let y = 0; y < W.H; y++) W.set(x, y, z, 0); layColumn(W, x, z, r); game.deco.clear(x, z); }
+  islandTrees().filter(([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1).forEach(([x, z, h]) => tree(W, x, z, h, r));
+  W.lock = lock;
+}
 // lays the whole island into the voxel world (a fresh world; saved worlds are loaded instead): bedrock, stone, soil, then the layout's surface
 export function buildTerrain(game, tree){
-  const W = game.world, N = W.N, r = rng(7);
-  for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) {
-    const c = columnAt(x, z), top = c.top; if (!top) continue;
-    const surf = BLOCK[c.surface], under = BLOCK[UNDER[c.surface] || c.under], deep = BLOCK[c.deep];
-    for (let y = 0; y < top; y++) {
-      let b = deep;
-      if (y === top - 1) b = surf; else if (y === 0) b = BLOCK.bedrock; else if (y >= top - 1 - c.soilDepth) b = under;
-      if (b === BLOCK.stone && r() < .06) b = BLOCK.gold;
-      W.set(x, y, z, b);
-    }
-  }
+  const W = game.world, N = W.N, r = rng(7), lock = W.lock; W.lock = null;   /* laying the ground is not digging: a lock left from an earlier build (the lava cells are locked) must not drop blocks */
+  for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) layColumn(W, x, z, r);
   addOres(W, r);
   const plank = (x, z) => { const y = W.top(x, z); if (y) W.set(x, y - 1, z, BLOCK.planks); };
   LAYOUT.boardwalk.forEach(([x0, x1, z0, z1]) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) plank(x, z); });
@@ -75,20 +89,54 @@ export function buildTerrain(game, tree){
   const [dx, dz] = LAYOUT.yard.dockEnd; for (let x = LAYOUT.yard.slip[0]; x <= dx + 1; x++) for (let z = dz; z <= dz + 1; z++) if (!W.top(x, z)) W.set(x, 2, z, BLOCK.planks);
   const rock = foxSpots().rock; if (rock) { const y = W.top(rock[0], rock[1]); if (y) W.set(rock[0], y, rock[1], BLOCK.stone); }
   islandTrees().forEach(([x, z, h]) => tree(W, x, z, h, r));
+  W.lock = lock;
 }
 // flowers and grass tufts, only on grass: never on a path, a beach or a protected cell (Deco itself skips anything that is not a grass top)
 export function scatter(game, seed = 9, n = 700){ const r = rng(seed), N = game.world.N; for (let i = 0; i < n; i++){ const x = 4 + (r() * (N - 8) | 0), z = 4 + (r() * (N - 8) | 0);
-  if (!locked(x, z) && !isPath(x, z) && cellKind(x, z) !== 'beach') game.deco.add(x, z); }
+  if (!locked(x, z) && !isPath(x, z) && cellKind(x, z) !== 'beach' && cellKind(x, z) !== 'field') game.deco.add(x, z); }
   if (game.softGrass) game.softGrass.build(seed, (x, z) => !locked(x, z) && !isPath(x, z) && cellKind(x, z) !== 'beach'); }
 
-// the creek and the pond: one flat water quad per cell, just above its bed (creek bed top 1 -> water 1.6, pond bed top 2 -> water 2.6)
+// the creek and the pond: one flat water quad per cell, .6 above its bed (old creek bed 1 -> 1.6, shallow upper creek 4 -> 4.6, pond 2 -> 2.6)
 export function buildWater(game){
   const W = game.world, cells = [];
-  for (let x = 0; x < W.N; x++) for (let z = 0; z < W.N; z++) { const k = cellKind(x, z); if (k === 'creek') cells.push([x, z, 1.6]); else if (k === 'pond') cells.push([x, z, 2.6]); }
+  for (let x = 0; x < W.N; x++) for (let z = 0; z < W.N; z++) { const y = waterTop(x, z); if (y !== null) cells.push([x, z, y]); }   /* v6: the upper creek is knee deep (4.6) */
   const geo = new THREE.PlaneGeometry(1.02, 1.02); geo.rotateX(-Math.PI / 2);
   const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#2ec4ec', roughness: .2, transparent: true, opacity: .85 }), Math.max(1, cells.length));
   const M = new THREE.Matrix4(); cells.forEach(([x, z, y], i) => { M.makeTranslation(W.wx(x), y, W.wx(z)); m.setMatrixAt(i, M); });
-  m.count = cells.length; m.frustumCulled = false; m.receiveShadow = true; m.name = 'water'; game.scene.add(m); return m;
+  m.count = cells.length; m.frustumCulled = false; m.receiveShadow = true; m.name = 'water'; game.scene.add(m);
+  const falls = buildFalls(W, cells); if (falls) m.add(falls); return m;
+}
+
+/* where the creek steps down (4.6 -> 3.6 -> 2.6 -> 1.6) the flat water used to stop at a bare stone step (owner 2026-12-09: 'น้ำมันไม่ต่อเนื่อง').
+   Each step face now gets a sheet of falling water with white streaks running down, and a strip of white foam where it lands. */
+const fallTex = (draw, w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
+function buildFalls(W, cells){
+  const top = new Map(cells.map(([x, z, y]) => [x + ',' + z, y])), F = TUNING.creekFall, sheet = [], foam = [];
+  for (const [x, z, y] of cells) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const y2 = top.get((x + dx) + ',' + (z + dz)); if (y2 == null || y - y2 < .3) continue;
+    const ex = W.wx(x) + dx * .5, ez = W.wx(z) + dz * .5, px = dz !== 0 ? .51 : 0, pz = dx !== 0 ? .51 : 0, h = y - y2, o = .02;   /* edge between the two cells, pushed a hair downstream so it never z-fights the stone */
+    const a = [ex - px + dx * o, y, ez - pz + dz * o], b = [ex + px + dx * o, y, ez + pz + dz * o];
+    sheet.push([a, b, y2, h]);
+    foam.push([ex, ez, y2 + .015, dz !== 0 ? 1 : 0, dz !== 0 ? 0 : 1, dx, dz]); }   /* foam strip on the lower water, against the step: edge point, along-edge axis, downstream axis */
+  if (!sheet.length) return null;
+  const P = [], U = [], I = []; sheet.forEach(([a, b, y2, h], i) => { const k = i * 4;
+    P.push(a[0], a[1], a[2], b[0], b[1], b[2], b[0], y2, b[2], a[0], y2, a[2]); U.push(0, 0, 1, 0, 1, -h, 0, -h); I.push(k, k + 2, k + 1, k, k + 3, k + 2, k, k + 1, k + 2, k, k + 2, k + 3); });   /* both faces: seen from above and below the step */
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+  const streaks = fallTex((x, w, h) => { x.fillStyle = '#5fcdec'; x.fillRect(0, 0, w, h); x.filter = 'blur(1.2px)';   /* long soft streaks, a few brighter, so the sheet reads as falling water, not teeth */
+    for (let i = 0; i < 16; i++){ const sx = (i * 23 + (i % 4) * 5) % w, len = h * (.35 + (i * 37 % 50) / 100), y0 = (i * 61) % h, a = .22 + (i % 4) * .1, gr = x.createLinearGradient(0, y0, 0, y0 + len);
+      gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, `rgba(235,252,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; for (const o of [0, -h]) x.fillRect(sx, y0 + o, 2.5, len); } }, 64, 128);
+  const sheetMat = new THREE.MeshStandardMaterial({ map: streaks, transparent: true, opacity: F.opacity, roughness: .15, side: THREE.DoubleSide, depthWrite: false });
+  const sheetMesh = new THREE.Mesh(g, sheetMat); sheetMesh.name = 'creek-falls'; sheetMesh.renderOrder = 2;
+  const fp = [], fi = [], fu = [], FW = .51, FD = .42; foam.forEach(([ex, ez, y, ax, az, nx, nz], i) => { const k = i * 4, v = (s, t) => fp.push(ex + ax * s + nx * t, y, ez + az * s + nz * t);
+    v(-FW, 0); v(FW, 0); v(FW, FD); v(-FW, FD); fu.push(0, 0, 1, 0, 1, 1, 0, 1); fi.push(k, k + 1, k + 2, k, k + 2, k + 3); });   /* v = 0 at the step, 1 downstream */
+  const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(fp, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(fu, 2)); fg.setIndex(fi); fg.computeVertexNormals();
+  const bubbles = fallTex((x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 14; i++){ const cy = 4 + (i * 13) % (h * .55), r = 3 + i % 4; x.fillStyle = `rgba(255,255,255,${.5 - cy / h * .5})`; x.beginPath(); x.arc((i * 37) % w, cy, r, 0, 7); x.fill(); } }, 64, 64);   /* white at the step, fading downstream, a few bubbles */
+  bubbles.wrapT = THREE.ClampToEdgeWrapping;
+  const foamMat = new THREE.MeshStandardMaterial({ map: bubbles, transparent: true, opacity: F.foam, roughness: .6, depthWrite: false, side: THREE.DoubleSide });
+  const foamMesh = new THREE.Mesh(fg, foamMat); foamMesh.name = 'creek-foam'; foamMesh.renderOrder = 3;
+  const grp = new THREE.Group(); grp.name = 'creek-falls'; grp.add(sheetMesh, foamMesh); grp.userData.softAir = true;
+  sheetMesh.onBeforeRender = () => { const t = performance.now() / 1000; streaks.offset.y = (t * F.speed) % 1; bubbles.offset.x = (t * .15) % 1; };
+  grp.userData.count = sheet.length; return grp;
 }
 
 // ---------- props: simple clay shapes, palette from css/brand.css ----------
@@ -149,13 +197,10 @@ export function buildPier(game){
     rope(pg, V(wx(x0) - .3, 3.32, wx(T.cz + 3)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz + 3) - .2), .15, C.cream, .025); }
   game.scene.add(g); return g;
 }
-// Zoomy Fox's plot: a checkered start line, cones, a tyre stack, and the banner that rises when his kart is built. Laid out from his kart cell
-// (kart (kx, kz): line 2 south, cones 4 west and 1 south, tyres 1.2 east, banner 2 west and 2 north), all on the kart cell's top.
+// Zoomy Fox's plot: the banner that rises when his kart is built (2 west and 2 north of the kart cell). The ground art and props are in buildHostScenes.
 export function buildRacePlot(game){
-  const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), [kx, kz] = LAYOUT.hosts.sing.kart, y0 = W.top(kx, kz);
-  const line = new THREE.Group(); for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) box(line, .24, .02, .19, (r + i) % 2 ? C.paper : C.ink, -.36 + i * .24, 0, r * .19); line.position.set(wx(kx), y0 + .012, wx(kz + 2) + .04); g.add(line);
-  [-.24, .24].forEach(dz => { const c = new THREE.Group(); box(c, .25, .04, .25, C.bark, 0, .02, 0); cyl(c, .11, .33, C.berry, 0, .2, 0, 12, .02); cyl(c, .085, .06, C.cream, 0, .17, 0, 12, .068); c.position.set(wx(kx - 4) + .02, y0, wx(kz + 1) + dz); g.add(c); });
-  const t = new THREE.Group(); [0, 1, 2].forEach(i => cyl(t, .22, .15, C.ink, 0, .08 + i * .16, 0, 16)); cyl(t, .1, .02, C.bark, 0, .48, 0, 12); t.position.set(wx(kx + 1) + .22, y0, wx(kz)); g.add(t);
+  const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), [kx, kz] = LAYOUT.hosts.sing.kart.map(Math.round), y0 = W.top(kx, kz);
+  // start line, cones and tyres moved into the launch-yard scene (buildHostScenes)
 
   // start banner: two bark posts, a sun panel with checks at each end and a kart mark, bunting above
   const b = new THREE.Group(), bw = 2.84; [-1.48, 1.48].forEach(x => cyl(b, .09, 3.15, C.bark, x, 1.575, 0));
@@ -165,6 +210,91 @@ export function buildRacePlot(game){
   const V = (x, y) => new THREE.Vector3(x, y, 0); rope(b, V(-1.48, 3.1), V(1.48, 3.1), .16, C.cream, .018);
   [-1, -.5, 0, .5, 1].forEach((x, i) => { const f = new THREE.Mesh(new THREE.ConeGeometry(.12, .22, 3), mat([C.teal, C.berry, C.cream][i % 3])); f.rotation.x = Math.PI; f.scale.z = .2; f.position.set(x, 2.96 - (1 - Math.abs(x)) * .13, 0); b.add(f); });
   b.position.set(wx(kx - 2), y0, wx(kz - 2)); g.userData.banner = b;   // the big banner is not shown for now; the quest still drives it harmlessly
+  game.scene.add(g); return g;
+}
+
+// ---------- staged host plots (design/npc-plots/npc-plots-design.md, owner picks Fox A "Launch Yard" and Beaver A "Creekside Porch Home", 2026-12-09) ----------
+// Each deck is levelled in island-layout.js and gets ONE painted ground artwork laid over its block tops (a canvas on a plane, a hair above the
+// blocks), so the pattern runs across cell seams. Props are rounded clay shapes. Coordinates below are world cells (x east, z south).
+const P = { sun: '#FFC94D', berry: '#E5484D', teal: '#178F8A', oak: '#C98B5A', bark: '#8A5A34', cream: '#FFF1CF', ink: '#2E2118' };
+const rbox = (g, w, h, d, c, x, y, z, r = .05) => { const e = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - .001, h / 2 - .001, d / 2 - .001)), mat(c)); e.position.set(x, y + h / 2, z); e.castShadow = e.receiveShadow = true; g.add(e); return e; };
+// one painted texture (GPT-painted, design/npc-plots/paint) laid over a deck; its edges are feathered in the file so it melts into the blocks
+function deckArt(game, rect, top, url, onImage){
+  const W = game.world, nx = rect[1] - rect[0] + 1, nz = rect[3] - rect[2] + 1;
+  const mat = new THREE.MeshStandardMaterial({ transparent: true, roughness: .9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
+  new THREE.TextureLoader().load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; mat.map = t; mat.needsUpdate = true; if (onImage) onImage(t.image); });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(nx, nz), mat);
+  m.rotation.x = -Math.PI / 2; m.position.set(W.wx((rect[0] + rect[1]) / 2), top + .006, W.wx((rect[2] + rect[3]) / 2)); m.receiveShadow = true; m.renderOrder = 1; return m;
+}
+// bushy grass tufts on the bare grass of a deck: read the painting's alpha and plant only where nothing is painted, away from the listed spots
+function bladeClump(){ const parts = [];
+  for (let i = 0; i < 9; i++){ const a = i / 9 * 6.283 + (i % 2) * .3, h = .22 + (i * 37 % 10) / 10 * .14, b = new THREE.ConeGeometry(.045, h, 5); b.translate(0, h / 2, 0); b.rotateZ(Math.cos(a) * .38); b.rotateX(Math.sin(a) * .38); b.translate(Math.cos(a) * .07, 0, Math.sin(a) * .07); parts.push(b); }
+  const core = new THREE.SphereGeometry(.1, 8, 6); core.scale(1, .7, 1); core.translate(0, .05, 0); parts.push(core); return mergeGeometries(parts); }
+function deckTufts(g, img, rect, area, at, avoid, n = 70, seed = 11){
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const x = cv.getContext('2d'); x.drawImage(img, 0, 0); const px = x.getImageData(0, 0, cv.width, cv.height).data;
+  const nx = rect[1] - rect[0] + 1, nz = rect[3] - rect[2] + 1, alphaAt = (wx, wz) => { const u = Math.round((wx - rect[0] + .5) / nx * (cv.width - 1)), v = Math.round((wz - rect[2] + .5) / nz * (cv.height - 1)); return u < 0 || v < 0 || u >= cv.width || v >= cv.height ? 0 : px[(v * cv.width + u) * 4 + 3]; };   // outside the painting: bare grass
+  let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, spots = [];
+  for (let t = 0; t < n * 12 && spots.length < n; t++){ const wx = area[0] - .4 + r() * (area[1] - area[0] + .8), wz = area[2] - .4 + r() * (area[3] - area[2] + .8);
+    if (alphaAt(wx, wz) > 8 || alphaAt(wx + .18, wz) > 8 || alphaAt(wx - .18, wz) > 8 || alphaAt(wx, wz + .18) > 8 || alphaAt(wx, wz - .18) > 8) continue;   // keep off the painted track
+    if (avoid.some(([ax, az, ar]) => Math.hypot(wx - ax, wz - az) < ar)) continue; spots.push([wx, wz]); }
+  const mesh = new THREE.InstancedMesh(bladeClump(), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .95 }), Math.max(1, spots.length)), M = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), c = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+  const greens = ['#4f9a3c', '#5fae47', '#3f8a35', '#6cb84c', '#86c257'];
+  spots.forEach(([wx, wz], i) => { const k = .9 + r() * .8; q.setFromAxisAngle(up, r() * 6.283); sc.set(k, k * (.8 + r() * .5), k); M.compose(at(wx, wz), q, sc); mesh.setMatrixAt(i, M); mesh.setColorAt(i, c.set(greens[r() * greens.length | 0])); });
+  mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'deck-tufts'; g.add(mesh); return mesh;
+}
+// Fox props: start-marker mast, patched tyre stack, two cones (prop schedule in the design doc)
+function launchYardProps(g, at){
+  // start light: a chunky post with a rounded ink housing, three lamps behind hood visors, striped foot (rebuilt 2026-12-09: the first one read as two flat discs)
+  const mast = new THREE.Group(); rbox(mast, .4, .1, .4, P.ink, 0, 0, 0, .04); rbox(mast, .3, .06, .3, P.cream, 0, .1, 0, .025);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, .95, 14), mat(P.cream)); post.position.y = .6; post.castShadow = true; mast.add(post);
+  [.32, .62].forEach(y => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.072, .072, .1, 14), mat(P.berry)); b.position.y = y; mast.add(b); });
+  rbox(mast, .34, .92, .26, P.ink, 0, 1.0, 0, .09); rbox(mast, .26, .84, .03, '#3E3026', 0, 1.04, .125, .02);
+  [[1.69, P.berry, '#FF5A50'], [1.42, P.sun, '#FFC94D'], [1.15, '#3FAE5A', '#6BE07F']].forEach(([y, c, glow]) => {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.095, 18, 12), new THREE.MeshStandardMaterial({ color: c, emissive: glow, emissiveIntensity: .55, roughness: .35 })); lamp.scale.z = .55; lamp.position.set(0, y, .14); mast.add(lamp);
+    const hood = new THREE.Mesh(new THREE.CylinderGeometry(.12, .12, .1, 18, 1, true, -Math.PI / 2, Math.PI), mat(P.ink)); hood.rotation.x = Math.PI / 2; hood.position.set(0, y + .01, .17); hood.material.side = THREE.DoubleSide; mast.add(hood); });
+  rbox(mast, .4, .05, .3, P.berry, 0, 1.92, 0, .02);
+  mast.position.copy(at(19.2, 62.2)); mast.rotation.y = .6; g.add(mast);
+  const ty = new THREE.Group(); [0, 1, 2].forEach(i => { const t = new THREE.Mesh(new THREE.TorusGeometry(.17, .075, 10, 20), mat(P.ink)); t.rotation.x = Math.PI / 2; t.position.y = .075 + i * .14; t.castShadow = true; ty.add(t); });
+  rbox(ty, .16, .1, .04, P.cream, .1, .3, .2, .02); ty.position.copy(at(22, 63.7)); g.add(ty);
+  [[25.25, 68.15], [25.25, 69.05]].forEach(([cx, cz]) => { const c = new THREE.Group(); rbox(c, .22, .04, .22, P.ink, 0, 0, 0, .015); const cn = new THREE.Mesh(new THREE.CylinderGeometry(.025, .09, .27, 14), mat(P.berry)); cn.position.y = .175; cn.castShadow = true; c.add(cn); const b = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, .05, 14), mat(P.cream)); b.position.y = .17; c.add(b); c.position.copy(at(cx, cz)); g.add(c); });
+}
+// Fox's pit corner in the middle of the oval (owner 2026-12-09: "a grey workshop with car parts and tools where the fox stands")
+function pitProps(g, at){
+  const steel = '#8E99A4', put = (o, x, z, ry = 0) => { o.position.copy(at(x, z)); o.rotation.y = ry; g.add(o); return o; };
+  const tb = new THREE.Group(); rbox(tb, .5, .3, .32, P.berry, 0, 0, 0, .05); rbox(tb, .46, .03, .3, '#B8323A', 0, .1, 0, .01); rbox(tb, .46, .03, .3, '#B8323A', 0, .2, 0, .01);
+  [-.12, .12].forEach(x => rbox(tb, .1, .03, .02, P.cream, x, .14, .165, .01)); rbox(tb, .3, .04, .05, P.ink, 0, .3, 0, .02); [-.15, .15].forEach(x => rbox(tb, .04, .08, .04, P.ink, x, .27, 0, .015)); put(tb, 20.95, 64.35, .25);
+  const jk = new THREE.Group(); rbox(jk, .2, .1, .46, P.sun, 0, .03, 0, .04); rbox(jk, .14, .1, .12, P.sun, 0, .12, -.15, .03);
+  [[-.1, .17], [.1, .17], [-.1, -.17], [.1, -.17]].forEach(([x, z]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .03, 12), mat(P.ink)); w.rotation.z = Math.PI / 2; w.position.set(x, .035, z); jk.add(w); });
+  bar(jk, new THREE.Vector3(0, .12, .2), new THREE.Vector3(0, .38, .55), .018, P.ink); put(jk, 23.0, 64.5, -.5);
+  const sw = new THREE.Group(); rbox(sw, .36, .06, .22, P.bark, 0, 0, 0, .02); [-.13, .13].forEach(x => rbox(sw, .05, .2, .05, P.bark, x, .04, 0, .015));
+  const ty = new THREE.Mesh(new THREE.TorusGeometry(.15, .065, 10, 20), mat(P.ink)); ty.position.set(0, .26, 0); ty.castShadow = true; sw.add(ty);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .1, 14), mat(steel)); hub.rotation.x = Math.PI / 2; hub.position.set(0, .26, 0); sw.add(hub); put(sw, 23.05, 67.15, .2);
+  const cr = new THREE.Group(); rbox(cr, .36, .3, .36, P.oak, 0, 0, 0, .04); [.08, .2].forEach(y => rbox(cr, .38, .04, .38, P.bark, 0, y, 0, .015));
+  const gear = new THREE.Mesh(new THREE.TorusGeometry(.08, .03, 6, 10), mat(steel)); gear.rotation.x = Math.PI / 2; gear.position.set(.04, .33, -.02); cr.add(gear);
+  [[-.08, .06], [.1, -.1]].forEach(([x, z]) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .05, 6), mat(steel)); b.position.set(x, .325, z); cr.add(b); }); put(cr, 21.0, 66.9, .35);
+  const oc = new THREE.Group(); const can = new THREE.Mesh(new THREE.CylinderGeometry(.08, .09, .2, 14), mat(P.sun)); can.position.y = .1; can.castShadow = true; oc.add(can);
+  rbox(oc, .17, .03, .17, P.berry, 0, .09, 0, .01); const sp = new THREE.Mesh(new THREE.CylinderGeometry(.012, .02, .16, 8), mat(steel)); sp.position.set(.06, .25, 0); sp.rotation.z = -.7; oc.add(sp); put(oc, 21.55, 67.4);
+  const tools = new THREE.Group(); const wr = rbox(tools, .36, .025, .05, steel, 0, 0, 0, .012); wr.rotation.y = .5;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.04, .014, 6, 12), mat(steel)); ring.rotation.x = Math.PI / 2; ring.position.set(.16, .015, -.09); tools.add(ring);
+  const sp2 = rbox(tools, .3, .025, .04, P.berry, .02, 0, .14, .012); sp2.rotation.y = -.3; put(tools, 22.85, 65.7);
+}
+// Beaver props: a little pegged bridge sample, a waiting perch, and timber edge stops along the river bank
+function porchProps(g, at){
+  const s = new THREE.Group(); [-.18, .18].forEach(z => rbox(s, .8, .06, .07, P.oak, 0, 0, z, .02));
+  [-.22, .22].forEach(xx => { const rib = new THREE.Mesh(new THREE.TorusGeometry(.2, .035, 8, 16, Math.PI), mat(P.bark)); rib.position.set(xx, .06, 0); rib.rotation.y = Math.PI / 2; rib.castShadow = true; s.add(rib); });
+  [-.27, -.09, .09, .27].forEach(xx => rbox(s, .16, .04, .44, P.oak, xx, .2 - Math.abs(xx) * .35, 0, .015));
+  [-.31, .31].forEach(xx => { const pg = new THREE.Mesh(new THREE.CylinderGeometry(.025, .025, .1, 8), mat(P.cream)); pg.position.set(xx, .2, .2); s.add(pg); });
+  s.position.copy(at(32.7, 55.3)); g.add(s);
+  const p = new THREE.Group(); rbox(p, .66, .09, .31, P.oak, 0, .3, 0, .04); [-.24, .24].forEach(xx => rbox(p, .1, .3, .26, P.bark, xx, 0, 0, .03)); p.position.copy(at(32.4, 56.25)); p.rotation.y = Math.PI / 2; g.add(p);
+  [55.2, 56.1].forEach(z => { const e = new THREE.Group(); rbox(e, .2, .19, .62, P.bark, 0, 0, 0, .04); rbox(e, .22, .04, .64, P.cream, 0, .17, 0, .02); e.position.copy(at(35.36, z)); g.add(e); });
+}
+export function buildHostScenes(game){
+  const W = game.world, g = new THREE.Group(); g.name = 'host-scenes';
+  const at = (cx, cz) => new THREE.Vector3(W.wx(cx), W.top(Math.round(cx), Math.round(cz)), W.wx(cz));   // ground point under a fractional cell position
+  const F = LAYOUT.hosts.sing, B = LAYOUT.hosts.beaver;
+  const avoid = [[F.at[0], F.at[1], .7], [F.kart[0], F.kart[1], 1.3], [19, 62, .45], [22, 63.7, .5], [25.25, 68.6, .7]];   // fox, kart, mast, tyres, cones
+  g.add(deckArt(game, F.art, F.deckTop, 'img/plots/fox-track.webp', img => deckTufts(g, img, F.art, F.deck, at, avoid, 150))); launchYardProps(g, at); pitProps(g, at);
+  g.add(deckArt(game, [31, 35, 54, 57], B.deckTop, 'img/plots/beaver-deck.webp')); porchProps(g, at);
   game.scene.add(g); return g;
 }
 

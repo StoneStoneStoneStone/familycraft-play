@@ -1,4 +1,4 @@
-// Island v5 (96 x 96): nothing silently dropped at load, a guest gets the same world, rebuild cost under throttling.
+// Island v5+ (104 x 104 since v6): nothing silently dropped at load, a guest gets the same world, rebuild cost under throttling.
 // Run: node tests/island-v5.test.mjs   (URL=... or BASE=http://localhost:8790/ to point it at another server)
 import puppeteer from '/Users/familyjourney/.claude/skills/style-atlas/scripts/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
 const BASE = process.env.BASE || 'http://localhost:8787/', URL = process.env.URL || BASE + 'game.html?debug&fresh&skin=c';
@@ -19,7 +19,7 @@ await W(5000);   // the islanders load after the island is playing
 const load = await run(A, `
   const { BLOCKS } = await import('./engine/world/voxel.js');
   const hash = (x, y, z) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return (h ^ (h >>> 16)) >>> 0; };
-  const leafy = b2 => !b2 || b2 === BL.leaves; const need = {}; let core = 0;
+  const leafy = b2 => !b2 || b2 === BL.leaves || b2 === BL.lava; const need = {}; let core = 0;   // same rule as voxel.js rebuild(): lava is drawn as a liquid
   for (let y = 0; y < W.H; y++) for (let z = 0; z < W.N; z++) for (let x = 0; x < W.N; x++){
     const b = W.get(x, y, z); if (!b || !W.nv[b]) continue;
     const open = leafy(W.get(x+1,y,z)) || leafy(W.get(x-1,y,z)) || leafy(W.get(x,y+1,z)) || leafy(W.get(x,y,z+1)) || leafy(W.get(x,y,z-1)) || (y > 0 && leafy(W.get(x,y-1,z)));
@@ -40,10 +40,10 @@ const base = URL.replace(/game\.html.*$/, '');
 const G = await open(base + 'game.html?debug&fresh&skin=c');
 const code = await run(A, `await N.make(); return N.code`);
 await run(G, `await N.join('${code}')`); await W(4000);
-const sum = `let a = 0, c = 0; for (const v of W.cells){ a = (a * 31 + v) >>> 0; c += v; } return [W.N, W.cells.length, a, c, W.top(30,22), N.status, N.via]`;
+const sum = `let a = 0, c = 0; for (const v of W.cells){ a = (a * 31 + v) >>> 0; c += v; } return [W.N, W.cells.length, a, c, W.top(30,30), N.status, N.via]`;
 const hs = await run(A, sum), gs = await run(G, sum);
 info.host = hs; info.guest = gs;
-C.guestGetsV5World = gs[0] === 96 && gs[4] >= 13 && gs[5] === 'together' && hs[1] === gs[1] && hs[2] === gs[2] && hs[3] === gs[3];
+C.guestGetsV5World = gs[0] === 104 && gs[4] >= 13 && gs[5] === 'together' && hs[1] === gs[1] && hs[2] === gs[2] && hs[3] === gs[3];
 await run(G, `N.leave()`); await G.close();
 
 // 3. rebuildCost: CPU x4, 10 rebuilds each preceded by a block change
@@ -66,9 +66,9 @@ C.rebuildCost = mSlow < 8;
   const old = { v: 2, rv: 3, world: 'AAAA', inv: [{ id: 'planks', n: 7 }, { id: 'sword_iron', n: 1, d: 40 }], fox: { stage: 3, won: true } };
   await p.evaluateOnNewDocument(o => { if (!localStorage.getItem('fc-test-planted')){ localStorage.setItem('fc-test-planted', '1'); localStorage.setItem('fc-save2-home', JSON.stringify(o)); } }, old);
   await p.goto(base + 'game.html?debug&skin=c', { waitUntil: 'networkidle0', timeout: 90000 }); await W(8000);
-  const r = await run(p, `return { planks: g.inv.count('planks'), sword: g.inv.count('sword_iron'), N: W.N, top: W.top(30,22), won: g.room.fox && g.room.fox.s.won, old3: !!localStorage.getItem('fc-save2-home-old3'), oldHasWorld: (JSON.parse(localStorage.getItem('fc-save2-home-old3') || '{}')).world === 'AAAA', x: P.body.x, z: P.body.z }`);
+  const r = await run(p, `return { planks: g.inv.count('planks'), sword: g.inv.count('sword_iron'), N: W.N, top: W.top(30,30), won: g.room.fox && g.room.fox.s.won, old3: !!localStorage.getItem('fc-save2-home-old3'), oldHasWorld: (JSON.parse(localStorage.getItem('fc-save2-home-old3') || '{}')).world === 'AAAA', x: P.body.x, z: P.body.z }`);
   info.carry = r;
-  C.carryInventoryOnRebuild = r.planks === 7 && r.sword === 1 && r.N === 96 && r.top >= 13 && r.won === true && r.old3 && r.oldHasWorld;
+  C.carryInventoryOnRebuild = r.planks === 7 && r.sword === 1 && r.N === 104 && r.top >= 13 && r.won === true && r.old3 && r.oldHasWorld;
   await p.close();
 }
 const failed = Object.keys(C).filter(k => !C[k]);

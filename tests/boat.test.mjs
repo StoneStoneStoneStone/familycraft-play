@@ -17,20 +17,20 @@ try {
   C.shortSpendsNothing = await p.evaluate(() => { const g = window.__g; g.room.tryBuildBoat(g); return g.room.boatBuilt === false && g.inv.count('planks') === 11 && g.inv.count('rope') === 3; });
   await put('planks', 12);
   C.builds = await p.evaluate(async () => { const g = window.__g; g.room.tryBuildBoat(g); return g.room.boatBuilt === true && g.inv.count('planks') === 0 && g.inv.count('rope') === 0; });
-  C.boatAtDock = await p.evaluate(() => { const g = window.__g, W = g.world, R = g.room, m = R.boat; return !!m && Math.abs(m.position.x - W.wx(90)) < .6 && Math.abs(m.position.z - (W.wx(74) + .5)) < .6 && !!R.boatRing; });
-  if (process.argv[2]){ await p.evaluate(() => { const g = window.__g, W = g.world, B = g.player.body; B.x = W.wx(83); B.z = W.wx(74) + .5; B.y = W.top(83, 74) + .01; g.cam.yaw = -Math.PI / 2 - .5; g.player.face = Math.PI / 2; }); await W(1200); await p.screenshot({ path: process.argv[2], type: 'jpeg', quality: 85 }); }
+  C.boatAtDock = await p.evaluate(() => { const g = window.__g, W = g.world, R = g.room, m = R.boat; return !!m && Math.abs(m.position.x - W.wx(90)) < .6 && Math.abs(m.position.z - (W.wx(82) + .5)) < .6 && !!R.boatRing; });
+  if (process.argv[2]){ await p.evaluate(() => { const g = window.__g, W = g.world, B = g.player.body; B.x = W.wx(83); B.z = W.wx(82) + .5; B.y = W.top(83, 82) + .01; g.cam.yaw = -Math.PI / 2 - .5; g.player.face = Math.PI / 2; }); await W(1200); await p.screenshot({ path: process.argv[2], type: 'jpeg', quality: 85 }); }
   await p.evaluate(() => window.__g.save()); await p.goto('http://localhost:8787/game.html?debug', { waitUntil: 'networkidle0' }); await ready();
   C.keptAfterReload = await p.evaluate(() => window.__g.room.boatBuilt === true && !!window.__g.room.boat);
   /* step onto the deck: the boat sails east-southeast, then the skull island loads */
   const x0 = await p.evaluate(() => { const g = window.__g, R = g.room.boatRing, B = g.player.body; B.x = R.x; B.z = R.z; B.y = R.y + .01; B.vy = 0; return g.room.boat.position.x; });
   await W(2200);
-  C.sails = await p.evaluate(x0 => { const g = window.__g, m = g.room.boat; return m.position.x > x0 + 4 && m.position.z > (g.world.wx(74) + .5) && Math.abs(g.player.body.x - m.position.x) < 2.5; }, x0);
+  C.sails = await p.evaluate(x0 => { const g = window.__g, m = g.room.boat; return m.position.x > x0 + 4 && m.position.z > (g.world.wx(82) + .5) && Math.abs(g.player.body.x - m.position.x) < 2.5; }, x0);
   if (process.argv[3]) await p.screenshot({ path: process.argv[3], type: 'jpeg', quality: 85 });
   C.reachesSkull = await roomIs('skull');
   /* and back: stand on the skull boat's deck */
   await p.evaluate(() => { const g = window.__g, R = g.room.boatRing, B = g.player.body; B.x = R.x; B.z = R.z; B.y = R.y + .01; B.vy = 0; });
   C.backHome = await roomIs('home');
-  C.besideDock = await p.evaluate(() => { const g = window.__g, W = g.world, B = g.player.body; return Math.hypot(B.x - W.wx(85), B.z - (W.wx(74) + .5)) < 3 && !g.room.boatRing.inside(B); });
+  C.besideDock = await p.evaluate(() => { const g = window.__g, W = g.world, B = g.player.body; return Math.hypot(B.x - W.wx(85), B.z - (W.wx(82) + .5)) < 3 && !g.room.boatRing.inside(B); });
 } finally {
   console.log(JSON.stringify(C, null, 1)); console.log('errors', errs.slice(0, 5)); await b.close();
 }
