@@ -447,6 +447,7 @@ export function createCodePanel(options){
     },
     showDialogue(line,emotion = 'greet',quiet = false){
       clearTimeout(speechTimer);
+      options.audio.clearVoice();
       dialogue?.remove();
       dialogue = null;
       if (!line) return;

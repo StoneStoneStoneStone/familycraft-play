@@ -356,7 +356,8 @@ export default {
     const above = Math.max(q.robotWallHeight,q.robotBlockHeight,q.robotModelScale)*Math.cos(pitch);
     const below = q.robotBoardDepth*2*Math.cos(pitch);
     const available = Math.max(q.robotMinCellPx,bottom-top);
-    const maxCellPx = Math.min(boardWidth/projectedWidth,available/(groundHeight+above+below));
+    // The vertical margin reserves room for the zoom while the orthographic view stays fixed.
+    const maxCellPx = Math.min(boardWidth/projectedWidth,available/(groundHeight+above+below)*1.10);
     const zoom = THREE.MathUtils.clamp(TUNING.robotFeedback.zoom,0,.25);
     const cellPx = Math.min(maxCellPx/(1+zoom+.045),innerHeight*(this.band === 'c' ? art.frameHeight : Math.max(.72,art.frameHeight))/groundHeight);
     const center = (top+bottom+(above-below)*cellPx)/2;
@@ -573,6 +574,7 @@ export default {
   finishTimeline(){
     const t = this.timeline;
     t.finished = true;
+    this.audio.endTick();
     for (const owner of OWNERS) this.panel.trace(owner,this.frameState[owner].at,null);
     this.state.running = false;
     if (t.demo){ this.restoreBoard(); this.teach(); }

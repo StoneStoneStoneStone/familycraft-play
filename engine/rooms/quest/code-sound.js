@@ -7,7 +7,7 @@ const tapNotes = {move:[700,940], turn:[590,750], control:[345,325], action:[280
 
 export function createCodeSound(sound){
   const config = TUNING.robotFeedback;
-  let bed, bedGain, ticking = false, remaining = 0, lastVoice = -Infinity;
+  let bed, bedGain, pendingVoice, ticking = false, remaining = 0, lastVoice = -Infinity;
   const tone = (a,b,d,type,volume,delay = 0) => {
     if (volume > 0) sound.tone(a,b,d,type,volume,delay);
   };
@@ -31,6 +31,11 @@ export function createCodeSound(sound){
     ambient(duck){
       const c = sound.ctx;
       if (c?.state !== 'running') return;
+      if (pendingVoice){
+        const [owner,emotion] = pendingVoice;
+        pendingVoice = null;
+        if (!duck) voice(owner,contours[emotion],config.voiceVolume);
+      }
       if (!bed && sound.on && config.ambientVolume > 0){
         bed = c.createBufferSource();
         bed.buffer = c.createBuffer(1,c.sampleRate*2,c.sampleRate);
@@ -62,9 +67,14 @@ export function createCodeSound(sound){
       fx('ui-pop',.35,1,.08);
       [880,740,650,360,280].forEach((hz,i) => tone(hz,hz*.64,.045,'triangle',config.effectsVolume*.22,i*.047));
     },
-    voice(owner,emotion){ voice(owner,contours[emotion] ?? contours.greet,config.voiceVolume); },
+    voice(owner,emotion){
+      if (sound.on && sound.ctx?.state !== 'running') pendingVoice = [owner,emotion];
+      else voice(owner,contours[emotion],config.voiceVolume);
+    },
+    clearVoice(){ pendingVoice = null; },
     blip(owner,index){ voice(owner,[.25+(index%5)*.12],config.voiceVolume*.3); },
     beginTick(){ ticking = true; remaining = 5; },
+    endTick(){ ticking = false; },
     event(name,owner){
       if (ticking && remaining-- <= 0) return;
       const high = owner === 'rabbit';
@@ -82,7 +92,7 @@ export function createCodeSound(sound){
         case 'carrot': fx('ting',.36,1.3,.22); fx('ui-pop',.24,1,.09,.08); break;
       }
     },
-    win(){ ticking = false; fx('levelup',.7); },
+    win(){ fx('levelup',.7,1,undefined,.18); },
     star(index){ const hz = [660,830,1047][index]; tone(hz,hz,.17,'sine',config.effectsVolume*.4); },
     destroy(){ bed?.stop(); bed?.disconnect(); bedGain?.disconnect(); }
   };

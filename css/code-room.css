@@ -250,37 +250,15 @@
   fill: var(--fc-oak-dark);
   filter: drop-shadow(0 1px var(--fc-cream));
 }
-.cdStars .earned svg { fill: var(--fc-sun); }
+.cdStars .ic path { fill: var(--fc-oak-dark); }
+.cdStars .earned path { fill: var(--fc-sun); }
 
 .cdDialogue {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 4px;
 }
-.cdDialogue p {
-  position: relative;
-  padding: 4px 6px;
-  border: 2px solid var(--fc-ink);
-  border-radius: var(--fc-r-sm);
-  background: var(--fc-paper);
-  box-shadow: 0 2px var(--fc-bark);
-}
-.cdDialogue p::before {
-  content: '';
-  position: absolute;
-  left: -6px;
-  top: calc(50% - 4px);
-  width: 8px;
-  height: 8px;
-  transform: rotate(45deg);
-  border: solid var(--fc-ink);
-  border-width: 0 0 2px 2px;
-  background: var(--fc-paper);
-}
-.cdDialogue [data-speaker], .cdDialogue [data-partner] { flex: none; }
-.cdDialogue [data-partner] { display: none; }
-.cdDialogue img { display: block; width: clamp(34px, 9vh, 52px); aspect-ratio: 1; object-fit: contain; }
-.cdDialogue p { margin: 0; min-width: 0; line-height: 1.5; text-wrap: pretty; overflow-wrap: break-word; }
+.cdDialogue img { flex: none; width: clamp(29px, 8vh, 49px); aspect-ratio: 1; object-fit: contain; }
 
 .cdControls {
   grid-column: 1 / -1;
@@ -306,7 +284,7 @@
 }
 #cdWrap .cdGem svg { width: 49%; height: 49%; }
 #cdWrap .cdGem:disabled { filter: saturate(.24) brightness(.88); }
-#cdWrap #cdRun, #cdWrap #cdNext { --gem: url(../img/ui/btn-green.png); }
+#cdWrap #cdRun { --gem: url(../img/ui/btn-green.png); }
 #cdWrap #cdPredict { --gem: url(../img/ui/btn-teal.png); }
 #cdWrap #cdMode { --gem: url(../img/ui/btn-blue.png); }
 #cdWrap #cdRun:not(:disabled) {
@@ -397,4 +375,116 @@ body:has(#cdWrap) #set { z-index: 10; }
   background: #13273c;
   font: 12px/1.3 monospace;
   pointer-events: none;
+}
+
+#cdWrap, #cdWrap .cdQueue { --tile: clamp(44px, 8.7vh, 56px); }
+#cdWrap button { min-width: 44px; min-height: 44px; }
+#cdWrap .cdRail { min-width: 0; }
+#cdWrap.compact .cdRail { align-self: start; max-height: 100%; }
+#cdWrap.compact .cdPortrait { flex-wrap: wrap; font-size: clamp(14px, 3vh, 21px); }
+#cdWrap.compact .cdPortrait img { width: clamp(38px, 10vh, 58px); }
+#cdWrap .cdTile.on {
+  outline: 2px solid #fff9d9;
+  outline-offset: 1px;
+  z-index: 1;
+}
+#cdWrap .cdTile.on::after {
+  content: '';
+  position: absolute;
+  inset: auto 5px 2px;
+  height: 4px;
+  border-radius: 4px;
+  background: #fff9d9;
+  box-shadow: 0 1px 2px #3a1f08;
+}
+#cdWrap .cdTile.done:not(.on) { filter: brightness(.74) saturate(.65); }
+#cdWrap .cdTile.done:not(.on)::after {
+  content: '✓';
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  border-radius: 50%;
+  width: 16px;
+  background: #f5e6d3;
+  color: #205423;
+  font: bold 12px/16px system-ui;
+}
+#cdWrap .cdDialogue button {
+  pointer-events: auto;
+  flex: 1;
+  text-align: start;
+  padding: 4px;
+  min-width: 44px;
+  border: 2px solid var(--rim);
+  border-radius: var(--fc-r-sm);
+  background: var(--fc-paper);
+  overflow-wrap: anywhere;
+}
+.cdZoom { grid-column: 1; justify-self: start; pointer-events: auto; }
+.cdZoom[aria-pressed=true] { outline: 2px solid var(--fc-sun); }
+body:has(#cdWrap) canvas { touch-action: none; }
+#cdWrap .cdCelebration, .cdBadge {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  background: radial-gradient(circle at 40% 24%, #fff5bc, var(--fc-sun));
+  border: 2px solid var(--fc-oak-dark);
+  border-radius: 50%;
+  box-shadow: inset 0 2px #fff9, 0 3px var(--fc-bark);
+}
+#cdWrap .cdCelebration {
+  position: fixed;
+  left: calc(50% - 29px);
+  top: 27%;
+  pointer-events: auto;
+  animation: cdSupply .62s ease-out both;
+}
+@keyframes cdSupply {
+  from { transform: translate(calc(var(--carrot-x) - 50vw), calc(var(--carrot-y) - 27vh - 29px)) scale(.48); }
+  75% { transform: translateY(-8px) scale(1.12); }
+}
+.cdBadge svg, .cdCelebration svg { width: 38px; height: 38px; }
+.cdResult {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: min(390px, 94vw);
+  max-height: calc(100dvh - 16px);
+  text-align: center;
+  color: var(--fc-ink);
+  background: radial-gradient(ellipse at top, #fffaf1, #f5e6d3 70%, #efcfaa);
+  border: 3px solid var(--fc-oak);
+  border-radius: var(--fc-r-lg);
+  padding: 12px 16px;
+  box-shadow: inset 0 3px white, 0 6px var(--fc-bark), 0 12px 32px #17100d80;
+}
+.cdResult::backdrop { background: #102543a8; }
+.cdResult .cdBadge { margin: 0 auto; }
+.cdResult h2 { margin: 8px 0; font: 700 clamp(20px, 5.8vh, 28px)/1.25 var(--fc-font-head); }
+.cdRewards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 10px; }
+.cdRewards small { display: block; line-height: 1.25; }
+.cdRewards svg { width: 36px; height: 36px; }
+.cdRewards svg path { fill: #d1b394; }
+.cdRewards .earned path { fill: var(--fc-sun); }
+.cdRewards .earned svg { animation: cdStar .25s ease-out; }
+@keyframes cdStar { from { transform: scale(.68); } }
+#cdWrap .cdResult button { display: block; margin: 0 auto; border: 0; background: transparent; }
+#cdWrap .cdResult .cdReplay {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  background: var(--gem) center / 100% 100% no-repeat;
+}
+#cdWrap .cdResult .cdPrimary {
+  width: 100%;
+  min-height: 50px;
+  border: 2px solid var(--fc-leaf-dark);
+  border-radius: var(--fc-r-md);
+  box-shadow: inset 0 2px #fff8, 0 3px var(--fc-leaf-dark);
+  background: linear-gradient(#bde185, #75ae59);
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  #cdWrap .cdCelebration, .cdRewards .earned svg { animation: none; }
 }
