@@ -25,9 +25,11 @@ const { TUNING } = await import(tuningUrl).finally(() => hooks.deregister());
 
 test('admin TUNE_TH has a Thai label for the fishing group and every fishing number', () => {
   const admin = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
+  const block = admin.match(/^Object\.assign\(TUNE_TH, \{ fishing:[^\n]*\}\);/m)?.[0];
+  assert.ok(block, 'fishing TUNE_TH Object.assign block not found');
   const keys = ['fishing', ...Object.keys(TUNING.fishing)];
   assert.ok(keys.length > 30);
   for (const key of keys) {
-    assert.match(admin, new RegExp(`\\b${key}\\s*:\\s*'[^']*[\\u0E00-\\u0E7F][^']*'`), `Missing Thai label for fishing.${key}`);
+    assert.match(block, new RegExp(`\\b${key}\\s*:\\s*'[^']*[\\u0E00-\\u0E7F][^']*'`), `Missing Thai label for fishing.${key}`);
   }
 });
