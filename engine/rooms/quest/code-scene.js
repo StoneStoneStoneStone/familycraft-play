@@ -268,7 +268,7 @@ export function workshopMat(group,width,depth){
       }
       void main(){
         vec3 color = mix(matBottom,matTop,smoothstep(-7.,7.,point.y));
-        color = mix(color,matGrid,.075 * grid(gridSize) + .13 * grid(gridSize*5.));
+        color = mix(color,matGrid,.038 * grid(gridSize) + .082 * grid(gridSize*5.));
         float grain = fract(sin(dot(mod(gl_FragCoord.xy, 1024.),vec2(12.9898,78.233))) * 43758.5453);
         vec2 edge = abs(point + vec2(-.06,.09)) - halfBoard - .23;
         float outside = length(max(edge,0.));
@@ -306,12 +306,12 @@ function planMarks({box},c,mx,mz,w,d){
   }
 }
 
-export function workshopPuff(group,x,z){
+export function workshopPuff(group,x,z,count = 7,height = matY+.06){
   const puff = new THREE.Group();
-  puff.position.set(x,matY+.06,z);
+  puff.position.set(x,height,z);
   const paper = new THREE.MeshBasicMaterial({color:'#fff1d6',transparent:true,depthWrite:false,side:THREE.DoubleSide});
   const fleck = new THREE.PlaneGeometry(.12,.09);
-  for (let i = 0; i < 7; i++){
+  for (let i = 0; i < count; i++){
     const piece = new THREE.Mesh(fleck,paper);
     piece.rotation.set(-Math.PI/3,i*.4,i);
     puff.add(piece);
@@ -331,7 +331,7 @@ export function updateWorkshopPuff(puff,progress){
   puff.children[0].material.opacity = t > 0 ? Math.sin(Math.PI*t)*.85 : 0;
 }
 
-export function workshopBoard(group,c,grid,original,plateHeld,fault){
+export function workshopBoard(group,c,grid,original,plateHeld,carrotSaved){
   const q = TUNING.quest, art = TUNING.robotArt;
   const tools = sculpt(group), {box,oval,cylinder,stone:rock} = tools;
   const width = grid[0].length, depth = grid.length;
@@ -377,9 +377,8 @@ export function workshopBoard(group,c,grid,original,plateHeld,fault){
   let contact;
   grid.forEach((row,z) => [...row].forEach((cell,x) => {
     const blocked = cell === '#' || cell === 'X' || cell === 'D' && !plateHeld;
-    const faulted = fault?.cell?.[0] === x && fault.cell[1] === z;
     if (cell === '~'){
-      const color = faulted ? c.berry : gapLine;
+      const color = gapLine;
       if (!outlines.has(color)) outlines.set(color,[]);
       // The shader's stroke ends at .404 of the quad from its center.
       const span = (1-2*THREE.MathUtils.clamp(art.gapInset,.05,.35))/.808;
@@ -392,8 +391,8 @@ export function workshopBoard(group,c,grid,original,plateHeld,fault){
     const tileShade = (pattern-2)*.035+(rand()-.5)*.018;
     const variation = art.tileVariation;
     const height = base * (1 + (pattern-4)*.025*variation);
-    const grass = !filled && !blocked && cell !== 'R';
-    const color = faulted ? c.berry : grass ? new THREE.Color(art.grassColor).multiplyScalar(1+tileShade*variation) :
+    const grass = !filled && !blocked;
+    const color = grass ? new THREE.Color(art.grassColor).multiplyScalar(1+tileShade*variation) :
       filled || blocked ? stone : art.soilColor;
     const surface = height-base;
     const top = grass ? Math.min(cap,height) : height;
@@ -403,7 +402,7 @@ export function workshopBoard(group,c,grid,original,plateHeld,fault){
       box(inset*.985,soil,inset*.985,art.soilColor,x,-base+soil/2,z).castShadow = false;
     }
     box(inset,top,inset,color,x,surface-top/2,z,grass ? 'grass' : 'clay').castShadow = false;
-    if (grass && !faulted) grassDetail(grassDetails,c,x,surface,z,random(301+x*677+z*5011));
+    if (grass) grassDetail(grassDetails,c,x,surface,z,random(301+x*677+z*5011));
     const grounded = span => {
       contact ??= workshopContact(1);
       const shadow = contact.clone();
@@ -442,7 +441,7 @@ export function workshopBoard(group,c,grid,original,plateHeld,fault){
       target(x,z);
       flag(x-.18,z-.17,c.teal);
     }
-    if (cell === 'R'){
+    if (cell === 'R' && !carrotSaved){
       stitchedRect(box,x,z,.014,.78,.78,c.sun,.14,.038);
       oval(x,.029,z,.30,.065,.26,'#86512e');
       oval(x-.17,.051,z+.115,.11,.06,.095,'#a36b3b');

@@ -1,3 +1,4 @@
+import { railTrace } from './code-feedback.js';
 import { CODE, appendCmd, countCmds, listAt, removeAt, setLoopCount } from './code-logic.js';
 import { validateDuo } from './duo-logic.js';
 import { i18n } from '../../core/i18n.js';
@@ -28,7 +29,7 @@ Object.assign(ICONS, {
   solo:line('M16 29q8-5 16 0l3 11H13Zm8-22a7 7 0 1 0 0 14 7 7 0 0 0 0-14'),
   family:line('M4 39v-5a8 8 0 0 1 8-8h4m28 13v-5a8 8 0 0 0-8-8h-4M17 40v-6a7 7 0 0 1 14 0v6Zm7-22a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM13 9a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm22 0a5 5 0 1 0 0 10 5 5 0 0 0 0-10'),
   demo:line('M8 7h32v28H8Zm11 7 12 7-12 7Zm5 21v7m-9 0h18'),
-  next:line('M8 24h30M26 12l12 12-12 12'),
+  ZOOM:line('M30 30l12 12M34 20a14 14 0 1 1-28 0 14 14 0 0 1 28 0ZM14 20h12m-6-6v12'),
   STAR:line('m24 4 6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 19l14-2Z')
 });
 const goalPictures = {
@@ -59,7 +60,8 @@ const labels = {
   ready:['พร้อม','Ready'], locked:['คิวล็อก','Locked queue'], remove:['เอาออก','Remove'],
   replace:['เลือกเปลี่ยน','Select to replace'], add:['เพิ่มตรงนี้','Add here'],
   body:['คำสั่งด้านใน','Body'], then:['ถ้าจริง','Then'], else:['มิฉะนั้น','Else'],
-  next:['ด่านต่อไป','Next'], demo:['ดูตัวอย่าง','Demo'], goal:['ถึงเป้าหมาย','Goal'], prediction:['ทายถูก','Prediction'], par:['ใช้ไทล์ตามงบ','Par']
+  ZOOM:['ซูมกระดาน','Zoom board'],
+  demo:['ดูตัวอย่าง','Demo'], goal:['ถึงเป้าหมาย','Goal'], prediction:['ทายถูก','Prediction'], par:['ใช้ไทล์ตามงบ','Par']
 };
 const owners = Object.keys(names);
 const local = pair => pair[i18n.lang === 'en' ? 1 : 0];
@@ -81,7 +83,8 @@ export function createCodePanel(options){
   const root = document.createElement('div');
   root.id = 'cdWrap';
   document.body.append(root);
-  const rails = {}, active = {}, marks = new Map();
+  const rails = {}, active = {}, done = {rabbit:new Set(),turtle:new Set()}, marks = new Map();
+  let speechTimer, starTimers = [];
   let level, programs, cursors, selected, replacement, pendingInsert, drag, locked = false;
   let dialogue = null;
   let controls = {mode:'solo',ready:{},predicting:false};
@@ -106,31 +109,33 @@ export function createCodePanel(options){
     selected = owner; cursors[owner] = at; replacement = null; pendingInsert = null;
     onSelect?.(owner); render();
   };
-  function commit(owner,program,cursor){
+  function commit(owner,program,cursor,sound){
     const next = {...programs,[owner]:program};
     if (!validateDuo(next,level,limit(),{draft:true}).ok) return;
     programs = next; cursors[owner] = cursor; replacement = null; pendingInsert = null;
     selected = owner; onSelect?.(owner);
-    onChange?.(owner); render();
+    sound?.(); onChange?.(owner); render();
   }
   function add(owner,offer,container){
     if (locked || fixed(owner,container) || !level.tiles[owner].includes(offer)) return;
     const tile = newTile(offer,Math.min(limit(),2));
+    const place = () => options.audio.tap(commandColor[offer],offer,true);
     if (replacement?.owner === owner){
       const at = replacement.at, p = structuredClone(programs[owner]);
       listAt(p,at.slice(0,-1))[at.at(-1)] = tile;
-      commit(owner,p,container);
+      commit(owner,p,container,place);
       return;
     }
     if (pendingInsert?.owner === owner){
       if (countCmds(programs[owner]) >= level.slots[owner]) return;
       const p = structuredClone(programs[owner]);
       p.splice(pendingInsert.index,0,tile);
-      commit(owner,p,[]);
+      commit(owner,p,[],place);
       return;
     }
     const result = appendCmd({program:programs[owner],cursor:container},tile,level.slots[owner]);
-    if (!result.full) commit(owner,result.program,result.cursor);
+    if (!result.full) commit(owner,result.program,result.cursor,place);
+    else options.audio.tap(commandColor[offer],offer,false);
   }
   function drop(owner,container,payload){
     if (locked || fixed(owner,container) || payload?.owner !== owner) return;
@@ -145,7 +150,7 @@ export function createCodePanel(options){
     const list = listAt(result.program,target);
     if (!list) return;
     list.push(tile);
-    commit(owner,result.program,target);
+    commit(owner,result.program,target,() => options.audio.tap(commandColor[kind(tile)],kind(tile),true));
   }
   function dropTarget(el,owner,container){
     el.dataset.dropOwner = owner;
@@ -199,13 +204,14 @@ export function createCodePanel(options){
       const takeOut = () => {
         if (locked || fixed(owner,at)) return;
         const out = removeAt({program:programs[owner],cursor:cursors[owner]},at);
-        commit(owner,out.program,out.cursor);
+        commit(owner,out.program,out.cursor,() => options.audio.remove());
       };
       const b = icon(id,() => {
         if (locked || fixed(owner,at)) return;
         if (band === 'a'){
           selected = owner;
           replacement = {owner,at}; pendingInsert = null;
+          options.audio.tap(commandColor[id],id,false);
           render();
         } else takeOut();
       });
@@ -226,6 +232,7 @@ export function createCodePanel(options){
       }
       if (replacement?.owner === owner && keyFor(owner,replacement.at) === keyFor(owner,at)) b.classList.add('target');
       if (active[owner] === keyFor(owner,at)) b.classList.add('on');
+      if (done[owner].has(JSON.stringify(at))) b.classList.add('done');
       const mark = marks.get(keyFor(owner,at)); if (mark) b.classList.add(mark);
       draggable(b,{owner,at});
       if (typeof tile === 'string'){ el.append(b); return; }
@@ -256,6 +263,13 @@ export function createCodePanel(options){
     for (const tile of rails[owner].querySelectorAll('.cdTile')){
       const key = owner+tile.dataset.at;
       tile.classList.toggle('on',active[owner] === key);
+      tile.classList.toggle('done',done[owner].has(tile.dataset.at));
+      if (active[owner] === key){
+        const viewport = rails[owner].querySelector('.cdQueue');
+        const tileBox = tile.getBoundingClientRect(), box = viewport.getBoundingClientRect();
+        if (tileBox.bottom > box.bottom - 5) viewport.scrollTop += tileBox.bottom - box.bottom + 5;
+        if (tileBox.top < box.top + 5) viewport.scrollTop -= box.top + 5 - tileBox.top;
+      }
       for (const cls of ['bad','branch-yes','branch-no']) tile.classList.toggle(cls,marks.get(key) === cls);
     }
   }
@@ -313,7 +327,7 @@ export function createCodePanel(options){
       }
       const oldScroll = rail.querySelector('.cdQueue')?.scrollTop ?? 0;
       rail.replaceChildren(header,strip);
-      if (owner === 'turtle' && dialogue) header.after(dialogue);
+      if (owner === dialogue?.dataset.owner) header.after(dialogue);
       offerTrays[owner].replaceWith(offerBox); offerTrays[owner] = offerBox;
       strip.scrollTop = oldScroll;
     }
@@ -325,6 +339,7 @@ export function createCodePanel(options){
     predict.setAttribute('aria-pressed',String(controls.predicting));
     demo.hidden = !['a1','a3','b3','c5'].includes(level.id);
     demo.disabled = locked;
+    zoom.disabled = locked || !!controls.result;
     run.disabled = !controls.canRun;
     step.disabled = !controls.canStep;
   }
@@ -347,7 +362,6 @@ export function createCodePanel(options){
   const reset = icon('RESET',onReset); reset.id = 'cdReset';
   const predict = icon('EYE',() => onPredict?.(!controls.predicting)); predict.id = 'cdPredict';
   const mode = icon('solo',() => onMode?.(controls.mode === 'solo' ? 'family' : 'solo')); mode.id = 'cdMode';
-  const next = icon('next',onNext); next.id = 'cdNext'; next.hidden = true;
   const demo = icon('demo',onDemo); demo.id = 'cdDemo';
   const stars = document.createElement('div'); stars.className = 'cdStars'; stars.hidden = false;
   stars.setAttribute('role','status');
@@ -356,9 +370,18 @@ export function createCodePanel(options){
   const gear = document.createElement('button'); gear.type = 'button'; gear.className = 'cdIcon cdGem cdGear';
   gear.innerHTML = originalGear.innerHTML;
   gear.onclick = () => originalGear.click();
-  top.append(stars,gear); heading.prepend(top);
-  for (const button of [mode,demo,step,reset,next,run,predict]) button.classList.add('cdGem');
-  controlsRow.append(palette,mode,demo,step,reset,next,run,predict); root.append(controlsRow);
+  const zoom = icon('ZOOM',options.onZoom);
+  zoom.classList.add('cdGem','cdZoom');
+  top.append(zoom,stars,gear); heading.prepend(top);
+  for (const button of [mode,demo,step,reset,run,predict]) button.classList.add('cdGem');
+  controlsRow.append(palette,mode,demo,step,reset,run,predict); root.append(controlsRow);
+  const celebration = button('', '', () => options.onSkip?.());
+  celebration.className = 'cdCelebration'; celebration.hidden = true;
+  celebration.innerHTML = goalPictures.carrot;
+  root.append(celebration);
+  const result = document.createElement('dialog'); result.className = 'cdResult';
+  result.oncancel = event => event.preventDefault();
+  root.append(result);
   const sizeObserver = new ResizeObserver(() => options.onLayout?.());
   sizeObserver.observe(heading);
   sizeObserver.observe(controlsRow);
@@ -366,6 +389,7 @@ export function createCodePanel(options){
   return {
     setLevel(l){
       level = l; marks.clear();
+      root.classList.toggle('compact',band !== 'c' && Math.max(...Object.values(l.slots)) <= 6);
       story.innerHTML = `<span class="cdLevelNumber">${Number(l.id.slice(1))}</span>` + goalStory(l);
       this.localizeGoal();
       programs = Object.fromEntries(owners.map(owner => {
@@ -381,7 +405,11 @@ export function createCodePanel(options){
       render();
     },
     getPrograms: () => structuredClone(programs),
-    setActive(owner,at){ active[owner] = at ? keyFor(owner,at) : null; paintTrace(owner); },
+    trace(owner,previous,at,branches,reset = false){
+      done[owner] = reset ? new Set() : railTrace(done[owner],previous,at,branches);
+      active[owner] = at ? keyFor(owner,at) : null;
+      paintTrace(owner);
+    },
     mark(owner,at,cls){
       if (!at){ for (const k of marks.keys()) if (k.startsWith(owner)) marks.delete(k); }
       else if (cls) marks.set(keyFor(owner,at),cls);
@@ -399,13 +427,12 @@ export function createCodePanel(options){
       status.textContent = text;
       status.hidden = !text;
     },
-    setNext(on){ next.hidden = !on; },
     setStars(awards){
       stars.replaceChildren();
       stars.removeAttribute('aria-label');
       const known = typeof awards !== 'number';
       if (!known) stars.setAttribute('aria-label',awards+' / 3');
-      for (const [index,key] of ['goal','prediction','par'].entries()){
+      for (const [index,key] of ['goal','par','prediction'].entries()){
         const earned = known ? !!awards?.[key] : index < awards;
         const star = document.createElement('span');
         star.innerHTML = ICONS.STAR;
@@ -418,31 +445,85 @@ export function createCodePanel(options){
         stars.append(star);
       }
     },
-    showDialogue(line){
+    showDialogue(line,emotion = 'greet',quiet = false){
+      clearTimeout(speechTimer);
       dialogue?.remove();
       dialogue = null;
       if (!line) return;
+      const {robot,pose} = line.speaker;
+      const full = line.text[i18n.lang] ?? line.text.th;
       dialogue = document.createElement('div');
       dialogue.className = 'cdDialogue';
-      dialogue.setAttribute('role','status');
-      for (const part of ['speaker','partner']){
-        const {robot,pose} = line[part];
-        const wrap = document.createElement('span'); wrap.dataset[part] = robot;
-        const img = document.createElement('img');
-        img.src = portraitPath(robot,pose);
-        img.alt = part === 'speaker' ? local(names[robot]) : '';
-        wrap.append(img); dialogue.append(wrap);
+      dialogue.dataset.owner = robot;
+      const img = document.createElement('img');
+      img.src = portraitPath(robot,pose);
+      img.alt = '';
+      const text = button('',local(names[robot])+'. '+full,() => {
+        clearTimeout(speechTimer);
+        text.textContent = full;
+      });
+      dialogue.append(img,text);
+      rails[robot].querySelector('header').after(dialogue);
+      if (!quiet) options.audio.voice(robot,emotion);
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches){ text.textContent = full; return; }
+      const graphemes = Array.from(new Intl.Segmenter(i18n.lang).segment(full),part => part.segment);
+      let index = 0;
+      const type = () => {
+        text.textContent += graphemes[index++];
+        if (!quiet && index%5 === 1) options.audio.blip(robot,index);
+        if (index < graphemes.length) speechTimer = setTimeout(type,26);
+      };
+      type();
+    },
+    setZoom(on){ zoom.setAttribute('aria-pressed',String(on)); },
+    celebrate(x,y){
+      celebration.style.setProperty('--carrot-x',x+'px');
+      celebration.style.setProperty('--carrot-y',y+'px');
+      celebration.setAttribute('aria-label',local(['ดูผลภารกิจ','Show result']));
+      celebration.hidden = false;
+    },
+    clearResult(){
+      starTimers.forEach(clearTimeout); starTimers = [];
+      celebration.hidden = true;
+      if (result.open) result.close();
+    },
+    showResult(awards,hasNext,budget,animate){
+      this.clearResult();
+      const heading = document.createElement('h2');
+      heading.id = 'cdResultTitle';
+      heading.textContent = local(['เก็บเสบียงให้เกาะแล้ว!','Supplies saved for the island!']);
+      const badge = document.createElement('div'); badge.className = 'cdBadge'; badge.innerHTML = goalPictures.carrot;
+      const rewards = document.createElement('div'); rewards.className = 'cdRewards';
+      const captions = [['ผ่านภารกิจ','Finished'],['ไม่เกิน '+budget+' คำสั่ง','Within '+budget+' commands'],['ทายถูกก่อนเริ่ม','Correct prediction']];
+      let delay = 0;
+      for (const [index,key] of ['goal','par','prediction'].entries()){
+        const item = document.createElement('div');
+        item.innerHTML = ICONS.STAR;
+        const caption = document.createElement('small'); caption.textContent = local(captions[index]);
+        item.append(caption); rewards.append(item);
+        item.setAttribute('aria-label',caption.textContent+' · '+(awards[key] ? '✓' : '–'));
+        if (awards[key]){
+          if (animate) starTimers.push(setTimeout(() => {
+            item.classList.add('earned'); options.audio.star(index);
+          },delay += 210));
+          else item.classList.add('earned');
+        }
       }
-      const text = document.createElement('p'); text.textContent = line.text[i18n.lang];
-      dialogue.append(text);
-      rails.turtle.querySelector('header').after(dialogue);
+      const back = button(local(['กลับเกาะ','Back to island']),local(['กลับเกาะ','Back to island']),options.onBack);
+      const primary = hasNext ? button(local(['ด่านถัดไป','Next level']),local(['ด่านถัดไป','Next level']),onNext) : back;
+      primary.className = 'cdPrimary';
+      result.replaceChildren(badge,heading,rewards,primary);
+      if (hasNext) result.append(back);
+      result.setAttribute('aria-labelledby',heading.id);
+      result.showModal();
     },
     layout(width){
+      if (root.classList.contains('compact')) width = Math.max(width,innerWidth*.64);
       root.style.setProperty('--board-width',width+'px');
       const status = heading.getBoundingClientRect();
       return {controls:controlsRow.getBoundingClientRect(),status,boardWidth:status.width,
         gap:parseFloat(getComputedStyle(root).columnGap)};
     },
-    destroy(){ sizeObserver.disconnect(); root.remove(); }
+    destroy(){ this.clearResult(); clearTimeout(speechTimer); sizeObserver.disconnect(); root.remove(); }
   };
 }

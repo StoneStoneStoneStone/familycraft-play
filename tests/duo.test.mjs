@@ -380,4 +380,33 @@ await check('case stars preserve goal and par when guesses are skipped or incomp
 });
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
+await check('feedback: active repeats and branches update rail completion', async () => {
+  const { railTrace } = await import('../engine/rooms/quest/code-feedback.js');
+  const nested = [0,'body',0], branch = {at:[0]};
+  const first = railTrace(new Set(),null,nested,[branch]);
+  assert.deepEqual([...first],['[0]']);
+  const second = railTrace(first,nested,[1]);
+  assert.ok(second.has(JSON.stringify(nested)));
+  const repeat = railTrace(second,[1],nested);
+  assert.ok(!repeat.has(JSON.stringify(nested)));
+  assert.ok(repeat.has('[1]'));
+  assert.ok(railTrace(repeat,nested,null).has(JSON.stringify(nested)));
+});
+await check('feedback: preserves the best run without combining separate bonus awards', async () => {
+  const { bestAwards } = await import('../engine/rooms/quest/code-feedback.js');
+  const par = {goal:true,par:true,prediction:false};
+  const prediction = {goal:true,par:false,prediction:true};
+  const perfect = {...par,prediction:true};
+  assert.deepEqual(bestAwards(par,prediction),prediction);
+  assert.deepEqual(bestAwards(perfect,par),perfect);
+  assert.deepEqual(bestAwards(null,par),par);
+});
+await check('feedback: pinch uses two stable zoom levels with a dead zone', async () => {
+  const { pinchZoom } = await import('../engine/rooms/quest/code-feedback.js');
+  assert.equal(pinchZoom(100,109,false),false);
+  assert.equal(pinchZoom(100,125,false),true);
+  assert.equal(pinchZoom(100,93,true),true);
+  assert.equal(pinchZoom(100,80,true),false);
+});
+
 process.exit(fails ? 1 : 0);

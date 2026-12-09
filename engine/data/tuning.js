@@ -33,9 +33,10 @@ export const TUNING = {
     tierMax: { wood: 1, stone: 1, copper: 2, iron: 2, silver: 3, gold: 3, diamond: 3 } },
   ambience: { volume: .6, seaRange: 7, forestRange: 6 },   /* sounds of the place (engine/fx/ambience.js): loudness 0-1 (0 = off), how many cells away you still hear the sea, and the trees */
   minimap: { radius: 14, phoneSize: 112, deskSize: 176, fps: 10, repaintSec: 4, critters: 1 },   // corner map (engine/ui/minimap.js): cells shown each side, width in px, redraws a second, safety repaint, critters 1 show / 0 hide
+  robotFeedback: { tickA: 600, tickB: 500, tickC: 420, effectsVolume: .55, voiceVolume: .095, ambientVolume: .024, zoom: .12 },
   robotArt: {
     boardWidth: .51, frameClearance: 1.55, frameHeight: .59, bevel: .10,
-    grassColor: '#53983f', soilColor: '#80512e', soilBand: .075, grassRoughness: .46, tuftCount: 4, flowerChance: .33,
+    grassColor: '#80be53', soilColor: '#80512e', soilBand: .075, grassRoughness: .46, tuftCount: 4, flowerChance: .33,
     clayRoughness: .59, speckle: .20, tileVariation: 1, contactOpacity: .38,
     keyLight: 2.45, clayFillLight: 1.30, rimLight: .65, shadowRadius: 3.5,
     matTop: '#1e4c86', matBottom: '#173e70', matGrid: '#78cbd7', matGridSize: .24, gapGlow: .75, gapInset: .14
