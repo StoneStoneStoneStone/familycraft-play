@@ -21,6 +21,24 @@ C.v5FoxAtWest = await run('const n = g.npcs.list.find(n => n.def.id === "sing");
 C.creekHasWater = await run('return !!g.room.water && g.room.water.count > 0');
 C.v5PierDeck = await run('return W.get(53,2,92) === BL.planks && W.get(54,2,88) === BL.planks && W.top(54,94) === 3');
 C.v5NoRowboat = await run('return !!g.room.pier && !g.room.pier.userData.boat');   // owner 2026-12-08: the small boat beside the spawn is gone
+// Promenade props and sit/stand (owner 2026-12-09).
+C.v5PierBenches = await run(`const seats=g.room.pier.userData.seats;
+  return Array.isArray(seats) && seats.length>=4 && seats.length<=6 && seats.every(s=>{
+    const [x,,z]=W.cellOf(s.x,0,s.z); return x>=52 && x<=55 && z>=88 && z<=95 && (x!==54 || z!==94) && Math.sin(s.face)<-.99 && Math.abs(Math.cos(s.face))<.01;
+  })`);
+C.v5PierLamps = await run(`const pier=g.room.pier, lamps=pier.userData.lamps;
+  const fixtures=pier.children.filter(o=>o.isGroup && o!==pier.userData.trade && o.children.some(m=>m.material?.emissive?.getHex()>0));
+  return lamps?.length===3 && fixtures.length===3 && lamps.every((l,i)=>fixtures.includes(l) && l.name===(i===2?'pier tall globe lamp':'pier globe lamp') &&
+    l.children.filter(m=>m.geometry?.type==='SphereGeometry').length===1 && !l.children.some(m=>m.geometry?.type==='BoxGeometry'))`);
+C.v5BenchSit = await run(`const { TUNING }=await import('./engine/data/tuning.js'), seat=g.room.pier.userData.seats[0];
+  P.spawn(seat.standX,seat.z); await wait(100); P.sit(); await wait(350);
+  const kay=P.model?.userData.kay, chair=kay?.clips.Sit_Chair_Idle ? kay.cur?.getClip().name==='Sit_Chair_Idle' : P.sitPose?.chair===true;
+  const seated=P.sitting && P.seatSpot===seat && Math.hypot(B.x-seat.x,B.z-seat.z)<.1 && Math.abs(B.y-3-TUNING.pier.seatHeight)<.1 && chair;
+  P.stand(); await wait(100); const [x,,z]=W.cellOf(B.x,0,B.z);
+  return seated && !P.sitting && !P.seatSpot && Math.abs(B.y-3)<.1 && B.x<seat.x && x>=52 && x<=55 && z>=88 && z<=95`);
+C.v5FloorSitUnchanged = await run(`P.spawn(W.wx(55),W.wx(68)); await wait(100); P.sit(); await wait(350);
+  const kay=P.model?.userData.kay, floor=kay?.clips.Sit_Floor_Idle ? kay.cur?.getClip().name==='Sit_Floor_Idle' : true;
+  const ok=P.sitting && P.sitPose?.chair===false && !P.seatSpot && floor; P.stand(); return ok`);
 C.v5CreekBed = await run('return W.top(37,61) === 1 && W.topBlock(37,61)?.b === BL.pebble_bed');
 C.v5BeachPlaza = await run(`if (!(W.top(70, 90) === 1 && W.topBlock(70, 90)?.b === BL.sand)) return false;
   const x=W.wx(70), z=W.wx(90); P.spawn(x,z); P.safe=0; P.hp=P.maxHp; await wait(1500);

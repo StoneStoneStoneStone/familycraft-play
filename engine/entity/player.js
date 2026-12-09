@@ -27,7 +27,7 @@ export class Player {
     this.crackTex = cracks(); this.glowTex = {}; this.crackMat = new THREE.MeshBasicMaterial({ map: this.crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); this.glowMat = new THREE.MeshBasicMaterial({ map: this.crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }); this.crack = new THREE.Mesh(new THREE.BoxGeometry(1.012, 1.012, 1.012), this.crackMat); this.crack.visible = false; game.scene.add(this.crack);
   }
   setModel(m, def){ if (this.model) this.root.remove(this.model); this.model = m; this.avatar = def; if (m){ this.root.add(m); this.body.h = def.size * .95; } }
-  spawn(x, z){ const W = this.g.world, [cx, , cz] = W.cellOf(x, 0, z); this.body.x = x; this.body.z = z; this.body.y = W.top(cx, cz) + .01; this.body.vy = 0; this.body.peak = this.body.y; if (!(this.g.room.isWater?.(cx, cz) ?? (this.body.y < SEA + .1))) this.lastSafe = [x, z]; }
+  spawn(x, z){ if (this.seatSpot) this.stand(); const W = this.g.world, [cx, , cz] = W.cellOf(x, 0, z); this.body.x = x; this.body.z = z; this.body.y = W.top(cx, cz) + .01; this.body.vy = 0; this.body.peak = this.body.y; if (!(this.g.room.isWater?.(cx, cz) ?? (this.body.y < SEA + .1))) this.lastSafe = [x, z]; }
   eye(){ return new THREE.Vector3(this.body.x, this.body.y + this.body.h * .85, this.body.z); }
   // reach is counted in cells around the body: 1 = the ring of blocks touching the player, in every direction,
   // from one below the feet to one above the head. Items may set `reach` (cells) later; default 1 (user, 2026-11-22).
@@ -50,8 +50,23 @@ export class Player {
   jump(){ if (this.body.ground){ this.stand(); this.body.vy = this.sp > 0 ? TUNING.player.jump : TUNING.player.tiredJump; this.body.ground = false; this.tire(TUNING.stamina.jump); this.g.sound.play('jump'); } }
   // stamina: running uses a little, digging and fighting more; at zero you walk slowly until you rest
   tire(n){ if (this.g.rules.damage === false) return; const was = this.sp; this.sp = Math.max(0, this.sp - n); if (was > 0 && this.sp === 0){ this.g.hud.say(this.g.t('tired'), 2500); this.g.sound.play('no'); } }
-  sit(){ if (this.sitting){ this.stand(); return; } if (!this.body.ground) return; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play('pop'); }
-  stand(){ if (!this.sitting) return; this.sitting = false; if (this.restT > 1) this.g.track('rest', { kind: 'sit', sec: Math.round(this.restT) }); }
+  sit(){ if (this.sitting){ this.stand(); return; } const b = this.body; if (!b.ground) return; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play('pop');
+    // Reserve the nearest known-free anchor (owner 2026-12-09).
+    const seats = this.g.room.pier?.userData.seats; if (!seats) return;
+    const peers = Array.from(this.g.net?.remotes.values() ?? [], r => r.s).filter(s => s?.a === 'sit' && s.chair);
+    let best = TUNING.pier.seatReach;
+    for (const spot of seats){ const d = Math.hypot(b.x - spot.x, b.z - spot.z);
+      if (d > best || (this.seatSpot && d === best) || peers.some(s => Math.hypot(s.x - spot.x, s.z - spot.z) < b.r)) continue;
+      best = d; this.seatSpot = spot;
+    }
+    if (this.seatSpot){ const s = this.seatSpot; this.face = s.face; this.speed = 0;
+      Object.assign(b, { x: s.x, y: s.y, z: s.z, peak: s.y, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, ground: true }); }
+  }
+  stand(){ if (!this.sitting) return; this.sitting = false;
+    if (this.seatSpot){ const s = this.seatSpot; this.seatSpot = null;
+      Object.assign(this.body, { x: s.standX, y: s.deckY, z: s.z, peak: s.deckY, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0, ground: true }); }
+    if (this.restT > 1) this.g.track('rest', { kind: 'sit', sec: Math.round(this.restT) }); }
+  get sitPose(){ return this.sitting ? { type: 'sit', chair: !!this.seatSpot, t: 0, dur: 1 } : null; }
   sleep(){ const g = this.g; this.stand(); g.hud.fade(() => { this.sp = this.maxSp; this.hp = Math.min(this.maxHp, this.hp + 4); g.hud.hearts(this.hp, this.maxHp); g.hud.stamina(this.sp, this.maxSp); g.room.spawn = [this.body.x, this.body.z]; g.hud.say(g.t('slept'), 2500); g.track('rest', { kind: 'sleep', sec: 0 }); }); }
   // mine button / left mouse: hit a critter in front if there is one, otherwise dig the aimed block while held
   mineDown(){ this.stand(); const it = this.g.inv.item;
@@ -255,7 +270,7 @@ export class Player {
     this.wearTool(); const down = g.mobs.hit(m, a.melee.dmg, this.body, a.crit ? TUNING.crit.knock : 1); g.sound.play(down ? 'mob-die' : 'mob-hurt'); if (down){ g.drops.spawn(m.K.drop, pos.x, pos.y, pos.z); g.particles.burst(pos, { color: mobColor(m), n: 14, speed: 4 }); g.particles.burst(pos, { color: '#FFF8EC', n: 6, speed: 3 }); g.track('mob_defeat', { mob: m.kind, weapon: g.inv.item.id, hits: m.hits }); g.bus.emit('mob_defeat', m); }
   }
   hurt(n, cause, from){
-    const g = this.g; if (this.safe > 0 || !g.rules.damage) return; this.hp -= n; this.safe = 1.1; this.action = { type: 'hurt', t: 0, dur: .35, at: 9 };
+    const g = this.g; if (this.safe > 0 || !g.rules.damage) return; if (this.seatSpot) this.stand(); this.hp -= n; this.safe = 1.1; this.action = { type: 'hurt', t: 0, dur: .35, at: 9 };
     if (from){ const d = Math.hypot(this.body.x - from.x, this.body.z - from.z) || 1; this.body.kx = (this.body.x - from.x) / d * 6; this.body.kz = (this.body.z - from.z) / d * 6; this.body.vy = 4.5; }
     g.sound.play('hurt'); g.cam.shake = .5; g.hud.hurt(); g.floaters.add(new THREE.Vector3(this.body.x, this.body.y + 1.7, this.body.z), '-' + n, 'hurt', .9 + Math.min(n, 6) * .12); g.track('hurt', { cause, amount: n, hp: Math.max(0, this.hp) });
     if (this.hp <= 0){
@@ -277,10 +292,10 @@ export class Player {
     if (mag > .12){ const dir = g.cam.yaw + Math.atan2(-inp.move.x, -inp.move.y), sp = this.running ? P.run : (this.sp > 0 ? P.walk : P.tiredWalk) * mag; this.tire(dt * (this.running ? TUNING.stamina.sprintPerSec : TUNING.stamina.runPerSec * mag)); b.vx = Math.sin(dir) * sp; b.vz = Math.cos(dir) * sp;
       if (!first) this.face += angDiff(this.face, dir) * Math.min(1, dt * 12); this.speed = sp; this.phase += dt * Math.min(1, mag * 1.4) * 7.6 * (this.running ? P.runSteps : 1); }   // about 2.4 steps a second whatever the speed; the foot plants at each half turn of the phase
     else { b.vx = b.vz = 0; this.speed = 0; }
-    if (first) this.face = g.cam.yaw;
+    if (first && !this.seatSpot) this.face = g.cam.yaw;
     const lim = g.world.H0 + 3; b.x = Math.max(-lim, Math.min(lim, b.x)); b.z = Math.max(-lim, Math.min(lim, b.z));
-    const wasGround = b.ground, r = b.step(g.world, dt);
-    if (r.landed > 3.4) this.hurt(Math.min(6, Math.floor(r.landed - 2.4)), 'fall');
+    const wasGround = b.ground, r = this.seatSpot ? null : b.step(g.world, dt);   // Chair anchors support the body (owner 2026-12-09).
+    if (r?.landed > 3.4) this.hurt(Math.min(6, Math.floor(r.landed - 2.4)), 'fall');
     if (!wasGround && b.ground) g.sound.play('land');
     // footsteps sound when a foot lands (each half walk cycle), with the sound of the ground under it
     const fall = Math.floor((this.phase + .25) / Math.PI); if (!this.feetOK && b.ground && this.speed > 0 && fall !== this.lastFall){ const [fx, fy, fz] = g.world.cellOf(b.x, b.y - .05, b.z), gb = BLOCKS[g.world.get(fx, fy, fz)]; g.sound.step(gb ? gb.id : 'grass'); } this.lastFall = fall;
@@ -310,7 +325,7 @@ export class Player {
     const hop = 0;   // the walk bob now comes from the Animator
     if (!hold){ this.root.position.set(b.x, b.y + hop, b.z); this.root.rotation.y = this.face; }
     const [sx, , sz] = g.world.cellOf(b.x, 0, b.z); this.shadow.position.set(b.x, g.world.top(sx, sz) + .03, b.z); this.shadow.visible = false;
-    if (!hold) g.anim.update(dt, { model: this.model, speed: this.speed, phase: this.phase, ground: b.ground, vy: b.vy, action: this.action || (this.sitting ? { type: 'sit', t: 0, dur: 1 } : null), hold: sw ? sw.itemId : g.holding(), face: this.face, t, hideHeld: first });
+    if (!hold) g.anim.update(dt, { model: this.model, speed: this.speed, phase: this.phase, ground: b.ground, vy: b.vy, action: this.seatSpot ? this.sitPose : this.action || this.sitPose, hold: sw ? sw.itemId : g.holding(), face: this.face, t, hideHeld: first });
     if (contact){ sw.hit = true; if (sw.effect !== 'none') this.strike(sw); }   /* the pose above is the contact pose: the hit lands now */
     if (done) this.finishSwing(sw);
     this.feet(dt);

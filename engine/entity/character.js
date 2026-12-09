@@ -406,7 +406,7 @@ export class Animator {
     if (SW){ clip = A.clip; loop = false; }
     else if (jumpChop){ clip = 'FC_TapSlash'; loop = false; speed = 1.4; }
     else if (!s.ground) clip = 'Jump_Idle';
-    else if (sitting) clip = 'Sit_Floor_Idle';
+    else if (sitting) clip = A.chair ? 'Sit_Chair_Idle' : 'Sit_Floor_Idle';
     else if (A && A.type === 'mine'){ clip = it0.tool === 'pickaxe' ? 'Pickaxing' : it0.tool === 'axe' ? 'Pickaxing' : it0.tool === 'shovel' || it0.tool === 'hoe' ? 'Digging' : 'Working_A'; speed = 1.4; }
     else if (A && A.type === 'slash'){ if (A.cut === undefined) A.cut = (this.cutN = ((this.cutN || 0) + 1) % 3);   /* KayKit 1H cuts in turn: diagonal, sideways (the straight chop went off to the side while the head rocked, owner 2026-12-04) */
       clip = ['FC_TapSlash', 'Melee_1H_Attack_Slice_Horizontal', 'Melee_1H_Attack_Stab'][A.cut];   /* third in turn: a straight thrust like fencing (owner 2026-12-04) */ loop = false; speed = A.cut ? 1.6 : 1.4;   /* first in turn: our own straight chop down the middle instead of the diagonal cut, so only one cut goes sideways (owner 2026-12-04) */ }
@@ -461,7 +461,8 @@ export class Animator {
     if (full && B.chest) B.chest.b.rotateZ(Math.sin((s.t || 0) * 75) * .028);
     if (this.blush > .01 || U.blushOn){ if (!U.headMats){ U.headMats = []; m.traverse(o => { if (o.isMesh && /head/i.test(o.name + ' ' + (o.parent ? o.parent.name : ''))) U.headMats.push([o.material, o.material.color.clone()]); }); }
       for (const [mat, c0] of U.headMats) mat.color.copy(c0).lerp(BLUSH, this.blush * .5); U.blushOn = this.blush > .01; }
-    m.position.y = U.baseY; m.scale.setScalar(U.s0);
+    m.position.set(U.baseX, U.baseY, U.baseZ); m.scale.setScalar(U.s0);
+    if (sitting && A.chair && U.kay.cur?.getClip().name === 'Sit_Chair_Idle') this.fitChair(m, B, U);
     // held item in the right fist slot (sitting puts it away)
     const it = tool && !sitting ? this.mesh(s.hold) : null, slot = B.slotR.b;
     if (it && !s.hideHeld){ if (it.parent !== slot){ slot.add(it); slot.updateWorldMatrix(true, false); const sc = new THREE.Vector3(); slot.getWorldScale(sc); const k = 1 / sc.x * (U.H / 1.45);
@@ -506,11 +507,15 @@ export class Animator {
         if (!ctr) this.ctrA = 0; }
     }
   }
+  // The player's root is on the slat surface; align the posed pelvis for each avatar size (owner 2026-12-09).
+  fitChair(m, B, U){ const hip = (B.legL || B.hips).b.getWorldPosition(_cv[0]);
+    if (B.legL && B.legR) hip.lerp(B.legR.b.getWorldPosition(_cv[1]), .5);
+    m.parent.worldToLocal(hip); m.position.sub(hip); m.position.y += U.H * .06; }
   update(dt, s){
     const m = s.model; for (const k in this.held) this.held[k].visible = false; if (!m) return;
     const B = m.userData.bones, A = s.action, U = m.userData, t = s.t || 0, tool = inHand(s.hold);
     if (U.legH === undefined){ m.updateWorldMatrix(true, true); const v = new THREE.Vector3(), box = new THREE.Box3().setFromObject(m), H = box.max.y - box.min.y; (B.legL || B.hips).b.getWorldPosition(v);
-      U.legH = Math.min(H * .5, Math.max(0, v.y - box.min.y - H * .06)); U.baseY = m.position.y; U.H = H; U.s0 = m.scale.x; }
+      U.legH = Math.min(H * .5, Math.max(0, v.y - box.min.y - H * .06)); U.baseX = m.position.x; U.baseY = m.position.y; U.baseZ = m.position.z; U.H = H; U.s0 = m.scale.x; }
     if (B.slotR){ this.kayUpdate(dt, s, m, B, U, A, tool); return; }   // rebuilt family models (longer arms, fists, item slots) play KayKit animations
     if (!U.fistR && !s.plainHands && B.handR && B.foreR) makeFists(m, B, s.skin);   // islanders keep their own modelled hands
     swayWear(m, t);
@@ -531,10 +536,12 @@ export class Animator {
       if (this.landT < .265) tgt = this.landT < .075 ? mix(tgt, J.land, E.out(this.landT / .075)) : mix(J.land, tgt, E.sine((this.landT - .075) / .19)), rate = 26; }
     this.wasGround = s.ground;
     // ---- sitting (own clock: the caller only says "sitting")
-    const sitting = !!(A && A.type === 'sit');
+    const chair = A?.type === 'sit' && A.chair, sitting = A?.type === 'sit' && !chair;
+    if (chair) this.sitT = this.standT = -1;
     if (sitting){ if (this.sitT < 0){ this.sitT = 0; this.standT = -1; } this.sitT += dt; } else if (this.sitT >= 0){ this.standT = 0; this.sitT = -1; }
     let seat = 0;
-    if (sitting){ const T = this.sitT, sway = Math.sin(t * 2 * Math.PI / 3.6) * .02, wig = Math.max(0, Math.sin(t * 2.2)) * Math.sin(t * 15) * .05;
+    if (chair){ tgt = SIT.seat; rate = 22; }
+    else if (sitting){ const T = this.sitT, sway = Math.sin(t * 2 * Math.PI / 3.6) * .02, wig = Math.max(0, Math.sin(t * 2.2)) * Math.sin(t * 15) * .05;
       const rest = mix(SIT.rest, SIT.rest, 0); rest.chest[2] = sway; rest.head[2] = -sway; rest.shinL[0] += wig;
       tgt = clip([[.18, 'io', SIT.bend], [.20, 'in', SIT.reach], [.13, 'out', SIT.seat], [.09, 'out', SIT.bounce], [.15, 'sine', rest]], T, base); if (T > .75) tgt = rest;
       seat = T < .18 ? 0 : T < .38 ? .65 * E.in((T - .18) / .2) : T < .51 ? .65 + .35 * E.out((T - .38) / .13) : T < .6 ? 1 - .03 * E.out((T - .51) / .09) : 1; rate = 22; }
@@ -563,9 +570,10 @@ export class Animator {
     // a tail bone (Uncle Beaver) sways gently, swishes when walking, and flaps up and wags fast when happy
     if (B.tail){ const happy = A && (A.type === 'cheer' || A.type === 'raise'), sp = happy ? 11 : moving ? 6 : 2.2; this.tailT = (this.tailT || 0) + dt * sp; this.tailH = (this.tailH || 0) + ((happy ? 1 : 0) - (this.tailH || 0)) * Math.min(1, dt * 6);
       const amp = happy ? .32 : moving ? .14 : .05; pose(B, 'tail', -this.tailH * (.35 + .2 * Math.abs(Math.sin(this.tailT))), 0, Math.sin(this.tailT) * amp); }
-    m.position.y = U.baseY + c.y * U.H - U.legH * this.seat; const sy = c.sy, sx = 1 / Math.sqrt(sy); m.scale.set(U.s0 * sx, U.s0 * sy, U.s0 * sx);
+    m.position.set(U.baseX, U.baseY + c.y * U.H - U.legH * (chair ? 0 : this.seat), U.baseZ); const sy = c.sy, sx = 1 / Math.sqrt(sy); m.scale.set(U.s0 * sx, U.s0 * sy, U.s0 * sx);
     // ---- held item rides in the right grip hand
-    const away = this.seat > .25;   // sitting down: the tool is put away and both hands rest on the knees (owner, 2026-11-26)
+    if (chair) this.fitChair(m, B, U);
+    const away = chair || this.seat > .25;   // sitting down: the tool is put away and both hands rest on the knees (owner, 2026-11-26)
     const fist = U.fistR, it = tool && !away ? this.mesh(s.hold) : null, holding = !!(fist && it);
     if (fist && fist.visible !== holding){ fist.visible = holding; fist.userData.hb.scale.setScalar(holding ? .3 : 1); }
     if (fist && it && !s.hideHeld){ if (it.parent !== fist){ fist.add(it); if (ITEMS[s.hold] && ITEMS[s.hold].food) cupHold(it, fist); else { it.quaternion.copy(fist.userData.grip); it.position.copy(fist.userData.gripDir).multiplyScalar(-(it.userData.g || .1) * fist.userData.k); it.scale.setScalar(fist.userData.k); } }

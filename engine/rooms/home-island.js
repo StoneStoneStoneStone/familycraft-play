@@ -129,8 +129,32 @@ export function buildPier(game){
     if (pile){ cyl(g, .12, 2.05, C.bark, X, 2.375, Z); cyl(g, .14, .08, C.oakL, X, 3.44, Z); } else cyl(g, .06, .5, C.oak, X, 3.25, Z, 8);
     posts.push([x, X, Z]); }));
   [x0, x1].forEach(x => { const col = posts.filter(p => p[0] === x); for (let i = 0; i < col.length - 1; i++) if (col[i + 1][2] - col[i][2] < 2.5) rope(g, V(col[i][1], 3.32, col[i][2]), V(col[i + 1][1], 3.32, col[i + 1][2])); });
-  [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { const l = new THREE.Group(); box(l, .2, .22, .2, C.sun, 0, .16, 0).material = new THREE.MeshStandardMaterial({ color: C.sun, emissive: '#ffb300', emissiveIntensity: .6, roughness: .5 });
-    box(l, .24, .04, .24, C.bark, 0, .03, 0); box(l, .24, .04, .24, C.bark, 0, .29, 0); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => box(l, .03, .24, .03, C.bark, a * .1, .16, b * .1)); l.position.set(wx(x) + dx, 3.48, wx(z0)); g.add(l); if (game.day) game.day.lamp(new THREE.Vector3(wx(x) + dx, 3.7, wx(z0)), l.children[0].material); });
+  // Inward-facing promenade benches (owner 2026-12-09): the backs clear the east rope and posts.
+  const deckY = W.top(x1, z0), seatY = TUNING.pier.seatHeight, seats = g.userData.seats = [];
+  [89.5, 92.5].forEach(z => { const bench = new THREE.Group(); bench.name = 'pier bench'; bench.position.set(wx(x1) - .05, deckY, wx(z)); g.add(bench);
+    for (const dz of [-.65, .65]){
+      for (const dx of [-.17, .17]){ const foot = new THREE.Mesh(new THREE.SphereGeometry(.1, 10, 8), mat(C.cream)); foot.scale.y = seatY / .2; foot.position.set(dx, seatY / 2, dz); foot.castShadow = true; bench.add(foot); }
+      box(bench, .48, .09, .18, C.cream, 0, seatY - .08, dz);
+    }
+    for (const dx of [-.18, 0, .18]) box(bench, .16, .07, 1.74, C.teal, dx, seatY - .035, 0);
+    box(bench, .11, .31, 1.74, C.cream, .2, seatY + .11, 0);
+    cyl(bench, .055, 1.74, C.cream, .2, seatY + .265, 0).rotation.x = Math.PI / 2;
+    for (const dz of [-.43, .43]) seats.push({ x: bench.position.x - .07, y: deckY + seatY, z: wx(z + dz), face: -Math.PI / 2, standX: wx(x1 - 1) + .25, deckY });
+  });
+  const pot = new THREE.Group(); pot.name = 'pier dune grass'; pot.position.set(wx(x1), deckY, wx(88.44)); g.add(pot);
+  cyl(pot, .12, .2, C.oak, 0, .1, 0, 10, .17); cyl(pot, .17, .045, C.oakL, 0, .185, 0, 10); cyl(pot, .143, .026, C.bark, 0, .211, 0, 10);
+  [-.07, -.035, 0, .035, .07].forEach((dx, i) => { const tuft = cyl(pot, .028, .14 + .02 * (2 - Math.abs(i - 2)), C.leaf, dx, .28, i % 2 ? .04 : -.03, 5, .005); tuft.rotation.z = -dx * 7; tuft.rotation.x = i % 2 ? .26 : -.28; });
+  // Opal globes share the old day/night fade (owner 2026-12-09).
+  const globeLamp = (x, y, z, tall) => { const l = new THREE.Group(), stem = tall ? 2.15 : .29, r = tall ? .19 : .145;
+    l.name = tall ? 'pier tall globe lamp' : 'pier globe lamp'; l.position.set(x, y, z); g.add(l);
+    cyl(l, tall ? .18 : .12, .08, C.cream, 0, .04, 0); cyl(l, tall ? .07 : .045, stem, C.cream, 0, stem / 2, 0);
+    cyl(l, r * .7, .055, C.oakL, 0, stem, 0);
+    const material = new THREE.MeshStandardMaterial({ color: '#fff0d2', emissive: '#ffb353', emissiveIntensity: TUNING.pier.lampGlow, roughness: .5 });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), material); bulb.position.y = stem + r * .75; l.add(bulb);
+    game.day?.lamp(V(x, y + bulb.position.y, z), material); return l;
+  };
+  g.userData.lamps = [globeLamp(wx(x0) - .3, 3.48, wx(z0), false), globeLamp(wx(x1) + .3, 3.48, wx(z0), false),
+    globeLamp(wx(x1) + .34, deckY, wx(91), true)];
   // no rowboat in the berth any more (owner 2026-12-08: remove the small boat beside the player at spawn)
   // the trading boat (owner, 2026-12-05): moored along the west side of the deck, its shop counter facing the pier; it bobs and smokes by itself
   { const T = TRADE_BOAT, trade = buildTradeBoat(), y = T.deckY + .03 - trade.userData.deckTop; trade.position.set(wx(T.cx), y, wx(T.cz)); g.add(trade); g.userData.trade = trade;
