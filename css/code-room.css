@@ -444,7 +444,7 @@ body:has(#cdWrap) canvas { touch-action: none; }
   animation: cdSupply .62s ease-out both;
 }
 @keyframes cdSupply {
-  from { transform: translate(calc(var(--carrot-x) - 50vw), calc(var(--carrot-y) - 27vh - 29px)) scale(.48); }
+  from { transform: translate(calc(var(--carrot-x) - 50vw), calc(var(--carrot-y) - 40vh - 29px)) scale(.48); }
   75% { transform: translateY(-8px) scale(1.12); }
 }
 .cdCelebration svg { width: 38px; height: 38px; }
@@ -470,3 +470,10 @@ body:has(#cdWrap) canvas { touch-action: none; }
 @media (prefers-reduced-motion: reduce) {
   #cdWrap .cdPop img, #cdWrap .cdPop[data-mood=joy] img, #cdWrap .cdPop.leaving img { animation: none; }
 }
+
+/* owner 2026-12-09: clay 3D stars and carrot (img/ui/clay) */
+.cdStars .clayIcon { display: block; width: clamp(24px, 6vh, 40px); height: auto; filter: drop-shadow(0 2px 0 rgb(90 45 20 / .45)); }
+.cdStars .earned .clayIcon { filter: drop-shadow(0 0 5px rgb(255 200 40 / .7)) drop-shadow(0 2px 0 rgb(120 60 0 / .5)); }
+.cdStory .clayIcon { width: clamp(20px, 5.4vh, 32px); }
+#cdWrap .cdCelebration { top: 40%; }
+#cdWrap .cdCelebration .clayIcon { width: 44px; height: 44px; object-fit: contain; }

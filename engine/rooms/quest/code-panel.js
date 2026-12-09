@@ -33,8 +33,10 @@ Object.assign(ICONS, {
   ZOOM:line('M30 30l12 12M34 20a14 14 0 1 1-28 0 14 14 0 0 1 28 0ZM14 20h12m-6-6v12'),
   STAR:line('m24 4 6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 19l14-2Z')
 });
+// owner 2026-12-09: game pictures are clay 3D (GPT art, design/npc-coder/clay-icons.png), not flat vectors
+const clay = name => `<img class="clayIcon" src="img/ui/clay/${name}.webp" alt="" draggable="false">`;
 const goalPictures = {
-  carrot: svg('<path fill="#ef842e" d="M13 20q9-13 19-3 9 9-18 25-8 5-5-5Z"/><path fill="#639c40" d="M26 17q-7-15 1-14 5 0 5 9 8-10 13-5 3 6-13 12Z"/>'),
+  carrot: clay('carrot'),
   stone: svg('<path fill="#878075" d="M7 36 6 16q1-8 9-9l18 1q8 1 9 9l-1 20q-2 6-10 6l-17-1Z"/><path fill="#82a34a" d="M20 10q1-6 6-3 2-8 8-4l5 7-10 4Z"/><path d="m12 23 6-3m15 14 3-5" stroke="#b5ac9d" stroke-width="2" stroke-linecap="round"/>'),
   gap: svg('<rect x="5" y="5" width="38" height="38" rx="8" fill="#d5ede8" stroke="#24877c" stroke-width="4" stroke-dasharray="7 4"/>'),
   plate: svg('<path fill="#815737" d="m4 27 20-10 20 10v9L24 45 4 36Z"/><path fill="#79af56" d="m4 27 20-10 20 10-20 10Z"/>'),
@@ -439,7 +441,7 @@ export function createCodePanel(options){
       for (const [index,key] of ['goal','par','prediction'].entries()){
         const earned = known ? !!awards?.[key] : index < awards;
         const star = document.createElement('span');
-        star.innerHTML = ICONS.STAR;
+        star.innerHTML = clay(earned ? 'star-on' : 'star-off');
         star.classList.toggle('earned',earned);
         if (known){
           star.setAttribute('role','img');

@@ -81,25 +81,12 @@
   display: block;
   width: min(94%, calc(27 * var(--unit)));
   margin: 0 auto;
-  --star-light: #f3f6f7;
-  --star-body: #a6adb2;
-  --star-base: #65707a;
-  --star-rim: #c7cdd0;
-  --star-edge: #4c545c;
-  --star-depth: #626972;
   filter: drop-shadow(0 calc(1.4 * var(--unit)) calc(1.25 * var(--unit)) #50281477);
 }
 .resultCardAward:nth-child(2) .resultCardJewel { width: min(100%, calc(33 * var(--unit))); }
 .resultCardAward.earned .resultCardJewel {
-  --star-light: #fffbb2;
-  --star-body: #ffcf15;
-  --star-base: #fca700;
-  --star-rim: #fff169;
-  --star-edge: #ad6206;
-  --star-depth: #d88800;
   filter: drop-shadow(0 0 calc(1.7 * var(--unit)) #ffbf19) drop-shadow(0 calc(1.1 * var(--unit)) calc(1.1 * var(--unit)) #71360491);
 }
-.resultCardJewel svg { display: block; width: 100%; overflow: visible; }
 .resultCardCaption {
   display: grid;
   align-self: stretch;
@@ -107,18 +94,6 @@
   min-height: calc(6 * var(--unit));
   font-size: calc(4.2 * var(--unit));
   line-height: 1.2;
-}
-.resultCardPop svg { animation: resultCardPop .36s cubic-bezier(.2,.8,.35,1) both; }
-.resultCardSweep { transform: translateX(-45px); }
-.resultCardPop .resultCardSweep { animation: resultCardSweep .58s .1s ease-out both; }
-@keyframes resultCardPop {
-  0% { transform: scale(.52); }
-  68% { transform: scale(1.09); }
-  100% { transform: scale(1); }
-}
-@keyframes resultCardSweep {
-  from { transform: translateX(-45px); }
-  to { transform: translateX(190px); }
 }
 .resultCardRays {
   position: absolute;
@@ -320,3 +295,14 @@
   font-size: clamp(14px, calc(4.65 * var(--unit)), 17px);
   font-weight: 700;
 }
+
+/* owner 2026-12-09: clay 3D star pictures (img/ui/clay) replace the drawn SVG star; same size and slot, the gold one sits on the empty socket */
+.resultCardJewel { position: relative; aspect-ratio: 1; }
+.resultCardJewel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.resultCardJewel .resultCardStarOn { opacity: 0; transform: scale(.6); }
+.resultCardAward.earned .resultCardStarOn { opacity: 1; transform: none; }
+.resultCardAward.earned .resultCardStarOff { opacity: 0; }
+.resultCardPop .resultCardStarOn { animation: resultCardClayPop .5s cubic-bezier(.2, 1.6, .45, 1) both; }
+@keyframes resultCardClayPop { from { opacity: 0; transform: scale(.4) rotate(-18deg); } }
+@media (prefers-reduced-motion: reduce) { .resultCardPop .resultCardStarOn { animation: none; } }
+.resultCardRewardIcon .clayIcon, .resultCardReward img { width: calc(6.5 * var(--unit, 4px)); height: calc(6.5 * var(--unit, 4px)); }
