@@ -120,9 +120,5 @@ function fieldProps(W){
     if (!i) put(new RoundedBoxGeometry(.6, .5, .6, 2, .06), '#E0A86C', X + .05, Y + .95, Z, ry + .5); });
   P.bushes.forEach(([x, z]) => { const [X, Y, Z] = at(x, z), ry = spin(x, z);
     put(new RoundedBoxGeometry(.9, .7, .9, 2, .14), '#5FA552', X, Y + .35, Z, ry); put(new RoundedBoxGeometry(.6, .5, .6, 2, .12), '#6BAF5D', X + .18, Y + .78, Z - .1, ry + .4); });
-  { const [sx, sz] = LAYOUT.field.scarecrow, X = W.wx(sx) + .5, Z = W.wx(sz) + .5, Y = topAt(sx, sz);   // the scarecrow's ring: round stepping stones on its clay, straw dropped between them
-    for (let i = 0; i < 10; i++){ const a = i / 10 * Math.PI * 2, rr = 1.55 + (i % 2) * .12;
-      put(new THREE.CylinderGeometry(.24 - (i % 3) * .03, .27, .07, 9), i % 3 ? '#E9E2D2' : '#CFC6B4', X + Math.cos(a) * rr, Y + .035, Z + Math.sin(a) * rr, a);
-      put(new THREE.BoxGeometry(.32, .03, .05), '#F2C14E', X + Math.cos(a + .31) * 1.2, Y + .02, Z + Math.sin(a + .31) * 1.2, a * 2.3); } }
   const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 })); m.castShadow = m.receiveShadow = true; m.name = 'field-props'; return m;
 }
