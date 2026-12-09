@@ -280,18 +280,19 @@ export function createCodePanel(options){
       rail.classList.toggle('selected',selected === owner);
       const fullLock = fixed(owner,[]);
       const header = document.createElement('header');
-      const portrait = button('',names[owner].join(' / '),() => focus(owner,cursors[owner]));
+      const portrait = button('',names[owner].join(' / ')+(fullLock ? ' · '+label('locked') : ''),() => focus(owner,cursors[owner]));
       portrait.className = 'cdPortrait'; portrait.dataset.select = owner;
       portrait.setAttribute('aria-pressed',String(selected === owner));
       const img = document.createElement('img'); img.src = portraitPath(owner,owner === 'rabbit' ? 2 : 1); img.alt = '';
-      const name = document.createElement('span'); name.textContent = local(names[owner]); portrait.append(img,name);
+      const picture = document.createElement('span'); picture.className = 'cdPortraitPicture'; picture.append(img);
+      const name = document.createElement('span'); name.textContent = local(names[owner]); portrait.append(picture,name);
       header.append(portrait);
       if (fullLock){
         const lock = document.createElement('span');
         lock.className = 'cdLock'; lock.title = local(labels.locked);
-        lock.setAttribute('role','img'); lock.setAttribute('aria-label',label('locked'));
+        lock.setAttribute('aria-hidden','true');
         lock.innerHTML = ICONS.LOCK;
-        header.append(lock);
+        picture.append(lock);
       }
       if (controls.mode === 'family' && !fullLock){
         const b = button(local(labels.ready),names[owner].join(' / ')+' · '+label('ready'),
@@ -385,6 +386,7 @@ export function createCodePanel(options){
   const sizeObserver = new ResizeObserver(() => options.onLayout?.());
   sizeObserver.observe(heading);
   sizeObserver.observe(controlsRow);
+  for (const rail of Object.values(rails)) sizeObserver.observe(rail);
 
   return {
     setLevel(l){
@@ -526,7 +528,8 @@ export function createCodePanel(options){
       if (root.classList.contains('compact')) width = Math.max(width,innerWidth*.64);
       root.style.setProperty('--board-width',width+'px');
       const status = heading.getBoundingClientRect();
-      return {controls:controlsRow.getBoundingClientRect(),status,boardWidth:status.width,
+      return {controls:controlsRow.getBoundingClientRect(),status,
+        left:rails.rabbit.getBoundingClientRect().right,right:rails.turtle.getBoundingClientRect().left,
         gap:parseFloat(getComputedStyle(root).columnGap)};
     },
     destroy(){ this.clearResult(); clearTimeout(speechTimer); sizeObserver.disconnect(); root.remove(); }

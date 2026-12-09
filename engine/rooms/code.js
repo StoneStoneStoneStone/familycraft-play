@@ -342,26 +342,25 @@ export default {
     if (!this.lv) return;
     const q = TUNING.quest, width = this.lv.grid[0].length, rows = this.lv.grid.length;
     const art = TUNING.robotArt;
-    const cssWidth = innerWidth*art.boardWidth;
-    const {controls,status,boardWidth,gap} = this.panel.layout(cssWidth);
+    const {controls,status,left,right,gap} = this.panel.layout(innerWidth*art.boardWidth);
     this.frameLights(width,rows);
-    const top = status.bottom + gap*1.5;
-    const bottom = controls.top - gap*1.5;
-    const compact = this.band !== 'c' && Math.max(...Object.values(this.lv.slots)) <= 6;
-    const padding = q.robotBoardPadding*(compact ? Math.min(1,art.frameClearance) : art.frameClearance);
+    const top = status.bottom;
+    const bottom = controls.top;
+    const padding = q.robotBoardPadding;
     const pitch = q.robotCameraPitch, azimuth = q.robotCameraAzimuth;
     const w = width+padding, d = rows+padding;
     const projectedWidth = w*Math.cos(azimuth)+d*Math.sin(azimuth);
     const groundHeight = (d*Math.cos(azimuth)+w*Math.sin(azimuth))*Math.sin(pitch);
     const above = Math.max(q.robotWallHeight,q.robotBlockHeight,q.robotModelScale)*Math.cos(pitch);
     const below = q.robotBoardDepth*2*Math.cos(pitch);
-    const available = Math.max(q.robotMinCellPx,bottom-top);
-    // The vertical margin reserves room for the zoom while the orthographic view stays fixed.
-    const maxCellPx = Math.min(boardWidth/projectedWidth,available/(groundHeight+above+below)*1.10);
+    const projectedHeight = groundHeight+above+below;
+    const availableWidth = Math.max(1,right-left-2*gap);
+    const availableHeight = Math.max(1,bottom-top-2*gap);
+    const cellPx = Math.min(availableWidth*.70/projectedWidth,availableHeight/projectedHeight);
+    const maxCellPx = Math.min((availableWidth+gap)/projectedWidth,(availableHeight+gap)/projectedHeight);
     const zoom = THREE.MathUtils.clamp(TUNING.robotFeedback.zoom,0,.25);
-    const cellPx = Math.min(maxCellPx/(1+zoom+.045),innerHeight*(this.band === 'c' ? art.frameHeight : Math.max(.72,art.frameHeight))/groundHeight);
-    const center = (top+bottom+(above-below)*cellPx)/2;
-    this.view = {cellPx,maxCellPx,zoom,x:(width-1)/2,z:(rows-1)/2,center};
+    this.view = {cellPx,maxCellPx,zoom,x:(width-1)/2,z:(rows-1)/2,
+      centerX:(left+right)/2,centerY:(top+bottom)/2,verticalOffset:(above-below)/2};
     this.placeCamera();
     this.renderDirty = true;
   },
@@ -404,8 +403,9 @@ export default {
     // The orthographic projection keeps tiles the same size across the board.
     const cellPx = Math.min(v.maxCellPx,v.cellPx*(1+(this.zoomed ? v.zoom : 0)+push*.035));
     const width = innerWidth/cellPx, height = innerHeight/cellPx;
-    const offset = (v.center-innerHeight/2)/cellPx;
-    camera.projectionMatrix.makeOrthographic(-width/2,width/2,height/2+offset,-height/2+offset,camera.near,camera.far);
+    const offsetX = (innerWidth/2-v.centerX)/cellPx;
+    const offsetY = (v.centerY-innerHeight/2)/cellPx+v.verticalOffset;
+    camera.projectionMatrix.makeOrthographic(-width/2+offsetX,width/2+offsetX,height/2+offsetY,-height/2+offsetY,camera.near,camera.far);
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   },
   cellFromPointer(clientX,clientY){

@@ -101,7 +101,8 @@
   box-shadow: inset 0 2px var(--fc-paper), 0 3px var(--rim);
 }
 #cdWrap .cdPortrait[aria-pressed=true], #cdWrap [data-ready][aria-pressed=true] { border-color: var(--fc-sun); }
-.cdPortrait img { width: clamp(48px, 13vh, 90px); aspect-ratio: 1; object-fit: contain; }
+.cdPortraitPicture { position: relative; }
+.cdPortrait img { display: block; width: clamp(48px, 13vh, 90px); aspect-ratio: 1; object-fit: contain; }
 .cdLock {
   position: absolute;
   top: 3px;
@@ -116,6 +117,8 @@
   height: 24px;
 }
 .cdLock svg { width: 15px; height: 15px; }
+.cdPortraitPicture .cdLock { top: 0; right: 0; width: 15px; height: 15px; }
+.cdPortraitPicture .cdLock svg { width: 10px; height: 10px; }
 
 .cdQueue {
   --tile: clamp(36px, 8.4vh, 53px);
