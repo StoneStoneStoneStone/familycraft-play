@@ -512,7 +512,11 @@ export function createCodePanel(options){
       const back = button(local(['กลับเกาะ','Back to island']),local(['กลับเกาะ','Back to island']),options.onBack);
       const primary = hasNext ? button(local(['ด่านถัดไป','Next level']),local(['ด่านถัดไป','Next level']),onNext) : back;
       primary.className = 'cdPrimary';
-      result.replaceChildren(badge,heading,rewards,primary);
+      const replay = icon('RESET',onReset);
+      replay.classList.add('cdGem','cdReplay');
+      replay.title = local(['เล่นด่านนี้อีกครั้ง','Replay level']);
+      replay.setAttribute('aria-label',replay.title);
+      result.replaceChildren(badge,heading,rewards,primary,replay);
       if (hasNext) result.append(back);
       result.setAttribute('aria-labelledby',heading.id);
       result.showModal();
