@@ -1,0 +1,76 @@
+// Fishing rules (pure numbers and rolls, no rendering): the real-animal table, bait, rod power, tap window.
+// Every number lives in TUNING.fishing so the back office (admin.html) can change it.
+import { TUNING } from '../data/tuning.js';
+
+const T = () => TUNING.fishing;
+
+// 12 real animals, 3 per habitat: easy ('both' = any time), a day animal and a night animal (the hard ones).
+// `sell` is a getter so admin edits to TUNING.fishing.sell<Id> apply at once.
+const ROWS = [
+  ['mackerel', 'ปลาทู', 'Indian Mackerel', 'sea', 'both', 1, 'sellMackerel',
+    'ปลาทูว่ายเป็นฝูงใหญ่ ยิ่งอยู่ด้วยกันมาก ก็ยิ่งปลอดภัย', 'Swims in huge schools; many fish together are safer.'],
+  ['puffer', 'ปลาปักเป้า', 'Pufferfish', 'sea', 'day', 4, 'sellPuffer',
+    'ตกใจเมื่อไหร่ ก็อมน้ำจนพองเป็นลูกบอลมีหนาม', 'Gulps water to blow up into a spiky ball when scared.'],
+  ['squid', 'หมึกกล้วย', 'Squid', 'sea', 'night', 5, 'sellSquid',
+    'มี 8 แขนกับหนวดยาว 2 เส้น พ่นหมึกหนี และชอบมาหาแสงไฟตอนกลางคืน', '8 arms + 2 long tentacles; squirts ink to escape; comes to light at night.'],
+  ['barb', 'ปลาตะเพียน', 'Silver Barb', 'creek', 'both', 1, 'sellBarb',
+    'อยู่รวมกันเป็นกลุ่มในน้ำไหล และกินพืชน้ำ', 'Lives in groups in flowing water and eats water plants.'],
+  ['perch', 'ปลาหมอ', 'Climbing Perch', 'creek', 'day', 3, 'sellPerch',
+    'หายใจด้วยอากาศได้ และดิ้นข้ามบกไปหาบ่อใหม่ได้', 'Breathes air and can wriggle over land to another pond.'],
+  ['catfish', 'ปลาดุก', 'Walking Catfish', 'creek', 'night', 4, 'sellCatfish',
+    'หนวดของปลาดุกใช้สัมผัสและรับรสอาหารในน้ำมืด', 'Its whiskers feel and taste food in dark water.'],
+  ['tilapia', 'ปลานิล', 'Nile Tilapia', 'pond', 'both', 2, 'sellTilapia',
+    'แม่ปลาอมไข่และลูกปลาไว้ในปากให้ปลอดภัย', 'The mother keeps her eggs and babies safe in her mouth.'],
+  ['snakehead', 'ปลาช่อน', 'Striped Snakehead', 'pond', 'day', 3, 'sellSnakehead',
+    'ขึ้นมาฮุบอากาศเหนือน้ำ และพ่อแม่ช่วยกันเฝ้าลูก', 'Comes up to gulp air; both parents guard their babies.'],
+  ['eel', 'ปลาไหลนา', 'Swamp Eel', 'pond', 'night', 4, 'sellEel',
+    'แทบไม่มีครีบ ซ่อนในโคลนตอนกลางวัน แล้วออกล่าตอนกลางคืน', 'Almost no fins; hides in mud by day and hunts at night.'],
+  ['mullet', 'ปลากระบอก', 'Mullet', 'mouth', 'both', 2, 'sellMullet',
+    'กรองอาหารเล็กๆ จากโคลน และชอบกระโดดพ้นน้ำ', 'Sifts tiny food from mud and often leaps out of the water.'],
+  ['mudskipper', 'ปลาตีน', 'Mudskipper', 'mouth', 'day', 3, 'sellMudskipper',
+    'เดินบนโคลนด้วยครีบ และหายใจผ่านผิวหนังได้', 'Walks on mud with its fins and breathes through its skin.'],
+  ['mudcrab', 'ปูทะเล', 'Mud Crab', 'mouth', 'night', 5, 'sellMudcrab',
+    'เดินด้านข้าง ซ่อนในโคลนป่าชายเลน แล้วออกมาตอนกลางคืน', 'Walks sideways, hides in mangrove mud, comes out at night.'],
+];
+
+export const FISH = ROWS.map(([id, th, en, habitat, time, diff, sellKey, factTh, factEn]) => ({
+  id, th, en, habitat, time, diff, factTh, factEn,
+  get sell() { return T()[sellKey]; },
+}));
+
+// bait the cat sells; chanceKey = TUNING.fishing key for the chance the harder animal bites
+export const BAIT = {
+  none:   { chanceKey: 'baitChanceNone' },
+  worm:   { item: 'bait_worm',   priceKey: 'baitPriceWorm',   chanceKey: 'baitChanceWorm' },
+  shrimp: { item: 'bait_shrimp', priceKey: 'baitPriceShrimp', chanceKey: 'baitChanceShrimp' },
+  glow:   { item: 'bait_glow',   priceKey: 'baitPriceGlow',   chanceKey: 'baitChanceGlow' },
+};
+
+export const ROD_POWER = { wood: 1, stone: 2, iron: 3, copper: 4, silver: 5, gold: 6, diamond: 7 };
+
+// habitat of fishing spot 0..4 (spots 0 and 4 are both the sea)
+export const SPOT_HABITAT = ['sea', 'creek', 'pond', 'mouth', 'sea'];
+
+// night from nightFrom (19:00) up to nightTo (05:00); hour is 0..24
+export function isNight(hour){ const t = T(); return hour >= t.nightFrom || hour < t.nightTo; }
+
+// seconds the child has to tap when the fish bites: wider with a better rod, shorter for harder animals
+export function tapWindow(power, diff){
+  const t = T();
+  return Math.max(t.windowMin, t.windowBase + t.windowPerPower * power - t.windowPerDiff * diff);
+}
+
+// which animal bites: the harder one of this habitat (night animal at night, else day animal) when rnd() < the bait's chance,
+// otherwise the habitat's easy 'both' animal
+export function pickAnimal(habitat, hour, bait, rnd){
+  const spot = FISH.filter(f => f.habitat === habitat);
+  const hard = spot.find(f => f.time === (isNight(hour) ? 'night' : 'day'));
+  const easy = spot.find(f => f.time === 'both');
+  return rnd() < T()[BAIT[bait].chanceKey] ? hard : easy;
+}
+
+// how long to wait for the bite and how many false nibbles come first
+export function rollWait(rnd){
+  const t = T();
+  return { wait: t.waitMin + rnd() * (t.waitMax - t.waitMin), nibbles: Math.floor(rnd() * (t.nibblesMax + 1)) };
+}

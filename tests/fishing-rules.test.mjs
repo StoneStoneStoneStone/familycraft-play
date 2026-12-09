@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import test from 'node:test';
+
+// Tuning imports browser rendering modules; stub them like tests/boss-logic.test.mjs.
+const tuningUrl = new URL('../engine/data/tuning.js', import.meta.url).href;
+const itemsUrl = new URL('../engine/items/items.js', import.meta.url).href;
+const browserModules = {
+  '../core/core.js': 'export const store = {};',
+  '../entity/things.js': 'export const KINDS = {};',
+};
+const hooks = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if ((context.parentURL === tuningUrl || context.parentURL === itemsUrl) && specifier === '../world/voxel.js') {
+      return { url: 'data:text/javascript,export const BLOCKS = []; export const BLOCK = {};', shortCircuit: true };
+    }
+    if (context.parentURL === tuningUrl && Object.hasOwn(browserModules, specifier)) {
+      return { url: 'data:text/javascript,' + encodeURIComponent(browserModules[specifier]), shortCircuit: true };
+    }
+    return nextResolve(specifier, context);
+  },
+});
+const { TUNING } = await import(tuningUrl);
+const { FISH, BAIT, ROD_POWER, SPOT_HABITAT, isNight, tapWindow, pickAnimal, rollWait } =
+  await import(new URL('../engine/rooms/fishing-rules.js', import.meta.url).href).finally(() => hooks.deregister());
+
+test('window', () => {
+  assert.equal(tapWindow(1, 1).toFixed(2), '0.65');
+  assert.equal(tapWindow(1, 5), 0.35);
+  // 0.6 + 0.25 x 5 - 0.2 x 5 = 0.85 (rules-v2 example text says 1.05, which does not match its own formula)
+  assert.equal(tapWindow(5, 5).toFixed(2), '0.85');
+  assert.equal(tapWindow(7, 5).toFixed(2), '1.35');
+});
+
+test('night', () => {
+  assert.ok(isNight(19)); assert.ok(isNight(4.9)); assert.ok(isNight(0));
+  assert.ok(!isNight(5)); assert.ok(!isNight(12)); assert.ok(!isNight(18.9));
+});
+
+test('pick', () => {
+  assert.equal(pickAnimal('sea', 22, 'glow', () => .79).id, 'squid');
+  assert.equal(pickAnimal('sea', 22, 'glow', () => .81).id, 'mackerel');
+  assert.equal(pickAnimal('sea', 10, 'none', () => .05).id, 'puffer');
+  assert.equal(pickAnimal('mouth', 2, 'worm', () => .29).id, 'mudcrab');
+});
+
+test('table', () => {
+  assert.equal(FISH.length, 12);
+  for (const h of ['sea', 'creek', 'pond', 'mouth']) for (const t of ['both', 'day', 'night'])
+    assert.equal(FISH.filter(f => f.habitat === h && f.time === t).length, 1);
+  assert.deepEqual(FISH.find(f => f.id === 'squid').sell, 10);
+  for (const f of FISH) for (const k of ['th', 'en', 'factTh', 'factEn']) assert.ok(f[k], f.id + ' ' + k);
+});
+
+test('sell is a live getter on TUNING', () => {
+  const old = TUNING.fishing.sellSquid;
+  TUNING.fishing.sellSquid = 99;
+  assert.equal(FISH.find(f => f.id === 'squid').sell, 99);
+  TUNING.fishing.sellSquid = old;
+});
+
+test('constants', () => {
+  assert.deepEqual(ROD_POWER, { wood: 1, stone: 2, iron: 3, copper: 4, silver: 5, gold: 6, diamond: 7 });
+  assert.deepEqual(SPOT_HABITAT, ['sea', 'creek', 'pond', 'mouth', 'sea']);
+  assert.equal(BAIT.worm.item, 'bait_worm');
+  assert.equal(BAIT.none.chanceKey, 'baitChanceNone');
+});
+
+test('rollWait', () => {
+  assert.deepEqual(rollWait(() => 0), { wait: 3, nibbles: 0 });
+  const hi = rollWait(() => .999999);
+  assert.ok(hi.wait < 8 && hi.wait > 7.9 && hi.nibbles === 3);
+});
+
+test('tuning keys', () => {
+  for (const k of ['windowBase', 'windowPerPower', 'windowPerDiff', 'windowMin', 'rodBites', 'nightFrom', 'nightTo', 'baitChanceWorm', 'baitPriceGlow', 'sellSquid', 'cheerRange', 'catchCardHold'])
+    assert.ok(k in TUNING.fishing, k);
+});
