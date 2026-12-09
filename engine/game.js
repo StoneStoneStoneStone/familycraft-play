@@ -59,16 +59,26 @@ export class Game {
     this.mobs = new Mobs(this); this.drops = new Drops(this); this.deco = new Deco(this); this.softGrass = new SoftGrass(this); this.farm = new Farm(this);
     this.cam = new FollowCamera(this.camera, this.world, this.scene);
     let saved = room.persist ? store.get(SAVE + room.id) : null;
+    this.learnedCrops = new Set(saved?.learnedCrops || []);
     // A dungeon visit can record progress before the home world has ever been created.
     if (room.id === 'home' && saved && !saved.world && !saved.rv) saved = null;
     if (saved && (saved.rv || 1) !== (room.saveVer || 1)){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); const kept = { inv: saved.inv }; for (const k of room.carry || []) if (saved[k] !== undefined) kept[k] = saved[k]; saved = kept; }   // the room was rebuilt bigger: keep the old save aside, start a fresh world, but carry the inventory and the room's carry keys (no world, player, drops, farm or clock, so the player spawns on the pier)
     this.inv = new Inventory(this.bus, saved ? saved.inv : room.start);
     this.coins = this.coins || new Coins(this); this.day = this.day || new Clock(this); this.day.show(room.id === 'home'); this.net = new Net(this); this.player = new Player(this); this.hud = new Hud(this);
+    this.inv.collectCoins = n => { this.coins.add(n, 'dungeon_loot'); return n; };
     this.telemetry = new Telemetry({ profile: store.get('fc-profile', 'child'), room: room.id });
     setCardTracker((type, data) => this.track(type, data));
     boot.progress(.5, 'island'); room.build(this, saved); if (saved) this.farm.load(saved.farm); this.world.rebuild(); this.minimap = new Minimap(this); boot.progress(.62, 'hero');
-    if (saved && saved.player){ this.player.spawn(saved.player.x, saved.player.z); this.player.hp = saved.player.hp; this.player.sp = saved.player.sp ?? 100; this.player.face = saved.player.face || 0; }
+    if (saved && saved.player){ this.player.spawn(saved.player.x, saved.player.z); this.player.hp = saved.player.hp; this.player.sp = Math.min(this.player.maxSp, saved.player.sp ?? this.player.maxSp); this.player.face = saved.player.face || 0; }
     else { this.player.spawn(...room.spawn); if (room.spawnFace !== undefined) this.player.face = room.spawnFace; }
+    if (room.id === 'home' && saved && !saved.cropSeedsGift){
+      const { x, y, z } = this.player.body;
+      for (const [id, n] of Object.entries(room.newCropSeeds)){
+        const left = n - this.inv.add(id, n, true);
+        if (left > 0) this.drops.spawn(id, x + .5, y + .3, z, { n: left, pop: false });
+      }
+      this.saveSoon();
+    }
     this.hud.hearts(this.player.hp, this.player.maxHp);
     const inp = this.input;
     inp.on('jump', () => this.talking || this.player.jump()); inp.on('use', () => this.talking || this.player.use()); inp.on('mineDown', () => this.talking || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
@@ -100,8 +110,22 @@ export class Game {
   saveSoon(){ this.saveT = 1.5; }
   holding(){ const s = this.inv.slots[this.inv.sel]; return s ? s.id : 'hand'; }
   applySnapshot(m){ if (this.room.applySnapshot) this.room.applySnapshot(this, m); this.world.dirty = true; this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); }
-  save(){ if (!this.room.persist || this.guest) return;
-    const P = this.player; store.set(SAVE + this.room.id, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(), player: { x: P.body.x, z: P.body.z, hp: P.hp, sp: P.sp, face: P.face }, farm: this.farm.save(), ...this.room.save(this) }); }
+  save(){
+    if (!this.room.persist) return;
+    const key = SAVE + this.room.id, learnedCrops = [...this.learnedCrops];
+    if (this.guest){
+      if (learnedCrops.length){
+        const local = store.get(key) || {};
+        const learned = new Set([...(local.learnedCrops || []), ...learnedCrops]);
+        if (learned.size !== local.learnedCrops?.length) store.set(key, { ...local, learnedCrops: [...learned] });
+      }
+      return;
+    }
+    const P = this.player;
+    store.set(key, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(),
+      player: { x: P.body.x, z: P.body.z, hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: P.face },
+      farm: this.farm.save(), learnedCrops, ...(this.room.id === 'home' && { cropSeedsGift: true }), ...this.room.save(this) });
+  }
   loop(){
     let dt = Math.min(this.clock.getDelta(), .05); const t = this.clock.elapsedTime, impactPaused = this.stopT > 0; if (this.stopT > 0){ this.stopT -= dt; dt *= .03; } this.roomTime += dt;   // stopT: a freeze frame when a hit lands (hitStop)
     this.input.update(); const look = this.input.takeLook(); if (this.talking){ this.input.move.x = this.input.move.y = 0; look.dx = look.dy = look.zoom = 0; }

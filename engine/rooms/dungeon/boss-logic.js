@@ -14,8 +14,9 @@ export function isBackHit(boss, from, deg = TUNING.boss.backDeg) {
   return offset >= Math.PI - deg * Math.PI / 360;
 }
 
-export function hitDamage(T, dmg, back, weaponBackBonus = 1) {
-  return back ? dmg * T.backMult * weaponBackBonus : dmg;
+export function hitDamage(T, dmg, back, weaponBackBonus = 1, state) {
+  const capped = Math.min(dmg, T.hitDamageCap);
+  return back && state === 'dizzy' ? capped * T.backMult * weaponBackBonus : capped;
 }
 
 export function pickTarget(boss, players, lastHitBy, rand = () => 0) {
@@ -58,12 +59,17 @@ export class BossBrain {
     this.partyInitialized = players !== undefined;
     this.remaining = 0;
     this.summoned = false;
+    this.boneCycles = 0;
     this.move = null;
     this.area = null;
     this.balloons = new Set();
   }
 
-  step(dt, { boss, players, lastHitBy }) {
+  get speed() {
+    return this.T.speed * (this.summoned ? this.T.phase2SpeedMult : 1);
+  }
+
+  step(dt, { boss, players, lastHitBy, minionsAlive = false }) {
     const { T } = this;
     if (this.state === 'dead') return [];
     this.remaining = Math.max(0, this.remaining - dt);
@@ -85,7 +91,7 @@ export class BossBrain {
     this.balloons = balloons;
     const targetId = pickTarget(boss, players, lastHitBy, this.rand);
 
-    if (this.state === 'telegraph' || this.state === 'bone' || this.state === 'spin') {
+    if (['telegraph', 'bone', 'boneReturn', 'spin'].includes(this.state)) {
       if (targetId === null) {
         this.rest();
       } else if (this.remaining === 0) {
@@ -93,9 +99,15 @@ export class BossBrain {
           events.push({ type: 'attack', move: 'spin', area: this.area }, { type: 'dizzy' });
           this.state = 'dizzy';
           this.remaining = T.dizzySec;
-        } else if (this.state === 'bone') {
+        } else if (this.state === 'boneReturn') {
           events.push({ type: 'attack', move: 'bone', area: this.area, pass: 2 });
+          this.boneCycles++;
           this.rest();
+        } else if (this.state === 'bone') {
+          this.state = 'boneReturn';
+          this.remaining = T.returnWarnSec;
+          const { w, ...decal } = this.area;
+          events.push({ type: 'tele', move: 'bone', ...decal, pass: 2 });
         } else if (this.move === 'bone') {
           this.state = 'bone';
           // Delay before the boomerang's return pass.
@@ -108,11 +120,25 @@ export class BossBrain {
       return events;
     }
 
-    if (this.remaining > 0) return events;
-    if (this.state === 'dizzy') {
-      this.rest();
+    if (this.state === 'summon') {
+      if (this.remaining > 0) return events;
+      this.summoned = true;
+      this.state = 'hold';
+      events.push({ type: 'summon', n: T.minions });
       return events;
     }
+    if (this.state === 'hold' && minionsAlive) return events;
+    if (this.state === 'dizzy') {
+      if (this.remaining > 0) return events;
+      this.rest();
+    }
+    if (!this.summoned && this.hp <= this.maxHp * T.phase2Hp) {
+      this.state = 'summon';
+      this.remaining = T.phase2PauseSec;
+      events.push({ type: 'stomp' });
+      return events;
+    }
+    if (this.remaining > 0) return events;
     this.state = 'chase';
     if (targetId === null) return events;
 
@@ -122,8 +148,9 @@ export class BossBrain {
     const face = distance === 0 ? boss.face : faceToward(boss, target);
     if (distance <= T.spinRange ** 2) {
       this.move = 'spin';
+      this.boneCycles = 0;
       this.area = { x, z, r: T.spinRange };
-    } else if (distance <= T.boneRange ** 2) {
+    } else if (distance <= T.boneRange ** 2 && this.boneCycles < T.spinAfterBoneCycles) {
       this.move = 'bone';
       this.area = { x, z, face, len: T.boneRange, w: T.boneWidth };
     } else {
@@ -144,14 +171,6 @@ export class BossBrain {
       this.state = 'sulk';
       this.remaining = Math.min(this.T.restSec, 2);
       return [{ type: 'sulk' }];
-    }
-    if (!this.summoned && this.hp <= this.maxHp / 2) {
-      this.summoned = true;
-      if (this.state === 'chase') {
-        this.state = 'summon';
-        this.remaining = this.T.restSec;
-      }
-      return [{ type: 'summon', n: this.T.minions }];
     }
     return [];
   }

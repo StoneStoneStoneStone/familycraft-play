@@ -8,16 +8,29 @@ import { KINDS } from '../entity/things.js';
 import { store } from '../core/core.js';
 
 export const TUNING = {
+  dungeonLoot: { propHits: 2, emptyChance: .45, coinChance: .35, appleChance: .12, coinMin: 1, coinMax: 3, gelShare: .5, creamMix: .15, stoneMix: .20, woodGlow: .035, rimRange: 2.4, rimGlow: .12, propReach: 1.65, propHitHeight: 1.35, remoteReachPad: .5, wobbleSec: .24, wobbleSize: .16, chunkCount: 8, chunkSize: .65, chunkSec: .8, lootLift: .5 },
   items: { swordBoneBackBonus: 1.25 },
   player: { hp: 10, stamina: 100, walk: 3.6, tiredWalk: 2.0, jump: 7.4, tiredJump: 6.2, run: 5.4, runAt: .85, runSteps: 1.35 },   /* run: speed when the stick is pushed past runAt (0-1) and there is stamina; runSteps = how much faster the feet go when running */
   runDust: { n: 4, size: .85, life: .5, back: 1.1, up: .8, spread: .26, light: .3, opacity: .9, lift: .07, plant: .025, runVol: 1.25 },   /* running dust (owner 2026-12-05, option B): little clay cubes in the colour of the ground, a puff comes out of each foot as it lands, n = cubes per puff, lift/plant = how high a foot must rise and how low it must come back (blocks) to count as a step, runVol = footstep loudness when running, back/up = how fast they drift behind and up, light = how much paler than the ground (0-1) */
   crit: { chance: .1, jumpChance: .3, mult: 2, knock: 1.6, stopMs: 90, shake: .55, stars: 12, textSize: 1.5, airReachY: 2.2 },   /* critical hits: chance on the ground / when swinging in the air, damage x mult, knockback x knock, freeze-frame ms, camera shake, gold stars, size of the number, how far up/down a swing in the air still reaches */
   stamina: { jump: 3, hit: 5, airSwing: 1, digPerSec: 4, runPerSec: 1.2, sprintPerSec: 3, till: 3, restSit: 16, restIdle: 3 },
-  npc: { talkRange: 2.6, noticeRange: 7 },   // hosts: the talk button shows within this many cells; they turn and wave within this many
+  npc: { talkRange: 2.6, noticeRange: 7, swaySec: 3.2, swayDeg: 2.5, nodDeg: 5, greetSec: 3 },   // hosts: the talk button shows within this many cells; they turn and wave within this many
   fox: { framePlanks: 6, wheelStone: 1, rearPlanks: 4, deliveryRange: 2.6, rewardApples: 2 },   // Zoomy Fox's fix-my-kart quest (design/island/fox-quest-spec.md)
   pickup: { magnet: 1.8, streakWindow: 1.2 },
+  crops: {
+    quick: 180, garden: 480, field: 900, wetSec: 240,
+    regrow: { waterspinach: 120, tomato: 240 },
+    harvest: { produce: 2, seed: 1, regrowProduce: 1 },
+    startSeeds: 6, newSeeds: 3,
+    buff: { sunrise: 6, nightEyesFog: 1.8, guardReduction: .25, energyStamina: 30 },
+    heal: { waterspinach: 1, carrot: 3, tomato: 2, corn: 2 },
+    realDays: { waterspinach: 28, carrot: 75, tomato: 75, corn: 80 },
+    seedPrice: { waterspinach: 1, carrot: 2, tomato: 3, corn: 3 },
+    sellPrice: { waterspinach: 1, carrot: 3, tomato: 2, corn: 6 }
+  },
   coins: { start: 0, bridgeJob: 10 },
-  shop: { hatSand: 0, hatFern: 15, hatSky: 20 },   // dress-up shop prices in coins (0 = free starter item)
+  shop: { hatSand: 0, hatFern: 15, hatSky: 20 },
+  tradeBoat: { arrive: 6, docked: 6.5, warn: 18, leave: 18.5, gone: 19, sailSec: 20, stock: { apple: 3, rope: 4, planks: 5 }, stockCount: 3, stockMul: 1, orderMin: 4, orderMax: 8, orderKinds: [1, 2], orderCoins: 15, orderSeeds: 5, hornVol: .5, hornReach: 60 },   /* daily trading boat + Boss Otter (spec docs/superpowers/specs/2026-12-08-trade-boat-daily-design.md): hours it appears, docks, warns, leaves, is gone; sail-in seconds; shop items besides seeds (seeds cost crops.seedPrice, crops sell at crops.sellPrice); daily order size and reward; the soft ship horn when it comes and goes (loudness, heard up to this many cells away) */   // dress-up shop prices in coins (0 = free starter item)
   // Uncle Beaver's bridge game (familycraft-home/bridge, spec docs/superpowers/specs/2026-11-26-bridge-guild-design.md); nested like bridge/rules.js DEFAULTS.
   // After changing cap, ball, price, spanStep or ropeStep run node familycraft-home/bridge/tests/jobs.test.mjs (a change can make a story job unsolvable).
   bridge: { cap: { straw: 1, wood: 4, stone: 8, rope: 6, iron: 12 }, ball: { beach: { w: 1, d: 2 }, marble: { w: .5, d: .5 }, wood: { w: 3, d: 1 }, stone: { w: 6, d: 1 }, iron: { w: 10, d: 1 } },
@@ -42,7 +55,12 @@ export const TUNING = {
      moment that is the touch (end 0 = clip end; contact 0 = 54% of the window). legacy = hold-to-dig chops (game.html?fam=old), contactPhase
      0-1 of chopSec; air = anything swung from a jump plays the straight chop, touching at sourceContactSec. entryBlendSec: the pose blends from
      the one before over this long; legacyRaise*: the pickaxe raise key on the way to the hit; legacyWhiffSec: an empty legacy chop. Contact clip times measured 2026-12-05 (node tests/swing.test.mjs with CALIB=1: the first frame the working point reaches the target face on the down stroke; the shovel scoop plays Dig .6-1.45 s, starting where the charge holds it); scoopReach 0-1 = how fully the shovel blade is turned to meet the ground it was swung at, scoopSlide = how far (blocks) the shaft may slide in the fist for that */
-  swing: { centerMaxDeg: 40, centerHead: .8, entryBlendSec: .07, scoopReach: 1, scoopSlide: .25, legacyRaisePhase: .38, legacyRaiseSec: 1.85, legacyWhiffSec: .4,
+  /* chop = the pickaxe/axe overhead chop (engine/entity/chop.js, GPT design 2026-12-09), in blocks unless said: apexSide = how far out past the side of the head (hair included) the
+     working point is lifted, apexUp = how high above the head's middle; frontUp / frontGap = where it crosses to the middle: height above the head's middle and gap in front of the face;
+     clear = least gap kept between the handle and the head; pickInset = how far in from the near edge the pick lands on a block's top; sideUp = where the axe meets a block's near side,
+     above its middle; rebound / reboundStrike = bounce up off the block after a tap / a charged strike; raiseSec = time to lift for a tap (seconds); chestFwd = forward lean at contact (degrees) */
+  swing: { chop: { apexSide: .15, apexUp: .25, frontUp: .22, frontGap: .1, clear: .04, pickInset: .2, sideUp: 0, rebound: .08, reboundStrike: .12, raiseSec: .17, chestFwd: 5 },
+    centerMaxDeg: 40, centerHead: .8, entryBlendSec: .07, scoopReach: 1, scoopSlide: .25, legacyRaisePhase: .38, legacyRaiseSec: 1.85, legacyWhiffSec: .4,
     profiles: {
       pickaxe: { tap: { durationSec: .54, impactSec: .29, sourceStartSec: 0, sourceContactSec: .236, sourceEndSec: 0 }, strike: { durationSec: .72, impactSec: .25, sourceStartSec: 0, sourceContactSec: .15, sourceEndSec: 0 }, legacy: { contactPhase: .54, sourceStartSec: 1.2, sourceContactSec: 2.13, sourceEndSec: 2.3 } },
       axe: { tap: { durationSec: .54, impactSec: .29, sourceStartSec: 0, sourceContactSec: .241, sourceEndSec: 0 }, strike: { durationSec: .72, impactSec: .25, sourceStartSec: 0, sourceContactSec: .156, sourceEndSec: 0 }, legacy: { contactPhase: .54, sourceStartSec: 1.2, sourceContactSec: 2.13, sourceEndSec: 2.3 } },
@@ -58,12 +76,17 @@ export const TUNING = {
   minimap: { radius: 14, phoneSize: 112, deskSize: 176, fps: 10, repaintSec: 4, critters: 1 },   // corner map (engine/ui/minimap.js): cells shown each side, width in px, redraws a second, safety repaint, critters 1 show / 0 hide
   quest: { robotStepMs: 500, robotMaxBeats: 200, levels: 4, stars: 3, hintRungs: 3, sinkDelay: .6, codeStepMs: 450, codeMaxSteps: 200, digLayers: 5, peekMs: 3000,
     codeMaxLoop: 9, codeFreeA: 4, codeFreeB: 5, codeFreeC: 6, blueprintFree: 6, digMaxPerEra: 2, digFree: 3, escapeFree: 3, escapeHit: .55 },   // quest mini-game rooms
+  dungeonWaves: { largeParty: 3, smallJellies: 1, largeJellies: 2, smallSpikies: 1, largeSpikies: 2, firstReds: 1, smallReds: 1, largeReds: 2, mixedJellies: 1, waveRestSec: 3, cueGapSec: .7, redHp: 4, redWarnSec: 1.4, redChargeCells: 3, redHeartDamage: 2, redRestSec: 2, redChargeSpeed: 10, jellyWarnSec: .9, jellyLeapCells: 2, jellyLeapLift: 3.2, spikyWarnSec: 1.2, spikyRushCells: 1.5, lightStepSec: .13, waveRushSpeedFactor: 3, waveRushDamage: 1, waveHitHeight: 1 },
   dungeon: { ringSec: 10, goFirstSec: 20, repeatCoins: 15, chestCoins: 5, critters: 3, firstWinBones: 3, firstWinApples: 3, firstWinCoins: 20, repeatBonesMin: 1, repeatBonesMax: 2 },   // dungeon entry, rewards and critter count
   bossFx: { introSec: 3, runeRadius: 3.2, reactSec: .55, touchRange: .65, minionSpeed: 1.8, runeWidth: .4, boneGlow: .2, arenaFill: .45, teleOpacityMin: .45, teleOpacityMax: .6, telePulseRate: 22, teleEdgeWidth: .075, cameraRadius: 6.6, cameraHeight: 4.45, cameraSide: .52, cameraPush: 1.25, cameraAim: .23, cameraFollow: 8, cameraFov: 56, cameraLift: .52 },
   boat: { planks: 12, rope: 3, speed: 5, offshore: 28, sail: 14, ring: 1.6, giveUp: 14 },   /* family boat (owner 2026-12-05): recipe, sailing speed in cells per second, how far out the skull island sits on the horizon, how many cells the boat sails before the skull island loads (less than offshore, so it never sails into the far silhouette), radius of the boarding ring on the deck, seconds before a trip that never started brings the boat back to the jetty */
   dungeonRoom: { fillLight: 1.25, brazierLight: 24, reach: 1.35, loadingFogNear: 12, loadingFogFar: 30 },   // dungeon ambient light, brazier light and interaction radius
-  dungeonFx: { fogNear: 3, fogFar: 16, mistCount: 10, mistOpacity: .09, emberCount: 4, emberSize: .062, mistDrift: .32, puffInterval: .18, puffLife: .5, puffMax: 40, puffSize: .15, puffRise: .25, puffTrail: .22, emberRise: .72, flameFlicker: .12, fireLight: 16, fireLightOut: .45, fireLightLift: .2, fireLightRange: 6, fireLightFade: .18 },
-  boss: { hp: 40, guestDamageCap: 9, hpPerExtra: .6, backMult: 2, backDeg: 200, telegraph: 1, dizzySec: 2, reviveSec: 2, soloReturnSec: 4, touchDmg: 1, boneDmg: 1, spinDmg: 2, minionHp: 1, minions: 3, speed: 1.6, boneRange: 7, boneWidth: 1, spinRange: 4, restSec: 1.2, scale: 2.2 },   // Bonebud combat, minions and recovery
+  dungeonExplore: { reach: 1.35, hintAfterTries: 2, assistAfterTries: 3 },
+  dungeonKeySpot: { plateReach: .43, plateFootHeight: .24, plateDrop: .06, pressSec: .3, splitSec: .5, riseSec: .8, glideSec: 1.4,
+    splitDistance: .42, riseHeight: 1.38, broadsideYaw: -.55, seamGlow: .65, placeRate: .92, placeVolume: .35,
+    seamStartHz: 330, seamEndHz: 600, seamToneSec: .26, seamVolume: .08 },
+  dungeonFx: { fogNear: 3, fogFar: 16, mistCount: 10, mistOpacity: .09, emberCount: 4, emberSize: .062, mistDrift: .32, puffInterval: .18, puffLife: .5, puffMax: 40, puffSize: .15, puffRise: .25, puffTrail: .22, emberRise: .72, flameFlicker: .12, fireLight: 16, fireLightOut: .45, fireLightLift: .2, fireLightRange: 6, fireLightFade: .18, mobSoundGapMs: 125, warningMusic: .76, heavyFreezeMs: 50, bossFlashMs: 80, heavyShake: .35, heavyVibrateMs: 12, hurtVibrateMs: 20, vibrateGapMs: 250, caveVolume: .052, fireVolume: .034, windVolume: .022, dripVolume: .027, dripMinSec: 2, dripMaxSec: 6, ambientFadeSec: .25, introAmbient: .45, friendStepRange: 8, keyHeight: .6, keyBob: .08, keyBobSec: 1.6, keySpin: .7, keyFlySec: .4, keyArc: .45, keyBeltHeight: .62, keyHudPopMs: 230 },
+  boss: { hp: 96, guestDamageCap: 9, hpPerExtra: .5, hitDamageCap: 6, backMult: 1.5, backDeg: 160, telegraph: 1.6, dizzySec: 3, reviveSec: 2, soloReturnSec: 4, touchDmg: 0, boneDmg: 1, spinDmg: 1, minionHp: 1, minions: 3, speed: 1.6, boneRange: 7, boneWidth: 1, spinRange: 3.2, restSec: 2, scale: 2.2, phase2Hp: .5, phase2PauseSec: 2, returnWarnSec: 1.2, spinAfterBoneCycles: 1, phase2SpeedMult: 1.15 },   // Bonebud combat, minions and recovery
   /* grassN, puffN, bushN = thin grass tufts, low round clumps and fluffy bushes on the island (soft look only, engine/fx/softgrass.js); lowGrass = share kept on low quality */
   /* "Soft painted" graphics style (engine/fx/softlook.js; Settings > Graphics). 0-1 strengths from the Style Lab preset the owner approved 2026-12-05:
      filter = painterly filter, toon = banded light + coloured shadows, cloud = drifting cloud shadows, air = falling leaves + light motes, glow = orange glow, radius = filter softness in pixels (0-6);
@@ -71,6 +94,13 @@ export const TUNING = {
      low* = the "Low" quality (phones): largest filter radius, share of leaves and motes kept, shadow picture size in pixels */
   soft: { filter: .7, toon: .8, cloud: .6, air: .6, glow: .6, radius: 3, charRim: .5, charWarm: .4, charSat: .5, band: .55, hemiBoost: .1, sunBoost: 0, lowRadius: 2, lowAir: .55, lowShadow: 1024, grassN: 320, puffN: 120, bushN: 45, lowGrass: .4 }
 };
+TUNING.dungeonFx.keyHudSize = 36;
+Object.assign(TUNING.dungeonFx, { fireLight: 9, fireLightRange: 4.5 });
+TUNING.dungeonRoom.brazierLight = 9;
+TUNING.dungeonFx.floorWarn = 0;   // red floor warnings (monster rush strips, boss bone lane, red arena runes): 0 = hidden until the GPT art pass lands (owner 2026-12-09)
+TUNING.dungeonLight = { ambientScale: .42, hemiScale: .5, hemiSky: '#A7C0C5', hemiGround: '#574436', torchColor: '#FFB66B', torchIntensity: 12, torchDistance: 4.5, brazierIntensity: 6, heroFill: .8, heroFillToCamera: 1.2, heroFillDistance: 3, stoneTint: 1, stoneUpper: '#777069', stoneBody: '#625B53', stoneJoint: '#4A443E', floorJoint: '#4E5254', torchDecay: 2, torchFlicker: .05, fogColor: '#292E2D', goldColor: '#FFC94D', goldGlow: .22, runeColor: '#FFD47A', runeGlow: .55 };
+TUNING.dungeonUi = { signWidth: 360, signHeight: 56, chipWidth: 220, chipHeight: 52, chipTop: 116, hpWidth: 328, hpHeight: 12, hpTrailMs: 450, toastWidth: 312, toastHeight: 56, toastCenter: 396, toastMs: 2300, keyToastMs: 2000, keyWidth: 96, keyHeight: 48, keyGap: 8, introWidth: 432, introHeight: 112, spotWidth: 560, spotHeight: 240, spotArt: 144, codeWidth: 864, codeHeight: 368, rewardWidth: 568, rewardHeight: 344, rewardStage: 152, edgeInset: 16, emblem: 32, emblemGap: 12, chipEmblem: 28, keyEmblem: 28, introEmblem: 64, hpName: 22, introSubtitle: 18, socketSize: 22, socketBorder: 2, modalPadding: 20, spotHeader: 48, codeHeader: 56, codeInput: 64, actionHeight: 48, rewardHeader: 52 };
+TUNING.bossAura = { on: 1, auraSmokeCountMin: 18, auraSmokeCountMax: 24, auraEmberCountMin: 6, auraEmberCountMax: 8, auraSmokeStartMin: .10, auraSmokeStartMax: .16, auraSmokeEndMin: .22, auraSmokeEndMax: .32, auraSmokeColor: '#4A3830', auraSmokeAlphaMin: .12, auraSmokeAlphaMax: .28, auraSmokeRiseMin: .070, auraSmokeRiseMax: .105, auraRadiusMin: .22, auraRadiusMax: .35, auraEmitterMin: .020, auraEmitterMax: .055, auraSmokeLifeMin: 2.0, auraSmokeLifeMax: 3.0, auraWaist: .40, auraEmberSizeMin: .006, auraEmberSizeMax: .012, auraEmberAlphaMin: .60, auraEmberAlphaMax: .85, auraEmberRiseMin: .11, auraEmberRiseMax: .19, auraEmberLifeMin: .60, auraEmberLifeMax: 1.1, auraTurnMin: 10, auraTurnMax: 20, auraSpread: .025, auraArcCoverage: .74, auraHeightFade: .07, auraAttackAlpha: .40, auraDimSec: .18 };
 if (KINDS.bonelet){ KINDS.bonelet.hp = TUNING.boss.minionHp; KINDS.bonelet.speed = TUNING.bossFx.minionSpeed; }   /* boss minions read the boss numbers (kept here: things.js cannot read TUNING while loading) */
 
 // fields the editor may change, per group (anything else in the file is ignored)

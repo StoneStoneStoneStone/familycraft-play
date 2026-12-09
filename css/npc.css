@@ -137,3 +137,5 @@ body .npc-dlg.picking .line{font-size:26px}
 /* corner close button on a host's game overlay: always there, even if the game page never loads (bridge request 2026-11-26) */
 .npc-game-x{position:fixed;z-index:51;bottom:calc(12px + env(safe-area-inset-bottom));right:calc(12px + env(safe-area-inset-right));width:52px;height:52px;border-radius:50%;border:3px solid #3A1F08;background:#E5484D;box-shadow:0 4px 0 #3A1F08;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
 .npc-game-x svg{width:26px;height:26px}
+/* the talk card sits a little above the bottom edge (owner 2026-12-09: it touched the screen edge) */
+body .npc-dlg{padding-bottom:calc(28px + env(safe-area-inset-bottom))}

@@ -224,9 +224,10 @@ export class SoftLook {
     /* light: warm sun, lilac ground and pale teal sky by day (the clock's own colours come back right after the frame) */
     const k = S.toon * (1 - night), hemi = g.hemi, sun = g.sun; sv.hs.copy(hemi.color); sv.hg.copy(hemi.groundColor); sv.sun.copy(sun.color); const hi = hemi.intensity, si = sun.intensity;
     hemi.color.lerp(this.cc.set('#C6E4FF'), k); hemi.groundColor.lerp(this.cc.set('#A493CF'), k); sun.color.lerp(this.cc.set('#FFD6A0'), k); hemi.intensity = hi * (1 + S.hemiBoost * k); sun.intensity = si * (1 + S.sunBoost * k);
-    if (g.room?.id === 'dungeon' && g.room.boss?.inRoom?.(g.player.body)){
+    if (g.room?.id === 'dungeon'){
       hemi.color.copy(sv.hs);
       hemi.groundColor.copy(sv.hg);
+      hemi.intensity = hi;
     }
     /* the bands lift low-angle light a lot, so the sun is scaled until flat ground is as bright as in Classic: dawn and dusk keep their mood */
     const up = Math.max(0, this.v3.copy(sun.position).sub(sun.target.position).normalize().y), hh = up * .5 + .5, st = (a, b, x) => { const v = Math.min(1, Math.max(0, (x - a) / (b - a))); return v * v * (3 - 2 * v); }, lo = 1 - .647 * S.toon, mid = 1 - S.band * S.toon, band = lo + (mid - lo) * st(.313, .353, hh);

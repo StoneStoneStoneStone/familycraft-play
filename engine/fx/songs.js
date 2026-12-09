@@ -20,6 +20,7 @@ export const SONGS = {
     ]
   },
   // ---- recorded tracks (owner chose these on 2026-11-27); the file is audio/bgm-<id>.mp3, both CC0 from OpenGameArt (see audio/CREDITS.md)
+  sunny:  { th: 'เกาะวันแดดดี', en: 'Sunny Island', mood: 'อบอุ่น คิดถึง แบบเกมออนไลน์ยุคเก่า', file: true, by: 'Suno (owner account)' },   /* the island's day song (owner picked 2026-12-05) */
   cider:  { th: 'แอปเปิลไซเดอร์', en: 'Apple Cider', mood: 'อบอุ่นแบบเกมฟาร์ม กีตาร์ ผิวปาก ฟลุต', file: true, by: 'Zane Little Music' },
   garden: { th: 'ป่วนในสวน', en: 'Trouble in the Garden', mood: 'กวน ๆ ซน ๆ แบบแอบย่อง', file: true, by: 'Augmentality (Brandon Morris)' },
   /* dungeon songs (owner 2026-12-05): recorded CC0 tracks, only ever started by the dungeon room (never in the chooser) */

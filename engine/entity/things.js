@@ -16,7 +16,12 @@ export class Drops {
   spawn(id, x, y, z, { pop = true, n = 1, uid, remote = false, hop = 1 } = {}){   // hop: rare loot jumps higher (TUNING.juice.rareHop)
     if (!ITEMS[id]) return null; const net = this.g.net; uid = uid || (net ? net.id : 'L') + (this.c = (this.c || 0) + 1);
     if (this.list.some(d => d.uid === uid)) return null;
-    const m = heldMesh(id); m.scale.setScalar(ITEMS[id].place !== undefined ? 1.1 : ITEMS[id].look !== undefined ? .8 : 1); m.position.set(x, y, z); this.g.scene.add(m);
+    const m = heldMesh(id), it = ITEMS[id];
+    if (!m.children.length && (it.crop || it.food?.buff)){
+      const marker = new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), clay(it.crop ? '#e9c98a' : '#6ca14d'));
+      marker.position.y = .1; m.add(marker);
+    }
+    m.scale.setScalar(ITEMS[id].place !== undefined ? 1.1 : ITEMS[id].look !== undefined ? .8 : 1); m.position.set(x, y, z); this.g.scene.add(m);
     const d = { uid, id, n, m, body: new Body({ x, y, z, r: .15, h: .3 }), age: 0, bob: Math.random() * 6 };
     if (pop && !remote){ d.body.vy = 4 * hop; d.body.kx = (Math.random() - .5) * 2; d.body.kz = (Math.random() - .5) * 2; }
     this.list.push(d); if (!remote && net && net.on) net.send({ k: 'drop', uid, id, n, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2) }); return d;

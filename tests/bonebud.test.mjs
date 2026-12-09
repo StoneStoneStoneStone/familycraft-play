@@ -18,7 +18,7 @@ test('Bone Bud is one grounded Rig_Medium skinned mesh with orange emissive eyes
   const meshNode = model.nodes.find(node => node.mesh === 0);
   assert.equal(meshNode.skin, 0);
   const root = model.nodes.find(node => node.name === 'root');
-  assert.ok(root.translation.every(value => Math.abs(value) < 0.001));
+  assert.ok((root.translation ?? [0, 0, 0]).every(value => Math.abs(value) < 0.001));
   const positions = model.meshes[0].primitives.map(p => model.accessors[p.attributes.POSITION]);
   assert.ok(Math.abs(Math.min(...positions.map(p => p.min[1]))) < 0.001);
   assert.ok(Math.abs(Math.max(...positions.map(p => p.max[1])) - 1.6) < 0.02);
@@ -31,37 +31,64 @@ test('Bone Bud is one grounded Rig_Medium skinned mesh with orange emissive eyes
   });
 });
 
-test('Bone Bud exports rigid charcoal joints, hip geometry and head-weighted teeth', () => {
-  const path = 'assets/free/dungeon/bonebud.glb';
-  const model = readGlb(path);
-  const file = readFileSync(path);
-  const binaryStart = 28 + file.readUInt32LE(12);
-  const joints = model.skins[0].joints.map(index => model.nodes[index].name);
+test('Bone Bud B preserves the texture on both the body and emissive eyes', () => {
+  const model = readGlb('assets/free/dungeon/bonebud.glb');
+  assert.deepEqual(model.materials.map(m => m.name).sort(), ['Bone Bud B', 'Orange eyes']);
+  for (const material of model.materials) {
+    assert.ok(model.textures[material.pbrMetallicRoughness.baseColorTexture.index]);
+  }
+  const body = model.materials.find(m => m.name === 'Bone Bud B');
+  assert.deepEqual(body.emissiveFactor ?? [0, 0, 0], [0, 0, 0]);
+});
 
-  function rigidBones(materialName) {
-    const primitive = model.meshes[0].primitives.find(p => model.materials[p.material].name === materialName);
-    assert.ok(primitive, `Missing ${materialName} geometry`);
+test('Bone Bud B keeps the legacy rest axes and rigid limb and eye weights', () => {
+  const file = readFileSync('assets/free/dungeon/bonebud.glb');
+  const model = readGlb('assets/free/dungeon/bonebud.glb');
+  const previous = readGlb('assets/free/dungeon/bonebud-v1.glb');
+  const joints = model.skins[0].joints.map(i => model.nodes[i]);
+  for (const { name, rotation = [0, 0, 0, 1] } of joints) {
+    const { rotation: original = [0, 0, 0, 1] } = previous.nodes.find(node => node.name === name);
+    const dot = rotation.reduce((total, component, i) => total + component * original[i], 0);
+    assert.ok(Math.abs(dot) > .99999, `${name} rest rotation changed`);
+  }
+
+  const binaryStart = 28 + file.readUInt32LE(12);
+  for (const primitive of model.meshes[0].primitives) {
+    const eyes = model.materials[primitive.material].name === 'Orange eyes';
+    const bones = new Set();
     const jointAccessor = model.accessors[primitive.attributes.JOINTS_0];
     const weightAccessor = model.accessors[primitive.attributes.WEIGHTS_0];
     const jointView = model.bufferViews[jointAccessor.bufferView];
     const weightView = model.bufferViews[weightAccessor.bufferView];
     const jointSize = jointAccessor.componentType === 5121 ? 1 : 2;
-    const bones = new Set();
     assert.equal(weightAccessor.componentType, 5126);
     for (let i = 0; i < jointAccessor.count; i++) {
       const j = binaryStart + (jointView.byteOffset ?? 0) + (jointAccessor.byteOffset ?? 0)
         + i * (jointView.byteStride ?? 4 * jointSize);
       const w = binaryStart + (weightView.byteOffset ?? 0) + (weightAccessor.byteOffset ?? 0)
         + i * (weightView.byteStride ?? 16);
-      assert.deepEqual([0, 4, 8, 12].map(offset => file.readFloatLE(w + offset)), [1, 0, 0, 0]);
-      bones.add(joints[jointSize === 1 ? file.readUInt8(j) : file.readUInt16LE(j)]);
+      const influences = [];
+      for (let k = 0; k < 4; k++) {
+        const weight = file.readFloatLE(w + 4 * k);
+        if (!weight) continue;
+        const index = jointSize === 1 ? file.readUInt8(j + k) : file.readUInt16LE(j + 2 * k);
+        const bone = joints[index].name;
+        influences.push(bone);
+        bones.add(bone);
+      }
+      if (influences.length > 1) {
+        assert.ok(!eyes && influences.length === 2 && influences.includes('spine') &&
+          influences.every(bone => ['hips', 'spine', 'chest'].includes(bone)));
+      } else {
+        assert.equal(influences.length, 1);
+        assert.ok(Math.abs(file.readFloatLE(w) - 1) < 1e-6);
+      }
     }
-    return [...bones].sort();
+    if (eyes) assert.deepEqual([...bones], ['head']);
+    else for (const name of ['head', 'hips', 'spine', 'chest', 'upperarm', 'lowerarm', 'hand',
+      'upperleg', 'lowerleg', 'foot']) {
+      if (['head', 'hips', 'spine', 'chest'].includes(name)) assert.ok(bones.has(name));
+      else for (const side of ['l', 'r']) assert.ok(bones.has(`${name}.${side}`));
+    }
   }
-
-  assert.deepEqual(rigidBones('Charcoal joints'),
-    ['head', 'chest', 'spine', 'upperarm.l', 'upperarm.r', 'lowerarm.l', 'lowerarm.r'].sort());
-  assert.deepEqual(rigidBones('Dark grey rope'), ['hips']);
-  assert.deepEqual(rigidBones('Cream pelvis'), ['hips']);
-  assert.deepEqual(rigidBones('Rounded teeth'), ['head']);
 });

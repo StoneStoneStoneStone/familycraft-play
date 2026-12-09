@@ -13,10 +13,16 @@ import { boot } from '../core/boot.js';
 // Where the mini-games live. In dev serve.mjs mounts ../familycraft-home at /home/; in production deploy it at the same path.
 const GAMES = 'home/';
 
+// an islander without a 3D model yet: the greeting portrait on an upright card that always faces the camera
+function flatNpc(def){
+  const g = new THREE.Group(), tex = new THREE.TextureLoader().load(def.bust + def.flat + def.ext, t => { s.scale.set(def.size * t.image.width / t.image.height, def.size, 1); });
+  tex.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: .1 })); s.center.set(.5, 0); s.scale.set(def.size * .7, def.size, 1); g.add(s); g.userData.flat = true; return g;
+}
 export const NPCS = {
   sing: {
     id: 'sing', file: 'models/npc-sing.glb', size: 1.5, th: 'จิ้งจอกซิ่ง', en: 'Zoomy Fox',
     bust: 'img/npc/sing/', ext: '.webp', voice: 'music/voice/jingjok-sing/', game: GAMES + 'race.html', prop: 'kart',
+    near: { th: ['เฮ้! มาแข่งกันไหม?', 'ช้าจังเลย มาเร็วๆ สิ!', 'วันนี้ฉันซิ่งกว่าลมอีกนะ!', 'กล้าท้าฉันไหมล่ะ?'], en: ['Hey! Fancy a race?', 'So slow! Come on, faster!', 'I’m faster than the wind today!', 'Dare to take me on?'] },
     subjects: [{ id: 'math', th: 'เลข', en: 'Maths' }, { id: 'en', th: 'อังกฤษ', en: 'English' }, { id: 'th', th: 'ไทย', en: 'Thai' }],
     levels: [{ th: 'ง่าย', en: 'Easy' }, { th: 'กลาง', en: 'Medium' }, { th: 'ยาก', en: 'Hard' }],
     // each line: [face, voice clip, text]; `s` is the chosen subject
@@ -31,10 +37,22 @@ export const NPCS = {
     words: { th: { talk: 'คุยกับ', pick: 'เลือกโจทย์ที่จะแข่ง', subject: 'หมวด', level: 'ระดับ', next: 'ต่อไป', go: 'รับคำท้า!', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้จิ้งจอกซิ่งอีกนิดนะ', won: 'ชนะจิ้งจอกซิ่งแล้ว เก่งมาก!', lost: 'เกือบแล้ว ลองท้าใหม่ได้เสมอ', right: 'ตอบถูก {a}/{b} ข้อ' },
              en: { talk: 'Talk to', pick: 'Pick what to race on', subject: 'Subject', level: 'Level', next: 'Next', go: 'Challenge accepted!', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Zoomy Fox', won: 'You beat Zoomy Fox. Great job!', lost: 'So close. Challenge him again any time', right: '{a}/{b} correct' } }
   },
+  // Boss Otter / เถ้าแก่นาก (spec docs/superpowers/specs/2026-12-08-trade-boat-daily-design.md): the trading boat's merchant. Talk -> his lines as cards (rooms/trade-shop.js), then his shop panel.
+  // Lines from design/trade-boat/merchant/boss-otter-dialogue.md, each [pose, text]; poses are the busts in img/npc/otter/. No voice yet (ElevenLabs only on the owner's order).
+  otter: {
+    id: 'otter', file: 'models/npc-otter.glb', size: 1.6, still: true,   /* fox-sized (owner 2026-12-09); made like Uncle Beaver (local Hunyuan3D-2mv, tools/gen3d_mv.py + paint3d.py + rig3.py); still = no arm wave (its one-piece sleeve tears when the arm lifts), he sways and nods instead */ th: 'เถ้าแก่นาก', en: 'Boss Otter', bust: 'img/npc/otter/', ext: '.webp', voice: null, flat: 'greet', subjects: [], levels: [],
+    near: { th: ['แวะมาดูของก่อนสิจ๊ะ!', 'ผักสวยๆ เอามาแลกเหรียญได้นะ!', 'วันนี้มีของดีมาด้วยนะ!', 'หวัดดี! ขึ้นเรือมาคุยกันก่อน'], en: ['Come and have a look!', 'Got nice crops? Swap them for coins!', 'I brought something good today!', 'Hello! Hop aboard for a chat.'] },
+    lines: { th: () => [], en: () => [] },
+    say: { th: {"first": [["greet", "หวัดดี! ฉันเถ้าแก่นาก เจ้าของร้านลอยน้ำ!"], ["story", "ฟังนี่สิ! ฉันเคยเจอคลื่นสูงกว่าหลังคาเรือ!"], ["point", "เอาผักมาแลกเหรียญ หรือแวะดูของก็ได้"], ["order", "ใบสั่งนี้ทั้งบ้านช่วยกันทำได้จ้ะ"]], "morning": [["greet", "อรุณสวัสดิ์! เรือเข้าเทียบท่าแล้วจ้ะ"], ["greet", "หวัดดี! วันนี้นกนางนวลมาถึงก่อนฉันอีก"]], "open": [["point", "ร้านเปิดแล้ว วันนี้มีของสามอย่างจ้ะ"]], "sold": [["wink", "รับผักขึ้นเรือแล้วจ้ะ นี่เหรียญของเธอ!"]], "bought": [["greet", "นี่ของที่เธอเลือกจ้ะ ขอบใจนะ!"]], "poor": [["sorry", "เหรียญยังไม่พอจ้ะ แวะดูเฉย ๆ ก็ได้นะ"]], "orderNew": [["order", "ใบสั่งวันนี้มาแล้ว ดูสิว่าต้องใช้ผักอะไร"]], "orderPart": [["order", "ผักที่ส่งมาติ๊กไว้แล้วจ้ะ นี่ส่วนที่เหลือ"]], "orderDone": [["joy", "ครบแล้ว! หมวกฉันดีใจจนลอยเลย!"], ["joy", "เย่! รับเหรียญกับของพิเศษไปเลยจ้ะ!"]], "orderAlready": [["order", "วันนี้ส่งครบแล้วจ้ะ พรุ่งนี้มีใบใหม่"]], "soon": [["far", "แดดใกล้ลับแล้ว อีกเดี๋ยวฉันจะออกเรือจ้ะ"]], "bye": [["bye", "บ๊ายบาย พรุ่งนี้เจอกันที่ท่าเดิมนะ"]], "chat": [["laugh", "ฉันเจอหินฟ้าที่เกาะกระจก นึกว่าเป็นท้องฟ้าชิ้นจิ๋ว!"], ["story", "ฟังนี่สิ! ลมที่เกาะลมหวีดผิวปากเป็นเพลงได้!"], ["wow", "ข้าวโพดที่เกาะจิ๋วเล็กจนนกกินทีเดียวหมดฝัก!"], ["story", "ฉันจามที่เกาะเสียงสะท้อน ภูเขาจามตอบตั้งสามที!"], ["wink", "ที่เกาะปูเดินข้าง ฉันเดินตามจนเลยบ้านตัวเอง!"]]},
+           en: {"first": [["greet", "Ahoy! I’m Boss Otter, owner of this floating shop!"], ["story", "Listen to this! I once met a wave taller than my boat’s roof!"], ["point", "Trade your crops for coins, or just have a look around."], ["order", "Your whole family can help fill this order."]], "morning": [["greet", "Morning! I’ve just tied up at the pier."], ["greet", "Morning! The gulls beat me here again."]], "open": [["point", "Shop’s open! I’ve got three things today."]], "sold": [["wink", "Crops aboard! Here are your coins."]], "bought": [["greet", "Here’s what you picked. Thank you!"]], "poor": [["sorry", "You’re a few coins short. You’re welcome to just look."]], "orderNew": [["order", "Today’s order is here. Let’s see which crops it needs."]], "orderPart": [["order", "I’ve ticked off what you brought. Here’s what’s left."]], "orderDone": [["joy", "All done! Even my cap jumped for joy!"], ["joy", "Hooray! Here are your coins and a special gift!"]], "orderAlready": [["order", "You’ve filled today’s order. There’s a new one tomorrow."]], "soon": [["far", "The sun’s nearly down. I’ll set sail soon."]], "bye": [["bye", "Bye for now. See you at this pier tomorrow."]], "chat": [["laugh", "I found this blue pebble on Mirror Isle. I thought it was a bit of sky!"], ["story", "Listen to this! The wind on Whistling Isle can whistle a tune!"], ["wow", "Corn on Tiny Isle is so small, a bird can eat a whole cob in one bite!"], ["story", "I sneezed on Echo Isle. The mountain sneezed back three times!"], ["wink", "On Sideways Crab Isle, I copied the crabs and walked right past my door!"]]} },
+    words: { th: { talk: 'คุยกับ', next: 'ต่อไป', close: 'ปิด', later: 'ไว้ก่อน', closer: 'เดินเข้าไปใกล้เถ้าแก่นากอีกนิด', shop: 'ซื้อขายของ', nothing: 'ไม่มีอะไร' },
+             en: { talk: 'Talk to', next: 'Next', close: 'Close', later: 'Not now', closer: 'Walk a little closer to Boss Otter', shop: 'Buy & sell', nothing: 'Nothing, thanks' } }
+  },
   // Uncle Beaver (bridge-game session request, familycraft-home/bridge/ISLAND-REQUEST.md): his bridge game opens after his workshop is fixed.
   // Voiced (ElevenLabs ToNCe, 2026-12-05): greeting music/voice/beaver/greet-N-<lang>, quest lines music/voice/beaver/quest/<id>-<lang>. Talk -> pick the age band -> the page picks the next job itself.
   beaver: {
-    id: 'beaver', file: 'models/npc-beaver.glb', size: 1.4, th: 'ลุงบีเวอร์', en: 'Uncle Beaver', bust: 'img/npc/beaver/', ext: '.webp', voice: 'music/voice/beaver/', game: GAMES + 'bridge.html', prop: 'workshop',
+    id: 'beaver', file: 'models/npc-beaver.glb', size: 1.4, th: 'ลุงบีเวอร์', en: 'Uncle Beaver',
+    near: { th: ['หวัดดีหลานๆ! มาช่วยลุงสร้างสะพานกัน!', 'มาพอดีเลย ลุงมีงานให้ทำ!', 'ไม้ หิน เชือก ลุงพร้อมแล้ว!', 'แวะมาคุยกับลุงก่อนสิ!'], en: ['Hello, kids! Come and build a bridge with me!', 'Just in time! I’ve got a job for you!', 'Wood, stone, rope, I’m all set!', 'Come and have a chat with me!'] }, bust: 'img/npc/beaver/', ext: '.webp', voice: 'music/voice/beaver/', game: GAMES + 'bridge.html', prop: 'workshop',
     subjects: [{ id: 'a', th: 'ง่าย (4–6 ขวบ)', en: 'Easy (age 4–6)' }, { id: 'b', th: 'ท้าทาย (7–9 ขวบ)', en: 'Harder (age 7–9)' }], levels: [],
     url: (n, band) => { const back = new URL('back.html', location.href).href; return n.def.game + '?band=' + band + '&lang=' + i18n.lang + '&back=' + encodeURIComponent(back); },
     lines: {
@@ -123,26 +141,39 @@ export class Npcs {
   async add(id, x, z, { face = 0, prop = null, propFace } = {}){
     const def = NPCS[id], W = this.g.world; if (!def) return null;
     await boot.later();   /* helpers load after the island is playing, one at a time (start-up speed, 2026-12-02) */
-    const m = await loadCharacter(def); if (!m) return null;
+    const m = def.file ? await loadCharacter(def) : flatNpc(def); if (!m) return null;   /* no 3D model yet: his portrait stands in as a flat cut-out */
     const p = new THREE.Vector3(W.wx(x), Math.max(W.top(x, z), 1), W.wx(z)); m.position.copy(p); m.rotation.y = face; this.g.scene.add(m);
     const n = { def, m, p, home: face, face, anim: new Animator(this.g.scene), tag: el('button', 'npc-tag'), t: 0 }; n.tag.onclick = () => this.talking || this.tryTalk(n);
 if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.position.set(W.wx(c[0]), Math.max(W.top(c[0], c[1]), 1), W.wx(c[1])); k.rotation.y = (propFace ?? face) + Math.PI; this.g.scene.add(k); n.prop = k; }   // the kart's nose is its -z end
     document.body.appendChild(n.tag); this.list.push(n); return n;
   }
   // screen rectangle of an islander (feet to a little above the head), for taps
-  hit(sx, sy){ const v = new THREE.Vector3(), cam = this.g.camera; for (const n of this.list){ v.set(n.p.x, n.p.y, n.p.z).project(cam); if (v.z > 1) continue; const fx = (v.x * .5 + .5) * innerWidth, fy = (-v.y * .5 + .5) * innerHeight;
+  hit(sx, sy){ const v = new THREE.Vector3(), cam = this.g.camera; for (const n of this.list){ if (n.hidden) continue; v.set(n.p.x, n.p.y, n.p.z).project(cam); if (v.z > 1) continue; const fx = (v.x * .5 + .5) * innerWidth, fy = (-v.y * .5 + .5) * innerHeight;
       v.set(n.p.x, n.p.y + n.def.size * 1.05, n.p.z).project(cam); const ty = (-v.y * .5 + .5) * innerHeight, h = fy - ty, w = h * .42; if (sx > fx - w && sx < fx + w && sy > ty - h * .1 && sy < fy + h * .05) return n; } return null; }
   tryTalk(n){ const P = this.g.player.body, d = Math.hypot(P.x - n.p.x, P.z - n.p.z); if (d < TUNING.npc.talkRange + 1.2) this.talk(n); else { this.g.sound.play('pop'); this.g.hud.say(this.w(n, 'closer'), 2500); } }
+  hide(n, off){ n.hidden = off; n.m.visible = !off; if (off){ n.tag.style.display = 'none'; if (this.talking === n) this.end(); } }
+  /* every host calls out once as you walk into range (a plain sign at the top of the screen, owner pick B 2026-12-09),
+     and only again after you have left the range and come back */
+  greet(n, d){
+    const N = TUNING.npc, L = n.def.near && n.def.near[i18n.lang]; if (!L || !L.length) return;
+    if (d >= N.noticeRange + .5){ n.greeted = false; return; }   /* a half-cell margin so standing on the edge never re-greets */
+    if (n.greeted || d >= N.noticeRange || this.talking) return;
+    n.greeted = true; let k = Math.floor(Math.random() * L.length); if (L.length > 1 && k === n.greetK) k = (k + 1) % L.length; n.greetK = k;
+    this.g.hud.say(n.def[i18n.lang] + ': ' + L[k], (N.greetSec ?? 3) * 1000, { plain: true });
+  }
   w(n, k, v){ let s = n.def.words[i18n.lang][k] || k; for (const a in v || {}) s = s.replace('{' + a + '}', v[a]); return s; }
   update(dt, t){
     const P = this.g.player.body, v = new THREE.Vector3(); let near = null;
-    for (const n of this.list){
+    for (const n of this.list){ if (n.hidden) continue;
       const dx = P.x - n.p.x, dz = P.z - n.p.z, d = Math.hypot(dx, dz), close = d < TUNING.npc.talkRange && Math.abs(P.y - n.p.y) < 2;
       const want = d < TUNING.npc.noticeRange ? Math.atan2(dx, dz) : n.home; let df = want - n.face; df = Math.atan2(Math.sin(df), Math.cos(df)); n.face += df * Math.min(1, dt * 6); n.m.rotation.y = n.face;
       if (d < .62 && d > 1e-4){ P.x = n.p.x + dx / d * .62; P.z = n.p.z + dz / d * .62; }
       if (n.prop){ const kx = P.x - n.prop.position.x, kz = P.z - n.prop.position.z, kd = Math.hypot(kx, kz), R = n.def.propR || .8; if (kd < R && kd > 1e-4){ P.x = n.prop.position.x + kx / kd * R; P.z = n.prop.position.z + kz / kd * R; } }
-      n.t += dt; const wave = d < TUNING.npc.noticeRange && !this.talking;
-      n.anim.update(dt, { model: n.m, speed: 0, phase: 0, ground: true, vy: 0, action: wave ? { type: 'wave', t: n.t, dur: 99 } : null, hold: null, plainHands: true, face: n.face, t });
+      n.t += dt; const wave = d < TUNING.npc.noticeRange && !this.talking && !n.def.still;
+      this.greet(n, d);
+      if (!n.m.userData.flat) n.anim.update(dt, { model: n.m, speed: 0, phase: 0, ground: true, vy: 0, action: wave ? { type: 'wave', t: n.t, dur: 99 } : null, hold: null, plainHands: true, face: n.face, t });
+      if (n.def.still){ const N = TUNING.npc, r = Math.PI / 180, w = 2 * Math.PI * n.t / (N.swaySec || 3.2), seen = d < N.noticeRange && !this.talking ? 1 : 0;   /* whole-body idle: a slow side sway, and a little nod hello while someone is near */
+        n.nod = (n.nod || 0) + (seen - (n.nod || 0)) * Math.min(1, dt * 3); n.m.rotation.order = 'YXZ'; n.m.rotation.z = Math.sin(w) * (N.swayDeg || 0) * r; n.m.rotation.x = n.nod * Math.max(0, Math.sin(w * 2)) * (N.nodDeg || 0) * r; }
       if (close && (!near || d < near.d)) near = { n, d };
       v.set(n.p.x, n.p.y + n.def.size + .45, n.p.z).project(this.g.camera); const on = v.z < 1 && !this.talking && d < 14;
       n.tag.style.display = on ? '' : 'none'; if (on){ const key = n.def[i18n.lang] + (close ? 1 : 0); if (n.tagKey !== key){ n.tagKey = key; n.tag.innerHTML = '<i></i><span>' + n.def[i18n.lang] + '</span>'; n.tag.classList.toggle('near', close); } n.tag.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; }

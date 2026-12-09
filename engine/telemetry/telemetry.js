@@ -30,6 +30,10 @@ export const EVENTS = {
   craft:          'crafted an item (d: item, n)',
   rest:           'sat down or slept to recover (d: kind sit|sleep, sec)',
   farm:           'a farming step (d: action till|plant|water|harvest, crop)',
+  trade_open:     "opened Boss Otter's shop on the trading boat (d: day)",
+  trade_sell:     'sold crops to Boss Otter (d: id, n, coins)',
+  trade_buy:      "bought one of the day's items from Boss Otter (d: id, price)",
+  trade_order_done: "finished the trading boat's family order (d: day, together)",
   // quest mini-games (sub-games shell)
   level_start:    'a quest level began (d: room, level, age band)',
   level_complete: 'a quest level was finished (d: room, level, stars, seconds, hints)',

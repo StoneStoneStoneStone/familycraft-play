@@ -3,7 +3,9 @@
 //
 // Aiming: the block under the mouse (desktop), the block at the screen centre (first person), the block
 // the player tapped (phones), or else the block just in front of the feet. Reach is 4.5 blocks.
+import { vibrate } from '../rooms/dungeon/audio.js';
 import { mobColor } from './things.js';
+import { CROPS } from '../world/farm.js';
 import { TUNING } from '../data/tuning.js';
 import * as THREE from 'three';
 import { Body, SEA } from '../physics/body.js';
@@ -19,7 +21,7 @@ const REACH = 4.5, ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
 export class Player {
   constructor(game){
     this.g = game; this.body = new Body({ r: .28, h: 1.2 }); this.face = 0; this.phase = 0; this.speed = 0; this.action = null;
-    this.hp = this.maxHp = TUNING.player.hp; this.sp = this.maxSp = TUNING.player.stamina; this.sitting = false; this.restT = 0; this.safe = 0; this.wetT = 0; this.lastSafe = [0, 0]; this.stepT = 0;
+    this.hp = this.maxHp = TUNING.player.hp; this.sp = this.maxSp = TUNING.player.stamina; this.sitting = false; this.restT = 0; this.safe = 0; this.wetT = 0; this.buff = null; this.guardCarry = 0; this.lastSafe = [0, 0]; this.stepT = 0;
     this.target = null; this.tapped = null; this.mining = false; this.mineT = 0; this.mineKey = ''; this.swingT = 0; this.swing = 0; this.swingTime = 0; this.swingN = 0;
     this.root = new THREE.Group(); game.scene.add(this.root); this.model = null; this.avatar = null;
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 20), new THREE.MeshBasicMaterial({ color: '#3a2a1a', transparent: true, opacity: .22, depthWrite: false })); this.shadow.rotation.x = -Math.PI / 2; game.scene.add(this.shadow);
@@ -52,7 +54,7 @@ export class Player {
   tire(n){ if (this.g.rules.damage === false) return; const was = this.sp; this.sp = Math.max(0, this.sp - n); if (was > 0 && this.sp === 0){ this.g.hud.say(this.g.t('tired'), 2500); this.g.sound.play('no'); } }
   sit(){ if (this.sitting){ this.stand(); return; } if (!this.body.ground) return; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play('pop'); }
   stand(){ if (!this.sitting) return; this.sitting = false; if (this.restT > 1) this.g.track('rest', { kind: 'sit', sec: Math.round(this.restT) }); }
-  sleep(){ const g = this.g; this.stand(); g.hud.fade(() => { this.sp = this.maxSp; this.hp = Math.min(this.maxHp, this.hp + 4); g.hud.hearts(this.hp, this.maxHp); g.hud.stamina(this.sp, this.maxSp); g.room.spawn = [this.body.x, this.body.z]; g.hud.say(g.t('slept'), 2500); g.track('rest', { kind: 'sleep', sec: 0 }); }); }
+  sleep(){ const g = this.g; this.stand(); this.setBuff(null); g.hud.fade(() => { this.sp = this.maxSp; this.hp = Math.min(this.maxHp, this.hp + 4); g.hud.hearts(this.hp, this.maxHp); g.hud.stamina(this.sp, this.maxSp); g.room.spawn = [this.body.x, this.body.z]; g.hud.say(g.t('slept'), 2500); g.track('rest', { kind: 'sleep', sec: 0 }); }); }
   // mine button / left mouse: hit a critter in front if there is one, otherwise dig the aimed block while held
   mineDown(){ this.stand(); const it = this.g.inv.item;
     if (it.farm && !(CHARGE_ON && (it.farm === 'till' || it.farm === 'water'))){ this.use(); return; }
@@ -81,6 +83,11 @@ export class Player {
     const boss = g.room.fight === 'on' && g.room.boss?.brain.hp > 0 && this.bossInReach(g.room.boss, melee.reach);
     this.beginSwing({ type: lv ? 'strike' : 'tap', kind: spin ? 'spin' : lv ? 'strike' : 'tap', level: lv, effect: !m && !boss && it.tool ? 'dig' : 'combat', target: this.target,
       combat: { mob: m, melee: { ...melee, dmg }, mobs: spin ? near(lv >= 3 ? C.spinReachL3 : C.spinReach) : null, boss } });
+    if (sword && g.room.breakables){
+      const reach = spin ? (lv >= 3 ? C.spinReachL3 : C.spinReach) : TUNING.dungeonLoot.propReach;
+      this.action.propReach = reach;
+      this.action.prop = g.room.breakables.target(this.body, this.face, reach, spin);
+    }
     g.sound.play(spin ? 'spin' : sword ? 'slash' : 'punch'); }
   /* ---- tool swings (Codex design 2026-12-05, scratchpad codex-swing-design.md): every accepted swing is one record in this.action
      with its own id, the clip and pose it keeps to the end (through jumps and landings), and one clock (this.swingTime) that drives
@@ -96,6 +103,13 @@ export class Player {
       startTime: this.swingTime, t: 0, at: pr.dur * pr.contactPhase, phase: 0, hit: false, fresh: true, air: whiff };
     if (t && pr.pose === 'scoop'){ const c = W.center(t.x, t.y, t.z), fx = Math.sin(this.face), fz = Math.cos(this.face), top = !!t.n[1];   /* where the shovel blade goes in: just inside the near edge of the cell's top (or the middle of the face it was swung at) */
       a.aimPt = top ? [c.x - fx * .2, c.y + .5 - .02, c.z - fz * .2] : [c.x + t.n[0] * .45, c.y + t.n[1] * .45, c.z + t.n[2] * .45]; }
+    /* pickaxe and axe chop (GPT design 2026-12-09): the pick point meets the top face pickInset inside the edge nearest the player (the design's .06 put it a hand from our big chibi faces); the axe edge
+       meets the near side face sideUp above its middle (the design's .08 below the top is at our chibis' chin). A side face with a block on top, or a top face, takes the other one. aimN = that face's outward normal */
+    if (t && pr.pose === 'tool' && (pr.tool === 'pickaxe' || pr.tool === 'axe')){ const c = W.center(t.x, t.y, t.z), side = !t.n[1];
+      const nx = side ? t.n[0] : -Math.round(Math.sin(this.face)), nz = side ? t.n[2] : (nx ? 0 : -Math.sign(Math.cos(this.face)) || -1), open = !W.get(t.x, t.y + 1, t.z);
+      const useTop = !side || (pr.tool === 'pickaxe' && open);
+      if (useTop){ const k = .5 - (TUNING.swing?.chop?.pickInset ?? .2); a.aimPt = [c.x + nx * k, c.y + .5, c.z + nz * k]; a.aimN = [0, 1, 0]; }
+      else { a.aimPt = [c.x + nx * .5, c.y + (TUNING.swing?.chop?.sideUp ?? 0), c.z + nz * .5]; a.aimN = [nx, 0, nz]; } }
     this.action = a; return a; }
   /* moves the swing clock by dt, but never past the contact moment in one step; the first call only shows phase 0 */
   advanceSwing(dt){ const a = this.action; let contact = false;
@@ -108,7 +122,7 @@ export class Player {
   digStrike(a){ const g = this.g, W = g.world, t = a.target, lv = a.level || 0, face = a.face, C = TUNING.charge, J = TUNING.juice; if (!t || !g.rules.build) return;
     if (!this.inReach(t) || W.get(t.x, t.y, t.z) !== t.b) return;   /* the block it was swung at moved away or changed: a miss */
     if (W.lock && W.lock(t.x, t.z)){ this.lockedSay(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn('seeds', p.x, p.y + .2, p.z); } return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn(CROPS[crop.type].seeds, p.x, p.y + .2, p.z); } return; }
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity) return;
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / (it.tool && it.tool === bb.tool ? (it.dig || 4) : TUNING.dig.wrongTool) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
@@ -151,6 +165,18 @@ export class Player {
     for (const c of g.mobs.list){ if (c.dead) continue; const dx = c.body.x - this.body.x, dz = c.body.z - this.body.z, d = Math.hypot(dx, dz); if (d < melee.reach && d < best && Math.abs(c.body.y - this.body.y) < (this.body.ground ? 1.3 : TUNING.crit.airReachY)){ best = d; m = c; } }
     /* a stroke already under way (a dig chop, an air swing) finishes first; then the attack starts as its own swing */
     if (g.room.fight === 'on' && g.room.boss?.brain.hp > 0 && this.bossInReach(g.room.boss, melee.reach)){ if (!this.action){ this.tire(TUNING.stamina.hit); const sword = it.kind === 'sword'; this.beginSwing({ type: sword ? 'slash' : 'punch', effect: 'combat', combat: { boss: true, mob: m, melee } }); g.sound.play(this.action.type); } return true; }
+    if (!m && it.kind === 'sword' && g.room.breakables){
+      const reach = TUNING.dungeonLoot.propReach;
+      const prop = g.room.breakables.target(this.body, this.face, reach, false);
+      if (prop !== null){
+        if (!this.action){
+          this.tire(TUNING.stamina.hit);
+          this.beginSwing({ type: 'slash', effect: 'combat', combat: { prop, propReach: reach } });
+          g.sound.play('slash');
+        }
+        return true;
+      }
+    }
     if (!m) return false; this.face = Math.atan2(m.body.x - this.body.x, m.body.z - this.body.z); if (this.action) return true;
     this.tire(TUNING.stamina.hit); const sword = it.kind === 'sword'; this.beginSwing({ type: sword ? 'slash' : 'punch', effect: 'combat', combat: { mob: m, melee } });
     g.sound.play(this.action.type); return true;
@@ -160,7 +186,7 @@ export class Player {
     if (W.lock && W.lock(t.x, t.z)){ this.lockedSay(); this.stopDig(); return; }
     // weapons (melee, no tool) only fight; they never dig or break blocks (user, 2026-11-22)
     const held = g.inv.item; if (held.melee && !held.tool){ if (!this.noDigT || performance.now() - this.noDigT > 900){ this.noDigT = performance.now(); g.sound.play('no'); } this.stopDig(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn('seeds', p.x, p.y + .2, p.z); } this.mining = false; return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn(CROPS[crop.type].seeds, p.x, p.y + .2, p.z); } this.mining = false; return; }
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity){ this.stopDig(); return; }
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const J = TUNING.juice;
@@ -192,7 +218,7 @@ export class Player {
     g.sound.crumble(b.id, rare); g.cam.shake = Math.max(g.cam.shake, J.breakShake); g.hitStop(J.breakStopMs);
     const item = drops ? (typeof b.drop === 'function' ? b.drop() : b.drop) : null; if (item) g.drops.spawn(item, p.x, p.y, p.z, { hop: rare ? J.rareHop : 1 });
     if (b.id === 'grass' && Math.random() < .3) g.drops.spawn('seeds', p.x, p.y, p.z);
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn('seeds', p.x, p.y + .5, p.z); g.farm.remove(crop); }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn(CROPS[crop.type].seeds, p.x, p.y + .5, p.z); g.farm.remove(crop); }
     g.track('block_break', { block: b.id, x: t.x, y: t.y, z: t.z, tool: g.inv.item.id, dropped: !!item }); g.bus.emit('block_break', { x: t.x, y: t.y, z: t.z, b: 0 });
   }
   // use button / right mouse: place the held block on the aimed face, or eat
@@ -201,7 +227,7 @@ export class Player {
     if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.bed) return this.sleep();
     if (t0){ const crop = g.farm.at(t0.x, t0.y, t0.z); if (crop && g.farm.ripe(crop)) return this.harvest(crop); }
     if (it.farm) return this.farmUse(it, t0);
-    if (it.food){ if (this.action || this.hp >= this.maxHp) return this.nope(g.inv.sel); this.action = { type: 'eat', t: 0, dur: .9, at: .62, food: it }; g.sound.play('eat'); return; }
+    if (it.food){ if (this.action || (this.hp >= this.maxHp && !it.food.buff)) return this.nope(g.inv.sel); this.action = { type: 'eat', t: 0, dur: .9, at: .62, food: it }; g.sound.play('eat'); return; }
     if (it.place === undefined) return this.nope(g.inv.sel);
     const W = g.world, t = this.target; if (!g.rules.build || !t) return this.nope();
     const B = this.body, inBody = (x, y, z) => Math.abs(B.x - W.wx(x)) < .5 + B.r && Math.abs(B.z - W.wx(z)) < .5 + B.r && y < B.y + B.h && y + 1 > B.y;
@@ -229,9 +255,21 @@ export class Player {
     g.track('farm', { action: what, crop: it.crop || '' }); g.saveSoon();
   }
   harvest(c){
-    const g = this.g, F = g.farm, K = { carrot: { give: 'carrot', seeds: 'seeds' } }[c.type] || {}, p = c.m.position.clone().add(new THREE.Vector3(0, .3, 0));
-    F.remove(c); F.share(c.x, c.y, c.z, 'crop', { type: c.type, stage: -1 });
-    const n = 1 + (Math.random() * 2 | 0), s = 1 + (Math.random() < .5 ? 1 : 0); g.drops.spawn(K.give, p.x, p.y, p.z, { n }); g.drops.spawn(K.seeds, p.x, p.y, p.z, { n: s });
+    const g = this.g, F = g.farm, K = CROPS[c.type], H = TUNING.crops.harvest;
+    if (F.at(c.x, c.y, c.z) !== c || !F.ripe(c)) return;
+    const p = c.m.position.clone().add(new THREE.Vector3(0, .3, 0));
+    if (K.regrow){
+      F.set(c.x, c.y, c.z, c.type, 2, true);
+      F.share(c.x, c.y, c.z, 'crop', c);
+    } else {
+      F.remove(c); F.share(c.x, c.y, c.z, 'crop', { type: c.type, stage: -1 });
+    }
+    const n = Math.round(K.regrow ? H.regrowProduce : H.produce), seeds = Math.round(H.seed);
+    if (n) g.drops.spawn(K.give, p.x, p.y, p.z, { n });
+    if (!K.regrow && seeds) g.drops.spawn(K.seeds, p.x, p.y, p.z, { n: seeds });
+    if (!g.learnedCrops.has(c.type)){
+      g.learnedCrops.add(c.type); g.hud.cropCard(c.type, K);
+    }
     g.particles.burst(p, { color: '#ff8a2a', n: 10, speed: 2 }); g.sound.play('harvest'); this.swing = .3;   // pulling the plant: a leafy rustle (the loot then sounds as it lands in the bag)
     g.track('farm', { action: 'harvest', crop: c.type, n }); g.track('skill', { skill: 'growing', detail: c.type }); g.saveSoon();
   }
@@ -242,11 +280,16 @@ export class Player {
   strike(a){
     const g = this.g;
     if (a.effect === 'till'){ this.tillStrike(a); return; }
+    if (a.prop != null){
+      const prop = a.prop;
+      a.prop = null;
+      if (g.room.breakables?.swing(prop, this, a) && !a.mob && !a.boss && !a.mobs?.length) this.wearTool();
+    }
     if (a.effect === 'dig'){ this.digStrike(a); return; }
     if (a.effect === 'legacyDig'){ this.legacyDigContact(a); return; }
     if (a.boss){ a.boss = false; const boss = g.room.boss; if (boss && this.bossInReach(boss, a.melee.reach) && boss.hitFrom(a.melee.dmg, { x: this.body.x, z: this.body.z }, 'me', g.inv.item.backBonus || 1).dmg) this.wearTool(); }
     if (a.mobs){ const L = a.mobs; a.mobs = null; for (const m of L) this.strike({ ...a, mob: m }); return; }   /* sword spin: everything around is hit */
-    if (a.type === 'eat'){ const s = g.inv.slots[g.inv.sel]; if (s && s.id === a.food.id){ g.inv.takeSel(); this.heal(a.food.food.heal); g.track('item_use', { item: a.food.id, effect: 'heal', amount: a.food.food.heal }); } return; }
+    if (a.type === 'eat'){ const s = g.inv.slots[g.inv.sel]; if (s && s.id === a.food.id){ g.inv.takeSel(); this.heal(a.food.food.heal); if (a.food.food.buff) this.setBuff(a.food.food.buff); g.track('item_use', { item: a.food.id, effect: 'heal', amount: a.food.food.heal }); } return; }
     const m = a.mob; if (!m || m.dead) return; if (a.id && Math.hypot(m.body.x - this.body.x, m.body.z - this.body.z) > (a.melee.reach || 1.5) + .6) return;   /* it got away before the blow landed */ const pos = new THREE.Vector3(m.body.x, m.body.y + .5, m.body.z);
     const CR = TUNING.crit, crit = a.crit ?? (Math.random() < ((a.id ? a.jump : a.jump || !this.body.ground) ? CR.jumpChance : CR.chance)); a.crit = crit;   /* critical hit (gameplay.html item 9, option A): 10% on the ground, 30% when the swing starts in the air */
     if (crit && !a.critDone){ a.critDone = true; a = { ...a, melee: { ...a.melee, dmg: Math.round(a.melee.dmg * CR.mult) } }; g.hitStop(CR.stopMs); g.particles.burst(pos, { color: '#ffd21f', n: CR.stars, shape: 'star', speed: 5.5 }); }
@@ -254,8 +297,27 @@ export class Player {
     if (g.net && g.net.guest){ m.flash = .2; g.sound.play('mob-hurt'); g.net.send({ k: 'hit', i: g.mobs.list.indexOf(m), dmg: a.melee.dmg, x: this.body.x, z: this.body.z }); return; }
     this.wearTool(); const down = g.mobs.hit(m, a.melee.dmg, this.body, a.crit ? TUNING.crit.knock : 1); g.sound.play(down ? 'mob-die' : 'mob-hurt'); if (down){ g.drops.spawn(m.K.drop, pos.x, pos.y, pos.z); g.particles.burst(pos, { color: mobColor(m), n: 14, speed: 4 }); g.particles.burst(pos, { color: '#FFF8EC', n: 6, speed: 3 }); g.track('mob_defeat', { mob: m.kind, weapon: g.inv.item.id, hits: m.hits }); g.bus.emit('mob_defeat', m); }
   }
+  setBuff(id){
+    const g = this.g, B = TUNING.crops.buff;
+    if (!id && !this.buff) return;
+    this.buff = id ? { id, until: B.sunrise % 24 } : null;
+    this.guardCarry = 0;
+    this.maxSp = TUNING.player.stamina + (id === 'energy' ? B.energyStamina : 0);
+    this.sp = Math.min(this.maxSp, this.sp + (id === 'energy' ? B.energyStamina : 0));
+    if (id === 'swim') this.wetT = 0;
+    g.hud.stamina(this.sp, this.maxSp); g.hud.buff();
+  }
   hurt(n, cause, from){
-    const g = this.g; if (this.safe > 0 || !g.rules.damage) return; this.hp -= n; this.safe = 1.1; this.action = { type: 'hurt', t: 0, dur: .35, at: 9 };
+    const g = this.g; if (this.safe > 0 || !g.rules.damage || (cause === 'water' && this.buff?.id === 'swim')) return;
+    if (this.buff?.id === 'guard'){
+      this.guardCarry += n * Math.min(1, TUNING.crops.buff.guardReduction);
+      const blocked = Math.floor(this.guardCarry);
+      this.guardCarry -= blocked; n -= blocked;
+      if (n <= 0) return;
+    }
+    if (g.room.id === 'dungeon' && Math.ceil(this.hp / 2) > Math.ceil(Math.max(0, this.hp - n) / 2))
+      vibrate(g, TUNING.dungeonFx.hurtVibrateMs);
+    this.hp -= n; this.safe = 1.1; this.action = { type: 'hurt', t: 0, dur: .35, at: 9 };
     if (from){ const d = Math.hypot(this.body.x - from.x, this.body.z - from.z) || 1; this.body.kx = (this.body.x - from.x) / d * 6; this.body.kz = (this.body.z - from.z) / d * 6; this.body.vy = 4.5; }
     g.sound.play('hurt'); g.cam.shake = .5; g.hud.hurt(); g.floaters.add(new THREE.Vector3(this.body.x, this.body.y + 1.7, this.body.z), '-' + n, 'hurt', .9 + Math.min(n, 6) * .12); g.track('hurt', { cause, amount: n, hp: Math.max(0, this.hp) });
     if (this.hp <= 0){
@@ -284,7 +346,10 @@ export class Player {
     if (!wasGround && b.ground) g.sound.play('land');
     // footsteps sound when a foot lands (each half walk cycle), with the sound of the ground under it
     const fall = Math.floor((this.phase + .25) / Math.PI); if (!this.feetOK && b.ground && this.speed > 0 && fall !== this.lastFall){ const [fx, fy, fz] = g.world.cellOf(b.x, b.y - .05, b.z), gb = BLOCKS[g.world.get(fx, fy, fz)]; g.sound.step(gb ? gb.id : 'grass'); } this.lastFall = fall;
-    if (b.y < SEA + .1 && b.ground){ this.wetT += dt; if (this.wetT > .7){ this.wetT = 0; this.hurt(1, 'water'); this.spawn(...this.lastSafe); } }
+    if (b.y < SEA + .1 && b.ground){
+      if (this.buff?.id === 'swim') this.wetT = 0;
+      else { this.wetT += dt; if (this.wetT > .7){ this.wetT = 0; this.hurt(1, 'water'); this.spawn(...this.lastSafe); } }
+    }
     else if (b.ground){ this.wetT = 0; this.lastSafe = [b.x, b.z]; }
     // recover: a little while standing still, fast while sitting
     const rec = this.sitting ? TUNING.stamina.restSit : (this.speed === 0 && !this.mining ? TUNING.stamina.restIdle : 0); if (rec && this.sp < this.maxSp){ this.sp = Math.min(this.maxSp, this.sp + rec * dt); }

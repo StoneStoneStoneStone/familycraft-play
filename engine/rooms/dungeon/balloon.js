@@ -1,3 +1,4 @@
+import { cue } from './audio.js';
 import * as THREE from 'three';
 import { TUNING } from '../../data/tuning.js';
 import { FLOOR } from './layout.js';
@@ -91,6 +92,7 @@ function up(g, player, id, how, door){
     if (player.s) Object.assign(player.s, door);
     if (player.maxHp !== undefined) player.hp = Math.ceil(player.maxHp / 2);
   }
+  cue(g, 'revive');
   g.bus.emit('balloon_up', { id, how });
 }
 
@@ -109,6 +111,7 @@ const Balloons = {
   down(g, player){
     if (player.balloon) return;
     const state = states.get(g);
+    cue(g, 'balloon');
     player.balloon = true;
     player.hp = 0;
     player.chg = null;
@@ -125,7 +128,8 @@ const Balloons = {
     g.hud.say(g.t('balloonDown'));
     g.bus.emit('balloon_down', { id: localId(g) });
   },
-  receive(remote, on, x, z){
+  receive(remote, on, x, z, game){
+    if (remote && on !== !!remote.balloon && game) cue(game, on ? 'balloon' : 'revive');
     if (!remote) return;
     remote.balloon = on;
     remote.balloonPos = on ? { x, y: remote.s?.y ?? FLOOR, z } : null;
@@ -169,7 +173,14 @@ const Balloons = {
     }
 
     const assisted = friends.some(p => !p.balloon && inRing(player.body, position(p)));
+    const previous = state.revive;
     state.revive = assisted ? state.revive + dt : 0;
+    if (assisted){
+      const ticks = 3 / TUNING.boss.reviveSec;
+      const beat = Math.floor(state.revive * ticks);
+      if (!previous || beat > Math.floor(previous * ticks))
+        g.sound.tone(380 + beat * 120, 450 + beat * 120, .12, 'sine', .1);
+    }
     state.solo = friends.length === 0 ? state.solo + dt : 0;
     if (assisted && state.revive >= TUNING.boss.reviveSec)
       up(g, player, localId(g), 'revive');

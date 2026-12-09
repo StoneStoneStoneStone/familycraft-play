@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { FLOOR, BOSS, BOSS_RADIUS } from './layout.js';
+import { tintProp } from './breakables.js';
+import { FLOOR, BOSS, BOSS_RADIUS, KEY_BANNERS, KEY_CANDLES } from './layout.js';
 
 // The exported 2-unit floor tile spans one voxel cell.
 const SCALE = .5;
@@ -32,7 +33,13 @@ const placements = {
     ['banner_patternA_red', 22.25, 23.62, 1.1, back],
     ['sword_shield', 23.65, 23.45, 1.72, back],
     ['barrel_small_stack', 15.98, 15.8, 0, quarter],
-    ['barrel_large', 16.08, 13.93], ['shelf_small_candles', 15.51, 18.3, 1.4, quarter]
+    ['barrel_large', 16.08, 13.93], ['shelf_small_candles', 15.51, 20.15, 1.4, quarter]
+  ],
+  m2: [
+    ['crates_stacked', 4, 27], ['box_stacked', 3, 26], ['barrel_large', 2.25, 29],
+    ['barrel_small_stack', 2.35, 31.25, 0, quarter], ['box_stacked', 4, 31.75],
+    ['barrel_large', 8, 31.9], ['crates_stacked', 10.65, 31.8],
+    ['rubble_half', 10.6, 25.45]
   ],
   lever: [
     ['barrel_large', 16.05, 32.12], ['crates_stacked', 23.87, 31.98],
@@ -54,13 +61,8 @@ const placements = {
     ['barrel_small_stack', 32.22, 15.5, 0, -quarter]
   ],
   key: [
-    ['crates_stacked', 26.05, 31.94], ['barrel_large', 32.08, 32.1],
-    ['banner_patternA_red', 28.3, 32.62, 1.05, back],
-    ['banner_patternA_yellow', 30.1, 32.62, 1.05, back],
-    ['shelf_small_candles', 26.45, 32.48, 1.35, back],
-    ['keyring_hanging', 32.38, 29, 1.82, -quarter],
-    ['sword_shield', 32.44, 30.65, 1.65, -quarter],
-    ['trunk_medium_A', 32.26, 28.1], ['barrel_small_stack', 32.23, 26.65, 0, -quarter]
+    ...KEY_BANNERS.map(([x, z]) => ['banner_patternA_brown', x, z - .55, .95, 0]),
+    ...KEY_CANDLES.map(([x, z]) => ['candle_triple', x, z])
   ],
   boss: [
     ['barrel_large', BOSS[0] - 2.55, BOSS[1] - 9.7],
@@ -76,7 +78,7 @@ const placements = {
   ]
 };
 
-export function loadDecor(room, pieces){
+export function loadDecor(room, pieces, stone){
   const world = room.game.world;
   for (const [id, entries] of Object.entries(placements)){
     for (const [piece, x, z, height = 0, yaw = 0] of entries){
@@ -89,6 +91,7 @@ export function loadDecor(room, pieces){
       const model = pieces[piece].clone();
       model.scale.set(...(propScales[piece] ?? [SCALE, SCALE, SCALE]));
       if (piece === 'rubble_half') model.position.x = -2 * model.scale.x; // The export pivots at one end.
+      tintProp(model, stone, false);
       prop.add(model);
       room.group.add(prop);
     }

@@ -34,6 +34,10 @@ async function open(q){
       faceDist(p, t){ const c = W.center(t.x, t.y, t.z), n = t.n; const q = { x: c.x + n[0] * .5, y: c.y + n[1] * .5, z: c.z + n[2] * .5 };
         const d = ['x', 'y', 'z'].map((k, i) => n[i] ? Math.max(0, (p[k] - q[k]) * n[i]) : Math.max(0, Math.abs(p[k] - q[k]) - .5)); return Math.hypot(...d); },   /* through the face (into the block) counts as touching */
       /* the contact tick: the first tick the working point is within touch distance of the face after the swing's high point (the wind-up), so a tool resting near the block before the swing does not count */
+      /* pickaxe and axe chop (GPT design 2026-12-09): the tick the working point crosses the face it was aimed at (aimPt, aimN), coming from outside */
+      cross(L){ const r0 = L.find(r => r.aim); if (!r0) return -1; const sd = r => r.tip ? (r.tip[0] - r0.aim[0]) * r0.an[0] + (r.tip[1] - r0.aim[1]) * r0.an[1] + (r.tip[2] - r0.aim[2]) * r0.an[2] : null;
+        const over = r => { const c = r.ctr; return c && r.tip && [0, 1, 2].every(k => r0.an[k] || Math.abs(r.tip[k] - c[k]) < .55); };   /* over the face, not beside the block */
+        for (let i = 1; i < L.length; i++){ const a = sd(L[i - 1]), b = sd(L[i]); if (a != null && b != null && a > .005 && b <= .005 && over(L[i])) return i; } return -1; },
       touch(L, near = .15){ let pk = 0; L.forEach((r, i) => { if (r.d != null && r.d > L[pk].d && i < L.length * .6) pk = i; }); for (let i = pk; i < L.length; i++) if (L[i].d != null && L[i].d < near) return i; return -1; },
       /* one swing: press, hold for `hold` seconds, let go, then step to the end; records each tick */
       swing(id, { hold = 0, t = null, before = null, during = null, max = 240 } = {}){ T.equip(id); const rec = [], hits = [];
@@ -42,7 +46,7 @@ async function open(q){
         before && before(); P.mineUp(); const first = P.action && P.action.id;
         for (let k = 0; k < max; k++){ const a = P.action; during && during(k, rec);
           T.step(); const A = P.action, kay = P.model.userData.kay, cur = kay && kay.cur;
-          const tp = T.tip(id); rec.push({ id: A?.id, type: A?.type, clip: cur ? cur.getClip().name : null, ct: cur ? cur.time : null, ph: A?.phase, hit: !!A?.hit, tip: tp && [tp.x, tp.y, tp.z], fist: T.fist && [T.fist.x, T.fist.y, T.fist.z], d: tp && t ? T.faceDist(tp, t) : null, stop: g.stopT > 0 });
+          const tp = T.tip(id); rec.push({ id: A?.id, type: A?.type, clip: cur ? cur.getClip().name : null, ct: cur ? cur.time : null, ph: A?.phase, hit: !!A?.hit, tip: tp && [tp.x, tp.y, tp.z], fist: T.fist && [T.fist.x, T.fist.y, T.fist.z], d: tp && t ? T.faceDist(tp, t) : null, stop: g.stopT > 0, aim: A?.aimPt, an: A?.aimN, ctr: t && W.center(t.x, t.y, t.z).toArray(), inBlock: !!(tp && t && ['x', 'y', 'z'].every(k => Math.abs(tp[k] - W.center(t.x, t.y, t.z)[k]) < .5 - 1e-3)) });
           if (!P.action && k > 2) break; }
         P.strike = real; return { rec, hits, first }; } };
     T.V = await import('./engine/world/voxel.js');
@@ -67,10 +71,12 @@ try {
   await check('recordPerRelease', () => run(p, `T.setup(); const s = T.swing('pickaxe');
     const r0 = s.rec[0]; if (!s.first || r0.id !== s.first) return { first: s.first, r0 };
     if (!(r0.ph < .1)) return { r0 }; const ids = new Set(s.rec.filter(r => r.id).map(r => r.id)); return ids.size === 1 && s.hits.length === 1 || { ids: [...ids], hits: s.hits }`));
-  // 2. the hit lands within one tick of the tool reaching the struck face (Ruling 2026-12-05: first touch on the down stroke, not the deepest point, because the tools pass into the block), for each tool and level
+  // 2. the hit lands within one tick of the tool reaching the struck face (pickaxe/axe chop: of crossing the face it was aimed at, GPT design 2026-12-09) (Ruling 2026-12-05: first touch on the down stroke, not the deepest point, because the tools pass into the block), for each tool and level
   for (const [id, hold, kind] of [['pickaxe', 0, 'stone'], ['pickaxe', .7, 'stone'], ['axe', 0, 'log'], ['axe', .7, 'log'], ['shovel', 0, 'ground'], ['shovel', .7, 'ground'], ['hoe', 0, 'ground'], ['hoe', .7, 'ground']])
     await check(`contact_${id}_${hold ? 'strike' : 'tap'}`, () => run(p, `const t = T.setup(a[2]); const s = T.swing(a[0], { hold: a[1], t });
       const rec = s.rec.filter(r => r.id === s.first), hit = s.hits.find(h => h.id === s.first); if (!hit) return { noHit: s.hits };
+      if (a[0] === 'pickaxe' || a[0] === 'axe'){ const ci = T.cross(rec), hi = rec.findIndex(r => r.hit); let top = 0; rec.slice(0, Math.max(0, ci)).forEach((r, i) => { if (r.tip && r.tip[1] > rec[top].tip[1]) top = i; }); const early = rec.slice(top, Math.max(0, ci)).some(r => r.inBlock);   /* from the high point on (the carried tool may rest against the block before the lift) */   /* the chop: crosses its aimed face on the way down, never inside the block before, the hit within a tick */
+        return (ci > 0 && !early && Math.abs(hi - ci) <= 1) || { crossTick: ci, hitTick: hi, early, aim: rec.find(r => r.aim)?.aim, around: rec.slice(Math.max(0, hi - 3), hi + 2).map(r => r.tip && r.tip.map(v => +v.toFixed(3))) }; }
       const bi = T.touch(rec), hi = rec.findIndex(r => r.hit);
       return (bi >= 0 && Math.abs(hi - bi) <= 1 && rec[hi].d < .15) || { around: rec.slice(Math.max(0, bi - 3), hi + 3).map(r => [+r.ct.toFixed(3), +r.d.toFixed(3), r.hit]), hitTick: hi, touchTick: bi, clip: rec[bi]?.clip, ctAtTouch: rec[bi]?.ct, ctAtHit: rec[hi]?.ct, dAtHit: rec[hi]?.d }`, id, hold, kind));
   // 3. exactly one dig effect per swing, and none before contact

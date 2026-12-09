@@ -259,3 +259,6 @@ body.skin-c #bSit{background:radial-gradient(circle at 50% 30%,#bfe3f5,#6a9fbf 6
 @media (max-width:720px) and (orientation:portrait){#stam{width:170px!important}}
 
 .wide[hidden]{display:none!important}
+
+/* a character's call-out sign hangs on nothing (owner 2026-12-09) */
+body.skin-c #hint.noRope::before,body.skin-c #hint.noRope::after{display:none}

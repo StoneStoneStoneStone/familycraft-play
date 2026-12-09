@@ -40,6 +40,16 @@ export class Particles {
       m.position.copy(pos).add(new THREE.Vector3((Math.random() - .5) * .5, (Math.random() - .3) * .5, (Math.random() - .5) * .5)); const a = i / n * 6.283 + Math.random() * .6, s = 1.6 + Math.random() * 1.8;
       m.userData = { vx: Math.cos(a) * s, vy: 3.2 + Math.random() * 2.6, vz: Math.sin(a) * s, t: .75 + Math.random() * .35, life: 1, size: size * (.75 + Math.random() * .6), g: 16, spin: (Math.random() - .5) * 12, floor: pos.y - .5, bounce: 1 };
       m.rotation.set(Math.random() * 3, Math.random() * 3, 0); m.castShadow = false; this.scene.add(m); this.live.push(m); } }
+  woodChunks(pos, n, size, life){
+    const start = this.live.length;
+    this.bigChunks(pos, '#B57A4E', n, size);
+    for (const chunk of this.live.slice(start)){
+      chunk.userData.t = chunk.userData.life = life;
+      chunk.userData.woodFade = true;
+      chunk.material.transparent = true;
+      chunk.material.depthWrite = false;
+    }
+  }
   // a soft flat ring that rushes out along the ground and fades (mining juice step 5: the break "boom")
   ring(pos, color = '#fff6dc', size = 1.4){ if (!this.ringGeo){ this.ringGeo = new THREE.RingGeometry(.42, .5, 40); this.ringGeo.rotateX(-Math.PI / 2); }
     const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .85, depthWrite: false, side: THREE.DoubleSide }));
@@ -47,6 +57,7 @@ export class Particles {
   update(dt){
     for (let i = this.live.length - 1; i >= 0; i--){ const m = this.live[i], u = m.userData; u.t -= dt; u.vy -= u.g * dt;
       if (u.bounce && u.vy < 0 && m.position.y + u.vy * dt < u.floor){ u.vy = -u.vy * .35; u.vx *= .5; u.vz *= .5; u.bounce = 0; }
+      if (u.woodFade) m.material.opacity = Math.max(0, u.t / u.life);
       if (u.ring){ const k = 1 - u.t / u.life; m.scale.setScalar(.3 + u.size * (1 - (1 - k) * (1 - k)) * 2); m.material.opacity = .85 * Math.max(0, 1 - k); if (u.t <= 0){ this.scene.remove(m); m.material.dispose(); this.live.splice(i, 1); } continue; }
       m.position.x += u.vx * dt; m.position.y += u.vy * dt; m.position.z += u.vz * dt; m.rotation.y += dt * 6; if (u.spin){ m.rotation.x += dt * u.spin; } m.scale.setScalar(Math.max(.01, u.puff ? u.size * (1.4 - u.t / u.life * .6) : u.size * Math.min(1, u.t / u.life * 2))); if (u.puff) m.material.opacity = .55 * Math.max(0, u.t / u.life);
       if (u.t <= 0){ this.scene.remove(m); this.live.splice(i, 1); this.pool.push(m); } }
@@ -121,6 +132,7 @@ export class Sound {
     s.buffer = buf; fl.type = 'highpass'; fl.frequency.value = freq; g.gain.value = vol; s.connect(fl); fl.connect(g); g.connect(dest || this.master); s.start(t);
   }
   step(kind, loud = 1){ if (!this.on || !this.ctx) return; const r = Math.random();
+    if (kind === 'bedrock') kind = 'stone';
     if (this.one(kind === 'planks' || kind === 'log' ? 'step-wood' : /stone|brick|gold|_ore/.test(kind) ? 'step-stone' : kind === 'sand' ? 'step-sand' : 'step-grass', .7 * loud, loud > 1 ? 1.08 : 1)) return;   /* recorded footsteps; the generated ones below are the fallback */
     if (kind === 'planks' || kind === 'log'){ this.tone(150 + r * 30, 110, .07, 'triangle', .18); return this.noise(.04, 700, .06); }
     if (kind === 'stone' || kind === 'brick' || kind === 'gold'){ this.tone(420 + r * 60, 300, .03, 'square', .05); return this.noise(.035, 2200, .07); }
@@ -152,6 +164,22 @@ export class Sound {
     if (rare) [1320, 1660, 1980, 2640].forEach((f, i) => this.tone(f, f, .1, 'triangle', .16, .08 + i * .06)); }
   play(name, o = {}){
     if (!this.on || !this.ctx) return; const H = TUNING.hitSfx, r = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * H.pitchVar), at = (n, rate, vol, delay = 0) => this.sample(n, { rate: rate * r, vol, delay });   /* r: the hit pitch with a little random wobble so repeated hits never sound the same */
+    if (this.dungeon && (name === 'mob-hurt' || name === 'mob-die')){
+      const now = performance.now();
+      const last = (this.dungeonMobAt ??= {});
+      if (now < (last[name] ?? 0)) return;
+      last[name] = now + TUNING.dungeonFx.mobSoundGapMs;
+    }
+    if (o.cue){
+      const { rate = 1, vol = 1, delay = 0 } = o;
+      const sample = { slash: 'swing', pop: 'ui-pop', star: 'levelup', 'hit-shell': 'dig-wood', 'hit-leaf': 'dig-leaves' }[name] ?? name;
+      if (this.sample(sample, { rate, vol, delay })) return;
+      const notes = { pickup: [660, 1320], star: [880, 1760], place: [280, 160], slam: [135, 50],
+        slash: [1300, 410], spin: [510, 220], pop: [480, 245], no: [200, 150],
+        'hit-bone': [520, 300], 'hit-shell': [860, 480], 'hit-leaf': [310, 170] };
+      const [start, end] = notes[name] ?? notes.pop;
+      return this.tone(start * rate, end * rate, .11, 'triangle', .23 * vol, delay);
+    }
     switch (name){   /* recorded takes first (short, with a little random pitch); the generated sound after each is the fallback while files load or if one is missing */
       case 'step':   if (this.one('step-stone', .7)) return; return this.noise(.05, 500 + Math.random() * 300, .12);
       case 'jump':   if (this.one('jump', .6)) return; return this.tone(320, 640, .16, 'triangle', .3);

@@ -69,15 +69,95 @@ try {
     }, 45000)));
   });
   assert.ok(C.dungeonPeersReady);
+  await check('guestSeesDungeonWave', async () => {
+    for (const page of [host, guest]) await page.evaluate(async () => {   // the strips are hidden in play since 2026-12-09; this check is about their sync
+      (await import('/engine/data/tuning.js')).TUNING.dungeonFx.floorWarn = 1;
+    });
+    await host.evaluate(() => {
+      const g=window.__g;
+      Object.assign(g.player.body,{x:g.world.wx(6),z:g.world.wx(27),y:2.01});
+    });
+    await wait(guest, () => window.__g?.room.waves.slots.some(slot=>
+      slot.mob.kind==='beetle' && !slot.mob.dead && slot.mob.mad && slot.strip.visible));
+    const hostLine = await host.evaluate(() => __g.room.waves.slots.find(s=>s.mob.kind==='beetle' && !s.mob.dead).line);
+    assert.deepEqual(await guest.evaluate(() => __g.room.waves.slots.find(s=>s.mob.kind==='beetle' && !s.mob.dead).line), hostLine);
+    await wait(guest, () => window.__g?.room.waves.slots.some(slot=>
+      slot.mob.kind==='beetle' && !slot.mob.dead && slot.event==='land' && !slot.strip.visible));
+    await host.evaluate(() => {
+      const g=window.__g;
+      Object.assign(g.player.body,{x:g.world.wx(20),z:g.world.wx(9),y:2.01});
+    });
+  });
+  await check('exploreReplicatesAndHandsOff', async () => {
+    const move = async (page, x, z) => {
+      await page.evaluate(([x,z]) => __g.player.spawn(__g.world.wx(x), __g.world.wx(z)), [x,z]);
+    };
+    const remoteAt = async (x,z) => {
+      await host.waitForFunction(([x,z]) => [...__g.net.remotes.values()].some(r => r.s &&
+        Math.hypot(r.s.x-__g.world.wx(x),r.s.z-__g.world.wx(z))<.35), { polling: 200 }, [x,z]);
+    };
+    const tap = page => page.evaluate(() => document.querySelector('.explore-target:not([hidden])')?.click());
+    const ready = (page, id) => page.waitForFunction(id =>
+      document.querySelector('.explore-target:not([hidden])')?.dataset.target===id, { polling: 200 }, id);
+    await host.evaluate(() => { __g.room.receiveDoor('m1'); __g.room.receiveDoor('m2'); });
+    await move(host,23,23); await move(guest,23,23); await remoteAt(23,23);
+    await Promise.all([ready(host,'m1-crest'),ready(guest,'m1-crest')]);
+    await Promise.all([tap(host),tap(guest)]);
+    for(const page of [host, guest]){
+      await wait(page, () => __g.room.explore.snapshot.found.length===1 && __g.room.explore.view.mode==='spot');
+      await page.evaluate(() => __g.room.explore.close());
+    }
+    for(const [x,z,id] of [[4,27,'m2-note'],[16,30,'lever-note']]){
+      await move(host,x,z); await ready(host,id); await tap(host);
+      await host.evaluate(() => __g.room.explore.close());
+    }
+    await move(host,24,18); await move(guest,24,18); await remoteAt(24,18);
+    for(const page of [host,guest]) await ready(page,'chest');
+    // Queue the guest first, then attempt to take the occupied lease from the host.
+    await tap(guest);
+    await wait(guest, () => __g.room.explore.lease!==null);
+    await tap(host);
+    await wait(host, () => __g.room.explore.view.mode==='clues');
+    await host.evaluate(() => __g.room.explore.close());
+    await guest.evaluate(() => {
+      const e=__g.room.explore;
+      const wrong=e.door.options.find(o=>o.id!==e.door.clues[0].id).id;
+      const m={ k:'dPuzzle', run:e.snapshot.run, req:++e.req, door:'chest', op:'submit', lease:e.lease,
+        input:Array(e.door.slots).fill(wrong) };
+      __g.net.send(m); __g.net.send(m);
+    });
+    await wait(host, () => __g.room.explore.door.tries===1);
+    await guest.close();
+    await wait(host, () => __g.room.explore.door.solver===null);
+    opened=1;
+    guest=await open('room=dungeon&join='+code);
+    await wait(guest, () => __g.room.explore.snapshot?.found.length===3);
+    assert.equal(await guest.evaluate(() => __g.room.doors.chest.open),false);
+    await ready(host,'chest'); await tap(host);
+    assert.ok(await host.evaluate(() => {
+      const e=__g.room.explore;
+      if(e.lease===null || e.door.tries!==1) return false;
+      e.puzzle('submit',{ input:e.door.clues.map(c=>c.id) });
+      return e.door.open;
+    }));
+    await wait(guest, () => __g.room.doors.chest.open && __g.room.doors.chest.cells.every(c=>__g.world.get(...c)===0));
+    await guest.close();
+    opened=1;
+    guest=await open('room=dungeon&join='+code);
+    await wait(guest, () => __g.room.doors.chest.open && !__g.room.doors.chest.model.visible &&
+      __g.room.explore.snapshot.found.length===3);
+    await move(host,20,9);
+  });
   await check('bossSynced', async () => {
     const p = await host.evaluate(() => { const b = __g.room.boss; b.x += 2; return { x: b.x, z: b.z }; });
     await wait(guest, p => Math.hypot(__g.room.boss.x - p.x, __g.room.boss.z - p.z) < .5, 15000, p);
   });
   await check('guestBackHit', async () => {
-    const before = await host.evaluate(() => {
+    const { hp: before, mult, cap } = await host.evaluate(async () => {
       const b = __g.room.boss; b.face = 0; b.brain.step = () => []; b.brain.state = 'dizzy';
       b.finishIntro(__g.clock.elapsedTime); __g.room.fight = 'on';
-      return b.brain.hp;
+      const { TUNING } = await import('./engine/data/tuning.js');
+      return { hp: b.brain.hp, mult: TUNING.boss.backMult, cap: TUNING.boss.hitDamageCap };
     });
     await wait(guest, () => __g.room.fight === 'on');
     await guest.evaluate(() => {
@@ -85,13 +165,13 @@ try {
       g.player.spawn(b.x, b.z - b.hitRadius - .35);
       b.hitFrom(1, g.player.body, g.net.id, 1);
     });
-    await wait(host, hp => __g.room.boss.brain.hp === hp, 15000, before - 2);
+    await wait(host, hp => __g.room.boss.brain.hp === hp, 15000, before - mult);
     await guest.evaluate(() => {
       const { boss } = __g.room;
       __g.player.spawn(boss.x, boss.z - boss.hitRadius - .35);
       boss.hitFrom(9, __g.player.body, __g.net.id, 1);
     });
-    await wait(host, hp => __g.room.boss.brain.hp === hp, 15000, before - 20);
+    await wait(host, hp => __g.room.boss.brain.hp === hp, 15000, before - mult * (1 + Math.min(9, cap)));   // back hits count only while dizzy; the host caps each hit
   });
   await check('balloonSynced', async () => {
     const spot = await guest.evaluate(() => {
@@ -179,8 +259,20 @@ try {
     await host.evaluate(() => {
       const g = __g, r = g.room;
       r.open('m1'); r.open('key');
+      r.keySpot.press();
+      r.keySpot.update(r.keySpot.state.duration);
       const remote = [...g.net.remotes.values()][0];
-      Object.assign(r.key, { x: remote.s.x, z: remote.s.z });
+      r.receiveKey(null, remote.s.x, remote.s.z);
+      r.give(g.net.id);
+    });
+    await wait(guest, () => {
+      const g = __g, room = g.room, carrier = g.net.remotes.get(room.key.carrier);
+      return carrier && room.keyView.carried.visible && room.keyView.slot.hidden &&
+        room.keyView.carried.position.distanceTo(carrier.pos) < 1;
+    });
+    await host.evaluate(() => {
+      const g = __g, r = g.room, remote = [...g.net.remotes.values()][0];
+      r.receiveKey(null, remote.s.x, remote.s.z);
       r.give(remote.id);
     });
     await wait(guest, () => __g.room.key.carrier === __g.net.id);
@@ -243,5 +335,5 @@ try {
   console.log(JSON.stringify(C, null, 2));
   await browser.close();
 }
-assert.equal(Object.keys(C).length, 13);
+assert.equal(Object.keys(C).length, 15);
 assert.ok(Object.values(C).every(Boolean));

@@ -10,6 +10,10 @@ import { BLOCK } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
 import { cards } from '../data/cards.js';
 
+function cropFood(id, buff){
+  return { get heal(){ return TUNING.crops.heal[id]; }, set heal(n){ TUNING.crops.heal[id] = n; }, buff };
+}
+
 export const ITEMS = {
   hand:    { icon: 'hand' },
   soil:    { place: BLOCK.soil,   stack: 64 }, grass: { place: BLOCK.grass, stack: 64 }, stone: { place: BLOCK.stone, stack: 64 },
@@ -17,6 +21,7 @@ export const ITEMS = {
   sand:    { place: BLOCK.sand,   stack: 64 }, brick: { place: BLOCK.brick, stack: 64 }, gold: { place: BLOCK.gold, stack: 64 },
   packed_trail: { place: BLOCK.packed_trail, stack: 64 }, ochre_clay: { place: BLOCK.ochre_clay, stack: 64 }, moss_turf: { place: BLOCK.moss_turf, stack: 64 }, pebble_bed: { place: BLOCK.pebble_bed, stack: 64 },
   basalt:  { place: BLOCK.basalt, stack: 64 }, shell_limestone: { place: BLOCK.shell_limestone, stack: 64 }, chalk_sand: { place: BLOCK.chalk_sand, stack: 64 }, ripple_sand: { place: BLOCK.ripple_sand, stack: 64 },
+  coin:    { stack: 64 },
   apple:   { icon: 'apple', food: { heal: 2 }, stack: 16 },
   shovel:  { icon: 'shovel',  tool: 'shovel',  melee: { dmg: 1, reach: 1.5 }, stack: 1, dur: 120 },
   axe:     { icon: 'axe',     tool: 'axe',     melee: { dmg: 2, reach: 1.5 }, stack: 1, dur: 120 },
@@ -25,7 +30,13 @@ export const ITEMS = {
   hoe:     { icon: 'hoe',     tool: 'hoe',     melee: { dmg: 1, reach: 1.5 }, stack: 1, farm: 'till', dur: 80 },
   can:     { icon: 'can',     stack: 1, farm: 'water', dur: 150 },
   seeds:   { icon: 'seeds',   stack: 64, farm: 'plant', crop: 'carrot' },
-  carrot:  { icon: 'carrot',  food: { heal: 3 }, stack: 32 },
+  seeds_waterspinach: { icon: 'seeds_waterspinach', stack: 64, farm: 'plant', crop: 'waterspinach' },
+  seeds_tomato: { icon: 'seeds_tomato', stack: 64, farm: 'plant', crop: 'tomato' },
+  seeds_corn: { icon: 'seeds_corn', stack: 64, farm: 'plant', crop: 'corn' },
+  carrot: { icon: 'carrot', food: cropFood('carrot', 'nightEyes'), stack: 32 },
+  waterspinach: { icon: 'waterspinach', food: cropFood('waterspinach', 'swim'), stack: 32 },
+  tomato: { icon: 'tomato', food: cropFood('tomato', 'guard'), stack: 32 },
+  corn: { icon: 'corn', food: cropFood('corn', 'energy'), stack: 32 },
   gel:     { icon: 'gel', stack: 64 },
   rope:    { icon: 'rope', stack: 64 },   // for Uncle Beaver's workshop roof; twisted from leaves
   plan_beaver: { icon: 'plan', stack: 1, quest: true }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
@@ -104,6 +115,7 @@ export class Inventory {
   get item(){ const s = this.slots[this.sel]; return s ? ITEMS[s.id] : ITEMS.hand; }
   count(id){ return this.slots.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0); }
   add(id, n = 1, quiet = false){
+    if (id === 'coin') return this.collectCoins?.(n) ?? 0;
     const it = ITEMS[id]; if (!it) return 0; const max = it.stack || 1; let left = n, first = -1;
     for (let i = 0; i < this.slots.length && left; i++){ const s = this.slots[i]; if (s && s.id === id && s.n < max){ const k = Math.min(left, max - s.n); s.n += k; left -= k; if (first < 0) first = i; } }
     for (let i = 0; i < this.slots.length && left; i++) if (!this.slots[i]){ const k = Math.min(left, max); this.slots[i] = { id, n: k, ...(it.dur ? { d: it.dur } : {}) }; left -= k; if (first < 0) first = i; }

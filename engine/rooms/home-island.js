@@ -20,8 +20,8 @@ const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
 // the deck floor is 3 x 6 cells of invisible boat_deck blocks at y 1 (deck surface y 2, one step below the pier deck), walled 2 high round the edge,
 // at the counter and at the wheelhouse; a 2-cell gangplank at y 1 joins the deck to the pier. The trader stands on cell `trader`.
 const TP = LAYOUT.pier;
-export const TRADE_BOAT = { cx: TP[0] - 4, cz: TP[2] + 3, deckY: 2, area: [TP[0] - 6, TP[0] - 1, TP[2], TP[2] + 7], plankZ: TP[2] + 4, trader: [TP[0] - 4, TP[2] + 2] };
-function tradeBoatCells(){
+export const TRADE_BOAT = { cx: TP[0] - 4, cz: TP[2] + 3, deckY: 2, area: [TP[0] - 6, TP[0] - 1, TP[2], TP[2] + 7], plankZ: TP[2] + 4, trader: [TP[0] - 4, TP[2] + 2], step: .42 };
+export function tradeBoatCells(){
   const { cx, cz, plankZ } = TRADE_BOAT, floor = [], wall = [];
   for (let x = cx - 1; x <= cx + 1; x++) for (let z = cz - 2; z <= cz + 3; z++) floor.push([x, z]);
   for (let z = cz - 3; z <= cz + 4; z++){ wall.push([cx - 2, z]); if (z !== plankZ) wall.push([cx + 2, z]); }
@@ -140,12 +140,13 @@ export function buildPier(game){
   { const T = TRADE_BOAT, trade = buildTradeBoat(), y = T.deckY + .03 - trade.userData.deckTop; trade.position.set(wx(T.cx), y, wx(T.cz)); g.add(trade); g.userData.trade = trade;
     const { floor, wall } = tradeBoatCells(); floor.forEach(([x, z]) => W.set(x, T.deckY - 1, z, BLOCK.boat_deck)); wall.forEach(([x, z]) => { W.set(x, T.deckY, z, BLOCK.boat_deck); W.set(x, T.deckY + 1, z, BLOCK.boat_deck); });
     const lock = W.lock; W.lock = (x, z) => inRect(T.area, x, z) || (lock ? lock(x, z) : false);
-    // the gangplank: a short plank walk with rope hand lines from the deck's edge to the pier
+    // the gangplank: a short plank walk with rope hand lines from the deck's edge to the pier (its own group: it goes away with the boat, trade-boat-day.js)
+    const pg = new THREE.Group(); g.add(pg); g.userData.tradePlank = pg;
     const gx0 = wx(T.cx + 2) - .45, gx1 = wx(x0) - .5, gz = wx(T.plankZ), gm = (gx0 + gx1) / 2;
-    box(g, gx1 - gx0, .08, .86, C.oak, gm, T.deckY - .02, gz); [-.3, 0, .3].forEach(d => box(g, gx1 - gx0, .012, .05, C.bark, gm, T.deckY + .025, gz + d));
-    [-.42, .42].forEach(d => { [gx0 + .05, gx1 - .1].forEach(x => cyl(g, .04, .7, C.oak, x, T.deckY + .33, gz + d, 8)); rope(g, V(gx0 + .05, T.deckY + .66, gz + d), V(gx1 - .1, T.deckY + .66, gz + d), .08, C.cream, .02); });
-    rope(g, V(wx(x0) - .3, 3.32, wx(T.cz - 2)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz - 2) + .3), .15, C.cream, .025);
-    rope(g, V(wx(x0) - .3, 3.32, wx(T.cz + 3)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz + 3) - .2), .15, C.cream, .025); }
+    box(pg, gx1 - gx0, .08, .86, C.oak, gm, T.deckY - .02, gz); [-.3, 0, .3].forEach(d => box(pg, gx1 - gx0, .012, .05, C.bark, gm, T.deckY + .025, gz + d));
+    [-.42, .42].forEach(d => { [gx0 + .05, gx1 - .1].forEach(x => cyl(pg, .04, .7, C.oak, x, T.deckY + .33, gz + d, 8)); rope(pg, V(gx0 + .05, T.deckY + .66, gz + d), V(gx1 - .1, T.deckY + .66, gz + d), .08, C.cream, .02); });
+    rope(pg, V(wx(x0) - .3, 3.32, wx(T.cz - 2)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz - 2) + .3), .15, C.cream, .025);
+    rope(pg, V(wx(x0) - .3, 3.32, wx(T.cz + 3)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz + 3) - .2), .15, C.cream, .025); }
   game.scene.add(g); return g;
 }
 // Zoomy Fox's plot: a checkered start line, cones, a tyre stack, and the banner that rises when his kart is built. Laid out from his kart cell

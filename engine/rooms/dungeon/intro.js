@@ -2,18 +2,32 @@ import * as THREE from 'three';
 import { i18n } from '../../core/i18n.js';
 import { BOSS_RADIUS, FLOOR } from './layout.js';
 
+const skull = `<path fill="#F5E6D3" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"
+  d="M14 25C6 21 5 11 12 6c0 5 3 8 8 9a30 30 0 0 1 24 0c5-1 8-4 8-9 7 5 6 15-2 19 3 11-3 20-10 22v6h-5v-4h-6v4h-5v-6c-7-2-13-11-10-22Z"/>
+  <g fill="#3A1F08"><ellipse cx="24" cy="33" rx="6" ry="7"/><ellipse cx="40" cy="33" rx="6" ry="7"/>
+  <path d="m32 38 4 6h-8Z"/></g>
+  <g fill="#FFC94D"><circle cx="25" cy="34" r="2.5"/><circle cx="39" cy="34" r="2.5"/></g>`;
+
+const fightSkull = `<svg class="boss-skull" viewBox="5 5 54 50" aria-hidden="true">${skull}</svg>`;
+const introShield = `<svg class="vault-icon" viewBox="0 0 72 72" aria-hidden="true">
+  <path fill="#A96D32" stroke="#3A1F08" stroke-width="2" d="M36 2 68 13 65 35Q63 58 36 70 9 58 7 35L4 13Z"/>
+  <path fill="#E5484D" stroke="#FFC94D" stroke-width="1.5" d="M36 7 63 17 60 35Q58 55 36 65 14 55 12 35L9 17Z"/>
+  <g transform="translate(7.2 11) scale(.9)">${skull}</g>
+</svg>`;
+
 export function bossUI(skip){
   const bar = document.createElement('section');
   bar.id = 'bossbar';
   bar.hidden = true;
-  bar.innerHTML = '<label for="bossHp">BONE BUD</label><progress id="bossHp"></progress>';
+  bar.className = 'vault-frame';
+  bar.innerHTML = `<label for="bossHp">${fightSkull}Bone Bud</label><span class="vault-hp-track"><progress id="bossHp"></progress></span>`;
   const hp = bar.querySelector('progress');
   const intro = document.createElement('button');
   intro.id = 'bossIntro';
   intro.type = 'button';
   intro.hidden = true;
   intro.setAttribute('aria-label', 'ข้ามฉากเปิดตัว / Skip intro');
-  intro.innerHTML = '<span class="boss-card"><strong>BONE BUD</strong><small data-t="bossSubtitle"></small></span>';
+  intro.innerHTML = `<span class="boss-card vault-frame">${introShield}<strong>Bone Bud</strong><small data-t="bossSubtitle"></small></span>`;
   intro.addEventListener('click', skip);
   document.body.append(bar, intro);
   i18n.apply(intro);

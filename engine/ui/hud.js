@@ -4,6 +4,7 @@ import { ITEMS, HOTBAR, RECIPES } from '../items/items.js';
 import { cards } from '../data/cards.js';
 import { BLOCKS, blockMaterials } from '../world/voxel.js';
 import { i18n } from '../core/i18n.js';
+import { vaultIcon } from '../rooms/dungeon/vault-ui.js';
 import { store } from '../core/core.js';
 
 const SVG = {
@@ -23,6 +24,20 @@ const SVG = {
   pickaxe: '<svg viewBox="0 0 32 32"><path d="M7 28 21 12" stroke="#5a3414" stroke-width="5" stroke-linecap="round"/><path d="M7 28 21 12" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M6.5 9C12 3 21 2 28 6c-3-.5-7 .2-10.5 3.2L23 15c-3-1-6.5-4-7.5-5.5C12.5 8 9 8.2 6.5 9Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>'
 };
 const BOLT = '<svg viewBox="0 0 24 24"><path d="M13.5 2 5 13.5h6L9.5 22 19 9.5h-6.2Z"/></svg>';
+const BUFF_ICON = {
+  swim: '<path d="M3 12q3-4 6 0t6 0 6 0M3 17q3-4 6 0t6 0 6 0" fill="none" stroke="#a6e9ff" stroke-width="2.5" stroke-linecap="round"/><path d="M12 2c1 2 3 4 3 6a3 3 0 1 1-6 0c0-2 2-4 3-6Z" fill="#65cfff"/>',
+  nightEyes: '<path d="M2 12q10-13 20 0-10 13-20 0Z" fill="#dbd0ff" stroke="#4b3975" stroke-width="1.5"/><circle cx="12" cy="12" r="4.5" fill="#6651a5"/><circle cx="13" cy="10.5" r="1.5" fill="#fff"/>',
+  guard: '<path d="M12 2 21 5v6c0 5-4 9-9 11-5-2-9-6-9-11V5Z" fill="#ee7662" stroke="#742d29" stroke-width="1.5"/><path d="m8 12 3 3 5-6" fill="none" stroke="#fff4d9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  energy: '<path d="m13.5 2-8.5 11h6l-1.5 9L19 9.5h-6Z" fill="#ffe47a" stroke="#975215" stroke-width="1.5" stroke-linejoin="round"/>'
+};
+i18n.add({
+  th: { buff_swim: 'ว่ายน้ำปลอดภัย', buff_nightEyes: 'มองไกลในความมืด', buff_guard: 'เกราะป้องกัน', buff_energy: 'พลังงานเพิ่ม', buff_until: '{buff} · ถึงพระอาทิตย์ขึ้น',
+    seeds: 'เมล็ดแครอท', crop_days: '{crop} ใช้เวลาปลูกประมาณ {days} วันในชีวิตจริง', did_you_know: 'รู้ไหม?', waterspinach: 'ผักบุ้ง', carrot: 'แครอท', tomato: 'มะเขือเทศ', corn: 'ข้าวโพด',
+    seeds_waterspinach: 'เมล็ดผักบุ้ง', seeds_tomato: 'เมล็ดมะเขือเทศ', seeds_corn: 'เมล็ดข้าวโพด' },
+  en: { buff_swim: 'Safe swimming', buff_nightEyes: 'Night vision', buff_guard: 'Guard', buff_energy: 'Extra stamina', buff_until: '{buff} · Until sunrise',
+    seeds: 'Carrot seeds', crop_days: '{crop} takes about {days} days to grow in real life.', did_you_know: 'Did you know?', waterspinach: 'Water spinach', carrot: 'Carrot', tomato: 'Tomato', corn: 'Corn',
+    seeds_waterspinach: 'Water spinach seeds', seeds_tomato: 'Tomato seeds', seeds_corn: 'Corn seeds' }
+});
 const HEART = '<svg viewBox="0 0 24 24"><path d="M12 21C5 15.5 2.5 12 2.5 8.5 2.5 5.5 4.8 3.5 7.3 3.5c1.9 0 3.6 1 4.7 2.7C13.1 4.5 14.8 3.5 16.7 3.5c2.5 0 4.8 2 4.8 5C21.5 12 19 15.5 12 21Z"/><path class="sh" d="M6 8.5c0-1.5 1-2.5 2.2-2.6"/></svg>';
 const $ = id => document.getElementById(id);
 
@@ -40,8 +55,9 @@ function cube(blockId){
 // painted item pictures (owner 2026-11-27: the drawn icons looked cheap); items without one keep their drawn icon or block cube
 const PAINTED = new Set(['apple', 'axe', 'bed', 'can', 'carrot', 'copper', 'diamond', 'gel', 'hoe', 'iron', 'log', 'pickaxe', 'plan_beaver', 'planks', 'rope', 'seeds', 'shovel', 'silver', 'sword', 'sword_copper', 'sword_diamond', 'sword_gold', 'sword_iron', 'sword_silver', 'sword_stone']);   /* every item icon drawn by GPT (owner 2026-11-27), cut by tools/iconcut.py */
 PAINTED.add('bone_bud_bone').add('sword_bone');
+for (const id of ['waterspinach', 'tomato', 'corn', 'seeds_waterspinach', 'seeds_tomato', 'seeds_corn']) PAINTED.add(id);
 for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat) PAINTED.add(id);   /* material tier icons, including the watering cans (owner 2026-12-05) */
-export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(`../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
+export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(`../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' || ITEMS[id]?.crop || ITEMS[id]?.food?.buff ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
 
 export class Hud {
   constructor(game){
@@ -50,6 +66,10 @@ export class Hud {
     for (let i = 0; i < HOTBAR; i++){ const d = document.createElement('div'); d.className = 'slot'; d.onclick = () => game.inv.select(i); this.bar.appendChild(d); }
     const bagBtn = document.createElement('div'); bagBtn.className = 'slot bagbtn'; bagBtn.id = 'bBag'; bagBtn.innerHTML = '<svg viewBox="0 0 32 32"><path d="M8 11h16l1.5 16h-19Z" fill="#c98a52" stroke="#4a2a0e" stroke-width="2" stroke-linejoin="round"/><path d="M12 11V9a4 4 0 0 1 8 0v2" fill="none" stroke="#4a2a0e" stroke-width="2.2"/><path d="M11 17h10" stroke="#ffd76b" stroke-width="2.4" stroke-linecap="round"/></svg>';
     bagBtn.onclick = () => this.bag(true); bagBtn.hidden = true; bagBtn.style.display = 'none'; this.bar.appendChild(bagBtn);   // the bag now opens from the round button beside the main one
+    const vitals = document.createElement('div'); vitals.className = 'heartRow';
+    this.heartsEl.replaceWith(vitals); vitals.append(this.heartsEl);
+    this.buffEl = document.createElement('span'); this.buffEl.className = 'foodBuff';
+    this.buffEl.hidden = true; this.buffEl.setAttribute('role', 'img'); vitals.append(this.buffEl);
     this.heartsEl.innerHTML = HEART.repeat(5); $('stam').innerHTML = '<i></i><u></u>';
     if (!document.getElementById('hdefs')) document.body.insertAdjacentHTML('beforeend', '<svg id="hdefs" width="0" height="0" style="position:absolute"><defs><linearGradient id="halfHeart"><stop offset=".5" stop-color="#ff3f4d"/><stop offset=".5" stop-color="#5a3a2a"/></linearGradient></defs></svg>');
     const cr = document.createElement('div'); cr.className = 'slot bagbtn'; cr.id = 'bCraft'; cr.innerHTML = '<svg viewBox="0 0 32 32"><path d="M6 26 17 15" stroke="#4a2a0e" stroke-width="5" stroke-linecap="round"/><path d="M6 26 17 15" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M14.5 8.5 20 3l9 9-5.5 5.5Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>'; cr.onclick = () => this.craft(true); this.bar.appendChild(cr);
@@ -57,10 +77,13 @@ export class Hud {
     const setP = $('set'); $('gear').onclick = () => setP.classList.add('on'); $('setX').onclick = () => setP.classList.remove('on');
     setP.addEventListener('pointerdown', e => { if (e.target === setP) setP.classList.remove('on'); });
     $('lTh').onclick = () => { i18n.set('th'); game.track('setting_change', { key: 'lang', value: 'th' }); }; $('lEn').onclick = () => { i18n.set('en'); game.track('setting_change', { key: 'lang', value: 'en' }); };
+    const vibration = $('vibrationSetting');
+    vibration.checked = store.get('fc-vibration', true);
+    vibration.onchange = () => store.set('fc-vibration', vibration.checked);
     $('sOn').onclick = () => { game.sound.set(true); this.syncSet(); }; $('sOff').onclick = () => { game.sound.set(false); this.syncSet(); };
     document.querySelectorAll('#skins button').forEach(b => b.onclick = () => this.skin(b.dataset.s));
     this.skin((location.search.match(/skin=([abc])/) || [])[1] || store.get('fc-skin', 'c'));
-    i18n.onChange(() => { this.syncSet(); this.who(); });
+    i18n.onChange(() => { this.syncSet(); this.who(); this.buff(); });
     $('who').onclick = () => game.nextAvatar();
     $('bView').onclick = () => game.toggleView();
     $('craftX').onclick = () => this.craft(false); $('craftP').addEventListener('pointerdown', e => { if (e.target === $('craftP')) this.craft(false); });
@@ -131,7 +154,52 @@ export class Hud {
     const t0 = performance.now(), dur = Math.min(1200, 300 + Math.abs(to - from) * 40);
     const step = now => { const k = Math.min(1, (now - t0) / dur), v = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); nEl.textContent = v; if (k < 1) this.coinRaf = requestAnimationFrame(step); };
     this.coinRaf = requestAnimationFrame(step); }
-  say(text, ms = 0){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
-    const h = $('hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => h.style.opacity = 0, ms); }
-  hideHint(ms = 0){ clearTimeout(this.sayT); this.sayT = setTimeout(() => $('hint').style.opacity = 0, ms); }
+  buff(){
+    const buff = this.g.player?.buff, el = this.buffEl;
+    el.hidden = !buff;
+    if (!buff){ this.buffLabel = null; return; }
+    const label = i18n.t('buff_until', { buff: i18n.t('buff_' + buff.id) });
+    if (label !== this.buffLabel){
+      this.buffLabel = label; el.title = label; el.setAttribute('aria-label', label);
+      el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${BUFF_ICON[buff.id]}</svg>
+        <svg class="buffSun" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="8" fill="#553417" stroke="#997750" stroke-width="2"/>
+          <circle class="buffArc" cx="10" cy="10" r="8" pathLength="1" fill="none" stroke="#ffe191" stroke-width="2" transform="rotate(-90 10 10)"/>
+          <circle cx="10" cy="10" r="2.5" fill="#ffd46e"/><path d="M10 5v1m0 8v1m-5-5h1m8 0h1m-8.5-3.5.7.7m5.6 5.6.7.7m0-7-.7.7m-5.6 5.6-.7.7" stroke="#ffd46e" stroke-linecap="round"/>
+        </svg>`;
+      this.buffArc = el.querySelector('.buffArc');
+    }
+    this.buffArc.setAttribute('stroke-dasharray', (this.g.day.hoursUntil(buff.until) / 24).toFixed(3) + ' 1');
+  }
+  cropCard(id, crop){
+    this.say(i18n.t('crop_days', { crop: i18n.t(id), days: crop.realDays }) + ' ' + crop.fact[i18n.lang], 6500, { icon: 'img/items/' + id + '.png', title: i18n.t('did_you_know') });
+  }
+  /* Owner 2026-12-08 (sign design C): a cream card with dark text; optional topic icon that pops up on the left
+     (no circle) and an optional heading on its own brown tag with white text. */
+  setDungeonGoal(text){
+    if (text === this.dungeonGoal) return;
+    this.dungeonGoal = text;
+    const h = $('hint');
+    if (text || h.dataset.vaultGoal === 'true') this.restoreDungeonGoal();
+  }
+  restoreDungeonGoal(){
+    if (this.dungeonGoal){
+      this.say(this.dungeonGoal);
+      $('hint').dataset.vaultGoal = 'true';
+    } else $('hint').style.opacity = 0;
+  }
+  say(text, ms = 0, { icon, title, plain } = {}){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
+    const h = $('hint'), parts = [];
+    delete h.dataset.vaultGoal;
+    if (document.body.classList.contains('vault-ui')){
+      const emblem = document.createElement('span');
+      emblem.className = 'vault-sign-icon';
+      emblem.innerHTML = vaultIcon('quest');
+      parts.push(emblem);
+    }
+    if (icon){ const im = document.createElement('img'); im.className = 'hIcon'; im.src = icon; im.alt = ''; parts.push(im); }
+    if (title){ const hd = document.createElement('span'); hd.className = 'hHead'; hd.textContent = title; parts.push(hd); }
+    const tx = document.createElement('span'); tx.className = 'hTxt'; tx.textContent = text; parts.push(tx);
+    h.replaceChildren(...parts); h.classList.toggle('hasIcon', !!icon); h.classList.toggle('hasHead', !!title); h.classList.toggle('noRope', !!plain);   /* plain: a character calling out, a sign with no hanging ropes (owner 2026-12-09) */ h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
+  hideHint(ms = 0){ clearTimeout(this.sayT); this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
 }

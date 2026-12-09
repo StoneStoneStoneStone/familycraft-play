@@ -26,7 +26,7 @@ const loader = new GLTFLoader(), cache = new Map();
 // Each call returns a fresh copy (SkeletonUtils.clone), so two players can wear the same character.
 function template(def){
   const famA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') !== 'old';   /* the new KayKit-style family (design/family-v4) is the default since 2026-12-05 (owner: kids on the website still saw the old arms); ?fam=old brings back the old models */
-  const FAM_A = { boy: 'fam-boy-A', man: 'fam-man-A3', woman: 'fam-woman-A3', girl4: 'fam-girl-A4' };   /* A4: one headband with the bow on it, back band sculpted away in Blender (owner 2026-12-05) */   /* the family on the new rig; the scripted face clean-up (fam-*-F) made the Son worse, so all four keep their original faces (owner 2026-12-05) */
+  const FAM_A = { boy: 'fam-boy-A2', man: 'fam-man-A3', woman: 'fam-woman-A3', girl4: 'fam-girl-A4' };   /* A4: one headband with the bow on it, back band sculpted away in Blender (owner 2026-12-05) */   /* the family on the new rig; the scripted face clean-up (fam-*-F) made the Son worse, so all four keep their original faces (owner 2026-12-05) */
   const file = def.file || (famA && FAM_A[def.id] ? 'design/family-v4/' + FAM_A[def.id] + '.glb' : 'models/std-' + def.id + '.glb');
   if (!cache.has(def.id)) cache.set(def.id, new Promise(res => loader.load(file, gl => res(gl.scene), undefined, () => res(null))));
   return cache.get(def.id);
@@ -55,6 +55,7 @@ export async function loadCharacter(def){
 import { blockMaterials, BLOCK } from '../world/voxel.js';
 import { ITEMS, MATS } from '../items/items.js';
 import { kayLibrary, KayRetarget } from './kayanim.js';
+import { chopWeight, chopPose, chopHand } from './chop.js';
 import { swingSampleTime } from './charge.js';
 let KAYLIB = null; kayLibrary().then(lib => { KAYLIB = lib; });   // KayKit skeleton + clips, loaded once at start
 const handle = (len = .5) => { const h = new THREE.Mesh(new THREE.CylinderGeometry(.03, .035, len, 8), clay('#a8693c')); h.position.y = len / 2 - .08; return h; };
@@ -178,9 +179,261 @@ function tierMaps(src, mat){ const key = src.uuid + mat; if (TIER_TEX[key]) retu
   const mc = cv(), mx = mc.getContext('2d'); mx.fillStyle = '#000'; mx.fillRect(0, 0, W, H); mx.fillStyle = '#fff'; mx.fillRect(x0, y0, w, h);
   const tex = cn => { const t = new THREE.CanvasTexture(cn); for (const k of ['flipY', 'wrapS', 'wrapT', 'magFilter', 'minFilter', 'anisotropy']) t[k] = src[k]; return t; };
   const map = tex(c); map.colorSpace = src.colorSpace; return TIER_TEX[key] = { map, mask: tex(mc) }; }
+// Owner 2026-12-08: detailed held cans by default; ?canlook=old keeps the 2026-12-05 tint.
+const OLD_CAN_LOOK = typeof location !== 'undefined' && new URLSearchParams(location.search).get('canlook') === 'old';
+function canLugs(handle, body){
+  // Owner 2026-12-08: sibling GLB nodes have model X in common even after the handle's X rotation.
+  handle.position.x += .01;
+  handle.scale.x *= 1.14;
+  const shape = new RoundedBoxGeometry(.032, .024, .036, 2, .006);
+  const material = body.material.clone();
+  material.color.multiplyScalar(.8);
+  for (const side of [-1, 1]){
+    const lug = new THREE.Mesh(shape, material);
+    lug.position.set(side * .078, .0635, 0);
+    body.add(lug);
+  }
+}
+let canWoodMap;
+function canWood(mesh){
+  if (!canWoodMap){
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    const honey = new THREE.Color(MATS.wood.blade);
+    for (let i = 0; i < 8; i++){
+      ctx.fillStyle = honey.clone().multiplyScalar(.92 + (i * 3 % 7) * .027).getStyle();
+      ctx.fillRect(i * 32, 0, 32, 256);
+      ctx.fillStyle = '#A66F40';
+      ctx.fillRect(i * 32, 0, 1.5, 256);
+    }
+    ctx.strokeStyle = '#B9824F';
+    ctx.globalAlpha = .55;
+    for (let i = 0; i < 40; i++){
+      const x = 4 + i * 6.4;
+      ctx.beginPath();
+      for (let y = 0; y <= 256; y += 4) ctx.lineTo(x + Math.sin(y / (18 + i % 7) + i) * 2, y);
+      ctx.stroke();
+    }
+    for (const [x, y] of [[51, 83], [209, 176]]){
+      for (const r of [2, 4, 6]){
+        ctx.beginPath();
+        ctx.ellipse(x, y, r, r * 2.3, -.12, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    canWoodMap = new THREE.CanvasTexture(canvas);
+    canWoodMap.colorSpace = THREE.SRGBColorSpace;
+    canWoodMap.wrapS = THREE.RepeatWrapping;
+    canWoodMap.anisotropy = 8;
+  }
+  canProjectUV(mesh);
+  mesh.material.map = canWoodMap;
+  mesh.material.color.set('#ffffff');
+  mesh.material.roughness = .8;
+  mesh.material.metalness = 0;
+}
+const canGeometry = new WeakMap();
+function canProjectUV(mesh){
+  const source = mesh.geometry;
+  if (!canGeometry.has(source)){
+    // The GLB has UV islands for the bevels and caps. Project around local Y for a continuous surface.
+    const geo = source.index ? source.toNonIndexed() : source.clone();
+    geo.computeBoundingBox();
+    const { min, max } = geo.boundingBox, pos = geo.attributes.position, uv = [];
+    for (let i = 0; i < pos.count; i += 3){
+      const u = [i, i + 1, i + 2].map(j => Math.atan2(pos.getZ(j), pos.getX(j)) / (2 * Math.PI) + .5);
+      const crossesSeam = Math.max(...u) - Math.min(...u) > .5;
+      for (let j = 0; j < 3; j++){
+        uv.push(u[j] + (crossesSeam && u[j] < .5 ? 1 : 0), (pos.getY(i + j) - min.y) / (max.y - min.y));
+      }
+    }
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    canGeometry.set(source, geo);
+  }
+  mesh.geometry = canGeometry.get(source);
+}
+const canTierMaps = new Map();
+function canTierMap(mat){
+  if (canTierMaps.has(mat)) return canTierMaps.get(mat);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const base = new THREE.Color(MATS[mat].blade);
+  const shade = strength => base.clone().multiplyScalar(strength).getStyle();
+  let seed = 7;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const rect = (color, x, y, w, h) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, w, h);
+  };
+  const dot = (color, x, y, r) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const polygon = (color, points) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (const [x, y] of points) ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fill();
+  };
+  const rivet = (x, y) => {
+    dot(shade(.32), x, y + 1, 5);
+    dot(shade(1.3), x - 1, y - 1, 3.3);
+  };
+
+  if (mat === 'stone'){
+    rect(shade(.38), 0, 0, 256, 256);
+    for (let row = 0; row < 4; row++){
+      for (let col = -1; col < 5; col++){
+        const x = col * 64 + (row % 2) * 32, y = row * 64;
+        // Repeat the edge block with the same chisel marks on both sides of the wrap.
+        seed = 7 + row * 4 + (col + 4) % 4;
+        polygon(shade(.68 + random() * .27), [[x + 2, y + 12], [x + 10, y + 2],
+          [x + 55, y + 3], [x + 62, y + 11], [x + 61, y + 55], [x + 53, y + 62],
+          [x + 9, y + 61], [x + 3, y + 53]]);
+        rect(shade(1.14), x + 12, y + 5, 41, 3);
+        for (let i = 0; i < 8; i++){
+          dot(shade(i % 2 ? .57 : 1.15), x + 9 + random() * 46, y + 11 + random() * 44, 1 + random() * 1.5);
+        }
+        if ((row + (col + 4) % 4) % 3 === 0){
+          polygon(shade(.40), [[x + 55, y + 17], [x + 43, y + 26], [x + 47, y + 34],
+            [x + 33, y + 43], [x + 44, y + 33], [x + 40, y + 25]]);
+        }
+      }
+    }
+  } else if (mat === 'copper'){
+    rect(shade(.92), 0, 0, 256, 256);
+    for (let row = 0; row < 8; row++){
+      for (let col = 0; col < 8; col++){
+        const x = 12 + col * 32 + random() * 8, y = 15 + row * 31 + random() * 8;
+        const dimple = ctx.createRadialGradient(x, y - 3, 1, x, y, 12);
+        dimple.addColorStop(0, shade(.62));
+        dimple.addColorStop(.65, shade(1.35));
+        dimple.addColorStop(1, shade(.92));
+        dot(dimple, x, y, 12);
+      }
+    }
+    for (const x of [14, 75, 142, 208]){
+      rect(shade(.55), x - 2, 0, 4, 256);
+      const y = 218 + random() * 23;
+      dot('#4C8273', x + 5, y, 8);
+      dot('#6AAB94', x + 10, y + 5, 5);
+      dot('#548B78', x - 2, y - 6, 4);
+    }
+    for (let x = 8; x < 256; x += 16) rivet(x, 24);
+  } else if (mat === 'iron'){
+    for (let x = 0; x < 256; x += 32){
+      const plate = ctx.createLinearGradient(x, 0, x + 32, 0);
+      plate.addColorStop(0, shade(.35));
+      plate.addColorStop(.2, shade(.70));
+      plate.addColorStop(1, shade(.48));
+      rect(plate, x, 0, 32, 256);
+      rect(shade(.28), x, 0, 2, 256);
+      for (let i = 0; i < 8; i++){
+        rect(shade(.64), x + 4 + random() * 23, 18 + random() * 194, 1, 10 + random() * 22);
+      }
+      for (const y of [27, 128, 229]) rivet(x + 8, y);
+    }
+  } else if (mat === 'silver' || mat === 'gold'){
+    const gold = mat === 'gold';
+    const polish = ctx.createLinearGradient(0, 0, 0, 256);
+    for (const [stop, strength] of [[0, .72], [.19, 1.2], [.37, .92], [.45, 1.12], [.64, .73], [.83, 1.03], [1, .61]]){
+      polish.addColorStop(stop, shade(strength));
+    }
+    rect(polish, 0, 0, 256, 256);
+    rect(shade(.77), 0, 92, 256, 72);
+    for (const y of [92, 160, ...(gold ? [28, 224] : [])]){
+      rect(shade(.42), 0, y, 256, 4);
+      rect(shade(1.27), 0, y + 4, 256, 2);
+    }
+    for (let x = 16; x < 256; x += 32){
+      ctx.strokeStyle = shade(.44);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      if (gold){
+        ctx.moveTo(x - 16, 140);
+        ctx.bezierCurveTo(x - 5, 140, x + 5, 116, x + 16, 140);
+      } else {
+        ctx.moveTo(x - 16, 128);
+        ctx.lineTo(x, 108);
+        ctx.lineTo(x + 16, 128);
+        ctx.lineTo(x, 148);
+        ctx.closePath();
+      }
+      ctx.stroke();
+      if (gold){
+        polygon(shade(1.27), [[x - 4, 129], [x - 9, 118], [x - 7, 110], [x, 119]]);
+        polygon(shade(1.1), [[x + 1, 128], [x + 9, 133], [x + 10, 144], [x + 3, 139]]);
+      } else {
+        polygon(shade(1.27), [[x, 118], [x + 7, 128], [x, 138], [x - 7, 128]]);
+      }
+    }
+  } else if (mat === 'diamond'){
+    rect(shade(.85), 0, 0, 256, 256);
+    for (let row = 0; row < 4; row++){
+      for (let col = 0; col < 4; col++){
+        const x = col * 64, y = row * 64;
+        const corner = [x + 22 + random() * 20, y + 18 + random() * 28];
+        const edges = [[x, y], [x + 64, y], [x + 64, y + 64], [x, y + 64]];
+        for (let i = 0; i < 4; i++){
+          polygon(shade(.43 + random() * .94), [edges[i], edges[(i + 1) % 4], corner]);
+        }
+      }
+    }
+    for (const [x, y] of [[23, 55], [93, 156], [154, 89], [216, 196]]){
+      polygon('#F1FFFF', [[x, y - 14], [x + 3, y - 3], [x + 9, y], [x + 3, y + 3],
+        [x, y + 14], [x - 3, y + 3], [x - 9, y], [x - 3, y - 3]]);
+    }
+  }
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.anisotropy = 8;
+  canTierMaps.set(mat, map);
+  return map;
+}
 function tierTint(g, it){ const mat = it?.line && it.mat; if (!MATS[mat] || it.line === 'sword') return g; const M = MATS[mat];
-  if (it.line === 'can'){ g.traverse(o => { if (o.isMesh && /^(can_blue|can_inner)$/.test(o.material.name)){
-      o.material.color.set(M.blade); o.material.metalness = Math.min(.2, M.metal); } }); return g; }   /* freeMesh clones the can materials before tinting (owner 2026-12-05) */
+  if (it.line === 'can'){
+    g.traverse(o => {
+      if (!o.isMesh || !/^(can_blue|can_inner)$/.test(o.material.name)) return;
+      const m = o.material;   // freeMesh already cloned the can materials.
+      m.color.set(M.blade);
+      m.metalness = Math.min(.2, M.metal);
+      if (OLD_CAN_LOOK) return;
+      m.roughness = mat === 'wood' ? .8 : mat === 'stone' ? .95 : .35;
+      if (mat === 'stone'){ m.color.set('#9C9A96'); m.flatShading = true; }
+      if (mat === 'iron') m.color.set('#7E8A98');
+      if (mat === 'diamond'){ m.emissive.set('#7FF0F5'); m.emissiveIntensity = .12; }
+    });
+    if (OLD_CAN_LOOK) return g;
+    const body = g.getObjectByName('can_Body'), handle = g.getObjectByName('can_Handle');
+    if (body?.isMesh && handle) canLugs(handle, body);
+    // Owner 2026-12-08: the inside shows clear blue water on every tier.
+    const inside = g.getObjectByName('can_Inside');
+    if (inside?.isMesh) inside.material = new THREE.MeshStandardMaterial({ color: '#3FA9E8', emissive: '#1E6FB8', emissiveIntensity: .25, roughness: .08, metalness: 0, transparent: true, opacity: .9 });
+    if (mat === 'wood' && body?.isMesh){
+      g.traverse(o => { if (o.isMesh && /^can_(Body|Lip|Spout)$/.test(o.name)) canWood(o); });
+    } else if (body?.isMesh){
+      const map = canTierMap(mat);
+      g.traverse(o => {
+        if (!o.isMesh || !/^can_(Body|Lip|Spout)$/.test(o.name)) return;
+        canProjectUV(o);
+        o.material.map = map;
+        o.material.color.set('#ffffff');
+        o.material.roughness = mat === 'stone' ? .95 : mat === 'silver' || mat === 'gold' ? .3 : .43;
+        if (mat === 'stone') o.material.flatShading = true;
+      });
+    }
+    return g;
+  }
   if (mat === 'stone') return g;
   g.traverse(o => { if (!o.isMesh) return; const m0 = o.material;
     if (m0.map){ const T = tierMaps(m0.map, mat); o.material = m0.clone(); o.material.map = T.map; o.material.metalnessMap = T.mask; o.material.metalness = Math.min(.2, M.metal); }
@@ -188,6 +441,12 @@ function tierTint(g, it){ const mat = it?.line && it.mat; if (!MATS[mat] || it.l
   return g; }
 export function heldMesh(id){
   const g = new THREE.Group(), it = ITEMS[id], base = it?.line && it.mat && it.kind !== 'sword' ? it.line : id;   /* pickaxe_iron etc. use the stone tool's model, then tierTint colours its head */
+  if (id === 'coin'){
+    const coin = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .035, 16), clay('#FFC94D', { roughness: .4 }));
+    coin.rotation.x = Math.PI / 2;
+    g.add(coin);
+    return shadowAll(g);
+  }
   if (id === 'sword_bone'){
     const bone = clay('#F2E6CF'), oak = clay('#B57A4E'), sun = clay('#FFC94D');
     const blade = new THREE.Mesh(roundBox(.135, .49, .11, .05), bone); blade.position.y = .46;
@@ -435,9 +694,11 @@ export class Animator {
     const beat = A && A.type === 'mine' && U.kay.cur && DIG_BEAT[clip];
     if (beat){ const S = TUNING.dig.chopSec || .5, u = A.phase ?? (A.t / S) % 1; U.kay.cur.timeScale = 0; U.kay.cur.time = beatTime(beat, u); }
     U.kay.update(dt); } swayWear(m, s.t || 0);
+    const K = chopWeight(this, A, it0, SW, s.ground, dt); chopHand(this, B, U, K);   /* pickaxe/axe chop weight this frame (chop.js); the hand starts from its own value */
     if (A && A.type === 'eat'){   /* KayKit has no eating move: on top of Use_Item, bend the arm up so the food reaches the chin, and dip the head (owner 2026-12-02) */
       const w = Math.sin(Math.PI * Math.min(1, A.t / A.dur)); B.armR.b.rotateX(-1.1 * w); B.foreR.b.rotateX(-1.2 * w); if (B.head) B.head.b.rotateX(.18 * w); }
     /* walking or running with something in the fist: the right arm stays low as when standing (pose taken from Idle_A), so the tool head never swings across the big chibi face (seen in game 2026-12-05) */
+    if (clip === 'Idle_A' && !A && B.chest && B.head) U.idleUp = [B.chest.b.quaternion.clone(), B.head.b.quaternion.clone()];   /* the standing upper body, for the pickaxe/axe chop (chop.js) */
     if (tool && clip === 'Idle_A' && !A){ this.idleT = (this.idleT || 0) + dt; if (this.idleT > .5) U.carryQ = [B.armR.b.quaternion.clone(), B.foreR.b.quaternion.clone()]; } else this.idleT = 0;
     const low = tool && moving && !A && U.carryQ ? (TUNING.charge.carryLow ?? .85) : 0; ease('carryW', low, 10);
     if (this.carryW > .01 && U.carryQ){ B.armR.b.quaternion.slerp(U.carryQ[0], this.carryW); B.foreR.b.quaternion.slerp(U.carryQ[1], this.carryW); }
@@ -492,7 +753,9 @@ export class Animator {
          come down in the right arm's own plane, a good half block beside the body. Through the stroke the chest turns about the vertical
          (the head turns back, so he still looks at the block) until the tool's working point is straight in front of him, eased in on the
          way down, held at contact and let go in recovery. TUNING.swing.centerMaxDeg caps the turn; centerHead is how much the head turns back. */
-      const ctr = SW && A.pose === 'tool' && B.chest ? 1 : 0;
+      /* pickaxe and axe: our own overhead chop, straight down in front (engine/entity/chop.js, GPT design 2026-12-09); the hoe keeps the turn below */
+      if (K && K.w > .001) chopPose(this, m, B, U, A.type === 'charge' ? { ...A, face: s.face ?? A.face } : A, K, it, s.hold);
+      const ctr = SW && A.pose === 'tool' && !K && B.chest ? 1 : 0;
       if (ctr || this.ctrY){ const cp = A ? A.contactPhase : 1, u = A ? (A.phase ?? 0) : 1;
         const env = ctr ? (u <= cp ? (x => x * x * (3 - 2 * x))(Math.min(1, u / Math.max(.05, cp * .6))) : Math.max(0, 1 - (u - cp) / Math.max(.05, (1 - cp) * .8))) : 0;
         let want = 0; const G = ctr && env > .001 && this.swingGeometry(s.hold);

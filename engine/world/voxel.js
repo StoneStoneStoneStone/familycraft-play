@@ -111,6 +111,7 @@ const LOCKED = new THREE.Color(.80, .77, .72), FREE = new THREE.Color(1, 1, 1), 
 function shadeGeo(geo, grad){ const pos = geo.attributes.position, nrm = geo.attributes.normal, n = pos.count, c = new Float32Array(n * 3);
   for (let i = 0; i < n; i++){ const k = !grad || nrm.getY(i) > .6 ? 1 : .74 + .24 * (pos.getY(i) + .5); c.set([k, k, k], i * 3); } geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); return geo; }
 const hash = (x, y, z) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return (h ^ (h >>> 16)) >>> 0; };
+export { rnd as tileRandom, shade as tileShade };
 const LEAF_BAND = [1.16, 1.04, .93, .83];   // a crown is painted in bands: brightest on top, darker toward its base   // cells nobody may dig or build on read a little darker and warmer
 export class VoxelWorld {
   constructor(scene, { size = 32, height = 16 } = {}){
@@ -172,18 +173,26 @@ export class VoxelWorld {
   rebuild(){
     if (!this.dirty) return; this.dirty = false; const M = new THREE.Matrix4(), n = {}; let nc = 0; for (const k in this.meshes) n[k] = 0;
     const N = this.N, H = this.H;
+    const renderBlock = this.renderBlock || ((x, y, z) => this.get(x, y, z));
     for (let y = 0; y < H; y++) for (let z = 0; z < N; z++) for (let x = 0; x < N; x++){
-      const b = this.get(x, y, z); if (!b || !this.nv[b] || this.idx(x, y, z) === this.hiddenIdx) continue;
+      const b = renderBlock(x, y, z); if (!b || !this.nv[b] || this.idx(x, y, z) === this.hiddenIdx) continue;
       const leafy = b2 => !b2 || b2 === BLOCK.leaves;
-      const open = leafy(this.get(x + 1, y, z)) || leafy(this.get(x - 1, y, z)) || leafy(this.get(x, y + 1, z)) || leafy(this.get(x, y, z + 1)) || leafy(this.get(x, y, z - 1)) || (y > 0 && leafy(this.get(x, y - 1, z)));
+      const open = leafy(renderBlock(x + 1, y, z)) || leafy(renderBlock(x - 1, y, z)) || leafy(renderBlock(x, y + 1, z)) || leafy(renderBlock(x, y, z + 1)) || leafy(renderBlock(x, y, z - 1)) || (y > 0 && leafy(renderBlock(x, y - 1, z)));
       if (!open) continue;
       const h = hash(x, y, z), key = b + '_' + (this.nv[b] > 1 ? h & 3 : 0), m = this.meshes[key];
+      const place = (key, m) => {
       if (n[key] < m.instanceMatrix.count){
         // per-block tint: a small random lightness so no two blocks match, a darker warm tone on protected ground, bands on tree crowns
         let k = 1 + ((h >>> 8 & 255) / 255 - .5) * .035;   // a very small difference only: larger made a checkerboard far away
         if (b === BLOCK.leaves){ let up = 0; while (up < 3 && this.get(x, y + up + 1, z) === BLOCK.leaves) up++; k *= LEAF_BAND[up]; }
-        TINT.copy(this.lock && this.px !== undefined && Math.abs(x - this.px) <= 2 && Math.abs(z - this.pz) <= 2 && this.lock(x, z) ? LOCKED : FREE).multiplyScalar(k); m.setColorAt(n[key], TINT);
+        const tint = this.renderTint ? this.renderTint(x, y, z, b) :
+          this.lock && this.px !== undefined && Math.abs(x - this.px) <= 2 && Math.abs(z - this.pz) <= 2 && this.lock(x, z) ? LOCKED : FREE;
+        m.setColorAt(n[key], TINT.copy(tint).multiplyScalar(k));
         if (BLOCKS[b].short){ M.makeScale(1, .56, 1); M.setPosition(this.wx(x), y + .28, this.wx(z)); } else { M.makeTranslation(this.wx(x), y + .5, this.wx(z)); if (b !== BLOCK.leaves && nc < this.core.instanceMatrix.count) this.core.setMatrixAt(nc++, M); } m.setMatrixAt(n[key]++, M); }
+      };
+      const batch = this.renderBatch?.(x, y, z, h);
+      if (batch) place(batch, this.meshes[batch]);
+      else place(key, m);
     }
     this.core.count = nc; this.core.instanceMatrix.needsUpdate = true;
     for (const k in this.meshes){ this.meshes[k].count = n[k]; this.meshes[k].instanceMatrix.needsUpdate = true; if (this.meshes[k].instanceColor) this.meshes[k].instanceColor.needsUpdate = true; }

@@ -59,9 +59,9 @@ export const LAYOUT = {
     pondLink: [[70, 74], [70, 58], [62, 58], [62, 46]],
     join:     [[62, 54], [50, 54]]
   },
-  // kinds in order jelly, beetle, spiky, moss, jelly: wild ground on the west shoulder, the central north, the east shelf and the east flank
+  // kinds in order jelly, spiky, moss, jelly: wild ground on the west shoulder, the central north, the east shelf and the east flank
   spawners: [
-    { x: 16, z: 22, kind: 'jelly' }, { x: 56, z: 30, kind: 'beetle' }, { x: 74, z: 36, kind: 'spiky' },
+    { x: 16, z: 22, kind: 'jelly' }, { x: 74, z: 36, kind: 'spiky' },
     { x: 60, z: 36, kind: 'moss' }, { x: 74, z: 62, kind: 'jelly' }
   ]
 };
