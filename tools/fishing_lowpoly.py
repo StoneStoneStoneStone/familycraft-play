@@ -1,0 +1,843 @@
+# FamilyCraft fishing low-poly models (Task 9, 2026-12-10): 12 catch animals, 7 rods, 3 baits, Kradok's basket stall,
+# the spot marker and the bobber, built by code in headless Blender 5.3 and exported as three GLBs.
+#   /opt/homebrew/bin/blender -b --factory-startup --python tools/fishing_lowpoly.py            (build + check + export)
+#   /opt/homebrew/bin/blender -b --factory-startup --python tools/fishing_lowpoly.py -- render  (also the contact sheets)
+# Route: the project's proven prop route (tools/turbot_build.py: exec the shared tools/fc_build.py helper for lin(), plain
+# bpy mesh building, export_scene.gltf GLB). Colours are per-face vertex colours (one shared material, COLOR_0) so stripes,
+# bars, blotches, suckers and weave are painted blocks without textures; the game swaps the material for its clay look.
+# Axes: Blender Z up; fish head +X; front of the stall / marker board = -Y (glTF/three +Z). Units = three.js world units.
+# Sources: design/fishing/lowpoly.md (parts, budgets, hex colours, pivots), fish-style.md, lp-fish-sheet.png, lp-fish-parts.png,
+# lp-rods-bait-stall.png. Exits non-zero if a budget or the squid's 8 arms + 2 tentacles check fails.
+import bpy, bmesh, math, random, sys, os
+from math import sin, cos, radians, pi
+from mathutils import Vector, Matrix, Euler
+
+GAME = os.path.expanduser('~/Documents/game/')
+exec(open(GAME + 'tools/fc_build.py').read())          # shared helper: lin() (hex -> linear), mat(), _smooth()
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + '/'   # the worktree (tools/..)
+ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+
+# ------------------------------------------------------------------ scene + material
+bpy.ops.wm.read_factory_settings(use_empty=True)
+COL = bpy.context.scene.collection
+VC = bpy.data.materials.new('FC_fish_vc'); VC.use_nodes = True
+_nt = VC.node_tree; _b = next(n for n in _nt.nodes if n.type == 'BSDF_PRINCIPLED')
+_ca = _nt.nodes.new('ShaderNodeVertexColor'); _ca.layer_name = 'Col'
+_nt.links.new(_ca.outputs['Color'], _b.inputs['Base Color']); _b.inputs['Roughness'].default_value = .8
+
+def srgb(h): h = h.lstrip('#'); return tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)) + (1.0,)
+
+def mk(name, verts, faces, cols, parent=None, smooth=False, origin=None, recalc=True):
+    """mesh object from verts/faces with one hex colour per face (corner colour attribute 'Col'); recalc = outward normals"""
+    me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in verts], [], faces); me.update()
+    if recalc:
+        bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.to_mesh(me); bm.free(); me.update()
+    ca = me.color_attributes.new('Col', 'BYTE_COLOR', 'CORNER')
+    for p in me.polygons:
+        c = srgb(cols[p.index] if isinstance(cols, (list, tuple)) else cols)
+        for li in p.loop_indices: ca.data[li].color_srgb = c
+    me.color_attributes.active_color = ca
+    me.materials.append(VC)
+    for p in me.polygons: p.use_smooth = smooth
+    if smooth: me.set_sharp_from_angle(angle=radians(48))
+    o = bpy.data.objects.new(name, me); COL.objects.link(o)
+    if origin is not None:                      # move the pivot (fin bases, arm roots, the grip middle)
+        o2 = Vector(origin); me.transform(Matrix.Translation(-o2)); o.location = o2
+    if parent: setp(o, parent)
+    return o
+
+def setp(o, parent):
+    """parent without moving: every root is built at the world origin unrotated, so the local transform = the world one
+    (matrix_world is stale until a depsgraph update, so it must not be copied here)"""
+    o.parent = parent; o.matrix_parent_inverse.identity()
+
+def empty(name, loc=(0, 0, 0), parent=None):
+    e = bpy.data.objects.new(name, None); e.empty_display_size = .05; e.location = loc; COL.objects.link(e)
+    if parent: e.parent = parent
+    return e
+
+def tris(o): return sum(len(p.vertices) - 2 for p in o.data.polygons) if o.type == 'MESH' else 0
+def tree_tris(root): return tris(root) + sum(tree_tris(c) for c in root.children)
+
+# ------------------------------------------------------------------ shape builders
+def loft(name, st, angs, colfn, parent=None, smooth=True, origin=None, cap_back=True, cap_front=True):
+    """body along X. st = [(x, w, h, zc)] rear -> front; w/h = half width (Y) / half height (Z); w=h=0 closes to a point.
+    angs = cross-section angles (deg) for the +Y half from top 90 down to bottom -90; mirrored for the -Y half.
+    colfn(x, a, i, side) -> hex, a = mid angle of the face folded to the +Y side (90 top, -90 belly), i = band index."""
+    half = list(angs); full = half + [180 - a for a in reversed(half) if abs(a) != 90]
+    N = len(full); V, F, C = [], [], []; rings = []
+    for (x, w, h, zc) in st:
+        if w == 0 and h == 0: rings.append([len(V)]); V.append((x, 0, zc)); continue
+        r = []
+        for a in full:
+            r.append(len(V)); V.append((x, w * cos(radians(a)), zc + h * sin(radians(a))))
+        rings.append(r)
+    def fa(j):          # mid angle of segment j..j+1 folded to the +Y side, and which side it is on
+        a0, a1 = radians(full[j]), radians(full[(j + 1) % N]); cs, sn = cos(a0) + cos(a1), sin(a0) + sin(a1)
+        m = math.degrees(math.atan2(sn, cs)); side = 1 if cs >= -1e-9 else -1
+        if side < 0: m = 180 - m if m > 0 else -180 - m
+        return m, side
+    for i in range(len(rings) - 1):
+        A, B = rings[i], rings[i + 1]; xm = (st[i][0] + st[i + 1][0]) / 2
+        for j in range(N):
+            a, side = fa(j)
+            if len(A) == 1:   F.append((A[0], B[(j + 1) % N], B[j]))
+            elif len(B) == 1: F.append((A[j], A[(j + 1) % N], B[0]))
+            else:             F.append((A[j], A[(j + 1) % N], B[(j + 1) % N], B[j]))
+            C.append(colfn(xm, a, i, side))
+    if cap_back and len(rings[0]) > 1:
+        c = len(V); x, w, h, zc = st[0]; V.append((x - .004, 0, zc)); A = rings[0]
+        for j in range(N): F.append((A[(j + 1) % N], A[j], c)); C.append(colfn(x, fa(j)[0], -1, fa(j)[1]))
+    if cap_front and len(rings[-1]) > 1:
+        c = len(V); x, w, h, zc = st[-1]; V.append((x + min(w, h) * .45, 0, zc)); A = rings[-1]
+        for j in range(N): F.append((A[j], A[(j + 1) % N], c)); C.append(colfn(x, fa(j)[0], len(st), fa(j)[1]))
+    return mk(name, V, F, C, parent, smooth, origin)
+
+def fin(name, pts, col, t=.02, M=None, parent=None, origin=None, cols=None):
+    """flat fin from 2D outline pts (u, v) in the X-Z plane (median fins at y=0); M places it (pectorals, pelvics).
+    t = thickness (0: a double-faced sheet with no edge faces)."""
+    M = M or Matrix.Identity(4); n = len(pts); V = []
+    for s in ((t / 2, -t / 2) if t else (0, 0)):
+        for (u, v) in pts: V.append(M @ Vector((u, s, v)))
+    area = sum(pts[k][0] * pts[(k + 1) % n][1] - pts[(k + 1) % n][0] * pts[k][1] for k in range(n))
+    ccw = list(range(n)) if area > 0 else list(range(n - 1, -1, -1))     # counter-clockwise in (u, v) = normal toward -Y
+    F = [tuple(reversed(ccw)), tuple(n + k for k in ccw)]                  # +Y sheet faces +Y, -Y sheet faces -Y
+    if t:
+        for k in range(n): F.append((k, (k + 1) % n, n + (k + 1) % n, n + k))
+    return mk(name, V, F, cols or col, parent, False, origin if origin is not None else (M @ Vector((pts[0][0], 0, pts[0][1]))), recalc=bool(t))
+
+def strip(name, cols_uv, colors, t=.02, M=None, parent=None, origin=None):
+    """fin made of columns (u, v_bottom, v_top) so each band between columns can take its own colour (barred tail)"""
+    M = M or Matrix.Identity(4); k = len(cols_uv); V = []
+    for s in (t / 2, -t / 2):
+        for (u, b, tp) in cols_uv: V.append(M @ Vector((u, s, b))); V.append(M @ Vector((u, s, tp)))
+    o2 = 2 * k; F, C = [], []
+    for i in range(k - 1):
+        b0, t0, b1, t1 = 2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 3
+        F.append((b0, b1, t1, t0)); F.append((o2 + b0, o2 + t0, o2 + t1, o2 + b1))
+        F.append((t0, t1, o2 + t1, o2 + t0)); F.append((b0, o2 + b0, o2 + b1, b1))
+        C += [colors[i]] * 4
+    F.append((0, 1, o2 + 1, o2 + 0)); F.append((2 * k - 2, o2 + 2 * k - 2, o2 + 2 * k - 1, 2 * k - 1)); C += [colors[0], colors[-1]]
+    F = [tuple(reversed(f)) for f in F]
+    return mk(name, V, F, C, parent, False, origin if origin is not None else (M @ Vector((cols_uv[0][0], 0, (cols_uv[0][1] + cols_uv[0][2]) / 2))))
+
+def tube(name, path, radii, sides, colfn, parent=None, smooth=True, ref=(0, 0, 1), cap0=False, phase=0.0, origin=None):
+    """tube along a path of points; radii = r or (r_side, r_up) per point; last radius 0 = pointed tip.
+    colfn(i, a, side) -> hex (a = section angle of the face, 90 = 'up' side)"""
+    P = [Vector(p) for p in path]; V, F, C = [], [], []; rings = []
+    for i, p in enumerate(P):
+        tng = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized(); R = Vector(ref)
+        if abs(tng.dot(R)) > .92: R = Vector((1, 0, 0)) if abs(tng.x) < .9 else Vector((0, 1, 0))
+        u = (R - tng * R.dot(tng)).normalized(); s = tng.cross(u)
+        r = radii[i]; rx, ry = (r, r) if not isinstance(r, (tuple, list)) else r
+        if rx == 0 and ry == 0: rings.append([len(V)]); V.append(tuple(p)); continue
+        ring = []
+        for j in range(sides):
+            a = 2 * pi * j / sides + phase; ring.append(len(V)); V.append(tuple(p + s * rx * cos(a) + u * ry * sin(a)))
+        rings.append(ring)
+    for i in range(len(rings) - 1):
+        A, B = rings[i], rings[i + 1]
+        for j in range(sides):
+            am = math.degrees(2 * pi * (j + .5) / sides + phase)
+            if len(B) == 1: F.append((A[j], A[(j + 1) % sides], B[0]))
+            elif len(A) == 1: F.append((A[0], B[(j + 1) % sides], B[j]))
+            else: F.append((A[j], A[(j + 1) % sides], B[(j + 1) % sides], B[j]))
+            C.append(colfn(i, ((am + 180) % 360) - 180, 1))
+    if cap0 and len(rings[0]) > 1:
+        F.append(tuple(reversed(rings[0]))); C.append(colfn(0, 0, 0))
+    return mk(name, V, F, C, parent, smooth, origin if origin is not None else path[0])
+
+def flip(o):
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.reverse_faces(bm, faces=bm.faces[:]); bm.to_mesh(o.data); bm.free(); o.data.update()
+
+def eye(name, c, n, r, parent=None, white='#FFF6E8', pupil='#3A1F08', seg=8, hl=True):
+    """a toy eye: a white ring sitting on the skin and a dark domed pupil with one light facet (the highlight)"""
+    c, n = Vector(c), Vector(n).normalized(); up = Vector((0, 0, 1)) if abs(n.z) < .9 else Vector((1, 0, 0))
+    a1 = (up - n * up.dot(n)).normalized(); a2 = n.cross(a1); V, F, C = [], [], []
+    for j in range(seg):
+        a = 2 * pi * j / seg; V.append(tuple(c - n * r * .25 + (a1 * cos(a) + a2 * sin(a)) * r))
+    for j in range(seg):
+        a = 2 * pi * j / seg; V.append(tuple(c + n * r * .38 + (a1 * cos(a) + a2 * sin(a)) * r * .62))
+    V.append(tuple(c + n * r * .62))
+    for j in range(seg):
+        F.append((j, (j + 1) % seg, seg + (j + 1) % seg, seg + j)); C.append(white)
+    for j in range(seg):
+        F.append((seg + j, seg + (j + 1) % seg, 2 * seg)); C.append(white if (hl and j == 1) else pupil)
+    o = mk(name, V, F, C, parent, False, tuple(c), recalc=False); fix_out(o, n); return o
+
+def fix_out(o, n):
+    me = o.data; p = me.polygons[-1]
+    if p.normal.dot(n) < 0: flip(o)
+
+def surf(st, x, a):
+    """point and outward normal on an elliptical loft at x, section angle a (deg, +Y side)"""
+    for i in range(len(st) - 1):
+        if st[i][0] <= x <= st[i + 1][0]:
+            k = (x - st[i][0]) / (st[i + 1][0] - st[i][0]); w = st[i][1] + k * (st[i + 1][1] - st[i][1])
+            h = st[i][2] + k * (st[i + 1][2] - st[i][2]); zc = st[i][3] + k * (st[i + 1][3] - st[i][3]); break
+    ca, sa = cos(radians(a)), sin(radians(a))
+    p = Vector((x, w * ca, zc + h * sa)); n = Vector((0, ca / max(w, 1e-3), sa / max(h, 1e-3))).normalized(); return p, n
+
+def at(x, y, z, rx=0, ry=0, rz=0, sx=1, sy=1, sz=1):
+    return Matrix.Translation((x, y, z)) @ Euler((radians(rx), radians(ry), radians(rz)), 'XYZ').to_matrix().to_4x4() @ Matrix.Diagonal((sx, sy, sz, 1))
+
+def pair(fn):
+    """build a left/right pair: fn(side) with side = +1 (+Y) / -1"""
+    return [fn(1), fn(-1)]
+
+def eyes(prefix, st, x, a, r, root, **kw):
+    out = []
+    for s in (1, -1):
+        p, n = surf(st, x, a); p.y *= s; n.y *= s; out.append(eye('%s_eye_%s' % (prefix, 'L' if s > 0 else 'R'), p + n * r * .05, n, r, root, **kw))
+    return out
+
+def side_fin(name, pts, col, x, y, z, yaw, tilt, root, t=.016):
+    """paired fin: outline in its own (u along body, v down/out) plane, swung out from the side by yaw and tilted by tilt"""
+    out = []
+    for s in (1, -1):
+        M = at(x, s * y, z, rx=s * tilt, rz=-s * yaw)
+        out.append(fin('%s_%s' % (name, 'L' if s > 0 else 'R'), pts, col, t, M, root))
+    return out
+
+def rnd_pick(seed):
+    R = random.Random(seed); return lambda p: R.random() < p
+
+# ------------------------------------------------------------------ the twelve animals
+FISH = {}
+def fish_root(fid, hold):
+    r = empty(fid); FISH[fid] = r; empty(fid + '_hold', hold, r); return r
+
+def mouth_paint(base, mouth='#6B4A3A'):
+    """paint a small mouth: the lower front faces of the last band"""
+    return lambda x, a, i, side, last: mouth if (last and -40 < a < -8) else base
+
+def build_mackerel():
+    R = fish_root('mackerel', (-.43, 0, 0))
+    st = [(-.46, .035, .05, 0), (-.36, .06, .09, 0), (-.2, .1, .15, .005), (0, .12, .185, .01), (.18, .118, .18, .01), (.32, .095, .15, 0), (.42, .06, .1, -.01), (.5, 0, 0, -.02)]
+    angs = [90, 70, 57, 47, 28, -10, -50, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -45 < a < -5: return '#7A5A48'
+        if a > 76: return '#294D63'
+        if a > 60: return '#59746C'
+        if a > 51: return '#294D63'          # the narrow upper-back stripe
+        if a > 37: return '#59746C' if x < .3 else '#6E8780'
+        return '#D0CFBF' if a > -40 else '#E2E0D3'
+    loft('mackerel_body', st, angs, col, R)
+    O = '#A98847'
+    fin('mackerel_tail', [(-.44, .03), (-.6, .2), (-.67, .2), (-.56, 0), (-.67, -.2), (-.6, -.2), (-.44, -.03)], O, .022, parent=R)
+    fin('mackerel_dorsal1', [(.08, .16), (-.1, .16), (-.03, .33)], O, .02, parent=R)
+    fin('mackerel_dorsal2', [(-.13, .13), (-.23, .11), (-.2, .23)], O, .018, parent=R)
+    fin('mackerel_anal', [(-.12, -.13), (-.22, -.1), (-.2, -.22)], O, .018, parent=R)
+    fin('mackerel_finlets_top', [(-.25, .085), (-.27, .13), (-.3, .075), (-.32, .115), (-.35, .06), (-.37, .1), (-.4, .05), (-.42, .045)], O, 0, parent=R)
+    fin('mackerel_finlets_bottom', [(-.25, -.085), (-.27, -.13), (-.3, -.075), (-.32, -.115), (-.35, -.06), (-.37, -.1), (-.4, -.05), (-.42, -.045)], O, 0, parent=R)
+    side_fin('mackerel_pectoral', [(0, .03), (0, -.02), (-.17, -.04)], O, .24, .1, -.02, 22, 10, R)
+    side_fin('mackerel_pelvic', [(0, 0), (0, -.02), (-.1, -.07)], O, .14, .07, -.15, 18, 25, R)
+    eyes('mackerel', st, .36, 22, .048, R)
+
+def build_puffer():
+    R = fish_root('puffer', (-.3, 0, 0)); pick = rnd_pick(7)
+    st = [(-.3, .05, .06, 0), (-.25, .16, .17, 0), (-.13, .26, .27, 0), (.02, .29, .3, 0), (.15, .27, .28, 0), (.26, .2, .2, 0), (.32, .1, .1, 0)]
+    angs = [90, 54, 18, -18, -54, -90]
+    patch = {}
+    def col(x, a, i, side):
+        if a < -24: return '#F1D6A4'
+        k = (round(x, 3), round(a, 1), side)
+        if k not in patch: patch[k] = pick(.38)
+        return '#654923' if patch[k] else '#947235'
+    loft('puffer_body', st, angs, col, R)
+    # beak: a short ivory snout with a darker seam line
+    loft('puffer_beak', [(.3, .075, .07, -.03), (.36, .06, .055, -.03), (.385, .03, .028, -.03)], [90, 30, -30, -90],
+         lambda x, a, i, side: '#7A5A3A' if (i == 1 and -20 < a < 20) else '#F1D6A4', R, cap_back=False)
+    # one batch of short spines: three-sided cones over the skin, ivory on the belly, ochre above
+    V, F, C = [], [], []; R2 = random.Random(3)
+    spots = []
+    for xi, x in enumerate((-.16, -.02, .12)):
+        for a in (-72, -42, -12, 18, 48):
+            for s in (1, -1):
+                spots.append((x + (.035 if (a // 30) % 2 else 0) + R2.uniform(-.015, .015), a + R2.uniform(-5, 5), s))
+    for (x, a, s) in spots:
+        p, n = surf(st, x, a); p.y *= s; n.y *= s
+        up = Vector((0, 0, 1)) if abs(n.z) < .9 else Vector((1, 0, 0)); a1 = (up - n * up.dot(n)).normalized(); a2 = n.cross(a1)
+        b = len(V); r = .022
+        for k in range(3): ang = 2 * pi * k / 3; V.append(tuple(p - n * .01 + (a1 * cos(ang) + a2 * sin(ang)) * r))
+        V.append(tuple(p + n * .05)); c = '#F1D6A4' if a < -24 else '#D8B878'
+        for k in range(3): F.append((b + k, b + (k + 1) % 3, b + 3)); C.append(c)
+    sp = mk('puffer_spines', V, F, C, R, False, (0, 0, 0), recalc=False)
+    # outward winding check per spine is done by construction order (a1, a2 = right-handed around n)
+    G = '#D89D3B'
+    side_fin('puffer_pectoral', [(0, .06), (-.06, .11), (-.13, .04), (-.12, -.06), (0, -.05)], G, .1, .26, -.02, 55, 0, R, .018)
+    fin('puffer_dorsal', [(-.16, .22), (-.25, .14), (-.33, .22), (-.29, .29)], G, .02, parent=R)
+    fin('puffer_anal', [(-.16, -.22), (-.25, -.14), (-.33, -.22), (-.29, -.29)], G, .02, parent=R)
+    fin('puffer_tail', [(-.28, .04), (-.38, .13), (-.46, .07), (-.46, -.07), (-.38, -.13), (-.28, -.04)], G, .022, parent=R)
+    eyes('puffer', st, .2, 36, .075, R)
+
+def build_squid():
+    # head forward +X with the arms in front of it; the mantle behind, pointed rear with two triangular fins
+    R = fish_root('squid', (-.3, 0, 0)); pick = rnd_pick(11)
+    st = [(-.58, 0, 0, 0), (-.48, .06, .06, 0), (-.32, .1, .1, 0), (-.1, .13, .13, 0), (.06, .13, .125, 0), (.1, .115, .11, 0)]
+    spk = {}
+    def mcol(x, a, i, side):
+        if a < -40: return '#F2BA8D'
+        k = (round(x, 3), round(a, 1), side)
+        if k not in spk: spk[k] = pick(.3)
+        return '#AC5046' if spk[k] else '#DE825F'
+    loft('squid_mantle', st, [90, 45, 0, -45, -90], mcol, R)
+    for s, nm in ((1, 'L'), (-1, 'R')):
+        V = [(-.6, 0, 0), (-.24, s * .1, 0), (-.46, s * .27, 0)]
+        fin('squid_fin_' + nm, [(-.6, 0), (-.23, 0), (-.44, .17)], '#DE825F', .02, at(0, s * .07, 0, rx=-s * 90), R)
+    sth = [(.1, .09, .085, 0), (.16, .1, .095, 0), (.23, .09, .085, 0), (.28, .055, .055, 0)]
+    loft('squid_head', sth, [90, 30, -30, -90], lambda x, a, i, side: '#F2BA8D' if a < -40 else '#DE825F', R, cap_back=False)
+    eyes('squid', sth, .18, 20, .055, R)
+    # eight short arms in two rows of four around the mouth, curling forward-down; suckers = pale faces on the inner side
+    for k in range(8):
+        th = radians(-90 + 45 * k + 22.5); y0, z0 = .045 * cos(th), .04 * sin(th)
+        d = Vector((1, .55 * cos(th), .35 * sin(th) - .15)).normalized(); p0 = Vector((.27, y0, z0))
+        pth = [p0, p0 + d * .08, p0 + d * .15 + Vector((0, 0, -.03)), p0 + d * .2 + Vector((-.01, 0, -.07))]
+        tube('squid_arm_%d' % (k + 1), [tuple(p) for p in pth], [.024, .019, .013, 0], 3,
+             lambda i, a, s: '#F2BA8D' if (i in (1, 2) and -135 < a < -45) else ('#DE825F' if i == 0 else '#E08F70'), R)
+    # two long feeding tentacles with sucker-dotted clubs, reaching forward and up
+    for s, nm in ((1, 'L'), (-1, 'R')):
+        p0 = Vector((.27, s * .02, .03))
+        pth = [p0, p0 + Vector((.13, s * .05, .06)), p0 + Vector((.26, s * .1, .14)), p0 + Vector((.34, s * .13, .21)), p0 + Vector((.41, s * .15, .27)), p0 + Vector((.47, s * .15, .31))]
+        tube('squid_tentacle_' + nm, [tuple(p) for p in pth], [.015, .012, .012, .034, .03, 0], 4,
+             lambda i, a, s2: ('#F2BA8D' if (i >= 3 and (i + int((a + 180) // 90)) % 2 == 0) else '#E08F70'), R)
+
+def build_barb():
+    R = fish_root('barb', (-.4, 0, 0))
+    st = [(-.42, .03, .06, 0), (-.32, .055, .12, 0), (-.16, .085, .23, .01), (0, .1, .27, .02), (.16, .095, .24, .01), (.3, .075, .16, 0), (.4, .05, .085, -.01), (.46, 0, 0, -.02)]
+    angs = [90, 66, 46, 26, 0, -30, -60, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -40 < a < -5: return '#8C6A58'
+        if a > 66: return '#868B74'
+        if a > 46: return '#A9AC9C'
+        if a > 26: return '#EEF0EA'                       # the silver shine band
+        if i in (2, 4) and a > -30: return '#B9BBB2'      # sparse darker scale edges
+        return '#C9CAC2'
+    loft('barb_body', st, angs, col, R)
+    G, Y = '#77797D', '#B9A05F'
+    fin('barb_tail', [(-.4, .04), (-.58, .24), (-.65, .22), (-.53, 0), (-.65, -.22), (-.58, -.24), (-.4, -.04)], G, .022, parent=R)
+    fin('barb_dorsal', [(.06, .26), (-.14, .23), (-.06, .5)], G, .02, parent=R)
+    fin('barb_anal', [(-.14, -.2), (-.28, -.12), (-.26, -.3)], Y, .018, parent=R)
+    side_fin('barb_pectoral', [(0, .02), (0, -.02), (-.15, -.06)], G, .3, .07, -.07, 22, 12, R)
+    side_fin('barb_pelvic', [(0, 0), (0, -.02), (-.1, -.1)], Y, .05, .06, -.24, 16, 25, R)
+    eyes('barb', st, .32, 22, .05, R)
+
+def build_perch():
+    R = fish_root('perch', (-.38, 0, 0)); pick = rnd_pick(5)
+    st = [(-.4, .035, .07, 0), (-.3, .07, .14, 0), (-.12, .1, .21, .01), (.06, .11, .22, .01), (.22, .1, .18, 0), (.34, .075, .11, -.01), (.42, 0, 0, -.03)]
+    angs = [90, 60, 30, 0, -35, -90]
+    mot = {}
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -40 < a < -5: return '#6E5A48'
+        if a > 58: return '#64755D'
+        if a < -40: return '#C2CABB'
+        k = (round(x, 3), round(a, 1), side)
+        if k not in mot: mot[k] = pick(.2)
+        return '#7F8F7C' if mot[k] else '#A6B2A2'
+    loft('perch_body', st, angs, col, R)
+    D, T = '#52624F', '#685B4D'
+    # serrated gill edge: a toothed plate on each cheek
+    for s, nm in ((1, 'L'), (-1, 'R')):
+        pts = [(0, .12), (.012, .07), (-.02, .05), (.012, .01), (-.02, -.03), (.012, -.06), (-.02, -.09), (0, -.12), (.03, -.1), (.04, .1)]
+        fin('perch_gill_' + nm, pts, D, 0, at(.2, s * .103, 0, rz=s * 12), R)
+    top = [(.22, .17)]
+    for k in range(9):
+        x = .17 - k * .055; top += [(x, .34 - k * .006), (x - .027, .23)]
+    top += [(-.33, .25), (-.37, .11)]
+    fin('perch_dorsal', top, D, 0, parent=R)
+    fin('perch_anal', [(-.06, -.2), (-.12, -.3), (-.3, -.24), (-.33, -.12)], D, .018, parent=R)
+    fin('perch_tail', [(-.38, .05), (-.48, .14), (-.57, .1), (-.6, 0), (-.57, -.1), (-.48, -.14), (-.38, -.05)], T, .022, parent=R)
+    side_fin('perch_pectoral', [(0, .03), (0, -.03), (-.12, -.06), (-.13, 0)], T, .2, .085, -.04, 25, 10, R)
+    side_fin('perch_pelvic', [(0, 0), (0, -.02), (-.09, -.09)], D, .12, .06, -.19, 15, 25, R)
+    eyes('perch', st, .3, 24, .048, R)
+
+def build_catfish():
+    R = fish_root('catfish', (-.48, 0, 0))
+    st = [(-.5, .04, .06, 0), (-.34, .075, .11, 0), (-.12, .1, .13, 0), (.1, .12, .125, -.01), (.28, .145, .1, -.02), (.42, .125, .07, -.03), (.5, .08, .045, -.035)]
+    angs = [90, 55, 20, -15, -50, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 1 and -50 < a < -5: return '#3E342E'
+        if a < -30: return '#B6A18A'
+        if a < -12: return '#8A7A6A'
+        return '#594F48' if (i % 2 or a > 50) else '#5F554D'
+    loft('catfish_body', st, angs, col, R)
+    B = '#4E4540'
+    fin('catfish_dorsal', [(.08, .12), (-.46, .055), (-.47, .12), (-.3, .16), (.02, .17)], B, .016, parent=R)
+    fin('catfish_anal', [(-.04, -.1), (-.46, -.055), (-.47, -.12), (-.3, -.15), (-.06, -.14)], B, .016, parent=R)
+    fin('catfish_tail', [(-.5, .03), (-.56, .1), (-.66, .09), (-.71, 0), (-.66, -.09), (-.56, -.1), (-.5, -.03)], B, .02, parent=R)
+    side_fin('catfish_pectoral', [(0, .015), (0, -.015), (-.09, -.04)], B, .28, .13, -.08, 35, 25, R)
+    side_fin('catfish_pelvic', [(0, 0), (0, -.015), (-.07, -.05)], B, -.02, .08, -.12, 25, 30, R)
+    eyes('catfish', st, .36, 38, .036, R)
+    # four pairs of tapered barbels: nasal and maxillary on top, two chin pairs below
+    BC = '#CCAB80'
+    spec = [('nasal', (.47, .05, .02), (.58, .14, .12), (.64, .2, .07), .2),
+            ('maxillary', (.5, .07, -.02), (.62, .22, -.02), (.66, .33, -.1), .3),
+            ('chin1', (.49, .03, -.06), (.6, .08, -.14), (.64, .13, -.22), .2),
+            ('chin2', (.47, .06, -.06), (.55, .16, -.13), (.57, .24, -.2), .2)]
+    for nm, p0, p1, p2, _ in spec:
+        for s, sd in ((1, 'L'), (-1, 'R')):
+            P = [(p0[0], s * p0[1], p0[2]), (p1[0], s * p1[1], p1[2]), (p2[0], s * p2[1], p2[2])]
+            tube('catfish_barbel_%s_%s' % (nm, sd), P, [.012, .007, 0], 3, lambda i, a, s2: BC, R, smooth=False)
+
+def build_tilapia():
+    R = fish_root('tilapia', (-.4, 0, 0))
+    st = [(-.42, .035, .07, 0), (-.32, .06, .16, 0), (-.18, .09, .25, .01), (-.02, .105, .28, .02), (.14, .1, .26, .01), (.28, .08, .19, 0), (.38, .055, .11, -.02), (.45, 0, 0, -.04)]
+    angs = [90, 60, 30, 0, -35, -65, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -45 < a < -5: return '#7A5A58'
+        if a < -50: return '#D2C5AF'
+        if a < -20: return '#ADB0A9'
+        return '#5E6469' if (i % 2 == 1 and i < 6) else '#737A80'   # faint vertical body bars
+    loft('tilapia_body', st, angs, col, R)
+    F_ = '#8E8899'
+    # continuous dorsal: spiny front, soft pointed rear lobe
+    top = [(.24, .2)]
+    for k in range(7): x = .2 - k * .06; top += [(x, .36 - k * .004), (x - .03, .29)]
+    top += [(-.25, .33), (-.36, .24), (-.38, .14)]
+    fin('tilapia_dorsal', top, F_, 0, parent=R)
+    fin('tilapia_anal', [(-.1, -.23), (-.22, -.33), (-.36, -.2), (-.36, -.12)], F_, .018, parent=R)
+    cols = [(-.4, -.06, .06), (-.46, -.13, .13), (-.52, -.17, .17), (-.58, -.17, .17), (-.63, -.13, .13), (-.66, -.06, .06)]
+    strip('tilapia_tail', cols, ['#9A9DA0', '#51504D', '#9A9DA0', '#51504D', '#9A9DA0'], .022, parent=R)
+    side_fin('tilapia_pectoral', [(0, .03), (0, -.03), (-.16, -.04), (-.14, .01)], F_, .22, .085, -.04, 22, 10, R)
+    side_fin('tilapia_pelvic', [(0, 0), (0, -.02), (-.1, -.12)], F_, .1, .06, -.25, 14, 25, R)
+    eyes('tilapia', st, .32, 24, .05, R)
+
+def build_snakehead():
+    R = fish_root('snakehead', (-.5, 0, 0))
+    st = [(-.52, .045, .065, 0), (-.38, .08, .1, 0), (-.2, .1, .12, 0), (-.02, .11, .125, 0), (.16, .112, .12, 0), (.3, .115, .1, -.01), (.42, .1, .075, -.02), (.52, .07, .045, -.03), (.56, 0, 0, -.035)]
+    angs = [90, 60, 30, 12, 0, -30, -60, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -45 < a < -5: return '#4E3420'
+        if a < -40: return '#C7A36C'
+        if x > .3 and 0 <= a <= 12: return '#624228'          # the fine dark stripe from jaw toward the gill
+        if x > .3: return '#8C6940' if a > -30 else '#B08A55'
+        band = math.floor((x + .13 * (a / 45)) / .15) % 2
+        return '#624228' if band and a > -35 else '#8C6940' if a > -30 else '#A98451'
+    loft('snakehead_body', st, angs, col, R)
+    B = '#7B492B'
+    fin('snakehead_dorsal', [(.22, .11), (-.5, .05), (-.5, .12), (-.3, .19), (.16, .17)], B, .016, parent=R)
+    fin('snakehead_anal', [(-.02, -.11), (-.5, -.05), (-.5, -.12), (-.3, -.17), (-.04, -.15)], B, .016, parent=R)
+    fin('snakehead_tail', [(-.5, .04), (-.56, .13), (-.66, .14), (-.73, 0), (-.66, -.14), (-.56, -.13), (-.5, -.04)], B, .02, parent=R)
+    side_fin('snakehead_pectoral', [(0, .03), (0, -.03), (-.12, -.05), (-.13, .01)], B, .28, .1, -.05, 24, 10, R)
+    side_fin('snakehead_pelvic', [(0, 0), (0, -.02), (-.08, -.06)], B, .12, .06, -.12, 18, 25, R)
+    eyes('snakehead', st, .43, 30, .04, R)
+
+def build_eel():
+    # one long tapered body in a soft S, nearly finless: only a thin fold on the last part of the tail
+    pth, rad = [], []
+    N = 15
+    for k in range(N):
+        t = k / (N - 1); x = -.85 + 1.62 * t; z = .1 * sin(t * 2 * pi * 1.0 + .6) * (1 - .3 * t)
+        pth.append((x, 0, z))
+        r = .075 if t > .25 else .015 + .06 * (t / .25)
+        if t > .88: r = .075 - (t - .88) / .12 * .035
+        rad.append((r * .85, r))
+    pth.append((.79, 0, pth[-1][2] - .01)); rad.append(0)
+    R = fish_root('eel', (pth[3][0], 0, pth[3][2]))
+    def col(i, a, s):
+        if i == N - 1 and -150 < a < -30: return '#5A3E22'
+        if -150 < a < -30: return '#A98147'
+        return '#6A4B2B' if (i * 7 + int(a)) % 5 == 0 else '#775731'
+    tube('eel_body', pth, rad, 6, col, R, phase=pi / 6, cap0=True)
+    # cap the tail tip: the first ring is tiny; the fold runs along the last third
+    tz = [p[2] for p in pth]
+    up = lambda i: rad[i][1] + .03
+    fold = [(pth[0][0] - .03, tz[0]), (pth[1][0], tz[1] + up(1)), (pth[3][0], tz[3] + up(3)), (pth[5][0], tz[5] + rad[5][1] * .7),
+            (pth[5][0], tz[5] - rad[5][1] * .7), (pth[3][0], tz[3] - up(3)), (pth[1][0], tz[1] - up(1))]
+    fin('eel_fold', fold, '#6A4B2B', 0, parent=R)
+    p = Vector(pth[-3]); rx, ry = rad[-3]
+    for s, nm in ((1, 'L'), (-1, 'R')):
+        eye('eel_eye_' + nm, p + Vector((0, s * rx * .8, ry * .55)), (.15, s * .8, .6), .03, R)
+
+def build_mullet():
+    R = fish_root('mullet', (-.42, 0, 0))
+    st = [(-.44, .035, .055, 0), (-.32, .065, .1, 0), (-.14, .1, .15, 0), (.06, .115, .16, 0), (.24, .11, .145, -.005), (.38, .09, .11, -.01), (.45, .065, .07, -.02), (.49, .035, .035, -.025)]
+    angs = [90, 62, 40, 30, 18, 8, -25, -60, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 1 and -45 < a < -5: return '#5E5452'
+        if a > 62: return '#747B80'
+        if 30 < a <= 40 or 8 < a <= 18: return '#858A8D'      # faint flank stripes
+        if a < -42: return '#D7C6AC'
+        return '#B9BAB6'
+    loft('mullet_body', st, angs, col, R)
+    G = '#8C9196'
+    fin('mullet_tail', [(-.42, .03), (-.58, .19), (-.64, .18), (-.54, 0), (-.64, -.18), (-.58, -.19), (-.42, -.03)], G, .022, parent=R)
+    fin('mullet_dorsal1', [(.1, .15), (-.02, .15), (.03, .27)], G, .018, parent=R)
+    fin('mullet_dorsal2', [(-.2, .12), (-.3, .09), (-.27, .2)], G, .018, parent=R)
+    fin('mullet_anal', [(-.18, -.12), (-.3, -.09), (-.28, -.19)], G, .018, parent=R)
+    side_fin('mullet_pectoral', [(0, .025), (0, -.02), (-.15, .02)], G, .27, .1, .05, 20, 0, R)
+    side_fin('mullet_pelvic', [(0, 0), (0, -.02), (-.1, -.07)], G, .06, .07, -.14, 16, 25, R)
+    eyes('mullet', st, .38, 25, .046, R)
+
+def build_mudskipper():
+    R = fish_root('mudskipper', (-.4, 0, 0)); pick = rnd_pick(19)
+    st = [(-.42, .035, .045, .02), (-.3, .06, .075, .02), (-.12, .095, .11, .03), (.06, .12, .13, .03), (.22, .125, .13, .03), (.34, .1, .1, .02), (.42, .065, .06, 0), (.45, 0, 0, -.01)]
+    angs = [90, 55, 25, 0, -35, -90]
+    fl = {}
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -45 < a < -5: return '#5A4A3A'
+        if a < -30: return '#BA9B70'
+        k = (round(x, 3), round(a, 1), side)
+        if k not in fl: fl[k] = pick(.3) and x < .3 and a > -10
+        return '#91B9BD' if fl[k] else '#736451'
+    loft('mudskipper_body', st, angs, col, R)
+    FB = '#7B6446'
+    # goggle eyes: two raised turrets on top of the head, close together
+    for s, nm in ((1, 'L'), (-1, 'R')):
+        tube('mudskipper_eyestalk_' + nm, [(.3, s * .045, .12), (.31, s * .055, .19)], [.035, .032], 6, lambda i, a, s2: '#736451', R, cap0=False)
+        eye('mudskipper_eye_' + nm, (.315, s * .06, .2), (.25, s * .55, .8), .055, R)
+    # arm-like pectoral fins: a fleshy base and a ray fan planted down and forward
+    for s, nm in ((1, 'L'), (-1, 'R')):
+        tube('mudskipper_arm_' + nm, [(.16, s * .1, -.05), (.17, s * .17, -.1)], [.032, .028], 5, lambda i, a, s2: '#8A7356', R)
+        M = at(.17, s * .18, -.11, rx=s * 35, rz=0)
+        cols = None
+        fin('mudskipper_pectoral_' + nm, [(.06, 0), (.09, -.08), (.03, -.14), (-.05, -.15), (-.11, -.1), (-.08, 0)], FB, .018, M, R)
+    fin('mudskipper_dorsal1', [(.08, .12), (-.06, .13), (-.04, .3), (.03, .29)], FB, .016, parent=R)
+    fin('mudskipper_dorsal2', [(-.1, .12), (-.38, .07), (-.36, .14), (-.14, .2)], FB, .016, parent=R)
+    fin('mudskipper_anal', [(-.12, -.08), (-.36, -.03), (-.35, -.1), (-.16, -.13)], FB, .016, parent=R)
+    side_fin('mudskipper_pelvic', [(0, 0), (0, -.02), (-.07, -.06)], FB, .02, .05, -.09, 10, 30, R)
+    fin('mudskipper_tail', [(-.41, .04), (-.5, .12), (-.59, .1), (-.62, .02), (-.59, -.07), (-.5, -.09), (-.41, -.01)], FB, .02, parent=R)
+
+def build_mudcrab():
+    # eyes forward +X, legs out to the sides; shell = toothed rim, raised top, flat umber underside
+    R = fish_root('mudcrab', (-.27, 0, .05)); pick = rnd_pick(23)
+    N = 16; V, F, C = [], [], []; rx, ry = .3, .44
+    outer = []
+    for j in range(N):
+        a = 2 * pi * j / N; front = cos(a) > -.3
+        tooth = 1.16 if (front and j % 2 == 1) else 1.0                      # short triangular teeth along the front-side margins
+        outer.append(len(V)); V.append((rx * cos(a) * tooth + .02, ry * sin(a) * tooth, .05))
+    inner = []
+    for j in range(N):
+        a = 2 * pi * j / N + pi / N; inner.append(len(V)); V.append((.66 * rx * cos(a) + .01, .68 * ry * sin(a), .14))
+    top = len(V); V.append((0, 0, .17))
+    under = []
+    for j in range(N):
+        a = 2 * pi * j / N; under.append(len(V)); V.append((.8 * rx * cos(a), .78 * ry * sin(a), -.01))
+    bot = len(V); V.append((0, 0, -.04))
+    for j in range(N):
+        k = (j + 1) % N
+        F.append((outer[j], outer[k], inner[j])); C.append('#7C8A55' if pick(.3) else '#677448')
+        F.append((outer[k], inner[k], inner[j])); C.append('#424E35' if pick(.3) else '#677448')
+        F.append((inner[j], inner[k], top)); C.append('#424E35' if pick(.35) else '#677448')
+        F.append((outer[k], outer[j], under[j], under[k])); C.append('#A39664')
+        F.append((under[k], under[j], bot)); C.append('#7E5E3D')
+    mk('mudcrab_shell', V, F, C, R, False)
+    OL, DK, PZ = '#677448', '#424E35', '#C8A548'
+    for s, nm in ((1, 'L'), (-1, 'R')):
+        # stalk eyes at the front edge of the shell
+        tube('mudcrab_eyestalk_' + nm, [(.24, s * .07, .12), (.27, s * .08, .2)], [.018, .015], 4, lambda i, a, s2: '#8A8A55', R)
+        eye('mudcrab_eye_' + nm, (.275, s * .08, .215), (.5, s * .3, .8), .03, R, seg=6)
+        # claw: an arm from the front corner, a heavy palm turned inward, two pincer fingers
+        tube('mudcrab_claw_arm_' + nm, [(.2, s * .25, .02), (.33, s * .33, .0), (.42, s * .27, -.03)], [.045, .04, .04], 3, lambda i, a, s2: OL if a > -60 else DK, R, smooth=False)
+        T = Matrix.Translation((.4, s * .27, -.04)) @ Matrix.Rotation(radians(-s * 40), 4, 'Z')
+        palm = loft('mudcrab_claw_palm_' + nm, [(0, .05, .05, 0), (.07, .085, .08, .0), (.15, .08, .07, 0), (.2, .055, .05, 0)], [60, -60],
+                    lambda x, a, i, side: OL if a > 0 else DK, None, smooth=False)
+        palm.matrix_basis = T; setp(palm, R)
+        fin('mudcrab_claw_finger_' + nm, [(0, .055), (.1, .06), (.17, .0), (.08, .02), (0, .01)], PZ, .045, T @ at(.17, 0, .0), R)
+        fin('mudcrab_claw_thumb_' + nm, [(0, -.05), (.1, -.05), (.14, -.005), (0, -.015)], PZ, .045, T @ at(.17, 0, .0), R)
+        # three pointed walking legs and one flat swimming paddle per side
+        for k in range(3):
+            x0 = .1 - k * .11; out = .62 - k * .02
+            P = [(x0, s * .38, .02), (x0 - .03 * k, s * out * .85, .12), (x0 - .06 - .04 * k, s * out * 1.05, -.12)]
+            tube('mudcrab_leg_%d_%s' % (k + 1, nm), P, [.028, .022, 0], 3, lambda i, a, s2: OL if i == 0 else (DK if a < 0 else OL), R, smooth=False, ref=(1, 0, 0))
+        tube('mudcrab_paddle_leg_' + nm, [(-.22, s * .3, .02), (-.33, s * .46, .06)], [.026, .022], 3, lambda i, a, s2: OL, R, smooth=False, ref=(1, 0, 0))
+        fin('mudcrab_paddle_' + nm, [(0, -.03), (0, .03), (.1, .065), (.19, 0), (.1, -.065)], OL, .014, at(-.33, s * .46, .06, rx=90, rz=s * 115), R)
+    # a crab is shown claws-first: turn the whole build so its front (eyes, claws) faces -Y (three.js +Z, toward the fish-book camera)
+    for c in R.children: c.matrix_basis = Matrix.Rotation(radians(-90), 4, 'Z') @ c.matrix_basis
+
+# ------------------------------------------------------------------ rods, baits, props
+TIER = {'wood': ('#8A5A34', '#D49A56'), 'stone': ('#65727D', '#A4A8A5'), 'iron': ('#424D57', '#81939F'), 'copper': ('#B76D48', '#E39B69'),
+        'silver': ('#AABCC6', '#DAE4EA'), 'gold': ('#C99031', '#FFC94D'), 'diamond': ('#2FB39E', '#A7D8FF')}
+OAK, INK = '#B57A4E', '#3A1F08'
+def build_rod(mat, root_name=None, root=None):
+    """one shared pole: grip middle at the origin, rod up +Z, bending toward +X; tier colours on grip blocks, collar, reel and tip guide"""
+    d, l = TIER[mat]; r = root or empty(root_name or 'rod_' + mat)
+    # grip + collar as one 6-sided loft (built along X, then stood up along Z): ink end cap, tier grip, ink wrap seam, tier grip, tier collar
+    st = [(-.17, .04, .04, 0), (-.03, .04, .04, 0), (-.005, .04, .04, 0), (.115, .04, .04, 0), (.135, .05, .05, 0), (.19, .046, .046, 0)]
+    band = [d, INK, d, l, l]
+    g = loft(r.name + '_grip', st, [90, 30, -30, -90], lambda x, a, i, side: band[i] if 0 <= i < 5 else (INK if i < 0 else l), r, smooth=False, origin=(0, 0, 0))
+    g.data.transform(Matrix.Rotation(radians(-90), 4, 'Y')); g.data.update()
+    # tapered oak shaft with a gentle bend toward +X, its root inside the collar
+    pth = []; N = 5
+    for k in range(N):
+        t = k / (N - 1); pth.append((.13 * t * t, 0, .17 + 1.03 * t))
+    tube(r.name + '_shaft', pth, [.03, .025, .02, .015, 0], 3, lambda i, a, s: OAK if i != 1 else '#A06B42', r, smooth=False)
+    # tip guide: a small triangular eye at the end of the pole (the line attaches at its opening)
+    tp = Vector(pth[-1]) + Vector((.004, 0, .01)); ring = []
+    for k in range(4):
+        a = 2 * pi * k / 3 - pi / 2; ring.append(tp + Vector((cos(a) * .026, 0, sin(a) * .026 + .02)))
+    tube(r.name + '_tipguide', [tuple(p) for p in ring], [.008] * 4, 3, lambda i, a, s: l, r, smooth=False, ref=(0, 1, 0))
+    empty(r.name + '_line', tuple(tp + Vector((0, 0, .02))), r)
+    # reel on the +X side just above the grip, its face toward -Y, with a crank knob on its own pivot
+    reel = loft(r.name + '_reel', [(-.026, .07, .07, 0), (.026, .07, .07, 0)], [90, 30, -30, -90], lambda x, a, i, side: d if i < 0 or i > 1 else l, r, smooth=False)
+    reel.data.transform(Matrix.Rotation(radians(90), 4, 'Z')); reel.location = (.105, 0, .21)
+    tube(r.name + '_reelfoot', [(.03, 0, .21), (.07, 0, .21)], [.014, .014], 3, lambda i, a, s: d, r, smooth=False, ref=(0, 1, 0))
+    tube(r.name + '_knob', [(.14, -.03, .18), (.14, -.065, .18)], [.015, .018], 3, lambda i, a, s: INK, r, smooth=False, ref=(1, 0, 0), origin=(.105, -.026, .21))
+    return r
+
+def build_rods():
+    out = []
+    for m in TIER: out.append(build_rod(m))
+    return out
+
+def build_bobber():
+    r = empty('bobber')
+    st = [(-.09, 0, 0, 0), (-.075, .05, .05, 0), (-.035, .084, .084, 0), (0, .09, .09, 0), (.035, .084, .084, 0), (.075, .05, .05, 0), (.09, 0, 0, 0)]
+    b = loft('bobber_float', st, [90, 45, 0, -45, -90], lambda x, a, i, side: '#E5484D' if x > 0 else '#FFF6E8', r, smooth=True)
+    b.data.transform(Matrix.Rotation(radians(-90), 4, 'Y'))
+    tube('bobber_stick', [(0, 0, .08), (0, 0, .21), (0, 0, .235)], [.016, .012, 0], 4, lambda i, a, s: '#FFF6E8', r, smooth=False, ref=(1, 0, 0))
+    return r
+
+def build_marker():
+    """rope post with a fish board (board faces -Y = three +Z) and a gold pennant; final size, ground at z 0"""
+    r = empty('spotMarker'); wood, woodD = '#8A5A34', '#6B4426'
+    tube('spotMarker_post', [(0, 0, 0), (0, 0, 1.0), (0, 0, 1.98)], [.145, .13, .12], 6, lambda i, a, s: wood if i == 0 else '#94633B', r, smooth=False, ref=(1, 0, 0))
+    tube('spotMarker_cap', [(0, 0, 1.96), (0, 0, 2.03), (0, 0, 2.04)], [.18, .17, 0], 6, lambda i, a, s: woodD, r, smooth=False, ref=(1, 0, 0), cap0=True)
+    # board: oak frame + cream face on both sides, a teal fish and a sky wave painted as flat pieces
+    box('spotMarker_frame', (0, -.2, 1.56), (.44, .05, .29), OAK, r)
+    box('spotMarker_board', (0, -.2, 1.56), (.4, .062, .25), '#F5E6D3', r)
+    box('spotMarker_bracket', (0, -.1, 1.56), (.06, .06, .05), '#6B4426', r)
+    fishshape = [(-.17, 0), (-.05, .09), (.08, .07), (.13, .0), (.21, .08), (.21, -.08), (.13, 0), (.08, -.07), (-.05, -.09)]
+    for s, nm in ((-1, 'front'), (1, 'back')):
+        M = at(-.02 * s, -.2 + s * .064, 1.6, rz=0 if s < 0 else 180)
+        fin('spotMarker_fish_' + nm, [(-.17, 0), (-.05, .09), (.08, .07), (.13, 0), (.21, .08), (.21, -.08), (.13, 0), (.08, -.07), (-.05, -.09)], '#2AA6C8', .004, M, r)
+        fin('spotMarker_wave_' + nm, [(-.3, -.15), (-.15, -.11), (0, -.15), (.15, -.11), (.3, -.15), (.3, -.19), (-.3, -.19)], '#A7D8FF', .004, at(0, -.2 + s * .064, 1.6, rz=0 if s < 0 else 180), r)
+        e = eye('spotMarker_fisheye_' + nm, (-.06 if s < 0 else .06, -.2 + s * .069, 1.62), (0, s, 0), .018, r, seg=6, white='#FFF6E8', pupil=INK)
+    # gold pennant on a pale stick
+    tube('spotMarker_flagstick', [(0, 0, 2.02), (0, 0, 2.46), (0, 0, 2.49)], [.022, .018, 0], 4, lambda i, a, s: '#FFF6E8', r, smooth=False, ref=(1, 0, 0))
+    fin('spotMarker_pennant', [(0, 2.44), (0, 2.22), (.32, 2.33)], '#FFC94D', .02, parent=r)
+    # rope coil around the post
+    pth = []
+    for k in range(13):
+        a = 2 * pi * k / 8; pth.append((cos(a) * .17, sin(a) * .17, .62 + k * .014))
+    tube('spotMarker_rope', pth, [.032] * 13, 3, lambda i, a, s: '#D9B777' if i % 2 else '#C9A464', r, smooth=False)
+    return r
+
+def box(name, c, h, col, parent=None, cols=None):
+    """axis box: centre c, half sizes h; cols = 6 face colours (-x, +x, -y, +y, -z, +z) or one colour"""
+    x, y, z = c; a, b, d = h
+    V = [(x + i * a, y + j * b, z + k * d) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]
+    F = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+    return mk(name, V, F, cols or col, parent, False, c)
+
+def build_baits():
+    out = []
+    r = empty('bait_worm'); out.append(r)                          # one bent, ringed body; attachment at the middle bend
+    pth = [(-.12, 0, .02), (-.07, 0, .06), (-.02, 0, .03), (.03, 0, -.02), (.08, 0, -.0), (.12, 0, .05), (.14, 0, .08)]
+    tube('bait_worm_body', pth, [.022, .026, .027, .027, .026, .022, 0], 4, lambda i, a, s: '#D78E78' if i % 2 else '#A85E58', r, smooth=True, ref=(0, 1, 0), phase=pi / 4)
+    r = empty('bait_shrimp'); out.append(r)                        # arched body, head, tail fan, two antennae, eyes
+    pth = [(-.1, 0, -.02), (-.08, 0, .04), (-.03, 0, .08), (.03, 0, .085), (.08, 0, .05), (.1, 0, .0)]
+    tube('bait_shrimp_body', pth, [.018, .03, .038, .04, .035, 0], 5, lambda i, a, s: '#F5E6D3' if -130 < a < -50 else ('#D97C61' if i % 2 else '#E8957A'), r, ref=(0, 1, 0))
+    fin('bait_shrimp_tail', [(-.1, -.02), (-.15, .01), (-.17, -.04), (-.13, -.07)], '#D97C61', .01, parent=r)
+    for s, nm in ((1, 'L'), (-1, 'R')):
+        tube('bait_shrimp_antenna_' + nm, [(.09, s * .015, .04), (.15, s * .04, .1), (.2, s * .05, .12)], [.005, .004, 0], 3, lambda i, a, s2: '#D97C61', r, smooth=False)
+        eye('bait_shrimp_eye_' + nm, (.075, s * .03, .07), (.4, s, .5), .012, r, seg=5, white=INK, pupil=INK, hl=False)
+    r = empty('bait_glow'); out.append(r)                          # minnow plug, front eyelet, small hook
+    st = [(-.1, .015, .02, 0), (-.06, .028, .04, 0), (.0, .032, .045, 0), (.06, .025, .035, 0), (.09, 0, 0, -.005)]
+    loft('bait_glow_body', st, [90, 30, -30, -90], lambda x, a, i, side: '#2FB39E' if a > 20 else ('#D5F7FF' if a < -20 else '#A7D8FF'), r)
+    eyes('bait_glow', st, .055, 15, .012, r, pupil=INK, seg=5)
+    tube('bait_glow_eyelet', [(.088, 0, .0), (.12, 0, .02), (.12, 0, -.02), (.088, 0, 0)], [.005] * 4, 3, lambda i, a, s: '#AABCC6', r, smooth=False, ref=(0, 1, 0))
+    tube('bait_glow_hook', [(.0, 0, -.045), (.0, 0, -.09), (-.03, 0, -.1), (-.04, 0, -.07)], [.005, .005, .005, 0], 3, lambda i, a, s: '#AABCC6', r, smooth=False, ref=(0, 1, 0))
+    return out
+
+def build_stall():
+    """Kradok's open woven basket stall: front -Y, ground pivot at the footprint centre, lid hinged at the back and propped open"""
+    r = empty('basketStall'); SUN, STR, STRD, TEAL = '#FFC94D', '#E8C25A', '#C99A3E', '#2FB39E'
+    # basket shell: rounded-rect loft along Z (built along X then stood up), woven checker with two teal bands
+    hw, hd = .56, .32; ring = []
+    for k in range(12):
+        a = 2 * pi * k / 12; ring.append(a)
+    def shell_col(x, a, i, side):
+        if i in (1, 4): return TEAL
+        return STR if (int(a // 30) + i) % 2 else STRD
+    levels = [0.02, .1, .16, .26, .36, .42, .5]
+    V, F, C = [], [], []; rings = []
+    for li, z in enumerate(levels):
+        rr = []; k = .94 if li == 0 else 1.0
+        for j in range(12):
+            a = 2 * pi * j / 12 + pi / 12; cx, cy = cos(a), sin(a)
+            sx = math.copysign(abs(cx) ** .45, cx); sy = math.copysign(abs(cy) ** .45, cy)   # squircle corners
+            rr.append(len(V)); V.append((hw * sx * k, hd * sy * k, z))
+        rings.append(rr)
+    for i in range(len(rings) - 1):
+        for j in range(12):
+            A, B = rings[i], rings[i + 1]; F.append((A[j], A[(j + 1) % 12], B[(j + 1) % 12], B[j]))
+            C.append(TEAL if i in (1, 4) else (STR if (i + j) % 2 else STRD))
+    c0 = len(V); V.append((0, 0, levels[0] - .01)); F += [(rings[0][(j + 1) % 12], rings[0][j], c0) for j in range(12)]; C += [STRD] * 12
+    # the tray top (teal) closes the basket at the rim
+    c1 = len(V); V.append((0, 0, levels[-1] - .03))
+    top = []
+    for j in range(12):
+        x, y, z = V[rings[-1][j]]; top.append(len(V)); V.append((x * .9, y * .86, z - .03))
+    for j in range(12):
+        F.append((rings[-1][j], rings[-1][(j + 1) % 12], top[(j + 1) % 12], top[j])); C.append(OAK)   # the rim
+        F.append((top[j], top[(j + 1) % 12], c1)); C.append(TEAL)
+    shell = mk('basketStall_basket', V, F, C, r, False, (0, 0, 0))
+    fix_normals(shell)
+    # left: two empty rod rests (Y forks); then three dividers; worms, shrimp and glow lures in the three trays
+    for k, x in enumerate((-.45, -.34)):
+        box('basketStall_rest_post_%d' % (k + 1), (x, -.02, .58), (.02, .02, .11), OAK, r)
+        box('basketStall_rest_fork_%d' % (k + 1), (x, -.02, .7), (.05, .02, .014), OAK, r)
+        box('basketStall_rest_prongL_%d' % (k + 1), (x - .04, -.02, .75), (.012, .02, .04), OAK, r)
+        box('basketStall_rest_prongR_%d' % (k + 1), (x + .04, -.02, .75), (.012, .02, .04), OAK, r)
+    for k, x in enumerate((-.25, .0, .24)):
+        box('basketStall_divider_%d' % (k + 1), (x, -.02, .5), (.012, .22, .035), OAK, r)
+    for k, x in enumerate((-.2, -.12)):
+        tube('basketStall_worm_%d' % (k + 1), [(x, -.15, .48), (x + .04, -.07, .5), (x + .01, .02, .49), (x + .05, .1, .5)], [.022, .024, .024, 0], 4, lambda i, a, s: '#D78E78' if i % 2 else '#A85E58', r, smooth=False)
+    for k, y in enumerate((-.09, .07)):
+        tube('basketStall_shrimp_%d' % (k + 1), [(.04, y, .48), (.08, y + .02, .52), (.13, y, .5), (.17, y - .02, .47)], [.025, .032, .028, 0], 4, lambda i, a, s: '#D97C61' if i % 2 else '#E8957A', r, smooth=False)
+    for k, y in enumerate((-.12, .0)):
+        loft('basketStall_lure_%d' % (k + 1), [(.27, .025, .03, .5), (.35, .035, .04, .5), (.43, 0, 0, .5)], [90, 0, -90], lambda x, a, i, side: TEAL if a > 0 else '#A7D8FF', r).location.y = y
+    # lid: a woven panel hinged at the back top edge, propped open and leaning back a little
+    lid = mk_panel('basketStall_lid', 1.1, .58, .06, [TEAL, STR, STRD, STR, TEAL], r)
+    lid.location = (0, hd - .02, .5); lid.rotation_euler = (radians(-12), 0, 0)
+    # hinges, clasp, carry handle on the lid's top edge (lid local coords)
+    for x in (-.32, .32): box('basketStall_hinge_%d' % (1 if x < 0 else 2), (x, hd - .02, .5), (.05, .03, .03), INK, r)
+    box('basketStall_clasp', (0, -hd - .01, .4), (.05, .015, .06), INK, r)
+    def on_lid(o, loc): o.parent = lid; o.matrix_parent_inverse.identity(); o.location = loc
+    hp = [(-.17, .0, .0), (-.15, .0, .09), (0, 0, .13), (.15, 0, .09), (.17, 0, .0)]
+    on_lid(tube('basketStall_handle', hp, [.022] * 5, 4, lambda i, a, s: OAK, None, smooth=False, ref=(0, 1, 0), origin=(0, 0, 0)), (0, 0, .58))
+    # pictorial fish board on the inside of the lid: cream plate, teal fish, sky wave
+    on_lid(box('basketStall_board', (0, 0, 0), (.2, .012, .12), '#F5E6D3', None), (0, -.035, .36))
+    on_lid(fin('basketStall_board_fish', [(-.1, 0), (-.03, .05), (.05, .04), (.08, 0), (.13, .05), (.13, -.05), (.08, 0), (.05, -.04), (-.03, -.05)], TEAL, 0, origin=(0, 0, 0)), (0, -.049, .39))
+    on_lid(fin('basketStall_board_wave', [(-.15, -.06), (-.07, -.04), (0, -.06), (.07, -.04), (.15, -.06), (.15, -.08), (-.15, -.08)], '#A7D8FF', 0, origin=(0, 0, 0)), (0, -.049, .39))
+    # the display wood rod standing in a socket in the right back corner
+    box('basketStall_rod_socket', (.42, .17, .5), (.05, .05, .04), OAK, r)
+    rod = build_rod('wood', root_name='basketStall_rod'); rod.parent = r; rod.location = (.42, .17, .64)
+    return r
+
+def fix_normals(o):
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); bm.to_mesh(o.data); bm.free(); o.data.update()
+
+def mk_panel(name, w, h, t, bands, parent):
+    """flat woven panel standing on its bottom edge (z 0..h), centred in X, thickness t along Y; bands bottom -> top"""
+    n = len(bands); V, F, C = [], [], []
+    for k in range(n + 1):
+        z = h * k / n
+        for (x, y) in ((-w / 2, -t / 2), (w / 2, -t / 2), (w / 2, t / 2), (-w / 2, t / 2)): V.append((x, y, z))
+    for k in range(n):
+        a, b = 4 * k, 4 * k + 4
+        for j in range(4):
+            F.append((a + j, a + (j + 1) % 4, b + (j + 1) % 4, b + j)); C.append(bands[k] if j in (0, 2) else OAK)
+    F.append((3, 2, 1, 0)); C.append(OAK); F.append((4 * n, 4 * n + 1, 4 * n + 2, 4 * n + 3)); C.append(OAK)
+    o = mk(name, V, F, C, parent, False, (0, 0, 0)); return o
+
+# ------------------------------------------------------------------ build, check, export
+for fn in (build_mackerel, build_puffer, build_squid, build_barb, build_perch, build_catfish, build_tilapia, build_snakehead, build_eel, build_mullet, build_mudskipper, build_mudcrab):
+    fn()
+RODS = build_rods(); BAITS = build_baits(); STALL = build_stall(); MARK = build_marker(); BOB = build_bobber()
+for o in bpy.data.objects:
+    if o.type == 'MESH' and o.data.polygons and o.name.startswith(('mackerel', 'puffer', 'barb', 'perch', 'catfish', 'tilapia', 'snakehead', 'eel', 'mullet', 'mudskipper', 'mudcrab', 'squid', 'bait', 'bobber', 'spotMarker', 'rod_', 'basketStall')):
+        pass
+
+ok = True; report = []
+def check(root, lo, hi):
+    global ok
+    n = tree_tris(root); good = lo <= n <= hi; ok &= good
+    report.append('%-12s %4d tris  (%d-%d) %s' % (root.name, n, lo, hi, 'ok' if good else 'OVER/UNDER BUDGET')); return n
+for fid, r in FISH.items(): check(r, 150, 400)
+for r in RODS: check(r, 40, 150)
+for r in BAITS: check(r, 12, 120)
+check(STALL, 200, 800); check(MARK, 40, 400); check(BOB, 20, 150)
+arms = sorted(o.name for o in FISH['squid'].children if o.name.startswith('squid_arm_'))
+tent = sorted(o.name for o in FISH['squid'].children if o.name.startswith('squid_tentacle_'))
+sq = len(arms) == 8 and len(tent) == 2 and arms == ['squid_arm_%d' % k for k in range(1, 9)] and tent == ['squid_tentacle_L', 'squid_tentacle_R']
+ok &= sq; report.append('squid arms %d %s, tentacles %d %s -> %s' % (len(arms), arms, len(tent), tent, 'ok' if sq else 'FAIL'))
+cat = sorted(o.name for o in FISH['catfish'].children if 'barbel' in o.name); ok &= len(cat) == 8; report.append('catfish barbels %d' % len(cat))
+crab = [o.name for o in FISH['mudcrab'].children]
+legs = [n for n in crab if '_leg_' in n and 'paddle' not in n]; claws = [n for n in crab if 'claw_palm' in n]; pads = [n for n in crab if n.startswith('mudcrab_paddle_') and 'leg' not in n]
+cr = len(legs) == 6 and len(claws) == 2 and len(pads) == 2; ok &= cr
+report.append('mudcrab claws %d, walking legs %d, paddles %d -> %s' % (len(claws), len(legs), len(pads), 'ok' if cr else 'FAIL'))
+for line in report: print('[fishing_lowpoly]', line)
+
+def export(path, roots):
+    bpy.ops.object.select_all(action='DESELECT')
+    def sel(o):
+        o.select_set(True)
+        for c in o.children: sel(c)
+    for r in roots: sel(r)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_animations=False, export_yup=True,
+                              export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_normals=True, export_extras=False)
+    print('[fishing_lowpoly] wrote', path, os.path.getsize(path), 'bytes')
+
+if not ok:
+    print('[fishing_lowpoly] CHECK FAILED'); sys.exit(1)
+export(HERE + 'models/fish.glb', list(FISH.values()))
+export(HERE + 'models/rods.glb', RODS)
+export(HERE + 'models/fish-props.glb', BAITS + [STALL, MARK, BOB])
+
+# ------------------------------------------------------------------ contact sheets
+def render_sheets():
+    out = HERE + 'tools/out/fishing/'; os.makedirs(out, exist_ok=True)
+    sc = bpy.context.scene; sc.render.engine = 'BLENDER_EEVEE'
+    sc.render.film_transparent = False; sc.view_settings.view_transform = 'Standard'
+    w = bpy.data.worlds.new('W'); sc.world = w; w.use_nodes = True
+    bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = lin('F5E6D3'); bg.inputs[1].default_value = 1.0
+    for nm, rot, e in (('key', (50, 0, -35), 3.2), ('fill', (70, 0, 150), 1.0)):
+        L = bpy.data.lights.new(nm, 'SUN'); L.energy = e; o = bpy.data.objects.new(nm, L); COL.objects.link(o); o.rotation_euler = [radians(a) for a in rot]
+    cam = bpy.data.cameras.new('cam'); cam.type = 'ORTHO'; C = bpy.data.objects.new('cam', cam); COL.objects.link(C); sc.camera = C
+    def label(txt, loc, size=.12):
+        cu = bpy.data.curves.new('t', 'FONT'); cu.body = txt; cu.size = size; cu.align_x = 'CENTER'
+        o = bpy.data.objects.new('lbl', cu); COL.objects.link(o); o.location = loc; o.rotation_euler = (radians(90), 0, 0)
+        m = bpy.data.materials.new('ink'); m.use_nodes = True; b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+        b.inputs['Base Color'].default_value = lin('3A1F08'); cu.materials.append(m); return o
+    def shoot(path, rx, ry, cx, cz, scale, view=(-.5, .22)):
+        sc.render.resolution_x, sc.render.resolution_y = rx, ry
+        C.location = (cx, -10, cz); C.rotation_euler = (radians(90), 0, 0); cam.ortho_scale = scale
+        sc.render.filepath = path; bpy.ops.render.render(write_still=True); print('[fishing_lowpoly] render', path)
+    def hide_all():
+        for o in COL.objects:
+            if o.parent is None and o.type == 'EMPTY': o.hide_render = True; [setattr(c, 'hide_render', True) for c in o.children_recursive]
+    def show(r):
+        r.hide_render = False
+        for c in r.children_recursive: c.hide_render = False
+    GRID = [['mackerel', 'barb', 'tilapia', 'mullet'], ['puffer', 'perch', 'snakehead', 'mudskipper'], ['squid', 'catfish', 'eel', 'mudcrab']]
+    # 1) the lineup in the lp-fish-sheet layout, three-quarter view like the fish book
+    hide_all(); tmp = []
+    for ri, row in enumerate(GRID):
+        for ci, fid in enumerate(row):
+            r = FISH[fid]; show(r); r.location = (ci * 1.9, 0, -ri * 1.25); r.rotation_euler = (radians(12), 0, radians(-28))
+            tmp.append(label(fid, (ci * 1.9, -1, -ri * 1.25 - .52), .1))
+    for ci, h in enumerate(['sea', 'creek', 'pond', 'river mouth']): tmp.append(label(h, (ci * 1.9, -1, .62), .14))
+    for ri, h in enumerate(['both', 'day', 'night']): tmp.append(label(h, (-1.25, -1, -ri * 1.25), .14))
+    shoot(out + 'fish-sheet-3d.png', 1800, 1000, 2.5, -1.2, 8.2)
+    # 2) side, top and front of every animal (feature count check: arms, legs, barbels, fins)
+    for ri, row in enumerate(GRID):
+        for ci, fid in enumerate(row):
+            r = FISH[fid]; r.rotation_euler = (0, 0, 0)
+    shoot(out + 'fish-sheet-3d-side.png', 1800, 1000, 2.5, -1.2, 8.2)
+    for ri, row in enumerate(GRID):
+        for ci, fid in enumerate(row):
+            FISH[fid].rotation_euler = (radians(-90), 0, 0)
+    shoot(out + 'fish-sheet-3d-top.png', 1800, 1000, 2.5, -1.2, 8.2)
+    for o in tmp: bpy.data.objects.remove(o)
+    for fid in FISH: FISH[fid].location = (0, 0, 0); FISH[fid].rotation_euler = (0, 0, 0)
+    # close-ups of the four busiest builds
+    for fid in ('squid', 'mudcrab', 'catfish', 'mudskipper'):
+        hide_all(); show(FISH[fid]); FISH[fid].rotation_euler = (radians(18), 0, radians(-30))
+        shoot(out + 'zoom-%s.png' % fid, 900, 700, .05, .0, 1.5); FISH[fid].rotation_euler = (0, 0, 0)
+        FISH[fid].rotation_euler = (radians(70), 0, radians(0))
+        shoot(out + 'zoom-%s-top.png' % fid, 900, 700, .05, .0, 1.5); FISH[fid].rotation_euler = (0, 0, 0)
+    # 3) rods
+    hide_all(); tmp = []
+    for k, r in enumerate(RODS):
+        show(r); r.location = (k * .55, 0, 0); r.rotation_euler = (0, 0, radians(-20)); tmp.append(label(r.name.replace('rod_', ''), (k * .55, -1, -.3), .08))
+    shoot(out + 'rods-3d.png', 1600, 900, 1.65, .55, 4.2)
+    for o in tmp: bpy.data.objects.remove(o)
+    for r in RODS: r.location = (0, 0, 0); r.rotation_euler = (0, 0, 0)
+    # 4) props: baits (enlarged x3), the stall, the marker, the bobber (x3)
+    hide_all(); tmp = []
+    for k, r in enumerate(BAITS):
+        show(r); r.location = (-1.6 + k * .55, 0, 1.6); r.scale = (2.4, 2.4, 2.4); r.rotation_euler = (radians(10), 0, radians(-25))
+        tmp.append(label(r.name, (-1.6 + k * .55, -1, 1.25), .07))
+    show(STALL); STALL.location = (-.6, 0, 0); STALL.rotation_euler = (radians(12), 0, radians(-25)); tmp.append(label('basketStall', (-.6, -1, -.2), .09))
+    show(MARK); MARK.location = (1.0, 0, -.1); MARK.rotation_euler = (radians(8), 0, radians(-25)); tmp.append(label('spotMarker', (1., -1, -.25), .09))
+    show(BOB); BOB.location = (1.9, 0, .5); BOB.scale = (3, 3, 3); tmp.append(label('bobber x3', (1.9, -1, .1), .08))
+    shoot(out + 'props-3d.png', 1600, 1000, .25, 1.05, 4.6)
+    for o in tmp: bpy.data.objects.remove(o)
+
+if 'render' in ARGS:
+    render_sheets()
+print('[fishing_lowpoly] done')

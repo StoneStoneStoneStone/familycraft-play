@@ -1,7 +1,33 @@
-// Fishing look (owner 2026-12-09): stand-in low-poly meshes for the fishing spots, bobber, rod in hand and the caught animal.
-// Task 9 swaps these for GLBs; the four function signatures stay the same. Colours follow design/fishing/lowpoly.md.
+// Fishing look (owner 2026-12-09): the fishing spots, bobber, rod in hand, the caught animal and Kradok's basket stall.
+// Task 9 (2026-12-10): the real low-poly models come from models/fish.glb, rods.glb and fish-props.glb (built by tools/fishing_lowpoly.py,
+// vertex-coloured, one named root per model). They load once; until they arrive (or if a file fails) the stand-ins below are used.
+// spotMarker / bobber / rodModel / basketStall return a group whose stand-in is swapped for the model in place when it lands;
+// fishModel(id) stays synchronous (the fish book renders it at once): a model copy when loaded, else the stand-in. onFishModels(cb) runs when they land.
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clay } from '../fx/materials.js';
+
+const LIB = {}, waiting = [], readyCbs = []; let loaded = false;
+export const fishModelsReady = () => !!LIB.fish;
+export function onFishModels(cb){ if (loaded) cb(); else readyCbs.push(cb); }
+{ const L = new GLTFLoader(), files = { fish: 'fish.glb', rods: 'rods.glb', props: 'fish-props.glb' }; let left = 3;
+  for (const [k, f] of Object.entries(files)) L.load(new URL('../../models/' + f, import.meta.url).href, gl => {
+    const vc = clay('#ffffff', { vertexColors: true, bumpMap: null });   /* the clay look over the models' painted vertex colours (no UVs, so no thumbprint bump) */
+    gl.scene.traverse(o => { if (o.isMesh){ o.material = vc; o.castShadow = true; o.receiveShadow = true; } }); LIB[k] = gl.scene;
+    if (--left === 0) settle();
+  }, undefined, e => { console.warn('fishing model failed', f, e); if (--left === 0) settle(); }); }
+function settle(){ loaded = true; waiting.splice(0).forEach(f => f()); readyCbs.splice(0).forEach(f => f()); }
+/* a copy of one named model root, own geometry (callers dispose what they drop), placed at the origin */
+function part(lib, name){
+  const src = LIB[lib] && LIB[lib].getObjectByName(name); if (!src) return null;
+  const c = src.clone(true); c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.set(1, 1, 1);
+  c.traverse(o => { if (o.isMesh) o.geometry = o.geometry.clone(); }); return c;
+}
+/* g keeps its stand-in children until the model is loaded, then they are swapped for the model (now if it already is) */
+function swapIn(g, lib, name, place){
+  const go = () => { const c = part(lib, name); if (!c) return; for (const ch of [...g.children]){ g.remove(ch); ch.traverse(o => o.geometry?.dispose()); } if (place) place(c); g.add(c); g.userData.model = true; };
+  if (loaded) go(); else waiting.push(go); return g;
+}
 
 /* body colours from design/fishing/lowpoly.md */
 const FISH_COLOR = { mackerel: '#59746C', puffer: '#947235', squid: '#DE825F', barb: '#D2D3CB', perch: '#64755D', catfish: '#594F48', tilapia: '#737A80', snakehead: '#8C6940', eel: '#775731', mullet: '#B9BAB6', mudskipper: '#736451', mudcrab: '#677448' };
@@ -20,7 +46,7 @@ export function spotMarker(){
   g.add(mesh(new THREE.ConeGeometry(.1, .3, 3), '#ffc94d', 0, 1.8, 0), mesh(new THREE.CylinderGeometry(.02, .02, .3, 4), '#fff6e8', 0, 1.65, 0));   /* a gold pennant on top, easy to spot from far */
   g.scale.setScalar(1.3);
   const rope = new THREE.Mesh(new THREE.TorusGeometry(.18, .025, 5, 10, Math.PI * 1.5), clay('#d9b777')); rope.position.set(0, .55, 0); rope.rotation.x = Math.PI / 2; rope.castShadow = true; g.add(rope);
-  return g;
+  const out = new THREE.Group(); out.name = g.name; out.add(g); g.name = 'fishing spot stand-in'; return swapIn(out, 'props', 'spotMarker');
 }
 
 /* red and white float */
@@ -29,21 +55,22 @@ export function bobber(){
   g.add(mesh(new THREE.SphereGeometry(.09, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2), '#e5484d', 0, 0, 0));
   g.add(mesh(new THREE.SphereGeometry(.09, 8, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), '#fff6e8', 0, 0, 0));
   g.add(mesh(new THREE.CylinderGeometry(.015, .015, .16, 5), '#fff6e8', 0, .15, 0));
-  return g;
+  return swapIn(g, 'props', 'bobber');
 }
 
-const ROD = { wood: '#b07a45', stone: '#9a9a9a', iron: '#b8bec4', copper: '#d9824a', silver: '#e3e8ee', diamond: '#5fdcf0' };
+const ROD = { wood: '#b07a45', stone: '#9a9a9a', iron: '#b8bec4', copper: '#d9824a', silver: '#e3e8ee', gold: '#ffc94d', diamond: '#5fdcf0' };
 /* a rod held in the hand: handle at the origin, tip along +y (lean it in the caller) */
 export function rodModel(mat = 'wood'){
   const g = new THREE.Group(), c = ROD[mat] || ROD.wood; g.name = 'rod ' + mat;
   g.add(mesh(new THREE.CylinderGeometry(.03, .04, .3, 6), '#6b4426', 0, .1, 0));
   const shaft = mesh(new THREE.CylinderGeometry(.012, .03, 1.1, 6), c, 0, .8, 0); shaft.rotation.z = -.12; g.add(shaft);
   g.add(mesh(new THREE.CylinderGeometry(.05, .05, .06, 8), '#555a60', .03, .3, .05));
-  return g;
+  return swapIn(g, 'rods', 'rod_' + (ROD[mat] ? mat : 'wood'), c => { c.position.y = .06; });   /* the model's root is the grip middle: lift it to where the fist closes (userData.g .06) */
 }
 
 /* the caught animal as a coloured low-poly stand-in: body ellipsoid, tail cone, eye; head along +x, root at the body centre */
 export function fishModel(id){
+  const m = part('fish', id); if (m){ const g = new THREE.Group(); g.name = 'fish ' + id; g.add(m); g.userData.model = true; return g; }
   const col = FISH_COLOR[id] || '#9aa7b0', g = new THREE.Group(); g.name = 'fish ' + id;
   const body = mesh(new THREE.SphereGeometry(.5, 8, 6), col); body.scale.set(1, .42, .3); g.add(body);
   const tail = mesh(new THREE.ConeGeometry(.22, .4, 4), col, -.62, 0, 0); tail.rotation.z = Math.PI / 2; tail.scale.z = .35; g.add(tail);
@@ -91,5 +118,5 @@ export function basketStall(){
   B(.5, .3, .04, '#f3e9d2', -.3, 1.62, -.3);
   const f = mesh(new THREE.ConeGeometry(.08, .24, 4), '#2aa6c8', -.32, 1.62, -.27); f.rotation.z = Math.PI / 2; g.add(f);
   const t = mesh(new THREE.ConeGeometry(.07, .1, 3), '#2aa6c8', -.18, 1.62, -.27); t.rotation.z = -Math.PI / 2; g.add(t);
-  g.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); return g;
+  g.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); return swapIn(g, 'props', 'basketStall');
 }

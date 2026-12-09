@@ -1,9 +1,10 @@
 // Fish book (owner 2026-12-10): a 4 x 3 grid (columns sea / creek / pond / river mouth, rows anytime / day / night).
 // Blank tiles show the place and a drawn sun / moon hint; caught tiles show the fish render, name, count; a tap on a caught tile shows its true fact below the grid.
-// fishSnapshot(id) renders fishModel(id) once on ONE shared offscreen renderer and caches a dataURL (the catch card uses the same picture).
+// fishSnapshot(id) renders fishModel(id) once on ONE shared offscreen renderer and caches a dataURL (the catch card uses the same picture);
+// the cache is cleared when the fish models land (onFishModels), so a stand-in picture is never kept.
 import * as THREE from 'three';
 import { FISH } from '../rooms/fishing-rules.js';
-import { fishModel } from '../rooms/fishing-look.js';
+import { fishModel, onFishModels } from '../rooms/fishing-look.js';
 import { i18n } from '../core/i18n.js';
 
 const WORDS = {
@@ -24,6 +25,7 @@ export function timeIcon(time){
 
 /* ---- the shared fish render ---- */
 let R = null; const cache = new Map();
+onFishModels(() => cache.clear());   /* a picture taken of a stand-in before the fish models arrived is redrawn from the model */
 const W = 256, H = 160;
 function setup(){
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
@@ -57,6 +59,7 @@ export class FishBook {
     el.addEventListener('pointerdown', e => { if (e.target === el) this.close(); });
     const B = document.getElementById('bagFish'); if (B){ B.hidden = false; B.onclick = () => this.open(); }
     i18n.onChange(() => { this.label(); if (this.isOpen) this.draw(); });
+    onFishModels(() => { if (this.isOpen) this.draw(); });
     this.label();
   }
   get isOpen(){ return this.el.classList.contains('on'); }
