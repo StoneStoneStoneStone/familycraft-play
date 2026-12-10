@@ -38,8 +38,9 @@ await run(A, `T.bite()`); await W(700);
 C.remoteSeesBite = await run(Bp, `const r=F.remote('${hostId}'); return !!r && r.biting===true`);
 /* the host taps in time: an easy fish. Guest sees the pop and the bobber goes; no cheer for an easy fish; guest bag and book stay untouched */
 const g0 = await run(Bp, `return JSON.stringify([I.slots, F.book()])`);
-await run(Bp, `window.evs.length=0; F.lastCatch.clear()`); await run(A, `window.evs.length=0; F.press()`); await W(800);
-C.remoteSeesPop = await run(Bp, `const r=F.remote('${hostId}'); return window.evs.some(e=>e[0]==='fish_remote_pop') && F.pops.some(p=>p.remote) && !r`);
+/* the pop lives only 0.8 s: note what the guest has at the moment the pop event fires, then wait for that event (not a fixed time) */
+await run(Bp, `window.evs.length=0; F.lastCatch.clear(); window.popSeen=null; if(!window.popHook){ window.popHook=1; g.bus.on('fish_remote_pop', ()=>{ window.popSeen=F.pops.some(p=>p.remote); }); }`); await run(A, `window.evs.length=0; F.press()`);
+C.remoteSeesPop = await run(Bp, `for(let k=0;k<60&&window.popSeen===null;k++) await wait(100); const r=F.remote('${hostId}'); return window.popSeen===true && window.evs.some(e=>e[0]==='fish_remote_pop') && !r`);
 C.noCheerEasy = (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 0 && (await run(A, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 0;
 C.remoteCatchNoWrite = (await run(Bp, `return JSON.stringify([I.slots, F.book()])`)) === g0;
 if (SHOT){ await run(Bp, `T.at(1); B.z-=1.5`); await W(500); await run(A, `T.go(1,0); T.bite(); window.evs.length=0; F.press()`); await W(150); await run(Bp, `const q=F.pops[0]; if(q){ g.cam.yaw=Math.atan2(q.a.x-B.x, q.a.z-B.z); g.cam.pitch=.45; g.cam.dist=9; g.cam.cur=9; }`); await W(60); await Bp.screenshot({ path: SHOT, type: 'jpeg', quality: 85 }); await W(900); }

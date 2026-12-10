@@ -230,9 +230,9 @@ try {
   C.guestNoTrade = await p.evaluate(async () => { const g = window.__g, I = g.inv, S = K.s(), F = T.F(), n = K.k().npc; T.reset(); g.coins.n = 30; g.coins.save(); I.add('fish_squid', 2, true); const r0 = I.count('rod_wood'), fr = F.freeRod; F.freeRod = false; g.guest = true;
     const keep = JSON.stringify(I.slots), buy = S.buy('worm') === false, sell = S.sell('squid', 1) === 0; S.open('sell'); const P = document.getElementById('kradokP');
     const off = [...P.querySelectorAll('.kItem button')].length > 0 && [...P.querySelectorAll('.kItem button')].every(b => b.disabled) && P.querySelector('.kMsg').textContent === 'ซื้อขายได้ที่เกาะของตัวเองนะ';
-    P.querySelector('.kItem[data-id="squid"] .kAll').click(); S.tab('bait'); const offB = [...P.querySelectorAll('.kBuy')].every(b => b.disabled); P.querySelector('.kBuy').click(); S.close();
+    P.querySelector('.kItem[data-id="squid"] .kOne').click(); P.querySelector('.kItem[data-id="squid"]').click(); P.querySelector('.kSellAll').click(); const offAll = P.querySelector('.kSellAll').disabled; S.tab('bait'); const offB = [...P.querySelectorAll('.kBuy')].every(b => b.disabled); P.querySelector('.kBuy').click(); S.close();
     g.npcs.talk(n); await new Promise(r => setTimeout(r, 60)); const noRod = I.count('rod_wood') === r0 && F.freeRod === false && !g.npcs.cards.some(c => /คันเบ็ด/.test(c.text)); g.npcs.end();
-    const same = g.coins.get() === 30 && JSON.stringify(I.slots) === keep; g.guest = false; F.freeRod = fr; I.remove('fish_squid', 2); return buy && sell && off && offB && noRod && same; });
+    const same = g.coins.get() === 30 && JSON.stringify(I.slots) === keep; g.guest = false; F.freeRod = fr; I.remove('fish_squid', 2); return buy && sell && off && offAll && offB && noRod && same; });
   /* bait: coins down by the TUNING price, +1 bait; refused when short, nothing changes */
   C.buyBait = await p.evaluate(() => { const g = window.__g, I = g.inv, S = K.s(); T.reset(); g.coins.n = 5; g.coins.save();
     const P = { worm: 1, shrimp: 3, glow: 6 }, w0 = I.count('bait_worm'), ok1 = S.buy('worm') === true && g.coins.get() === 5 - P.worm && I.count('bait_worm') === w0 + 1;
@@ -250,7 +250,7 @@ try {
   /* the shop is an open panel: a line in the water reels in for free */
   C.shopReelsIn = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv, S = K.s(); T.reset(); T.rod(30); T.place(0); I.add('bait_worm', 1, true); F.press(); T.toBite(); const bite = F.state === 'bite';
     S.open(); await new Promise(r => setTimeout(r, 150)); const idle = F.state === 'idle' && F.press() === false; S.close(); return bite && idle && I.count('bait_worm') === 1 && T.d() === 30; });
-  /* the panel at phone and tablet size: nothing clipped or overlapping, painted icons, a drawn meter per bait */
+  /* the panel at phone and tablet size (Shop C, design/fishing/shop2/shop-C.png): nothing clipped or overlapping, painted icons, one label per thing (Thai only in Thai), big buttons */
   const kNoClip = () => p.evaluate(() => { const P = document.getElementById('kradokP'), card = P.querySelector('.kCard'), r = card.getBoundingClientRect(), bad = [];
     for (const e of P.querySelectorAll('.kCard *')){ if (e instanceof SVGElement || e.clientWidth === 0 || getComputedStyle(e).overflowY === 'auto') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className + ':' + e.textContent.slice(0, 14) + ' ' + e.scrollWidth + '/' + e.clientWidth + ' ' + e.scrollHeight + '/' + e.clientHeight); }
     const boxes = [...P.querySelectorAll('.kItem')].map(e => e.getBoundingClientRect()), list = P.querySelector('.kList').getBoundingClientRect();
@@ -261,21 +261,45 @@ try {
   await p.evaluate(() => { const g = window.__g, I = g.inv; T.reset(); g.coins.n = 23; g.coins.save(); I.add('bait_worm', 3, true); I.add('fish_squid', 2, true); I.add('fish_mackerel', 4, true); I.add('fish_tilapia', 1, true); I.add('fish_mudcrab', 1, true); I.add('fish_eel', 2, true); K.s().open('bait'); });
   await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2 }); await W(600);
   C.baitTab = await p.evaluate(() => { const P = document.getElementById('kradokP'), it = [...P.querySelectorAll('.kItem.kBait')], f = P.querySelector('.kFace');
-    return it.length === 3 && it.every(e => { const im = e.querySelector('.kSky img.kPic'); return im && (/^data:image\/png/.test(im.src) || /img\/items\/bait_/.test(im.src)) && im.naturalWidth > 0 && e.querySelector('svg.kMeter') && e.querySelector('.kBuy'); }) && !/[\u{1F300}-\u{1FAFF}☀-➿]/u.test(P.textContent)
-      && it.map(e => e.querySelectorAll('svg.kMeter .on').length).join() === '2,3,4' && P.textContent.includes('ร้านเหมียวฟิชชี่') && P.textContent.includes("Fishy Cat's Shop") && !/กระดก|Kradok/.test(P.textContent)
+    return it.length === 3 && it.every(e => { const im = e.querySelector('.kStage img.kPic'), b = e.querySelector('.kBuy'); return im && (/^data:image\/png/.test(im.src) || /img\/items\/bait_/.test(im.src)) && im.naturalWidth > 0 && e.querySelector('svg.kMeter') && b && b.getBoundingClientRect().height >= 48; }) && !/[\u{1F300}-\u{1FAFF}☀-➿]/u.test(P.textContent)
+      && it.map(e => e.querySelectorAll('svg.kMeter .on').length).join() === '2,3,4' && P.textContent.includes('ร้านเหมียวฟิชชี่') && !/Fishy Cat|Buy|Own|Harder|Sell/.test(P.textContent) && !/กระดก|Kradok/.test(P.textContent)
+      && [...P.querySelectorAll('.kTabs img')].every(i => i.naturalWidth > 0) && P.querySelector('.kX img').naturalWidth > 0 && P.querySelector('.kX').getBoundingClientRect().height >= 48
       && !!f && !f.hidden && f.naturalWidth > 0 && P.querySelector('.kPurse').textContent.includes('23'); });
-  const nb = await kNoClip(); C.panelNoClip = nb.ok; if (!nb.ok) console.log('bait 844', nb); await p.screenshot({ path: kOut('fishy-shop-bait.jpg'), type: 'jpeg', quality: 88 });
-  await p.evaluate(() => K.s().tab('sell')); await W(400);
+  const nb = await kNoClip(); C.panelNoClip = nb.ok; if (!nb.ok) console.log('bait 844', nb); await p.screenshot({ path: kOut('shop2-bait.jpg'), type: 'jpeg', quality: 88 });
+  /* pressed: the button sinks 3 px and loses its lip (pointerdown, as on a touch screen) */
+  C.buyPressed = await p.evaluate(async () => { const b = document.querySelector('#kradokP .kBuy'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 200)); const cs = getComputedStyle(b); return b.classList.contains('down') && /,\s*3\)$/.test(cs.transform) && !/ 5px 0px/.test(cs.boxShadow); });
+  await W(200); await p.screenshot({ path: kOut('shop2-pressed.jpg'), type: 'jpeg', quality: 88 }); await p.evaluate(() => dispatchEvent(new PointerEvent('pointerup')));
+  /* short of coins: Buy is grey with no lip but still answers a tap with a shake and the "not enough coins" line; nothing is bought */
+  await p.evaluate(() => { const g = window.__g; g.coins.n = 2; g.coins.save(); g.bus.emit('coins', { n: 2, delta: 0 }); }); await W(300);
+  C.poorButtons = await p.evaluate(() => { const g = window.__g, P = document.getElementById('kradokP'), B = [...P.querySelectorAll('.kBuy')], s0 = g.inv.count('bait_shrimp');
+    const look = !B[0].classList.contains('poor') && B[1].classList.contains('poor') && B[2].classList.contains('poor') && !B[1].disabled && B[1].getAttribute('aria-disabled') === 'true' && getComputedStyle(B[1]).boxShadow.indexOf(' 5px 0px') < 0;
+    B[1].click(); return look && B[1].classList.contains('kNo') && /เหรียญไม่พอ/.test(P.querySelector('.kMsg').textContent) && g.coins.get() === 2 && g.inv.count('bait_shrimp') === s0; });
+  await W(450); await p.screenshot({ path: kOut('shop2-poor.jpg'), type: 'jpeg', quality: 88 });
+  await p.evaluate(() => { const g = window.__g; g.coins.n = 23; g.coins.save(); K.s().tab('sell'); }); await W(400);
+  /* sell: 3 fish cards a page (5 kinds = 2 pages, book order), the render, the xN badge, the name, Sell-one with the price per fish; one Sell-all for every page */
   C.sellTab = await p.evaluate(async () => { const { TUNING } = await import(new URL('engine/data/tuning.js', location.href).href); const P = document.getElementById('kradokP'), it = [...P.querySelectorAll('.kItem.kFish')], sq = P.querySelector('.kItem[data-id="squid"]');
-    return it.length === 5 && !!sq && /2\s*×/.test(sq.textContent) && sq.textContent.includes(String(TUNING.fishing.sellSquid)) && sq.querySelectorAll('button').length === 2 && !!sq.querySelector('img.kPic') && sq.querySelector('img.kPic').naturalWidth > 0
-      && sq.querySelector('.kAll').textContent.includes(String(2 * TUNING.fishing.sellSquid)) && P.querySelectorAll('.kItem.kSum').length === 1 && P.querySelector('.kTotal').textContent.includes(String(2 * 10 + 4 * 1 + 2 + 10 + 2 * 6)) && !/กระดก|Kradok/.test(P.textContent); });
-  const ns = await kNoClip(); C.panelNoClip = C.panelNoClip && ns.ok; if (!ns.ok) console.log('sell 844', ns); await p.screenshot({ path: kOut('fishy-shop-sell.jpg'), type: 'jpeg', quality: 88 });
-  C.sellButtons = await p.evaluate(() => { const g = window.__g, I = g.inv, P = document.getElementById('kradokP'), c0 = g.coins.get(); P.querySelector('.kItem[data-id="mackerel"] .kOne').click(); const one = I.count('fish_mackerel') === 3 && g.coins.get() === c0 + 1;
-    P.querySelector('.kItem[data-id="mackerel"] .kAll').click(); return one && I.count('fish_mackerel') === 0 && g.coins.get() === c0 + 4 && !P.querySelector('.kItem[data-id="mackerel"]') && P.querySelector('.kPurse').textContent.includes(String(c0 + 4)); });
+    return it.length === 3 && it.map(e => e.dataset.id).join() === 'mackerel,squid,tilapia' && !!sq && sq.querySelector('.kQty').textContent === '×2' && sq.querySelector('.kOne').textContent.includes(String(TUNING.fishing.sellSquid)) && sq.querySelector('.kOne').textContent.includes('/ ตัว')
+      && sq.querySelectorAll('button').length === 1 && !!sq.querySelector('img.kPic') && sq.querySelector('img.kPic').naturalWidth > 0 && P.querySelector('.kPage').textContent === '1 / 2' && P.querySelector('.kPrev').disabled && !P.querySelector('.kNext').disabled
+      && P.querySelector('.kSellAll .kTotal').textContent === String(2 * 10 + 4 * 1 + 2 + 10 + 2 * 6) && P.querySelector('.kSellAll').getBoundingClientRect().height >= 48 && !/กระดก|Kradok|Sell/.test(P.textContent); });
+  const ns = await kNoClip(); C.panelNoClip = C.panelNoClip && ns.ok; if (!ns.ok) console.log('sell 844', ns); await p.screenshot({ path: kOut('shop2-sell.jpg'), type: 'jpeg', quality: 88 });
+  /* page 2 by the arrow, back by a swipe */
+  await p.evaluate(() => document.querySelector('#kradokP .kNext').click()); await W(400);
+  C.sellPage2 = await p.evaluate(() => { const P = document.getElementById('kradokP'); return [...P.querySelectorAll('.kItem.kFish')].map(e => e.dataset.id).join() === 'eel,mudcrab' && P.querySelector('.kPage').textContent === '2 / 2' && P.querySelector('.kNext').disabled; });
+  const n2p = await kNoClip(); C.panelNoClip = C.panelNoClip && n2p.ok; if (!n2p.ok) console.log('sell p2', n2p); await p.screenshot({ path: kOut('shop2-sell-page2.jpg'), type: 'jpeg', quality: 88 });
+  C.sellSwipe = await p.evaluate(() => { const L = document.querySelector('#kradokP .kList'), g = window.__g, n = g.inv.count('fish_eel'); L.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 200 })); L.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 330 }));
+    return K.s().page === 0 && g.inv.count('fish_eel') === n; });
+  /* tapping a card's own button sells one, tapping the card sells one, Sell all empties every page; then the cat's empty line, no grid */
+  C.sellButtons = await p.evaluate(() => { const g = window.__g, I = g.inv, P = document.getElementById('kradokP'), c0 = g.coins.get(); K.s().swiped = false; P.querySelector('.kItem[data-id="mackerel"] .kOne').click(); const one = I.count('fish_mackerel') === 3 && g.coins.get() === c0 + 1;
+    P.querySelector('.kItem[data-id="mackerel"]').click(); const card = I.count('fish_mackerel') === 2 && g.coins.get() === c0 + 2;
+    P.querySelector('.kSellAll').click(); const all = ['mackerel', 'squid', 'tilapia', 'eel', 'mudcrab'].every(f => I.count('fish_' + f) === 0) && g.coins.get() === c0 + 48 && P.querySelector('.kPurse').textContent.includes(String(c0 + 48));
+    return one && card && all && !P.querySelector('.kItem') && !P.querySelector('.kSellAll') && !!P.querySelector('.kEmpty img.kPic') && /ยังไม่มีปลา/.test(P.querySelector('.kEmpty').textContent); });
+  const ne0 = await kNoClip(); C.panelNoClip = C.panelNoClip && ne0.ok; if (!ne0.ok) console.log('empty', ne0); await W(300); await p.screenshot({ path: kOut('shop2-empty.jpg'), type: 'jpeg', quality: 88 });
+  await p.evaluate(() => { const I = window.__g.inv; for (const [f, n] of [['squid', 2], ['tilapia', 1], ['mudcrab', 1], ['eel', 2]]) I.add('fish_' + f, n, true); });
   await p.evaluate(() => { window.__g.inv.add('fish_mackerel', 4, true); K.s().tab('bait'); });
   await p.setViewport({ width: 1180, height: 560, deviceScaleFactor: 1.5 }); await W(600);
   const n1 = await kNoClip(); await p.evaluate(() => K.s().tab('sell')); await W(300); const n2 = await kNoClip(); C.panelNoClip = C.panelNoClip && n1.ok && n2.ok; if (!n1.ok || !n2.ok) console.log('1180', n1, n2);
-  await p.evaluate(() => K.s().tab('bait')); await W(300); await p.screenshot({ path: kOut('fishy-shop-1180.jpg'), type: 'jpeg', quality: 88 });
+  await p.evaluate(() => K.s().tab('bait')); await W(300); await p.screenshot({ path: kOut('shop2-1180.jpg'), type: 'jpeg', quality: 88 });
   await lang('en'); await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2 }); await W(400); const ne = await kNoClip(); await p.evaluate(() => K.s().tab('sell')); await W(300); const ne2 = await kNoClip();
   C.panelNoClipEn = ne.ok && ne2.ok && await p.evaluate(() => { const t = document.getElementById('kradokP').textContent; return t.includes("Fishy Cat's Shop") && !/กระดก|Kradok/.test(t); }); if (!ne.ok || !ne2.ok) console.log('en', ne, ne2); await lang('th');
   await p.evaluate(() => { K.s().close(); T.reset(); }); await p.setViewport({ width: 1180, height: 560, deviceScaleFactor: 1.5 });

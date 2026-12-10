@@ -33,70 +33,97 @@
 #fishCard .fcImg{flex:none;width:clamp(96px,26vw,150px);aspect-ratio:8/5;object-fit:contain;filter:drop-shadow(0 3px 0 rgba(60,30,5,.35))}
 #fishCard .fcTx{flex:1;min-width:0;overflow-wrap:anywhere}
 #fishCard h3{font-family:var(--fc-font-head)}
-/* The Fishy Cat's shop (code name kradok; Shop A, design/fishing/ad/shop-A.png, owner 2026-12-10): wood frame, cream cards, sun tabs, coin pill,
-   Fredoka (EN) / Mitr (TH headings) / Prompt (TH body). Bait tab: 3 cards with the 3D bait on a sky panel. Sell tab: 2 columns + the total cell. Landscape phones 844x390 up. */
-#kradokP{position:fixed;inset:0;z-index:8;display:none;place-items:center;background:rgba(40,22,8,.55);font-family:var(--fc-font-body);color:var(--fc-ink)}
+/* The Fishy Cat's shop (code name kradok): Shop C "tackle chest" (design/fishing/shop2/shop-C.png + shop2.md, owner pick 2026-12-10).
+   One label per thing (Thai first; Mitr for Thai through --fc-font-head's fallback, Fredoka for numbers). 844x390 grid: 66 px header with the cat,
+   the title, two bookmark tabs, the coin pill and a round red close; three cards (bait: 142 px stage, name, harder-fish row + owned, 170x50 Buy;
+   fish: stage with the xN badge, name, Sell-one with the price per fish); sell footer: page arrows + "1 / 2" and the 260x52 Sell-all.
+   Buttons are glossy clay like img/ui/btn-*.png: ink outline, top highlight, darker bottom lip; pressed sinks 3 px and loses the lip; short of coins = grey, no lip. */
+#kradokP{position:fixed;inset:0;z-index:8;display:none;place-items:center;background:rgba(40,22,8,.55);font-family:var(--fc-font-head);color:var(--fc-ink);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 #kradokP.on{display:grid}
-#kradokP .kCard{position:relative;box-sizing:border-box;width:min(96vw,820px);height:min(94vh,540px);display:flex;flex-direction:column;gap:8px;padding:10px 14px 12px;border:3px solid var(--fc-ink);border-radius:var(--fc-r-lg);background:var(--fc-wood);box-shadow:var(--fc-drop)}
-#kradokP .kHead{display:flex;align-items:center;gap:10px;flex:none;min-height:44px}
-#kradokP .kFace{flex:none;width:46px;height:46px;border-radius:12px;border:3px solid var(--fc-ink);background:var(--fc-sky);object-fit:cover;box-sizing:border-box}
+#kradokP .kCard{position:relative;box-sizing:border-box;width:min(100vw,900px);height:min(100vh,430px);display:grid;grid-template-rows:66px minmax(0,1fr) auto;row-gap:12px;
+  padding:12px max(20px,env(safe-area-inset-right)) 18px max(20px,env(safe-area-inset-left));border:4px solid var(--fc-ink);border-radius:26px;background:var(--fc-wood);
+  box-shadow:inset 0 0 0 3px rgba(255,214,160,.45),inset 0 -6px 0 rgba(90,50,15,.35),0 10px 24px rgba(30,15,4,.45)}
+#kradokP .kCard::before,#kradokP .kCard::after{content:"";position:absolute;top:9px;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#FFF1B8,#E5A92E 55%,#8F5A14);border:1.5px solid var(--fc-ink)}   /* brass pins in the top corners */
+#kradokP .kCard::before{left:12px}#kradokP .kCard::after{right:12px}
+#kradokP .kCard[data-tab=sell]{row-gap:10px}
+#kradokP .kCard[data-tab=bait] .kFoot,#kradokP .kFoot:empty{display:none}
+/* header */
+#kradokP .kHead{display:flex;align-items:center;gap:10px;min-width:0}
+#kradokP .kFaceBox{flex:none;width:68px;height:68px;border-radius:50%;box-sizing:border-box;border:3px solid var(--fc-ink);background:radial-gradient(circle at 50% 38%,#D8EEFF,var(--fc-sky) 70%);box-shadow:0 3px 0 rgba(58,31,8,.55);overflow:hidden}
+#kradokP .kFace{display:block;width:100%;height:100%;object-fit:cover}
 #kradokP .kFace[hidden]{display:none}
-#kradokP .kTitle{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
-#kradokP h2{margin:0;font:700 clamp(19px,3.6vh,26px)/1.2 var(--fc-font-head);color:var(--fc-paper);text-shadow:0 2px 0 var(--fc-ink);white-space:nowrap;overflow:hidden;text-overflow:clip}
-#kradokP .kTitle small{font:700 13px/1.25 var(--fc-font-head);color:var(--fc-paper);text-shadow:0 1.5px 0 var(--fc-ink);white-space:nowrap}
-#kradokP .kPurse{flex:none;display:flex;align-items:center;gap:5px;background:var(--fc-paper);border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);padding:2px 14px 2px 5px;font:700 20px/1.2 var(--fc-font-head)}
-#kradokP .kPurse .kCoin{width:26px;height:26px}
+#kradokP h2{flex:none;margin:0;font:600 26px/34px var(--fc-font-head);color:var(--fc-paper);white-space:nowrap;text-shadow:0 2px 0 var(--fc-ink),2px 0 0 var(--fc-ink),-2px 0 0 var(--fc-ink),0 -2px 0 var(--fc-ink),0 4px 0 rgba(58,31,8,.5)}
+#kradokP .kTabs{flex:none;display:flex;align-items:flex-start;gap:8px;align-self:flex-end;height:58px;margin:0 auto 0 22px}   /* room for the sunk tab inside the header */
+#kradokP .kPurse{flex:none;display:flex;align-items:center;gap:6px;height:48px;box-sizing:border-box;background:linear-gradient(#FFFDF7,var(--fc-cream));border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);padding:0 16px 0 7px;
+  font:600 26px/1.25 'Fredoka',var(--fc-font-head);box-shadow:inset 0 -3px 0 rgba(122,74,34,.18),0 3px 0 rgba(58,31,8,.55)}
+#kradokP .kPurse .kCoin{width:28px;height:28px}
 #kradokP .kPurse.short{animation:kNo .4s}#kradokP .kPurse.pop{animation:kPop .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes kNo{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}@keyframes kPop{40%{transform:scale(1.15)}}
-#kradokP .kX{flex:none;border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);background:var(--fc-paper);color:var(--fc-ink);font:700 15px/1.2 var(--fc-font-head);padding:5px 14px;min-height:38px;box-shadow:0 3px 0 var(--fc-ink);cursor:pointer;white-space:nowrap}
-#kradokP .kTabs{display:flex;gap:8px;flex:none}
-#kradokP .kTabs button{flex:1;font:700 15px/1.25 var(--fc-font-head);padding:6px 4px;min-height:40px;border-radius:var(--fc-r-pill);border:3px solid var(--fc-ink);background:var(--fc-cream);color:var(--fc-ink);cursor:pointer}
-#kradokP .kTabs button.on{background:var(--fc-sun)}
-#kradokP .kList{flex:1;min-height:0;overflow:auto;display:grid;gap:8px;align-content:start;padding:2px}
-#kradokP .kItem{box-sizing:border-box;min-width:0;border:3px solid var(--fc-ink);border-radius:var(--fc-r-md);background:var(--fc-paper);padding:6px 8px}
-#kradokP .kTx{min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere;line-height:1.3}
-#kradokP .kTx b{font:700 clamp(14px,3vh,18px)/1.3 var(--fc-font-head)}
-#kradokP .kTx small{font:700 12px/1.35 var(--fc-font-head);color:var(--fc-oak-dark);display:flex;align-items:center;gap:3px;flex-wrap:wrap}
-#kradokP .kCoin{width:18px;height:18px;flex:none;vertical-align:middle}
-#kradokP .kPic{display:block;object-fit:contain;pointer-events:none}
-/* bait cards: sky panel with the 3D bait, name, meter, own + Buy. The sky panel takes the free height, so no empty band is left */
-#kradokP .kList.bait{grid-template-columns:repeat(3,minmax(0,1fr));align-content:stretch}
-#kradokP .kBait{display:flex;flex-direction:column;gap:4px;padding:7px 8px 8px}
-#kradokP .kSky{flex:1 1 0;min-height:38px;border-radius:10px;background:var(--fc-sky);position:relative;overflow:hidden}
-#kradokP .kSky .kPic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}   /* the render fits the sky panel whatever its height */
-#kradokP .kBait .kTx b{font-size:clamp(14px,2.9vh,17px)}
-#kradokP .kMeterRow{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#FFFDF6;border-radius:8px;padding:2px 8px}
-#kradokP .kMeterRow span{display:flex;flex-direction:column;line-height:1.25;min-width:0}
-#kradokP .kMeterRow b{font:700 12px/1.3 var(--fc-font-head);color:var(--fc-bark)}
-#kradokP .kMeterRow small{font:600 11px/1.3 var(--fc-font-head);color:var(--fc-oak-dark)}
-#kradokP .kMeter{width:clamp(66px,16vh,88px);height:auto;flex:none}
-#kradokP .kRow{display:flex;align-items:center;justify-content:flex-end;gap:6px}
-#kradokP .kHave{flex:1;min-width:0;font:700 12px/1.3 var(--fc-font-head);font-style:normal;color:var(--fc-bark);white-space:nowrap}
-#kradokP .kRow button{display:flex;align-items:center;gap:4px;border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);font:700 14px/1.2 var(--fc-font-head);padding:3px 10px;min-height:40px;cursor:pointer;color:var(--fc-ink);box-shadow:0 3px 0 var(--fc-ink);white-space:nowrap}
-#kradokP .kRow button:disabled{opacity:.45;cursor:default;box-shadow:0 2px 0 var(--fc-ink)}
-#kradokP .kRow button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
-#kradokP .kBuy,#kradokP .kAll{background:var(--fc-sun)}
-#kradokP .kOne{background:var(--fc-cream)}
-/* sell rows: fish render | name + count x price | Sell 1 | Sell all; the total value is the last cell */
-#kradokP .kList.sell{grid-template-columns:repeat(2,minmax(0,1fr));align-content:stretch}
-#kradokP .kFish,#kradokP .kSum{display:flex;align-items:center;gap:6px;padding:4px 8px}
-#kradokP .kFish .kPic{flex:none;width:clamp(44px,10vh,56px);height:auto;aspect-ratio:8/5}
-#kradokP .kFish .kTx{flex:1}
-#kradokP .kFish .kTx b{font-size:clamp(13px,2.7vh,16px)}
-#kradokP .kFish .kTx small{font-size:11px;gap:2px}
-#kradokP .kFish .kTx small .kCoin{width:13px;height:13px}
-#kradokP .kFish .kQty{font-style:normal;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}   /* "4 × coin 1" never splits over two lines */
-#kradokP .kFish .kRow{flex:none;gap:5px}
-#kradokP .kFish .kRow button{font-size:12px;padding:2px 7px;min-height:40px}
-#kradokP .kFish .kRow .kCoin{width:15px;height:15px}
-#kradokP .kSum{justify-content:space-between;background:#FFFDF6}
-#kradokP .kSum .kTx{flex:1}
-#kradokP .kTotal{display:flex;align-items:center;gap:4px;font:700 18px/1.2 var(--fc-font-head)}
-#kradokP .kTotal .kCoin{width:22px;height:22px}
-#kradokP .kEmpty{grid-column:1/-1;margin:12px 0;text-align:center;color:var(--fc-paper);font:600 17px/1.4 var(--fc-font-head);text-shadow:0 2px 0 var(--fc-ink)}
-/* messages (got bait, short of coins, sold, guest): a pill over the bottom edge of the frame, never taking a row of its own */
-#kradokP .kMsg{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);max-width:88%;box-sizing:border-box;padding:3px 16px;border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);background:var(--fc-paper);font:700 14px/1.3 var(--fc-font-head);color:var(--fc-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;transition:opacity .2s;z-index:2}
+@keyframes kNoB{0%,100%{transform:translate(0,3px)}20%{transform:translate(-7px,3px)}45%{transform:translate(6px,3px)}70%{transform:translate(-4px,3px)}}
+/* chunky clay buttons */
+#kradokP .kBtn,#kradokP .kTabs button{position:relative;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:0 16px;border:3px solid var(--fc-ink);border-radius:16px;cursor:pointer;
+  color:var(--fc-ink);font:600 19px/1.25 var(--fc-font-head);white-space:nowrap;background:linear-gradient(180deg,#FFE58C 0%,#FFC94D 46%,#F2AC2C 100%);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.6),inset 0 -4px 0 rgba(150,82,8,.3),0 5px 0 var(--fc-ink),0 8px 10px rgba(30,15,4,.3);transition:transform .06s,box-shadow .06s;touch-action:manipulation}
+#kradokP .kBtn::before,#kradokP .kTabs button::before{content:"";position:absolute;left:9px;right:9px;top:4px;height:32%;border-radius:999px;background:linear-gradient(rgba(255,255,255,.72),rgba(255,255,255,0));pointer-events:none}
+#kradokP .kBtn:active:not(:disabled):not(.poor),#kradokP .kBtn.down:not(:disabled):not(.poor){transform:translateY(3px);box-shadow:inset 0 3px 0 rgba(255,255,255,.45),inset 0 -2px 0 rgba(150,82,8,.25),0 1px 0 var(--fc-ink)}
+#kradokP .kBtn:disabled,#kradokP .kBtn.poor{cursor:default;color:#85776A;background:linear-gradient(180deg,#ECE7E1,#D3CBC1);transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.55);border-color:#6E6257}
+#kradokP .kBtn:disabled::before,#kradokP .kBtn.poor::before{opacity:.4}
+#kradokP .kBtn:disabled img,#kradokP .kBtn:disabled .kCoin,#kradokP .kBtn.poor .kCoin{filter:grayscale(1);opacity:.55}
+#kradokP .kBtn.poor.kNo{animation:kNoB .38s}
+#kradokP .kBtn .kNum{font-family:'Fredoka',var(--fc-font-head);font-weight:600}
+#kradokP .kCoin{width:22px;height:22px;flex:none}
+#kradokP .kTabs button{width:118px;height:50px;min-height:50px;padding:0 8px;gap:5px;font-size:17px;border-radius:14px 14px 10px 10px;background:linear-gradient(180deg,#FFFDF7,var(--fc-cream) 55%,#E7D0B0);box-shadow:inset 0 3px 0 rgba(255,255,255,.7),inset 0 -4px 0 rgba(122,74,34,.18),0 5px 0 var(--fc-ink)}
+#kradokP .kTabs button img{width:26px;height:26px;flex:none}
+#kradokP .kTabs button.on{background:linear-gradient(180deg,#FFE58C 0%,#FFC94D 46%,#F2AC2C 100%);transform:translateY(3px);box-shadow:inset 0 3px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(150,82,8,.3),0 2px 0 var(--fc-ink)}
+#kradokP .kTabs button:not(.on):active{transform:translateY(3px);box-shadow:0 1px 0 var(--fc-ink)}
+#kradokP .kX{flex:none;width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;background:radial-gradient(circle at 50% 30%,#FF8A8D,#E5484D 55%,#C3323A)}
+#kradokP .kX::before{left:9px;right:9px;top:4px;height:36%}
+#kradokP .kX img{width:28px;height:28px;position:relative}
+/* the cards */
+#kradokP .kList{min-height:0;display:flex;justify-content:center;align-items:stretch;gap:12px;touch-action:pan-y}
+#kradokP .kItem{flex:0 0 calc((100% - 24px) / 3);min-width:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px 5px 10px;
+  border:3px solid var(--fc-ink);border-radius:16px;background:linear-gradient(#FFFDF7,#F7EBDA);box-shadow:inset 0 -3px 0 rgba(122,74,34,.12),0 5px 0 rgba(58,31,8,.5)}
+#kradokP .kStage{position:relative;align-self:stretch;flex:1 1 0;min-height:56px;border-radius:11px;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(58,31,8,.12)}
+#kradokP .kStage.sky,#kradokP .kStage.leaf{background:
+  radial-gradient(ellipse 15% 11% at 12% 26%,#fff 62%,transparent 66%),radial-gradient(ellipse 11% 9% at 21% 22%,#fff 60%,transparent 66%),
+  radial-gradient(ellipse 13% 9% at 86% 18%,rgba(255,255,255,.9) 60%,transparent 66%),
+  radial-gradient(circle at 2% 104%,#6BAF5D 0 15%,#3F7F3A 15.5% 17%,transparent 17.5%),radial-gradient(circle at 12% 108%,#7DC46B 0 12%,#3F7F3A 12.5% 14%,transparent 14.5%),
+  radial-gradient(circle at 98% 104%,#6BAF5D 0 15%,#3F7F3A 15.5% 17%,transparent 17.5%),radial-gradient(circle at 89% 109%,#7DC46B 0 11%,#3F7F3A 11.5% 13%,transparent 13.5%),
+  linear-gradient(#6DBDF3,#A7D8FF 62%,#C9E8FF)}
+#kradokP .kStage.leaf{background-blend-mode:normal}
+#kradokP .kStage.sun{background:radial-gradient(circle at 50% 58%,rgba(255,248,214,.9) 0 18%,transparent 46%),repeating-conic-gradient(from 4deg at 50% 58%,rgba(255,240,180,.75) 0 7deg,transparent 7deg 20deg),radial-gradient(circle at 50% 58%,#FFE07A,#FFC94D 58%,#F5AE2E)}
+#kradokP .kStage::before{content:"";position:absolute;left:50%;top:0;width:46px;height:9px;transform:translateX(-50%);border:2px solid var(--fc-ink);border-top:0;border-radius:0 0 8px 8px;background:var(--fc-leaf);z-index:2}   /* the ribbon clip on the stage */
+#kradokP .kStage.sun::before{background:#F08A3C}#kradokP .kStage.leaf::before{background:var(--fc-sky-dark)}
+#kradokP .kStage::after{content:"";position:absolute;left:24%;right:24%;bottom:7%;height:13%;border-radius:50%;background:radial-gradient(closest-side,rgba(40,20,5,.32),rgba(40,20,5,0))}   /* contact shadow */
+#kradokP .kPic{position:absolute;inset:4% 2% 3%;width:96%;height:93%;object-fit:contain;z-index:1;pointer-events:none;display:block}
+#kradokP .kName{display:block;max-width:100%;font:600 24px/34px var(--fc-font-head);text-align:center;white-space:nowrap;overflow:hidden;color:var(--fc-ink)}
+#kradokP .kName.long{font-size:19px}
+#kradokP .kInfo{display:flex;align-items:center;justify-content:center;gap:12px;height:24px;margin-top:-4px}
+#kradokP .kMeter{width:100px;height:auto;flex:none}
+#kradokP .kHave{font:500 17px/22px var(--fc-font-head);font-style:normal;color:var(--fc-bark);white-space:nowrap}
+#kradokP .kBuy{width:min(170px,92%);height:50px;margin-top:2px;font-size:19px}
+#kradokP .kBuy .kCoin{width:26px;height:26px}#kradokP .kBuy .kNum{font-size:26px}
+/* sell */
+#kradokP .kFish{cursor:pointer;padding-bottom:12px}
+#kradokP .kQty{position:absolute;top:6px;right:6px;z-index:2;font:600 21px/1 'Fredoka',var(--fc-font-head);font-style:normal;padding:4px 9px 5px;border:2.5px solid var(--fc-ink);border-radius:12px;background:var(--fc-paper);box-shadow:0 2px 0 rgba(58,31,8,.5)}
+#kradokP .kFish .kName{margin-top:-2px}
+#kradokP .kOne{min-height:46px;height:46px;width:min(206px,94%);margin-top:-2px;padding:0 12px;gap:5px;background:linear-gradient(180deg,#FFFFFF,#F7EAD6 55%,#E6CDAA);box-shadow:inset 0 3px 0 rgba(255,255,255,.8),inset 0 -4px 0 rgba(122,74,34,.2),0 5px 0 var(--fc-ink),0 8px 10px rgba(30,15,4,.25)}
+#kradokP .kOne .kLbl{font-size:17px}#kradokP .kOne .kNum{font-size:25px}#kradokP .kOne .kEach{font:500 15px/1.25 var(--fc-font-head);color:var(--fc-bark)}
+#kradokP .kFoot{display:flex;align-items:center;gap:12px;min-height:56px}
+#kradokP .kPager{display:flex;align-items:center;gap:10px;height:56px}
+#kradokP .kArrow{width:48px;height:48px;padding:0;border-radius:14px;background:linear-gradient(180deg,#FFFFFF,#F7EAD6 55%,#E6CDAA)}
+#kradokP .kArrow img{width:28px;height:28px;position:relative}#kradokP .kPrev img{transform:scaleX(-1)}
+#kradokP .kPage{min-width:58px;text-align:center;font:600 23px/1.25 'Fredoka',var(--fc-font-head);color:var(--fc-paper);text-shadow:0 2px 0 var(--fc-ink),1.5px 0 0 var(--fc-ink),-1.5px 0 0 var(--fc-ink),0 -1.5px 0 var(--fc-ink)}
+#kradokP .kSellAll{margin-left:auto;width:260px;height:52px;font-size:21px;gap:8px;background:linear-gradient(180deg,#A6E08F 0%,#6BAF5D 50%,#4F9443 100%);box-shadow:inset 0 3px 0 rgba(255,255,255,.5),inset 0 -4px 0 rgba(30,70,20,.3),0 5px 0 var(--fc-ink),0 8px 10px rgba(30,15,4,.3)}
+#kradokP .kSellAll .kCoin{width:28px;height:28px}#kradokP .kSellAll .kNum{font-size:30px}
+/* nothing to sell: the cat says so */
+#kradokP .kList.none{align-items:center;gap:22px}
+#kradokP .kEmpty{display:flex;align-items:center;gap:22px;max-width:640px}
+#kradokP .kEmptyFace{position:relative;flex:none;width:150px;height:150px;border-radius:50%;border:4px solid var(--fc-ink);background:radial-gradient(circle at 50% 38%,#D8EEFF,var(--fc-sky) 70%);overflow:hidden;box-shadow:0 5px 0 rgba(58,31,8,.5)}
+#kradokP .kEmptyFace .kPic{inset:0;width:100%;height:100%;object-fit:cover}
+#kradokP .kEmpty p{position:relative;display:flex;flex-direction:column;margin:0;padding:16px 26px;border:3px solid var(--fc-ink);border-radius:22px;background:var(--fc-paper);font:500 22px/1.5 var(--fc-font-head);color:var(--fc-ink);text-wrap:pretty;box-shadow:0 5px 0 rgba(58,31,8,.5)}
+#kradokP .kEmpty p b{font:600 26px/1.4 var(--fc-font-head)}#kradokP .kEmpty p span{white-space:nowrap}
+#kradokP .kEmpty p::before{content:"";position:absolute;left:-15px;top:50%;width:22px;height:22px;margin-top:-11px;background:var(--fc-paper);border-left:3px solid var(--fc-ink);border-bottom:3px solid var(--fc-ink);transform:rotate(45deg);border-radius:0 0 0 4px}
+/* a short line in a pill over the top of the cards, fades out (a guest's line stays) */
+#kradokP .kMsg{position:absolute;left:50%;top:84px;transform:translateX(-50%);max-width:80%;box-sizing:border-box;padding:6px 18px;border:3px solid var(--fc-paper);border-radius:var(--fc-r-pill);background:rgba(58,31,8,.92);font:600 17px/1.3 var(--fc-font-head);color:var(--fc-paper);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;transition:opacity .2s;z-index:4;box-shadow:0 4px 0 rgba(58,31,8,.5)}
 #kradokP .kMsg.on{opacity:1}
-@media (max-height:500px){#kradokP .kCard{padding:8px 12px 10px;gap:6px}#kradokP .kHead{min-height:40px}#kradokP .kFace{width:40px;height:40px}#kradokP .kPurse{font-size:17px;padding:1px 12px 1px 4px}#kradokP .kPurse .kCoin{width:22px;height:22px}
-  #kradokP .kX{min-height:34px;padding:3px 12px}#kradokP .kTabs button{font-size:14px;padding:3px 4px;min-height:36px}#kradokP .kRow button{min-height:36px;font-size:13px;padding:2px 8px}
-  #kradokP .kFish .kRow button{min-height:36px;font-size:12px;padding:1px 6px}#kradokP .kItem{padding:5px 7px}}
