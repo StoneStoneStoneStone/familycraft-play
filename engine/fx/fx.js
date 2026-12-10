@@ -110,6 +110,20 @@ export class Sound {
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + dur); o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + .02);
   }
+  /* Fishy Cat's meow (owner fix7, 2026-12-10), made in code: a soft "mi-aow". A sawtooth voice whose pitch rises then falls, through two
+     band-pass formants that slide from "i" (bright) to "a" to "ow" (dark), a little vibrato and a low-pass so it is cute, not shrill.
+     Three random variants (pitch and length); short = the tiny meow with a talk line. vol is already scaled by distance; the master gain = the sound slider */
+  meow(vol = .5, short = false){
+    if (!this.on || !this.ctx || vol <= .001) return; const c = this.ctx, t = c.currentTime + .01, V = [[1, .42], [1.14, .36], [.9, .48]][Math.random() * 3 | 0];
+    const f0 = 470 * V[0] * (1 + (Math.random() - .5) * .06), dur = short ? .2 + Math.random() * .05 : V[1], o = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain();
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * .82, t); o.frequency.linearRampToValueAtTime(f0 * 1.22, t + dur * .32); o.frequency.linearRampToValueAtTime(f0 * .78, t + dur);
+    lfo.frequency.value = 6.5; lg.gain.value = f0 * .018; lfo.connect(lg); lg.connect(o.frequency);
+    const lp = c.createBiquadFilter(), env = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = .5;
+    [[[620, 950, 560], 4, 2.6], [[2300, 1350, 950], 6, 1.6]].forEach(([fs, q, gain]) => { const b = c.createBiquadFilter(), g = c.createGain(); b.type = 'bandpass'; b.Q.value = q;
+      b.frequency.setValueAtTime(fs[0], t); b.frequency.linearRampToValueAtTime(fs[1], t + dur * .45); b.frequency.linearRampToValueAtTime(fs[2], t + dur); g.gain.value = gain; o.connect(b); b.connect(g); g.connect(lp); });
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(vol, t + .035); env.gain.setValueAtTime(vol, t + dur * .6); env.gain.exponentialRampToValueAtTime(.001, t + dur);
+    lp.connect(env); env.connect(this.master); o.start(t); lfo.start(t); o.stop(t + dur + .05); lfo.stop(t + dur + .05); return true;
+  }
   noise(dur, freq = 900, vol = .4){
     if (!this.on || !this.ctx) return; const c = this.ctx, n = c.sampleRate * dur, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();

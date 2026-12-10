@@ -176,7 +176,16 @@ export class Kradok {
     T.unpack += dt; const f = Math.min(1, T.unpack / PACK); k.visible = true; k.scale.setScalar(Math.max(.02, f)); this.basket.visible = f < .5;
     if (f >= 1) this.place(T.to);
   }
+  /* he meows when a player walks up to him (owner fix7): once per approach (out past range + 1 cell to re-arm), never sooner than meowCooldown,
+     quieter the farther away. Each player hears their own (local sound, no net message) */
+  meowNear(dt){
+    const g = this.g, T = TUNING.fishing, P = g.player && g.player.body, n = this.npc; this.meowT = Math.max(0, (this.meowT || 0) - dt); if (!P || !n.p) return;
+    const d = Math.hypot(P.x - n.p.x, P.z - n.p.z), R = T.meowRange;
+    if (d > R + 1) this.meowIn = false;
+    else if (d <= R && !this.meowIn){ this.meowIn = true; if (this.meowT <= 0 && !(g.npcs && g.npcs.talking === n)){ this.meowT = T.meowCooldown; g.sound.meow && g.sound.meow(T.meowVolume * (1 - .6 * d / R)); } }
+  }
   update(dt){
+    this.meowNear(dt);
     const g = this.g, n = this.npc, W = g.world, s = this.sched();
     if (s.m !== this.m && !(g.guest && s.m < this.m && this.m - s.m <= 2)){ const was = this.m, to = this.stopOf(s.m); this.m = s.m;   /* a move (dawn or the afternoon move; a guest's comes from the host). A guest never steps back one or two moves (an older host sends no mv) */
       if (to !== (this.trip ? this.trip.to : this.pad)){ if (this.trip) this.trip = null; if (Math.abs(s.m - was) > 2){ if (this.onMove) this.onMove(); this.place(to); } else this.startTrip(to, s.sec); } }
@@ -235,7 +244,9 @@ export class KradokShop {
     cards.push({ face: 'point', text: this.t('kr_shopLine'), ok: this.npc.def.words[i18n.lang].shop, later: this.npc.def.words[i18n.lang].later, onOk: () => { this.open(); } });
     return cards;
   }
-  open(tab = 'bait'){ if (this.g.room.kradok && this.g.room.kradok.away) return; this.g.hud.bag && this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn(); this.el.classList.add('on'); this.tab(tab);
+  /* a meow with each talk line (npc.js showCard): the first is his hello, the rest soft and short (TUNING.fishing.meowTalkVolume) */
+  onCard(i){ const T = TUNING.fishing; this.g.sound.meow && this.g.sound.meow(i ? T.meowTalkVolume * .7 : T.meowTalkVolume, i > 0); }
+  open(tab = 'bait'){ if (this.g.room.kradok && this.g.room.kradok.away) return; this.g.sound.meow && this.g.sound.meow(TUNING.fishing.meowTalkVolume); this.g.hud.bag && this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn(); this.el.classList.add('on'); this.tab(tab);
     headPic().then(u => { if (u){ this.face.src = u; this.face.hidden = false; } }); }
   close(){ this.el.classList.remove('on'); }
   tab(t){ this.cur = t; this.page = 0; this.say(this.guest ? this.t('kr_guest') : ''); this.draw(); }

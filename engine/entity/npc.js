@@ -193,7 +193,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     const src = !n.def.bust ? '' : n.def.bustOne ? n.def.bust : n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png'), bi = d.querySelector('.bust');
     if (!src){ bi.removeAttribute('src'); bi.style.visibility = 'hidden'; } else if (bi.getAttribute('src') !== src) bi.src = src; d.classList.remove('picking'); d.querySelector('.pick').innerHTML = ''; d.querySelector('.note').textContent = '';
     d.querySelector('.next').textContent = last ? (c.ok || this.w(n, 'close')) : this.w(n, 'next'); const lt = d.querySelector('.later'); lt.style.visibility = last && c.later ? '' : 'hidden'; if (c.later) lt.textContent = c.later;
-    clearInterval(this.tw); this.voice(c.voice ? c.voice + '-' + i18n.lang : null); const txt = this.full = c.text; let k = 0; this.fitLine(p, txt); this.note = c.note || '';
+    clearInterval(this.tw); this.voice(c.voice ? c.voice + '-' + i18n.lang : null); n.quest && n.quest.onCard && n.quest.onCard(this.ci); const txt = this.full = c.text; let k = 0; this.fitLine(p, txt); this.note = c.note || '';
     this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; d.querySelector('.note').textContent = this.note; } }, 24);
   }
   // the panel is sized to the whole line before the typewriter starts: no empty band, and no jump while the words appear

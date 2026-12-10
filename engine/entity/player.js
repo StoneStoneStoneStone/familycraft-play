@@ -343,9 +343,12 @@ export class Player {
       if (h > f.lo + D.lift) f.up = true;
       else if (f.up && h < f.lo + D.plant){ f.up = false; const [cx, cy, cz] = g.world.cellOf(v.x, b.y - .05, v.z), gb = BLOCKS[g.world.get(cx, cy, cz)], id = gb ? gb.id : 'grass';
         g.sound.step(id, this.running ? D.runVol : 1);
-        if (this.running){ const s = Math.hypot(b.vx, b.vz) || 1; g.particles.runDust(new THREE.Vector3(v.x, b.y, v.z), b.vx / s, b.vz / s, tint(id), D); } } } }
+        if (this.running){ const s = Math.hypot(b.vx, b.vz) || 1; g.particles.runDust(new THREE.Vector3(v.x, b.y, v.z), b.vx / s, b.vz / s, tint(id), dustFor(id, D)); } } } }
 }
 
+/* bigger puffs on loose ground (owner fix7, 2026-12-10): sand and dirt use their own cube count and size (TUNING.runDust nSand/sizeSand, nDirt/sizeDirt); grass, stone, wood keep n/size */
+const DUST_SAND = new Set(['sand', 'chalk_sand', 'ripple_sand']), DUST_DIRT = new Set(['soil', 'farmland', 'farmwet', 'packed_trail', 'ochre_clay']);
+export function dustFor(id, D){ const k = DUST_SAND.has(id) ? 'Sand' : DUST_DIRT.has(id) ? 'Dirt' : ''; return k ? { ...D, n: D['n' + k] ?? D.n, size: D['size' + k] ?? D.size, light: D['light' + k] ?? D.light } : D; }
 function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34', packed_trail: '#d9a466', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e' }[id] || '#fff3df'; }
 // glow colour of the cracks just before a block breaks: ores glow in their own colour, everything else warm cream
 const GLOW = { iron_ore: '#ffc58a', copper_ore: '#ff9b5c', silver_ore: '#e4f6ff', diamond_ore: '#7ff3ff', gold: '#ffd84a' };
