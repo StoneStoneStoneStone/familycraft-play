@@ -130,15 +130,17 @@ try {
     const r = el.querySelector('.crBoard').getBoundingClientRect(), paper = el.querySelector('.crPaper').getBoundingClientRect(), go = el.querySelector('.crGo').getBoundingClientRect();
     window.__rbad = bad; return bad.length === 0 && r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1 && paper.bottom <= go.top && Math.abs(r.width - 844) < 2; });
   if (!C.revealNoClip) console.log('reveal clip', await p.evaluate(() => window.__rbad));
-  C.revealModelDrawn = await p.evaluate(() => { const cv = T.F().reveal.cv, d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 200) n++; return n > 400; });
-  await shot('reveal-fish-new.jpg'); await shot('premium-reveal-fish-new.jpg', 90);
+  /* fix7 (owner): the clay icon (the shop's PNG) stands on the pedestal instead of a 3D model; it is loaded, bobs (crBob), and no model canvas is left */
+  C.revealIconShown = await p.evaluate(async () => { const el = T.F().reveal.el, i = el.querySelector('img.crIcon'); await (i.decode ? i.decode().catch(() => {}) : 0);
+    return i.naturalWidth > 0 && /img\/fishing\/items\/fish_squid\.png/.test(i.src) && getComputedStyle(i).animationName === 'crBob' && !el.querySelector('canvas.crModel'); });
+  await shot('reveal-fish-new.jpg'); await shot('fix7-reveal-fish.jpg', 90);
   /* premium (owner pick "A mixed with B"): B in the centre (the live model standing on the lit pedestal, rays turning behind with a screen blend, the glow on top),
      A around it (oak frame, teal wash, painted type plate, NEW! ribbon, oak-and-cream plaque) */
   C.revealPremium = await p.evaluate(() => { const el = T.F().reveal.el, $ = s => el.querySelector(s), cs = (s, k) => getComputedStyle($(s))[k];
     const ped = $('.crStage'), rays = $('.crRays'), glow = $('.crGlow'), imgs = [ped, rays, glow].every(i => i.tagName === 'IMG' && i.naturalWidth > 0);
-    const cv = $('.crModel'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let low = -1; for (let y = cv.height - 1; y >= 0 && low < 0; y--) for (let x = 0; x < cv.width; x += 2) if (d[(y * cv.width + x) * 4 + 3] > 128){ low = y; break; }
-    const cr = cv.getBoundingClientRect(), pr = ped.getBoundingClientRect(), bottom = cr.top + low / cv.height * cr.height, stands = low > 0 && bottom >= pr.top - pr.height * .2 && bottom <= pr.top + pr.height * .4;
-    window.__stand = { bottom, pedTop: pr.top, pedH: pr.height };
+    const ic = $('.crIcon'), cr = ic.getBoundingClientRect(), pr = ped.getBoundingClientRect(), br = $('.crBoard').getBoundingClientRect(), k = br.width / 844, bottom = cr.bottom;   /* fix7: the icon's foot on the pedestal's top, clear space above it */
+    const stands = ic.naturalWidth > 0 && bottom >= pr.top - pr.height * .2 && bottom <= pr.top + pr.height * .4 && cr.top - br.top >= 30 * k && cr.height >= 120 * k;
+    window.__stand = { bottom, top: cr.top - br.top, h: cr.height, pedTop: pr.top, pedH: pr.height };
     return imgs && /reveal_pedestal/.test(ped.src) && /reveal_rays/.test(rays.src) && /reveal_glow/.test(glow.src) && cs('.crRays', 'mixBlendMode') === 'screen' && cs('.crRays', 'animationName') === 'crSpin'
       && /fishing_oak_frame_9s\.png/.test(cs('.crBoard', 'borderImageSource')) && /fishing_reveal_animal\.jpg/.test(cs('.crBoard', 'backgroundImage')) && /fishing_badge_animal\.png/.test(cs('.crType', 'backgroundImage'))
       && /fishing_badge_new\.png/.test(cs('.crNew', 'backgroundImage')) && /fishing_reveal_plaque_9s\.png/.test(cs('.crPlaque', 'borderImageSource')) && /fishing_coin\.png/.test($('.crCoin img').src) && stands; });
@@ -160,7 +162,7 @@ try {
   if (!C.revealJunk) console.log('reveal junk', R2);
   C.revealJunkNoClip = await p.evaluate(() => { const el = T.F().reveal.el, bad = []; for (const e of el.querySelectorAll('.crBoard *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'CANVAS' || e.closest('.crScene') || getComputedStyle(e).display === 'none') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className); } window.__rbad = bad; return bad.length === 0; });
   if (!C.revealJunkNoClip) console.log('reveal junk clip', await p.evaluate(() => window.__rbad));
-  await shot('reveal-junk-boot.jpg'); await shot('premium-reveal-junk.jpg', 90);
+  await shot('reveal-junk-boot.jpg'); await shot('fix7-reveal-junk.jpg', 90);
   /* fix4: the coin pill's word follows the language: ขายได้ in Thai mode, SELL in English mode (and back) */
   C.revealSellWord = await p.evaluate(async () => { const { i18n } = await import(new URL('engine/core/i18n.js', location.href).href), w = T.F().reveal.el.querySelector('.crCoin span'), was = i18n.lang;
     i18n.set('th'); const th = w.textContent, thLang = w.lang; i18n.set('en'); const en = w.textContent; i18n.set(was); return th === 'ขายได้' && thLang === 'th' && en === 'SELL' && !/SELL/.test(th); });

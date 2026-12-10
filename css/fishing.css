@@ -152,8 +152,12 @@
 #catchReveal .crGlow{position:absolute;left:131px;top:176px;width:250px;height:125px;mix-blend-mode:screen;opacity:0;transition:opacity .3s}
 #catchReveal.in .crGlow{opacity:1;animation:crPulse 2.4s ease-in-out .3s infinite}
 @keyframes crPulse{50%{opacity:.7}}
-#catchReveal .crModel{position:absolute;left:96px;top:0;width:320px;height:320px;opacity:0;transform:translateY(26px) scale(.7);transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1);filter:drop-shadow(0 10px 6px rgba(10,30,36,.35))}
-#catchReveal.in .crStage{opacity:1;transform:none}#catchReveal.in .crModel{opacity:1;transform:none}
+/* fix7 (owner): the clay icon stands on the pedestal's lit top (y 242), centred on it (x 256), large with clear space under the frame; a slow 6 px bob with a slight tilt */
+#catchReveal .crIconBox{position:absolute;left:121px;top:58px;width:270px;height:184px;display:flex;align-items:flex-end;justify-content:center;opacity:0;transform:translateY(26px) scale(.7);transform-origin:50% 100%;transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+#catchReveal .crIcon{display:block;max-width:100%;max-height:100%;object-fit:contain;transform-origin:50% 100%;animation:crBob 2.5s ease-in-out infinite;filter:drop-shadow(0 10px 6px rgba(10,30,36,.35))}
+#catchReveal.odd .crIcon{filter:drop-shadow(0 10px 6px rgba(60,36,12,.35))}
+@keyframes crBob{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-6px) rotate(-1deg)}}
+#catchReveal.in .crStage{opacity:1;transform:none}#catchReveal.in .crIconBox{opacity:1;transform:none}
 /* the painted type plate (fish stamp on teal, shell stamp on Berry) with live words on the plate */
 #catchReveal .crType{position:absolute;left:4px;top:2px;width:164px;height:82px;margin:0;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:6px 12px 2px 50px;
   background:url(../img/fishing/fishing_badge_animal.png) center/contain no-repeat;color:#FFF8EC;text-shadow:0 1px 0 rgba(20,40,36,.7);opacity:0;transition:opacity .2s}
@@ -206,7 +210,7 @@
 #catchReveal .crGo:not(:disabled):active{transform:translateY(3px);box-shadow:inset 0 3px 0 rgba(255,255,255,.45),0 1px 0 var(--fc-ink)}
 #catchReveal.ready .crGo{animation:crReady .4s ease-out}
 @keyframes crReady{50%{transform:scale(1.06)}}
-@media (prefers-reduced-motion: reduce){#catchReveal .crRays,#catchReveal.in .crGlow{animation:none}#catchReveal .crModel,#catchReveal .crStage,#catchReveal .crPaper,#catchReveal .crPlaque{transition:opacity .2s;transform:none}#catchReveal .crFlash{animation:none}}
+@media (prefers-reduced-motion: reduce){#catchReveal .crRays,#catchReveal.in .crGlow,#catchReveal .crIcon{animation:none}#catchReveal .crIconBox,#catchReveal .crStage,#catchReveal .crPaper,#catchReveal .crPlaque{transition:opacity .2s;transform:none}#catchReveal .crFlash{animation:none}}
 /* a friend's catch: the painted cream bubble (9-slice) with the clay icon, 128 x 56 over their head, 2 s (catch-reveal.js bubble); the painted tail points down */
 .crBubble{position:fixed;left:0;top:0;z-index:12;width:128px;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:0 2px 0 0;border:8px solid transparent;border-image:url(../img/fishing/fishing_bubble_9s.png) 24 fill / 8px stretch;
   filter:drop-shadow(0 2px 0 rgba(58,31,8,.45));transform-origin:0 0;pointer-events:none;color:#3A1F08;opacity:0}
