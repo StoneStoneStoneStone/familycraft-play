@@ -6,7 +6,7 @@ const BASE = process.env.BASE || 'http://192.168.1.179:8790/';
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', '--use-angle=metal'] });
 const W = ms => new Promise(r => setTimeout(r, ms)), C = {}, errs = [];
 const p = await b.newPage(); await p.setViewport({ width: 1180, height: 560, deviceScaleFactor: 1.5 });
-p.on('pageerror', e => errs.push(String(e))); p.on('response', r => { if (r.status() >= 400 && !/favicon|audio\/bgm/.test(r.url())) errs.push(r.status() + ' ' + r.url()); });
+p.on('pageerror', e => errs.push(String(e))); let catGlb = 0; p.on('request', r => { if (/models\/npc-kradok\.glb/.test(r.url())) catGlb++; }); p.on('response', r => { if (r.status() >= 400 && !/favicon|audio\/bgm/.test(r.url())) errs.push(r.status() + ' ' + r.url()); });
 /* every rod, bait and fish bag icon is painted: a missing icon (404) fails the test (final review I1) */
 const ready = async () => { await p.waitForFunction(() => window.__g && window.__g.player && window.__g.player.model && window.__g.room && window.__g.room.fishSpots, { timeout: 60000 }); await W(2500); };
 try {
@@ -265,6 +265,10 @@ try {
       && it.map(e => e.querySelectorAll('svg.kMeter .on').length).join() === '2,3,4' && P.textContent.includes('ร้านเหมียวฟิชชี่') && !/Fishy Cat|Buy|Own|Harder|Sell/.test(P.textContent) && !/กระดก|Kradok/.test(P.textContent)
       && [...P.querySelectorAll('.kTabs img')].every(i => i.naturalWidth > 0) && P.querySelector('.kX img').naturalWidth > 0 && P.querySelector('.kX').getBoundingClientRect().height >= 48
       && !!f && !f.hidden && f.naturalWidth > 0 && P.querySelector('.kPurse').textContent.includes('23'); });
+  /* fix6 (final review 2, M6): the header face is the baked picture (img/npc/kradok/face.png); opening the shop loads no second copy of his model */
+  C.shopFacePng = await p.evaluate(() => { const f = document.querySelector('#kradokP .kFace'); return /img\/npc\/kradok\/face\.png$/.test(f.src) && f.naturalWidth === 256 && f.naturalHeight === 256; }) && catGlb === 1;
+  if (!C.shopFacePng) console.log('cat glb requests', catGlb);
+  await p.screenshot({ path: kOut('fix6-shop-header.jpg'), type: 'jpeg', quality: 90 });
   const nb = await kNoClip(); C.panelNoClip = nb.ok; if (!nb.ok) console.log('bait 844', nb); await p.screenshot({ path: kOut('shop2-bait.jpg'), type: 'jpeg', quality: 88 });
   /* pressed: the button sinks 3 px and loses its lip (pointerdown, as on a touch screen) */
   C.buyPressed = await p.evaluate(async () => { const b = document.querySelector('#kradokP .kBuy'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -285,6 +289,7 @@ try {
   /* fix6 (owner 2026-12-10): the Sell tab is ขายของ (fish and odd finds), Sell in English mode */
   C.sellTabLabel = await p.evaluate(async () => { const { i18n } = await import(new URL('engine/core/i18n.js', location.href).href), lab = () => document.querySelector('#kradokP .kTabs button[data-tab="sell"] span').textContent, was = i18n.lang;
     i18n.set('th'); const th = lab(); i18n.set('en'); const en = lab(); i18n.set(was); return th === 'ขายของ' && en === 'Sell' && !/ขายปลา/.test(document.getElementById('kradokP').textContent); });
+  await p.screenshot({ path: kOut('fix6-sell-tab.jpg'), type: 'jpeg', quality: 90 });
   const ns = await kNoClip(); C.panelNoClip = C.panelNoClip && ns.ok; if (!ns.ok) console.log('sell 844', ns); await p.screenshot({ path: kOut('shop2-sell.jpg'), type: 'jpeg', quality: 88 });
   /* page 2 by the arrow, back by a swipe */
   await p.evaluate(() => document.querySelector('#kradokP .kNext').click()); await W(400);

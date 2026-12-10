@@ -12,7 +12,6 @@
 //   The panel counts as an open panel for fishing (fishing.js panelOpen), so a line in the water reels in for free.
 //   Trading is for a player on their own island: a guest's bag is never saved, so for guests the buttons are off (with a line) and there is no free rod.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { TUNING } from '../data/tuning.js';
 import { ITEMS } from '../items/items.js';
 import { i18n } from '../core/i18n.js';
@@ -42,9 +41,9 @@ const WORDS = {
 // gives each player one wood rod (once), sells bait and buys fish (below). His talk is cards from KradokShop.script().
 // ready:true since Task 10: models/npc-kradok.glb (local Hunyuan3D-2mv from design/fishing/kradok3d views -> paint3d -> rig3, like Uncle Beaver); set ready:false to fall back to the low-poly stand-in (standIn) without fetching a file. bustOne: one bust picture for every face.
 // No bust art yet: bust stays null (no request, the card shows no picture) until it is set to 'img/npc/kradok/bust.webp'; a picture that fails to load is hidden, never shown broken.
-// The shop header shows the bust when there is one, else a small render of his 3D head (headPic).
+// The shop header shows the bust when there is one, else face: his head baked once from the 3D model (headPic, tools/bake-kradok-face.mjs).
 export const KRADOK = {
-  id: 'kradok', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: null, bustOne: true, mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/',
+  id: 'kradok', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: null, bustOne: true, face: 'img/npc/kradok/face.png', mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/',
   prop: 'basketStall', propR: .85, subjects: [], levels: [],
   lines: { th: () => [['smug', null, 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลา']], en: () => [['smug', null, "Hi, I'm Fishy Cat, the fishing cat."]] },
   words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้เหมียวฟิชชี่อีกนิดนะ', shop: 'ร้าน / Shop' },
@@ -61,17 +60,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 /* the 3D bait and fish on a clear background (the card's stage shows through), big enough for a 2x phone screen */
 export const baitPic = k => modelSnapshot('bait:' + k, () => { const g = baitModel(k); g.scale.setScalar(4); return g; }, { w: 384, h: 224, rot: [.5, -.55, .12], disc: false, fit: .84, fallback: 'img/items/bait_' + k + '.png' });
 export const fishPic = id => modelSnapshot('fishshop:' + id, () => fishModel(id), { w: 384, h: 224, rot: [.16, -.42, 0], disc: false, fit: JUNK.some(j => j.id === id) ? 1.12 : .86,   /* odd finds are tall: framed whole */ fallback: 'img/items/' + (JUNK.some(j => j.id === id) ? 'junk_' : 'fish_') + id + '.png' });
-/* his head for the shop header: the bust when there is one, else one render of the 3D model's head (loaded once, then cached) */
-let headP = null;
-export function headPic(){
-  if (KRADOK.bust) return Promise.resolve(KRADOK.bust);
-  return headP || (headP = new Promise(res => new GLTFLoader().load(new URL('../../' + KRADOK.file, import.meta.url).href, gl => {
-    res(modelSnapshot('npc:kradok', () => gl.scene, { w: 256, h: 256, rot: [0, .3, 0], disc: false, fit: 1.04,
-      frame: m => { const b = new THREE.Box3(), v = new THREE.Vector3(); m.updateMatrixWorld(true);   /* the mesh's own points (a skinned model's object box is not reliable): the top half is the hat and head */
-        m.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i += 7) b.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld)); });
-        const h = b.max.y - b.min.y; b.min.y = b.max.y - h * .5; return b; } }));
-  }, undefined, () => res(''))));
-}
+/* his head for the shop header: the bust when there is one, else the picture baked from his 3D model (img/npc/kradok/face.png, tools/bake-kradok-face.mjs;
+   fix6, final review 2 M6: no second copy of the 1.5 MB model is loaded for it any more) */
+export function headPic(){ return Promise.resolve(KRADOK.bust || KRADOK.face); }
 
 /* the walk between stops: a timer per phase (seconds) and how far away a player still counts as watching him (world units) */
 const PACK = 1.4, SEEN = 30;
