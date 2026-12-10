@@ -133,6 +133,17 @@ function trayBait(c){
   STALL_TRAYS.forEach(([k, x], i) => { const b = baitModel(k); b.position.set(x, .345, .02); b.rotation.set(0, i === 1 ? .5 : -.35, 0); b.scale.setScalar(k === 'glow' ? 1.05 : 1.15); g.add(b); });
   c.add(g);
 }
+/* the woven basket the Fishy Cat carries on his back between stops (owner 2026-12-10): the stall packs away into it. Front (+z) against his back */
+export function backBasket(){
+  const g = new THREE.Group(); g.name = 'back basket'; const straw = '#E8C25A', strawD = '#B98F38';
+  g.add(mesh(new THREE.CylinderGeometry(.24, .19, .36, 10, 1, true), straw, 0, 0, -.06, { side: THREE.DoubleSide }));
+  g.add(mesh(new THREE.CylinderGeometry(.19, .19, .03, 10), strawD, 0, -.17, -.06));
+  [-.1, .02, .14].forEach(y => { const b = mesh(new THREE.TorusGeometry(.215 + y * .14, .016, 4, 14), strawD, 0, y, -.06); b.rotation.x = Math.PI / 2; g.add(b); });   /* woven bands */
+  const lid = mesh(new THREE.CylinderGeometry(.25, .25, .05, 10), '#C9A45A', 0, .2, -.06); g.add(lid);
+  ['#e5484d', '#ffc94d', '#2fb39e'].forEach((c, i) => g.add(mesh(new THREE.CylinderGeometry(.035, .035, .16, 6), c, -.08 + i * .08, .28, -.1)));   /* the bait tubes poke out of the lid */
+  g.add(mesh(new THREE.BoxGeometry(.4, .05, .08), '#f3e9d2', 0, .3, .02));   /* the folded stall board strapped on top */
+  return g;
+}
 export function basketStall(){
   const g = new THREE.Group(); g.name = 'basket stall';
   const bamboo = '#C9A45A', straw = '#E8C25A', strawD = '#B98F38', B = (w, h, d, c, x, y, z) => g.add(mesh(new THREE.BoxGeometry(w, h, d), c, x, y, z));

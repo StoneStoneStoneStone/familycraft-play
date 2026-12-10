@@ -140,15 +140,15 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     const P = this.g.player.body, v = new THREE.Vector3(); let near = null;
     for (const n of this.list){
       const dx = P.x - n.p.x, dz = P.z - n.p.z, d = Math.hypot(dx, dz), close = d < TUNING.npc.talkRange && Math.abs(P.y - n.p.y) < 2;
-      const want = d < TUNING.npc.noticeRange ? Math.atan2(dx, dz) : n.home; let df = want - n.face; df = Math.atan2(Math.sin(df), Math.cos(df)); n.face += df * Math.min(1, dt * 6); n.m.rotation.y = n.face;
+      const want = d < TUNING.npc.noticeRange && !n.travel ? Math.atan2(dx, dz) : n.home;   /* n.travel: walking somewhere (the Fishy Cat between stops): he keeps facing his way */ let df = want - n.face; df = Math.atan2(Math.sin(df), Math.cos(df)); n.face += df * Math.min(1, dt * 6); n.m.rotation.y = n.face;
       if (d < .62 && d > 1e-4){ P.x = n.p.x + dx / d * .62; P.z = n.p.z + dz / d * .62; }
-      if (n.prop){ const kx = P.x - n.prop.position.x, kz = P.z - n.prop.position.z, kd = Math.hypot(kx, kz), R = n.def.propR || .8; if (kd < R && kd > 1e-4){ P.x = n.prop.position.x + kx / kd * R; P.z = n.prop.position.z + kz / kd * R; } }
-      n.t += dt; const wave = d < TUNING.npc.noticeRange && !this.talking;
+      if (n.prop && n.prop.visible){ const kx = P.x - n.prop.position.x, kz = P.z - n.prop.position.z, kd = Math.hypot(kx, kz), R = n.def.propR || .8; if (kd < R && kd > 1e-4){ P.x = n.prop.position.x + kx / kd * R; P.z = n.prop.position.z + kz / kd * R; } }
+      n.t += dt; const wave = d < TUNING.npc.noticeRange && !this.talking && !n.travel;
       if (n.m.userData.standIn){ const b = n.m.children[0]; if (b) b.position.y = n.walking ? Math.abs(Math.sin(n.t * 9)) * .05 : Math.sin(n.t * 2) * .012; }   /* the stand-in has no bones: a hop while walking, a breath while standing */
       else n.anim.update(dt, { model: n.m, speed: n.walking ? (n.speed || 1.1) : 0, phase: n.t * 6, ground: true, vy: 0, action: wave ? { type: 'wave', t: n.t, dur: 99 } : null, hold: null, plainHands: true, face: n.face, t });
       if (close && (!near || d < near.d)) near = { n, d };
       v.set(n.p.x, n.p.y + n.def.size + .45, n.p.z).project(this.g.camera); const on = v.z < 1 && !this.talking && d < 14;
-      n.tag.style.display = on ? '' : 'none'; if (on){ const key = n.def[i18n.lang] + (close ? 1 : 0); if (n.tagKey !== key){ n.tagKey = key; n.tag.innerHTML = '<i></i><span>' + n.def[i18n.lang] + '</span>'; n.tag.classList.toggle('near', close); } n.tag.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; }
+      n.tag.style.display = on ? '' : 'none'; if (on){ const key = n.def[i18n.lang] + (close ? 1 : 0) + (n.note || ''); if (n.tagKey !== key){ n.tagKey = key; n.tag.innerHTML = '<i></i><span>' + n.def[i18n.lang] + (n.note ? '<small>' + n.note + '</small>' : '') + '</span>';   /* n.note: a short line under the name (the Fishy Cat: on his way) */ n.tag.classList.toggle('near', close); } n.tag.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; }
     }
     this.near = near && !this.talking ? near.n : null;
   }

@@ -63,7 +63,7 @@ export class Fishing {
   spotHere(){
     const g = this.g, W = g.world, P = g.player.body, px = P.x + W.H0, pz = P.z + W.H0, R = TUNING.fishing.castRange;
     let best = null;
-    for (const s of g.room.fishSpots || []){ const half = s.i === 0 ? 0 : 1, d = Math.hypot(Math.max(Math.abs(px - s.stand[0]) - half, 0), Math.max(Math.abs(pz - s.stand[1]) - half, 0));
+    for (const s of g.room.fishSpots || []){ const half = s.half ?? (s.i === 0 ? 0 : 1), d = Math.hypot(Math.max(Math.abs(px - s.stand[0]) - half, 0), Math.max(Math.abs(pz - s.stand[1]) - half, 0));
       if (d <= R && (!best || d < best.d)) best = { s, d }; }
     return best && best.s;
   }

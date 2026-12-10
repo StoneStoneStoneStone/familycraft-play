@@ -1,5 +1,7 @@
 // The Fishy Cat (เหมียวฟิชชี่ / Fishy Cat, renamed by the owner 2026-12-10; code name kradok: file, ids, save keys and telemetry ids stay).
-// Kradok: his basket stall stands at one of the fishing stops (one per island day, at each dawn he carries it to the next).
+// Kradok: his basket stall stands at one of the 5 fishing stops. Twice an island day (at dawn and at TUNING.fishing.catMoveHour2, never at night)
+//   he shuts the shop, packs the stall into the basket on his back and walks the island's paths to the next stop (fishy-stop.js moveAt/findRoute/walkPlan);
+//   stop = (2 x day + half) % 5, from the shared clock, so host and guests agree. A long walk skips its middle only while no player can see him.
 //   At a stop, his stall and his rest spot stand right at the water edge beside the fishing post, in the order stall - cat - post - child,
 //   with the lane behind them clear (fishy-stop.js planStop, design/fishing/ad/stall-spots.png). A stop with no fitting water edge is skipped.
 //   He rests beside the post and now and then steps past his basket and back; he never steps on water, the pier, berth, trade boat or the stall.
@@ -13,21 +15,23 @@ import { TUNING } from '../data/tuning.js';
 import { ITEMS } from '../items/items.js';
 import { i18n } from '../core/i18n.js';
 import { FISH, BAIT } from './fishing-rules.js';
-import { LAYOUT, isWater, isPath } from './island-layout.js';
-import { kradokModel, basketStall, baitModel } from './fishing-look.js';
-import { planStop } from './fishy-stop.js';
+import { LAYOUT, isWater, isPath, topAt } from './island-layout.js';
+import { kradokModel, basketStall, baitModel, backBasket } from './fishing-look.js';
+import { planStop, moveAt, findRoute, walkPlan } from './fishy-stop.js';
+/* islanders' plots and buildings he walks round (a walkway through one is fine) */
+const PLOTS = [...Object.values(LAYOUT.hosts).flatMap(h => [h.plot, h.floor]), ...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot, LAYOUT.yard.slip];
 import { modelSnapshot, fishSnapshot } from '../ui/fishbook.js';
 
 const WORDS = {
   th: { kr_title: 'ร้านเหมียวฟิชชี่', kr_bait: 'ซื้อเหยื่อ', kr_sell: 'ขายปลา', kr_x: 'ปิด', kr_buy: 'ซื้อ', kr_have: 'มี {n}', kr_hard: 'ปลาตัวยาก', kr_one: 'ขาย 1', kr_all: 'ขายหมด',
     kr_total: 'มูลค่ารวม', kr_none: 'ยังไม่มีปลาในกระเป๋า ไปตกปลากันก่อนนะ', kr_short: 'เหรียญยังไม่พอ ขาดอีก {n} เหรียญ', kr_full: 'กระเป๋าเต็ม เก็บของให้ว่างสักช่องก่อนนะ',
     kr_got: 'ได้ {x} แล้ว!', kr_guest: 'ซื้อขายได้ที่เกาะของตัวเองนะ', kr_sold: 'ขายแล้ว ได้ {n} เหรียญ', bait_worm: 'ไส้เดือน', bait_shrimp: 'กุ้งฝอย', bait_glow: 'เหยื่อเรืองแสง',
-    kr_hi: 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลาประจำเกาะ ทุกเช้าฉันหาบร้านไปจุดตกปลาจุดใหม่', kr_rod: 'นี่ คันเบ็ดไม้ ให้ฟรีหนึ่งคัน! ถือไว้ในมือ ไปยืนที่เสาตกปลา แล้วกดปุ่มเพื่อเหวี่ยงสาย', kr_rodNote: '+1 คันเบ็ดไม้',
+    kr_hi: 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลาประจำเกาะ ทุกเช้ากับบ่ายฉันหาบร้านไปจุดตกปลาจุดใหม่', kr_away: 'กำลังหาบร้านไปจุดใหม่', kr_awayTalk: 'ขอโทษนะ ตอนนี้ร้านปิด ฉันกำลังหาบร้านไปจุดตกปลาจุดถัดไป ไปเจอกันที่นั่นนะ', kr_rod: 'นี่ คันเบ็ดไม้ ให้ฟรีหนึ่งคัน! ถือไว้ในมือ ไปยืนที่เสาตกปลา แล้วกดปุ่มเพื่อเหวี่ยงสาย', kr_rodNote: '+1 คันเบ็ดไม้',
     kr_rodFull: 'ฉันมีคันเบ็ดไม้ให้ฟรี แต่กระเป๋าเต็มแล้ว เก็บของให้ว่างสักช่อง แล้วกลับมาหาฉันนะ', kr_back: 'อ้าว มาอีกแล้ว วันนี้ปลากินเหยื่อดีนะ', kr_shopLine: 'เหยื่อดีช่วยให้ได้ปลาตัวยาก ส่วนปลาที่จับได้ เอามาขายให้ฉันได้เลย' },
   en: { kr_title: "Fishy Cat's Shop", kr_bait: 'Buy bait', kr_sell: 'Sell fish', kr_x: 'Close', kr_buy: 'Buy', kr_have: 'Own {n}', kr_hard: 'Harder fish', kr_one: 'Sell 1', kr_all: 'All',
     kr_total: 'Total fish value', kr_none: 'No fish in your bag yet. Go fishing first', kr_short: 'Not enough coins yet: {n} more', kr_full: 'Bag full. Free up a slot first',
     kr_got: 'Got {x}!', kr_guest: 'Trade on your own island', kr_sold: 'Sold for {n} coins', bait_worm: 'Worm', bait_shrimp: 'Shrimp', bait_glow: 'Glow lure',
-    kr_hi: "Hi, I'm Fishy Cat, the island's fishing cat. Every morning I carry my stall to a new fishing spot.", kr_rod: 'Here, a wood rod, free! Hold it, stand at a fishing post and press the button to cast.', kr_rodNote: '+1 wood rod',
+    kr_hi: "Hi, I'm Fishy Cat, the island's fishing cat. Every morning and afternoon I carry my stall to a new fishing spot.", kr_away: 'On my way to the next spot', kr_awayTalk: "Sorry, the shop is closed while I carry my stall to the next fishing spot. See you there!", kr_rod: 'Here, a wood rod, free! Hold it, stand at a fishing post and press the button to cast.', kr_rodNote: '+1 wood rod',
     kr_rodFull: 'I have a free wood rod for you, but your bag is full. Free up a slot and come back.', kr_back: 'Back again? The fish are biting today.', kr_shopLine: 'Good bait helps you catch the harder fish. Bring me what you catch and I will buy it.' },
 };
 // KRADOK: his islander def, added to NPCS by home.js (registerNpc). He carries his basket stall to the next fishing stop at each dawn,
@@ -36,7 +40,7 @@ const WORDS = {
 // No bust art yet: bust stays null (no request, the card shows no picture) until it is set to 'img/npc/kradok/bust.webp'; a picture that fails to load is hidden, never shown broken.
 // The shop header shows the bust when there is one, else a small render of his 3D head (headPic).
 export const KRADOK = {
-  id: 'kradok', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: null, bustOne: true, voice: 'music/voice/kradok/',
+  id: 'kradok', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: null, bustOne: true, mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/',
   prop: 'basketStall', propR: .85, subjects: [], levels: [],
   lines: { th: () => [['smug', null, 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลา']], en: () => [['smug', null, "Hi, I'm Fishy Cat, the fishing cat."]] },
   words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้เหมียวฟิชชี่อีกนิดนะ', shop: 'ร้าน / Shop' },
@@ -63,22 +67,42 @@ export function headPic(){
   }, undefined, () => res(''))));
 }
 
+/* the walk between stops: a timer per phase (seconds) and how far away a player still counts as watching him (world units) */
+const PACK = 1.4, SEEN = 30;
 export class Kradok {
-  constructor(game, npc, room){ this.g = game; this.npc = npc; this.room = room; this.pauseSec = 3; this.speed = 1.1; this.hold = 0; this.pad = -1; this.wait = 0;
+  constructor(game, npc, room){ this.g = game; this.npc = npc; this.room = room; this.pauseSec = 3; this.speed = 1.1; this.hold = 0; this.pad = -1; this.wait = 0; this.trip = null; this.away = false;
     npc.prop.name = 'basket stall';
-    /* the waterside plan of every fishing stop, worked out once (the layout does not move); stops with no fitting water edge are left out of the round */
-    this.plans = (room.fishSpots || []).map(s => planStop(s, this.env()));
+    /* the waterside plan of every fishing stop, worked out once (the layout does not move). Stop 1 is the beach jetty, laid out by hand (LAYOUT.jetty):
+       stall - cat - post - child along its south edge, facing the lane to the north. Stops with no fitting water edge are left out of the round. */
+    const J = LAYOUT.jetty;
+    this.plans = (room.fishSpots || []).map(s => s.i === 0 ? { stall: J.stall.slice(), rest: J.cat.slice(), stroll: null, stallFace: Math.PI, restFace: Math.PI } : planStop(s, this.env()));
     this.stops = this.plans.map((p, i) => p ? (room.fishSpots[i].i) : -1).filter(i => i >= 0);
-    this.place(this.stopFor(game.day.d)); }
-  /* the stop for an island day: the next stop of the round each dawn (host and guests work it out the same from the day) */
-  stopFor(day){ const S = this.stops.length ? this.stops : LAYOUT.catPads.map((_, i) => i); return S[((day | 0) % S.length + S.length) % S.length]; }
+    /* the basket he carries on his back between stops (the stall packs away into it) */
+    this.basket = backBasket(); this.basket.visible = false; this.wearBasket();
+    const s = this.sched(); this.m = s.m; this.place(this.stopOf(s.m)); }   /* a load or a join: he is at the stop for the current time (his place on a walk is not saved) */
+  /* the schedule (fishy-stop.js moveAt): the last move and the seconds since it started, from the island day and hour (a guest takes both from the host) */
+  sched(day = this.g.day.d, hour = this.g.day.h){ const T = TUNING.fishing, r = moveAt(day, hour, { hour2: T.catMoveHour2, nightFrom: T.nightFrom }); return { ...r, sec: r.ago * Math.max(1, TUNING.clock.dayMinutes) * 60 / 24 }; }
+  stopOf(m){ const S = this.stops.length ? this.stops : LAYOUT.catPads.map((_, i) => i); return S[((m % S.length) + S.length) % S.length]; }
+  /* the stop for an island day and hour: (2 x day + half) over the round, half 1 after the afternoon move (host and guests work it out the same) */
+  stopFor(day, hour = this.g.day.h){ return this.stopOf(this.sched(day, hour).m); }
   plan(i){ const k = (this.room.fishSpots || []).findIndex(s => s.i === i); return k >= 0 ? this.plans[k] : null; }
-  /* the cell tests planStop uses: real water (not the pier deck, berth or trade boat), dry land, walkways, and the pier's props (benches, seats, lamps, pot, rails) */
+  /* the cell tests planStop uses: real water (not the pier deck, berth, trade boat, jetty or platforms), dry land, walkways, and the pier's props (benches, seats, lamps, pot, rails) */
   env(){
-    const W = this.g.world, R = this.room, keep = (R.pier && R.pier.userData.keepOut) || [], FR = .6;
+    const W = this.g.world, R = this.room, keep = [...((R.pier && R.pier.userData.keepOut) || []), ...((R.fishJetty && R.fishJetty.userData.keepOut) || [])], FR = .6;
     return { dry: (x, z) => W.inside(x, 1, z) && !isWater(x, z) && !R.fishBlocked(x, z), water: (x, z) => isWater(x, z) && !R.fishBlocked(x, z), top: (x, z) => W.top(x, z), path: isPath,
       keep: (x, z) => { const wx = W.wx(x), wz = W.wx(z); return keep.some(k => Math.hypot(Math.max(k.x0 - wx, 0, wx - k.x1), Math.max(k.z0 - wz, 0, wz - k.z1)) < FR); } };
   }
+  /* a cell he may cross on his walk between stops: the island's own dry ground (no water, no player's build or hole, no islander's plot or building
+     unless a walkway runs through it, not the pier, berth, boat or boardwalk), the fishing jetty, and Uncle Beaver's bridge once it is built */
+  walkable(x, z){
+    const W = this.g.world, r = rc => x >= rc[0] && x <= rc[1] && z >= rc[2] && z <= rc[3]; if (!W.inside(x, 1, z)) return false;
+    if (r(LAYOUT.jetty.deck)) return true; if (r(LAYOUT.bridge.span)) return W.top(x, z) > 2;
+    if (isWater(x, z) || this.room.fishBlocked(x, z)) return false;
+    if (!isPath(x, z) && PLOTS.some(r)) return false;
+    const t = topAt(x, z); return W.solid(x, t - 1, z) && !W.solid(x, t, z) && !W.solid(x, t + 1, z);   /* the ground as laid, two clear blocks above it (a tree's high leaves are fine) */
+  }
+  walkEnv(){ const W = this.g.world, r = rc => (x, z) => x >= rc[0] && x <= rc[1] && z >= rc[2] && z <= rc[3], jet = r(LAYOUT.jetty.deck), span = r(LAYOUT.bridge.span);
+    return { walk: (x, z) => this.walkable(x, z), top: (x, z) => jet(x, z) ? 1 : span(x, z) ? W.top(x, z) : topAt(x, z), path: isPath }; }
   /* a cell he may stand on: dry land at the stop's height, not the pier, berth, trade boat or boardwalk, never the stall's own cell or the child's casting cells */
   ok(x, z){ const W = this.g.world, s = this.planned ? this.spot : null, half = s && s.stand[0] === s.pad[0] && s.stand[1] === s.pad[1] ? 1 : 0;
     return W.inside(x, 1, z) && !isWater(x, z) && !this.room.fishBlocked(x, z) && !(this.stall && x === this.stall[0] && z === this.stall[1])
@@ -90,7 +114,8 @@ export class Kradok {
     return null; }
   place(i){
     const W = this.g.world, n = this.npc, k = n.prop, spot = (this.room.fishSpots || []).find(s => s.i === i) || null, P = this.plan(i);
-    this.pad = i; this.day = this.g.day.d; this.stall = null; this.spot = spot; this.planned = !!P;
+    this.pad = i; this.day = this.g.day.d; this.stall = null; this.spot = spot; this.planned = !!P; this.trip = null; this.setAway(false);
+    k.visible = true; k.scale.setScalar(1); this.basket.visible = false;
     if (P){   /* at the water edge: stall - cat - post - child (fishy-stop.js) */
       this.centre = spot.stand; this.stall = P.stall;
       k.position.set(W.wx(P.stall[0]), Math.max(W.top(...P.stall), 1), W.wx(P.stall[1])); k.rotation.y = P.stallFace;
@@ -114,9 +139,48 @@ export class Kradok {
   /* put the model where he is. The bone animator keeps a rigged model at the base spot it saw first (character.js Animator U.baseX/Y/Z):
      move that base too, or the model stays at the old stop while only his name tag walks (found 2026-12-10) */
   sync(){ const n = this.npc, U = n.m.userData; n.m.position.copy(n.p); if (U && U.baseX !== undefined){ U.baseX = n.p.x; U.baseY = n.p.y; U.baseZ = n.p.z; } }
+  /* the basket rides on his chest bone, behind him (a stand-in without bones carries it on the model) */
+  wearBasket(){ const m = this.npc.m, bone = m.getObjectByName('chest') || m, h = this.npc.def.size || 1.45; m.updateMatrixWorld(true);
+    const q = new THREE.Quaternion(), at = new THREE.Vector3(); m.getWorldQuaternion(q); (bone === m ? at.copy(m.position).setY(m.position.y + h * .42) : bone.getWorldPosition(at));
+    at.add(new THREE.Vector3(0, .05, -.3).applyQuaternion(q)); this.basket.position.copy(at); this.basket.quaternion.copy(q); this.g.scene.add(this.basket); this.basket.updateMatrixWorld(true); bone.attach(this.basket); }
+  setAway(on){ this.away = on; const n = this.npc; n.travel = on; n.note = on ? this.g.t('kr_away') : ''; if (on && this.onMove) this.onMove(); }
+  /* is any player (here or playing with us) close enough to see him at world point p? */
+  seen(p){ const P = this.g.player.body; if (Math.hypot(P.x - p.x, P.z - p.z) < SEEN) return true;
+    for (const r of (this.g.net && this.g.net.remotes ? this.g.net.remotes.values() : [])) if (r.pos && Math.hypot(r.pos.x - p.x, r.pos.z - p.z) < SEEN) return true; return false; }
+  /* a move: shut the shop, pack the stall into the basket, walk the route, set the stall down at the new stop */
+  startTrip(to, sec){
+    const W = this.g.world, n = this.npc, from = [Math.round(n.p.x + W.H0), Math.round(n.p.z + W.H0)], P = this.plan(to), goal = P ? P.rest : LAYOUT.catPads[to];
+    const route = findRoute(from, goal, this.walkEnv(), W.N);
+    if (!route || route.length < 2){ this.place(to); return; }   /* no way there (should not happen on the island): he is simply at the new stop */
+    const pts = route.map(([x, z]) => new THREE.Vector3(W.wx(x), Math.max(W.top(x, z), 1), W.wx(z))), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]) );
+    const v = Math.max(.3, TUNING.fishing.catWalkSpeed || 1.6), L = cum[cum.length - 1];
+    this.trip = { to, route, pts, cum, L, v, plan: walkPlan(L, v), p: 0, unpack: -1, from: this.pad, stallFrom: n.prop.position.clone() }; this.setAway(true);
+    if (sec > PACK + this.trip.plan.dur + PACK + 5) this.place(to);   /* the move happened long ago (a jump in time): no walk to show */
+  }
+  /* the point d cells along the route, and the way it heads */
+  along(d){ const T = this.trip, c = T.cum; let i = 1; while (i < c.length - 1 && c[i] < d) i++; const a = T.pts[i - 1], b = T.pts[i], f = Math.max(0, Math.min(1, (d - c[i - 1]) / ((c[i] - c[i - 1]) || 1)));
+    return { p: a.clone().lerp(b, f), yaw: Math.atan2(b.x - a.x, b.z - a.z) }; }
+  updateTrip(dt, sec){
+    const T = this.trip, n = this.npc, k = n.prop, W = this.g.world;
+    if (sec < PACK){ const f = sec / PACK; k.scale.setScalar(Math.max(.02, 1 - f)); k.position.y = T.stallFrom.y + f * .5; this.basket.visible = f > .5; n.walking = false; return; }   /* packing: the stall shrinks into the basket */
+    k.visible = false; this.basket.visible = true;
+    if (T.p < T.L){
+      const want = T.plan.at(sec - PACK), step = T.v * dt;
+      if (want - T.p <= step * 1.5) T.p = Math.max(T.p, Math.min(T.L, want));
+      else if (this.seen(n.p) || this.seen(this.along(want).p)) T.p = Math.min(T.L, T.p + step);   /* someone can see him: he walks, he never jumps */
+      else T.p = want;                                                                               /* nobody can: the middle of a long walk is skipped */
+      const a = this.along(T.p); n.p.copy(a.p); n.home = n.face = a.yaw; n.walking = true; n.speed = T.v; this.sync(); return;
+    }
+    /* arrived: set the stall down at the new stop, then open */
+    const P = this.plan(T.to); n.walking = false; if (T.unpack < 0){ T.unpack = 0; if (P){ k.position.set(W.wx(P.stall[0]), Math.max(W.top(...P.stall), 1), W.wx(P.stall[1])); k.rotation.y = P.stallFace; n.home = P.restFace ?? n.home; } }
+    T.unpack += dt; const f = Math.min(1, T.unpack / PACK); k.visible = true; k.scale.setScalar(Math.max(.02, f)); this.basket.visible = f < .5;
+    if (f >= 1) this.place(T.to);
+  }
   update(dt){
-    const g = this.g, n = this.npc, W = g.world;
-    if (g.day.d !== this.day){ if (this.onMove) this.onMove(); this.place(this.stopFor(g.day.d)); }   /* a new island day (dawn; a guest takes it only from the host): close his shop, carry the stall to the next stop */
+    const g = this.g, n = this.npc, W = g.world, s = this.sched();
+    if (s.m !== this.m){ const was = this.m, to = this.stopOf(s.m); this.m = s.m;   /* a move (dawn or the afternoon move; a guest's clock comes from the host) */
+      if (to !== (this.trip ? this.trip.to : this.pad)){ if (this.trip) this.trip = null; if (Math.abs(s.m - was) > 2){ if (this.onMove) this.onMove(); this.place(to); } else this.startTrip(to, s.sec); } }
+    if (this.trip){ this.updateTrip(dt, s.sec); return; }
     if (this.hold > 0){ this.hold -= dt; return; }
     const P = g.player.body, near = Math.hypot(P.x - n.p.x, P.z - n.p.z) < TUNING.npc.talkRange + 1.5;
     if (g.npcs.talking === n || near){ n.walking = false; return; }   /* he stops for a customer */
@@ -127,6 +191,8 @@ export class Kradok {
     else { n.p.x += dx / d * step; n.p.z += dz / d * step; }
     n.p.y = Math.max(W.top(Math.round(n.p.x + W.H0), Math.round(n.p.z + W.H0)), 1); this.sync();
   }
+  /* tests: finish the walk at once (as if it had been watched to the end) */
+  finish(){ if (this.trip) this.place(this.trip.to); }
 }
 
 export class KradokShop {
@@ -155,13 +221,14 @@ export class KradokShop {
   giveRod(){ if (this.given()) return 'had'; if (!this.F.giveFreeRod()) return 'full'; this.g.sound.play('star'); this.g.track('kradok_free_rod', {}); return 'given'; }
   /* talk cards (Npcs.talk uses n.quest.script()); the last one opens the shop */
   script(){
+    if (this.g.room.kradok && this.g.room.kradok.away) return [{ face: 'smug', text: this.t('kr_awayTalk') }];   /* on his way to the next stop: the shop is shut */
     const rod = this.guest || this.given() ? 'had' : this.giveRod(), cards = [];
     if (rod === 'had') cards.push({ face: 'smug', text: this.t('kr_back') });
     else { cards.push({ face: 'smug', text: this.t('kr_hi') }); cards.push(rod === 'given' ? { face: 'laugh', text: this.t('kr_rod'), note: this.t('kr_rodNote') } : { face: 'point', text: this.t('kr_rodFull') }); }
     cards.push({ face: 'point', text: this.t('kr_shopLine'), ok: this.npc.def.words[i18n.lang].shop, later: this.npc.def.words[i18n.lang].later, onOk: () => { this.open(); } });
     return cards;
   }
-  open(tab = 'bait'){ this.g.hud.bag && this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn(); this.el.classList.add('on'); this.tab(tab);
+  open(tab = 'bait'){ if (this.g.room.kradok && this.g.room.kradok.away) return; this.g.hud.bag && this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn(); this.el.classList.add('on'); this.tab(tab);
     headPic().then(u => { if (u){ this.face.src = u; this.face.hidden = false; } }); }
   close(){ this.el.classList.remove('on'); }
   tab(t){ this.cur = t; this.say(this.guest ? this.t('kr_guest') : ''); this.draw(); }

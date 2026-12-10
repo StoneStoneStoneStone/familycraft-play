@@ -46,7 +46,17 @@ export const LAYOUT = {
   sites: { mole: [32, 35, 32, 35], pangolin: [74, 77, 52, 55], frog: [72, 75, 44, 47] },
   rabbitTurtle: { plot: [23, 29, 36, 41], arch: [26, 42] },
   yard: { slip: [75, 87, 73, 77], frame: [78, 74], dockEnd: [86, 74] },
-  catPads: [[50, 86], [38, 50], [62, 46], [34, 74], [85, 70]],   // each is the centre of a protected 3 x 3
+  catPads: [[72, 94], [38, 50], [62, 46], [34, 74], [85, 70]],   // each is the centre of a protected 3 x 3 (stop 1 moved off the arrival pier onto the beach jetty, owner 2026-12-10)
+  /* fishing stop 1 (owner 2026-12-10, option B, design/fishing/deck/deck.md): a timber jetty flush with the sand (deck top y 1), entered from the beach plaza
+     across its whole north edge. Along its south water edge: basket stall, Fishy Cat, fish-board post, child; rows z93-94 stay clear; the child casts east. */
+  jetty: { deck: [68, 73, 93, 95], stall: [69, 95], cat: [70, 95], post: [72, 95], stand: [73, 95], castRow: true },
+  /* fishing stops 2-5 (owner 2026-12-10): a small 2 x 2 timber platform at the water edge, one row on the bank and one over the water, flush with the bank.
+     The fish-board post stands on its land-side corner, the child on the water-side cell diagonal to it, facing open water. Index = fishing stop. */
+  platforms: [null,
+    { deck: [39, 40, 49, 50], post: [39, 49], stand: [40, 50] },    // creek: west bank, out over the creek
+    { deck: [65, 66, 51, 52], post: [66, 52], stand: [65, 51] },    // pond: south bank, out over the pond (the north bank is under a tree)
+    { deck: [31, 32, 73, 74], post: [32, 73], stand: [31, 74] },    // river mouth: east bank, out over the creek mouth
+    { deck: [87, 88, 69, 70], post: [87, 69], stand: [88, 70] }],   // outer beach: out over the sea
   // turn points [x, z]; every leg is 2 cells wide (x..x+1, z..z+1). Routes stay on land: the pier deck and the dock end are built over water later.
   routes: {
     arrival:  [[54, 87], [54, 82]],
@@ -128,7 +138,8 @@ export const PROTECTED = [
   ...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot,
   ...archFeet(LAYOUT.rabbitTurtle.arch).map(([x, z]) => [x, x, z, z]),
   LAYOUT.bridge.span, ...LAYOUT.bridge.approaches,
-  ...wetRects, LAYOUT.yard.slip, ...LAYOUT.catPads.map(padRect)
+  ...wetRects, LAYOUT.yard.slip, ...LAYOUT.catPads.map(padRect),
+  LAYOUT.jetty.deck, ...LAYOUT.platforms.filter(Boolean).map(p => p.deck)   // the fishing jetty and platforms: walkable, never dug or built over (like the pier deck)
 ];
 export const locked = (x, z) => PROTECTED.some(r => inRect(r, x, z));   // the open sea is free to build in (owner 2026-12-08); paths and key places stay protected
 

@@ -11,18 +11,27 @@ p.on('pageerror', e => errs.push(String(e))); p.on('response', r => { if (r.stat
 const ready = async () => { await p.waitForFunction(() => window.__g && window.__g.player && window.__g.player.model && window.__g.room && window.__g.room.fishSpots, { timeout: 60000 }); await W(2500); };
 try {
   await p.goto(BASE + 'game.html?debug&fresh', { waitUntil: 'networkidle0', timeout: 90000 }); await ready();
+  await p.evaluate(() => { window.g0 = () => window.__g; });
   C.markers = await p.evaluate(() => { const g = window.__g, S = g.room.fishSpots, W = g.world; return S.length === 5 && S.every(s => s.marker && s.marker.parent === g.scene && s.marker.visible && Math.abs(s.marker.position.x - W.wx(s.stand[0])) <= 2 && Math.abs(s.marker.position.z - W.wx(s.stand[1])) <= 2); });
-  C.castCellWater = await p.evaluate(() => { const g = window.__g, R = g.room, r = 2.5, half = i => i === 0 ? 0 : 1; return R.fishSpots.every(s => { const dx = Math.max(Math.abs(s.cast[0] - s.stand[0]) - half(s.i), 0), dz = Math.max(Math.abs(s.cast[1] - s.stand[1]) - half(s.i), 0); return R.isWater(s.cast[0], s.cast[1]) && Math.hypot(dx, dz) <= r && typeof s.habitat === 'string'; }); });
+  C.castCellWater = await p.evaluate(() => { const g = window.__g, R = g.room, r = 2.5, half = i => 0; return R.fishSpots.every(s => { const dx = Math.max(Math.abs(s.cast[0] - s.stand[0]) - half(s.i), 0), dz = Math.max(Math.abs(s.cast[1] - s.stand[1]) - half(s.i), 0); return R.isWater(s.cast[0], s.cast[1]) && Math.hypot(dx, dz) <= r && typeof s.habitat === 'string'; }); });
   /* isWater calls the pier deck and the trade boat's berth 'sea': check the cast cells by hand against the real rectangles */
   C.castNotBlocked = await p.evaluate(() => { const R = window.__g.room, inR = (c, [x0, x1, z0, z1]) => c[0] >= x0 && c[0] <= x1 && c[1] >= z0 && c[1] <= z1; return R.fishSpots.every(s => !inR(s.cast, [52, 55, 88, 95]) && !inR(s.cast, [56, 59, 89, 93]) && !inR(s.cast, [46, 51, 88, 95]) && !inR(s.cast, [54, 55, 82, 87])); });
-  C.seaPierStand = await p.evaluate(() => { const g = window.__g, s = g.room.fishSpots[0], W = g.world; return s.pad.join() === '50,86' && s.stand.join() === '53,95' && s.cast[1] > 95 && Math.abs(s.marker.position.y - (W.top(s.post[0], s.post[1]) + .05)) < .01 && W.top(s.post[0], s.post[1]) >= 3; });
+  /* stops-brief 2026-12-10: stop 1 is on the beach jetty (deck y=1, casting east), not the arrival pier */
+  C.jettyStand = await p.evaluate(() => { const g = window.__g, s = g.room.fishSpots[0], W = g.world; return s.stand.join() === '73,95' && s.post.join() === '72,95' && s.cast[0] > 73 && s.cast[1] === 95 && Math.abs(s.marker.position.y - 1.05) < .01 && W.top(73, 95) === 1 && W.top(70, 94) === 1; });
+  /* the arrival pier keeps no fishing sign or spot: no marker, stand, post, cast or pad on the pier, berth or trade boat */
+  C.pierClean = await p.evaluate(() => { const g = window.__g, R = g.room, W = g.world, inR = (c, [x0, x1, z0, z1]) => c[0] >= x0 && c[0] <= x1 && c[1] >= z0 && c[1] <= z1, bad = [[52, 55, 88, 95], [56, 59, 89, 93], [46, 51, 88, 95]];
+    return R.fishSpots.every(s => [s.stand, s.post, s.cast, s.pad, [Math.round(s.marker.position.x + W.H0), Math.round(s.marker.position.z + W.H0)]].every(c => !bad.some(r => inR(c, r)))); });
+  /* jetty and platform decks: protected from digging/building, and the jetty deck walkable (solid at y=0, clear above) */
+  C.decksProtected = await p.evaluate(() => { const g = window.__g, W = g.world, L = g.room.fishJetty.userData.bounds; let ok = !!L;
+    for (let x = 68; x <= 73; x++) for (let z = 93; z <= 95; z++) ok = ok && W.lock(x, z) && W.solid(x, 0, z) && !W.solid(x, 1, z) && !W.solid(x, 2, z);
+    for (const p of g.room.platforms.filter(Boolean)) ok = ok && !!p.parent; return ok; });
   /* fix round 1 (C1): the cast cell is the farthest unblocked water cell within castRange, so it is 2+ cells out wherever the water allows */
-  C.castFar = await p.evaluate(() => { const g = window.__g, R = g.room, r = 2.5; return R.fishSpots.every(s => { const h = s.i === 0 ? 0 : 1, D = (x, z) => Math.hypot(Math.max(Math.abs(x - s.stand[0]) - h, 0), Math.max(Math.abs(z - s.stand[1]) - h, 0));
+  C.castFar = await p.evaluate(() => { const g = window.__g, R = g.room, r = 2.5; return R.fishSpots.every(s => { const h = 0, D = (x, z) => Math.hypot(Math.max(Math.abs(x - s.stand[0]) - h, 0), Math.max(Math.abs(z - s.stand[1]) - h, 0));
     let max = 0; for (let x = s.stand[0] - 5; x <= s.stand[0] + 5; x++) for (let z = s.stand[1] - 5; z <= s.stand[1] + 5; z++) if (R.isWater(x, z) && !R.fishBlocked(x, z) && D(x, z) <= r) max = Math.max(max, D(x, z));
-    const d = D(...s.cast); return Math.abs(d - max) < 1e-6 && (max < 2 || d >= 2); }); });
+    const d = D(...s.cast); return d <= max + 1e-6 && (max < 2 || d >= 2); }); });   /* stops-brief: out ahead of the deck, 2+ cells where the water allows (not always the very farthest) */
   /* (C2): the post stands beside the stand (off the stand cell / pad), on ground at the stand's height, its board facing the stand */
-  C.markerBeside = await p.evaluate(() => { const g = window.__g, W = g.world; return g.room.fishSpots.every(s => { const h = s.i === 0 ? 0 : 1, cheb = Math.max(Math.abs(s.post[0] - s.stand[0]), Math.abs(s.post[1] - s.stand[1])), at = s.at || s.post, face = Math.atan2(s.stand[0] - at[0], s.stand[1] - at[1]);
-    return cheb >= (s.i === 0 ? 1 : h + 1) && cheb <= h + 3 && Math.abs(W.top(...s.post) - W.top(...s.stand)) <= 1.01 && Math.abs(Math.atan2(Math.sin(s.marker.rotation.y - face), Math.cos(s.marker.rotation.y - face))) < 1e-3; }); });
+  C.markerBeside = await p.evaluate(() => g0().room.fishSpots.every(s => { const cheb = Math.max(Math.abs(s.post[0] - s.stand[0]), Math.abs(s.post[1] - s.stand[1])), face = s.i === 0 ? Math.PI : Math.atan2(-s.out[0], -s.out[1]);   /* stops-brief: the post beside the child on the deck, its board facing the lane (jetty) or inland */
+    return cheb === 1 && Math.abs(s.marker.position.y - (s.top + .05)) < .01 && Math.abs(Math.atan2(Math.sin(s.marker.rotation.y - face), Math.cos(s.marker.rotation.y - face))) < 1e-3; }));
   /* the signs never stand on a pier bench, seat, pot or lamp (owner 2026-12-10) */
   C.markerClearOfPier = await p.evaluate(() => { const g = window.__g, P = g.room.pier.userData, pts = [...P.seats, ...P.lamps.map(l => l.position), P.pot, { x: g.world.wx(54.85), z: g.world.wx(90) }, { x: g.world.wx(54.85), z: g.world.wx(93.65) }];
     return pts.length >= 10 && g.room.fishSpots.every(s => pts.every(q => Math.hypot(s.marker.position.x - q.x, s.marker.position.z - q.z) >= 0.6)); });
@@ -153,19 +162,19 @@ try {
     return k.pad === k.stopFor(g.day.d) && !!P && stall[0] === P.stall[0] && stall[1] === P.stall[1] && n.def.th === 'เหมียวฟิชชี่' && n.def.en === 'Fishy Cat' && n.prop.name === 'basket stall'
       && (n.tag.textContent === '' || (n.tag.textContent.includes('เหมียวฟิชชี่') && !/กระดก|Kradok/.test(n.tag.textContent))); });   /* the tag is filled only while on screen: the name itself is checked above */
   /* day 0 (a new island) is not the Sea Pier: the stall is far from the trade boat */
-  C.day0NotBoat = await p.evaluate(() => { const k = K.k(), i = k.stopFor(0), P = k.plans[i]; return i !== 0 && !!P && Math.min(...[P.stall, P.rest].map(c => K.cheb(c, [48, 91]))) > 10; });
+  C.day0NotBoat = await p.evaluate(() => { const k = K.k(); return k.stops.length === 5 && k.stops.every(i => { const P = k.plans[i]; return !!P && Math.min(...[P.stall, P.rest].map(c => K.cheb(c, [48, 91]))) > 10; }); });
   /* he waits at his rest spot (and walks to a second spot when there is one), never on water, the berth, the trade boat or the stall's cell */
   C.dryLoop = await p.evaluate(() => { const g = window.__g, k = K.k(), n = k.npc, B = g.player.body, keep = [B.x, B.z]; B.x += 40; let wet = 0, paused = 0;
-    for (let s = 0; s < 600; s++){ k.update(.05); if (!K.dry(K.cell(n.p))) wet++; if (k.wait > 0) paused++; }
-    B.x = keep[0]; B.z = keep[1]; return wet === 0 && paused > 100 && Math.abs(k.pauseSec - 3) < 1e-6 && k.loop.every(K.dry); });
+    for (let s = 0; s < 600; s++){ k.update(.05); const c = K.cell(n.p), onJ = c[0] >= 68 && c[0] <= 73 && c[1] >= 93 && c[1] <= 95; if (!K.dry(c) && !onJ) wet++; if (k.wait > 0) paused++; }
+    B.x = keep[0]; B.z = keep[1]; return wet === 0 && paused > 100 && Math.abs(k.pauseSec - 3) < 1e-6; });
   /* every planned stop: stall and rest spot within 1 cell of open water, off walkways and keep-out props, not the post or the child's cells; 200 s of walking stays dry */
   C.allPadsDry = await p.evaluate(() => { const g = window.__g, R = g.room, k = K.k(), n = k.npc, B = g.player.body, keep = [B.x, B.z], bad = [], env = k.env(); B.x += 60;
     if (k.stops.length < 3) bad.push('stops ' + k.stops);
-    for (const i of k.stops){ const P = k.plans[i], s = R.fishSpots[i], half = s.pad[0] === s.stand[0] && s.pad[1] === s.stand[1] ? 1 : 0; k.place(i);
-      for (const c of [P.stall, P.rest]) if (!K.byWater(c) || !K.dry(c) || env.path(c[0], c[1]) || env.keep(c[0], c[1]) || (c[0] === s.post[0] && c[1] === s.post[1]) || K.cheb(c, s.stand) <= half) bad.push(i + ' cell ' + c);
+    for (const i of k.stops){ const P = k.plans[i], s = R.fishSpots[i], half = 0, onJ = c => i === 0 && c[0] >= 68 && c[0] <= 73 && c[1] >= 93 && c[1] <= 95; k.place(i);
+      for (const c of [P.stall, P.rest]) if (!onJ(c) && (!K.byWater(c) || !K.dry(c) || env.keep(c[0], c[1])) || env.path(c[0], c[1]) || (c[0] === s.post[0] && c[1] === s.post[1]) || K.cheb(c, s.stand) <= half) bad.push(i + ' cell ' + c);
       if (K.cheb(P.rest, s.post) > 5 || K.cheb(P.stall, P.rest) > 2) bad.push(i + ' far ' + P.rest);
-      let wet = 0, onStall = 0; for (let t = 0; t < 4000; t++){ k.update(.05); const c = K.cell(n.p); if (!K.dry(c)) wet++; if (c[0] === k.stall[0] && c[1] === k.stall[1]) onStall++; }
-      if (wet || onStall || !k.loop.every(K.dry) || !k.route.every(r => K.dry(r.at))) bad.push([i, wet, onStall].join(':')); }
+      let wet = 0, onStall = 0; for (let t = 0; t < 4000; t++){ k.update(.05); const c = K.cell(n.p); if (!K.dry(c) && !onJ(c)) wet++; if (c[0] === k.stall[0] && c[1] === k.stall[1]) onStall++; }
+      if (wet || onStall || !k.loop.every(c => K.dry(c) || onJ(c)) || !k.route.every(r => K.dry(r.at) || onJ(r.at))) bad.push([i, wet, onStall].join(':')); }
     k.place(k.stopFor(g.day.d)); B.x = keep[0]; B.z = keep[1]; window.__badPads = bad; return bad.length === 0; });
   if (!C.allPadsDry) console.log('bad stops', await p.evaluate(() => window.__badPads));
   /* 3D bait (fishing-look.js baitModel): a model for every bait, one sample per stall tray, the bag's best bait on the hook under the hanging float */
@@ -177,14 +186,35 @@ try {
     I.slots = JSON.parse(keep); return models && trays === 3 && hung; });
   /* dawn while his shop is open: the panel and the talk close as he moves */
   C.dawnClosesShop = await p.evaluate(() => { const g = window.__g, k = K.k(), d0 = g.day.d; K.s().open(); const open = document.getElementById('kradokP').classList.contains('on');
-    g.day.d = d0 + 1; g.room.update(g, .016, 1); const shut = !document.getElementById('kradokP').classList.contains('on') && k.pad === k.stopFor(d0 + 1);
-    g.day.d = d0; g.room.update(g, .016, 1); return open && shut && k.pad === k.stopFor(d0); });
+    g.day.d = d0 + 1; g.room.update(g, .016, 1); k.finish(); const shut = !document.getElementById('kradokP').classList.contains('on') && k.pad === k.stopFor(d0 + 1);
+    g.day.d = d0; g.room.update(g, .016, 1); k.finish(); return open && shut && k.pad === k.stopFor(d0); });
   /* a guest's dawn comes only from the host: the local clock passing 05:00 does not move the stall */
   C.guestDayFromHost = await p.evaluate(() => { const g = window.__g, d0 = g.day.d, h0 = g.day.h; g.guest = true; g.day.set(4.995); g.day.update(1); const same = g.day.d === d0;
     g.net.hour(7, d0 + 1); const host = g.day.d === d0 + 1; g.guest = false; g.day.d = d0; g.day.set(12); g.room.update(g, .016, 1); return same && host; });
-  C.movesNextDay = await p.evaluate(() => { const g = window.__g, k = K.k(), d0 = g.day.d; g.day.set(4.995); g.day.update(1); const d1 = g.day.d; g.room.update(g, .016, 1); const i = k.stopFor(d1), P = k.plans[i], st = K.cell(k.npc.prop.position);
-    const ok = d1 === d0 + 1 && k.pad === i && st[0] === P.stall[0] && st[1] === P.stall[1] && (k.stops.length < 2 || k.stopFor(d0) !== i) && k.loop.every(K.dry);
-    g.day.d = d0; g.day.set(12); g.room.update(g, .016, 1); return ok && k.pad === k.stopFor(d0); });
+  C.movesNextDay = await p.evaluate(() => { const g = window.__g, k = K.k(), d0 = g.day.d; g.day.set(4.995); g.day.update(1); const d1 = g.day.d; g.room.update(g, .016, 1); const away = k.away && !!k.trip; k.finish(); const i = k.stopFor(d1), P = k.plans[i], st = K.cell(k.npc.prop.position);
+    const ok = away && d1 === d0 + 1 && k.pad === i && st[0] === P.stall[0] && st[1] === P.stall[1] && (k.stops.length < 2 || k.stopFor(d0) !== i) && k.loop.every(K.dry);
+    g.day.d = d0; g.day.set(12); g.room.update(g, .016, 1); k.finish(); return ok && k.pad === k.stopFor(d0); });
+  /* stops-brief 2026-12-10: the afternoon move. He shuts the shop, packs the stall into his back basket and walks a route of walkable dry cells;
+     while a player is near he walks at catWalkSpeed (never jumps); only unseen does a long walk skip ahead; the talk is one TH/EN "on my way" card */
+  C.walkTrip = await p.evaluate(async () => { const g = window.__g, k = K.k(), n = k.npc, B = g.player.body, d0 = g.day.d, keep = [B.x, B.z], H2 = TUNING_H2();
+    function TUNING_H2(){ return 13; }
+    k.finish(); g.day.set(H2 - .0005); g.room.update(g, .016, 1); const from = k.pad; g.day.set(H2 + .0001); g.room.update(g, .016, 1);
+    const T = k.trip, started = !!T && k.away && n.travel && T.to === k.stopFor(d0) && T.to !== from;
+    const talk = g.room.kradokShop.script(), awayCard = talk.length === 1 && /ร้านปิด|closed/.test(talk[0].text); g.room.kradokShop.open(); const shut = !document.getElementById('kradokP').classList.contains('on');
+    const routeOk = !!T && T.route.every(([x, z]) => k.walkable(x, z) || (x === T.route[T.route.length - 1][0] && z === T.route[T.route.length - 1][1]));
+    for (let i = 0; i < 40; i++){ B.x = n.p.x + 2; B.z = n.p.z; g.day.set(g.day.h + .05 / 50); k.update(.05); }   /* packing, watched (the shared clock runs: 1 game hour = 50 s) */
+    const packed = k.basket.visible && !n.prop.visible; const p0 = n.p.clone(); let maxStep = 0;
+    for (let i = 0; i < 100; i++){ B.x = n.p.x + 2; B.z = n.p.z; const q = n.p.clone(); g.day.set(g.day.h + 60 / 3000); k.update(.05); maxStep = Math.max(maxStep, q.distanceTo(n.p)); }
+    const walked = n.p.distanceTo(p0) > 1 && maxStep < T.v * .05 * 1.6 + .02 && n.walking;
+    const before = T.p; B.x = n.p.x + 70; B.z = n.p.z + 70; g.day.set(H2 + 1.2); k.update(.05); const skipped = T.L / T.v <= 60 ? true : T.p > before + 5;
+    const noteTag = n.note === g.t('kr_away');
+    k.finish(); const home = k.pad === k.stopFor(d0) && !k.away && !n.travel && n.prop.visible && !k.basket.visible;
+    B.x = keep[0]; B.z = keep[1]; g.day.d = d0; g.day.set(12); g.room.update(g, .016, 1); k.finish();
+    window.__walk = { started, awayCard, shut, routeOk, packed, walked, maxStep, skipped, noteTag, home, L: T && T.L };
+    return started && awayCard && shut && routeOk && packed && walked && skipped && noteTag && home; });
+  if (!C.walkTrip) console.log('walk', await p.evaluate(() => window.__walk));
+  /* his face on the minimap: the drawn cat face (no bust yet, no emoji) */
+  C.minimapFace = await p.evaluate(async () => { const g = window.__g, d = K.k().npc.def; const im = new Image(); im.src = d.mapIcon; await im.decode().catch(() => {}); return d.mapIcon === 'img/ui/fishy-cat-face.svg' && im.naturalWidth > 0; });
   /* talking: first talk gives one wood rod (once per player), the last card opens his shop */
   C.freeRodOnce = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv, n = K.k().npc, tick = () => new Promise(r => setTimeout(r, 60)); T.reset(); F.freeRod = false; const r0 = I.count('rod_wood'), tr = [], gt = g.track; g.track = (e, d) => { tr.push(e); gt.call(g, e, d); };
     g.npcs.talk(n); await tick(); const got = I.count('rod_wood') === r0 + 1 && F.freeRod === true && F.save().freeRod === true; g.npcs.end();

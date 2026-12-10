@@ -14,7 +14,7 @@ import { Fishing } from './fishing.js';
 import { Kradok, KradokShop, KRADOK, KRADOK_PROPS } from './kradok.js';
 import { registerNpc } from '../entity/npc.js';
 import { SPOT_HABITAT } from './fishing-rules.js';
-import { ISLAND, locked, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
+import { ISLAND, locked, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, buildJetty, buildPlatform, platformTop, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
 import { LAYOUT, isWater } from './island-layout.js';
 import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
@@ -61,7 +61,9 @@ export default {
     }
     if (!joining && Object.keys(progress.dungeonLoot || {}).length) game.saveSoon();
     // places that wait for their islanders (mole, pangolin, frog sites; the rabbit and turtle arch), the boatyard and the cat shelves: props only, no NPCs yet
-    this.sites = buildSites(game); this.arch = buildTrailArch(game); this.yard = buildYard(game); this.catPads = buildCatPads(game); this.buildFishSpots(game);
+    this.sites = buildSites(game); this.arch = buildTrailArch(game); this.yard = buildYard(game);
+    this.fishJetty = buildJetty(game); this.platforms = LAYOUT.platforms.map(p => p && buildPlatform(game, p));   /* fishing stop 1's beach jetty and the platforms at stops 2-5 (owner 2026-12-10) */
+    this.catPads = buildCatPads(game); this.buildFishSpots(game);
     this.fishing = new Fishing(game, saved && saved.fishing, LAYOUT.catPads);   /* the fishing loop (owner 2026-12-09): cast, nibbles, bite, catch card, fish book */
     /* the family boat (owner 2026-12-05): built at the yard from planks and rope, moored at the end of the yard's jetty, sails to the skull island */
     this.boatBuilt = !!(saved && saved.boat); this.skull = skullProxy(game); this.buildBoard(game);
@@ -91,33 +93,30 @@ export default {
     this.total = this.meshes.length; game.hud.goal(this.total ? this.got.size + '/' + this.total : '');
     /* no opening 'find Zoomy Fox' sign (owner 2026-12-03: open world, nobody is sent anywhere) */
   },
-  fishBlocked(x, z){   /* cells that read as sea to isWater but are the pier deck, the berth or the trading boat: nobody can cast there */
+  fishBlocked(x, z){   /* cells that read as sea to isWater but are a deck or a boat (the pier, the berth, the trading boat, the boardwalk, the fishing jetty and platforms): nobody casts there */
     const r = ([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
-    return r(LAYOUT.pier) || r(LAYOUT.berth) || r(TRADE_BOAT.area) || LAYOUT.boardwalk.some(r);
+    return r(LAYOUT.pier) || r(LAYOUT.berth) || r(TRADE_BOAT.area) || LAYOUT.boardwalk.some(r) || r(LAYOUT.jetty.deck) || LAYOUT.platforms.some(p => p && r(p.deck));
   },
-  buildFishSpots(game){   /* fishing (owner 2026-12-09): the stand cell the player fishes from, a cast cell out in open water and a rope-post marker beside the stand */
+  /* fishing (owner 2026-12-09, stops reworked 2026-12-10): at each stop the child's stand cell, a cast cell out in open water and the fish-board post.
+     Stop 1 is the beach jetty (LAYOUT.jetty: cast east along the south row), stops 2-5 a small platform (LAYOUT.platforms: cast straight out over the water).
+     The arrival pier has no fishing spot any more. The sign faces the land, so it reads from the lane behind. */
+  buildFishSpots(game){
     const W = game.world, R = TUNING.fishing.castRange, ceil = Math.ceil(R) + 2; this.fishSpots = [];
     const open = (x, z) => { let n = 0; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (isWater(x + dx, z + dz) && !this.fishBlocked(x + dx, z + dz)) n++; return n; };
     LAYOUT.catPads.forEach(([cx, cz], i) => {
-      /* the Sea Pier pad was the cat's stall stop and its water is the trade boat's berth: fish from the pier deck's south edge instead (owner ruling) */
-      const pier = i === 0, stand = pier ? [53, LAYOUT.pier[3]] : [cx, cz], half = pier ? 0 : 1, [sx0, sz0] = stand; let best = null;
-      /* the cast cell: the FARTHEST unblocked water cell within castRange (so the bobber lands clear of the bank or deck, 2+ cells out where the water allows); ties go to the more open water */
-      for (let x = sx0 - ceil; x <= sx0 + ceil; x++) for (let z = sz0 - ceil; z <= sz0 + ceil; z++){ if (!isWater(x, z) || this.fishBlocked(x, z)) continue;
-        const d = Math.hypot(Math.max(Math.abs(x - sx0) - half, 0), Math.max(Math.abs(z - sz0) - half, 0)), o = open(x, z);
-        if (d <= R && (!best || d > best.d + 1e-6 || (Math.abs(d - best.d) < 1e-6 && o > best.o))) best = { x, z, d, o }; }
+      const J = LAYOUT.jetty, P = i === 0 ? J : LAYOUT.platforms[i], stand = P.stand, post = P.post, [sx, sz] = stand;
+      const wet = []; if (i) for (let x = P.deck[0]; x <= P.deck[1]; x++) for (let z = P.deck[2]; z <= P.deck[3]; z++) if (isWater(x, z)) wet.push([x, z]);
+      const out = i === 0 ? [1, 0] : (() => { const mx = wet.reduce((a, c) => a + c[0], 0) / wet.length, mz = wet.reduce((a, c) => a + c[1], 0) / wet.length, lx = (P.deck[0] + P.deck[1]) / 2, lz = (P.deck[2] + P.deck[3]) / 2; return [Math.sign(mx - lx), Math.sign(mz - lz)]; })();
+      /* the cast cell: open water ahead of the stand (the jetty: along its south row), as far as castRange allows and close to the straight line out; ties go to the more open water */
+      let best = null;
+      for (let x = sx - ceil; x <= sx + ceil; x++) for (let z = sz - ceil; z <= sz + ceil; z++){ if (!isWater(x, z) || this.fishBlocked(x, z)) continue;
+        const dx = x - sx, dz = z - sz, d = Math.hypot(dx, dz), ahead = dx * out[0] + dz * out[1], side = Math.abs(dx * out[1] - dz * out[0]);
+        if (d > R || ahead < 1 || (J.castRow && i === 0 && side)) continue; const sc = d - .6 * side, o = open(x, z);
+        if (!best || sc > best.sc + 1e-6 || (Math.abs(sc - best.sc) < 1e-6 && o > best.o)) best = { x, z, sc, o }; }
       if (!best){ console.warn('fishing spot', i, 'has no open water within', R); return; }
-      /* the marker stands BESIDE the stand, across the cast direction (never on the stand cell or in the walkway's middle), on dry ground or deck at the stand's height, its board facing the stand */
-      const top = W.top(sx0, sz0), ux = best.x - sx0, uz = best.z - sz0, ul = Math.hypot(ux, uz) || 1, near = pier ? 1 : half + 1; let post = null;
-      /* the sign's footprint (board 0.8 wide) must clear every pier prop (benches, pot, lamps, rails); the pier is a tight deck, so its candidates step a quarter cell, other spots whole cells */
-      const keep = (this.pier && this.pier.userData.keepOut) || [], FR = .45, hit = (wx, wz) => keep.some(k => Math.hypot(Math.max(k.x0 - wx, 0, wx - k.x1), Math.max(k.z0 - wz, 0, wz - k.z1)) < FR), step = pier ? .25 : 1;
-      for (let x = sx0 - half - 3; x <= sx0 + half + 3; x += step) for (let z = sz0 - half - 3; z <= sz0 + half + 3; z += step){
-        const dx = x - sx0, dz = z - sz0, c = Math.max(Math.abs(dx), Math.abs(dz)), rx = Math.round(x), rz = Math.round(z); if (c < near - 1e-6 || c > half + 3 || !W.inside(rx, 1, rz) || Math.abs(W.top(rx, rz) - top) > 1.01 || (!pier && isWater(rx, rz)) || hit(W.wx(x), W.wx(z))) continue;
-        if (pier && !(x >= LAYOUT.pier[0] - .35 && x <= LAYOUT.pier[1] + .35 && z >= LAYOUT.pier[2] && z <= LAYOUT.pier[3] + .3)) continue;   /* on the deck, base and board over its south edge at most */
-        const len = Math.hypot(dx, dz), score = len + 2 * Math.abs((dx * ux + dz * uz) / (len * ul));   /* close by, and across the cast line rather than in front of or behind the child */
-        if (!post || score < post.score - 1e-9) post = { x, z, score }; }
-      const [px, pz] = post ? [post.x, post.z] : [sx0 + near, sz0], [qx, qz] = [Math.round(px), Math.round(pz)];
-      const marker = spotMarker(); marker.position.set(W.wx(px), W.top(qx, qz) + .05, W.wx(pz)); marker.rotation.y = Math.atan2(sx0 - px, sz0 - pz); game.scene.add(marker);
-      this.fishSpots.push({ i, pad: [cx, cz], stand, habitat: SPOT_HABITAT[i], cast: [best.x, best.z], post: [qx, qz], at: [px, pz], marker });
+      const face = i === 0 ? Math.PI : Math.atan2(-out[0], -out[1]);   /* the board faces the lane (the jetty: north to the plaza; a platform: inland) */
+      const marker = spotMarker(); marker.position.set(W.wx(post[0]), (i === 0 ? 1 : platformTop(P)) + .05, W.wx(post[1])); marker.rotation.y = face; game.scene.add(marker);
+      this.fishSpots.push({ i, pad: [cx, cz], stand, half: 0, top: i === 0 ? 1 : platformTop(P), out, deck: i === 0 ? J.deck : P.deck, habitat: SPOT_HABITAT[i], cast: [best.x, best.z], post: [post[0], post[1]], at: [post[0], post[1]], marker });
     });
   },
   deckCell(x, z){ const [cx, cz] = this.dock; return x >= cx - 2 && x <= cx + 2 && z >= cz && z <= cz + 1; },
@@ -189,6 +188,8 @@ export default {
     const P = game.player.body; this.fox && this.fox.update(dt, t); this.beaver && this.beaver.update(dt, t); this.fishing && this.fishing.update(dt, t); this.kradok && this.kradok.update(dt);
     // the pier's rope rails hold: on the deck you cannot step off the sides (the open south end, the boardwalk and the trading boat's gangplank stay free)
     const W = game.world, pz = P.z + W.H0, [qx0, qx1, qz0, qz1] = ISLAND.pier; if (pz > qz0 - .4 && pz < qz1 + .6 && P.y > 2.6){ const gap = Math.abs(pz - TRADE_BOAT.plankZ) < .32, a = W.wx(qx0) - .22, b = W.wx(qx1) + .22; if (P.x > a - .5 && P.x < b + .5) P.x = gap ? Math.min(b, P.x) : Math.max(a, Math.min(b, P.x)); }
+    /* the fishing jetty's rope rails hold too: on its deck you stay on the boards (the north edge to the plaza is open) */
+    { const b = this.fishJetty && this.fishJetty.userData.bounds; if (b && P.y > .9 && P.y < 1.6 && P.z > b.z0 + .3 && P.z < b.z1 + .6 && P.x > b.x0 - .6 && P.x < b.x1 + .6){ P.x = Math.max(b.x0, Math.min(b.x1, P.x)); P.z = Math.min(b.z1, P.z); } }
     // the trading boat's gangplank meets the pier one block up: a little hop, like a step, when walking from the plank towards the pier
     { const T = TRADE_BOAT, px = P.x + W.H0; if (Math.abs(pz - T.plankZ) < .5 && px > qx0 - 1.9 && px < qx0 - .5 && P.ground && P.y < 2.5 && P.vx > .5) P.vy = Math.max(P.vy, 7.2); }
     // protected ground shows its darker tone only around the player, so the island keeps its normal colours

@@ -155,16 +155,68 @@ test('planStop: no water edge on dry land near the stand (the pier deck) gives n
   assert.equal(faceFromWater([5, 5], (x, z) => x === 6), -Math.PI / 2, 'water to the east: the front faces west');
 });
 
-test('planStop on the real island layout: every non-pier stop has a waterside plan off the walkways', async () => {
-  const { LAYOUT, isWater, isPath } = await import(new URL('../engine/rooms/island-layout.js', import.meta.url).href);
-  const inR = ([x0, x1, z0, z1], x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1, boat = [46, 51, 88, 95];
-  const blocked = (x, z) => inR(LAYOUT.pier, x, z) || inR(LAYOUT.berth, x, z) || inR(boat, x, z) || LAYOUT.boardwalk.some(r => inR(r, x, z));
-  const env = { dry: (x, z) => !isWater(x, z) && !blocked(x, z), water: (x, z) => isWater(x, z) && !blocked(x, z), top: () => 4, path: isPath, keep: () => false };
-  const spots = [{ stand: [53, 95], pad: [50, 86], cast: [54, 97], post: [54, 95] }, { stand: [38, 50], pad: [38, 50], cast: [41, 48], post: [37, 48] },
-    { stand: [62, 46], pad: [62, 46], cast: [65, 48], post: [61, 48] }, { stand: [34, 74], pad: [34, 74], cast: [31, 72], post: [35, 72] }, { stand: [85, 70], pad: [85, 70], cast: [87, 73], post: [83, 71] }];
-  assert.equal(planStop(spots[0], env), null, 'the Sea Pier stand is on the deck: no waterside cell, so day 0 never puts him by the trade boat');
-  for (const s of spots.slice(1)){ const P = planStop(s, env); assert.ok(P, 'plan for ' + s.pad);
-    for (const c of [P.stall, P.rest]){ assert.ok(env.dry(...c) && !isPath(...c), 'dry, off the walkway ' + c); assert.ok([-1, 0, 1].some(dx => [-1, 0, 1].some(dz => env.water(c[0] + dx, c[1] + dz))), 'at the water ' + c); } }
+/* the real stops (owner 2026-12-10, stops-brief.md): stop 1 on the beach jetty, stops 2-5 on their 2x2 platforms. Node copy of the room's cell rules */
+const L = await import(new URL('../engine/rooms/island-layout.js', import.meta.url).href);
+const { moveAt, stopIndex, findRoute, DAWN } = await import(new URL('../engine/rooms/fishy-stop.js', import.meta.url).href);
+const inR = ([x0, x1, z0, z1], x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1, BOAT = [46, 51, 88, 95];
+const DECKS = [L.LAYOUT.jetty.deck, ...L.LAYOUT.platforms.filter(Boolean).map(p => p.deck)];
+const blocked = (x, z) => inR(L.LAYOUT.pier, x, z) || inR(L.LAYOUT.berth, x, z) || inR(BOAT, x, z) || L.LAYOUT.boardwalk.some(r => inR(r, x, z)) || DECKS.some(r => inR(r, x, z));
+const bankTop = p => { let t = 1; for (let x = p.deck[0]; x <= p.deck[1]; x++) for (let z = p.deck[2]; z <= p.deck[3]; z++) if (!L.isWater(x, z)) t = Math.max(t, L.columnAt(x, z).top); return t; };
+const CAST = [[75, 95], [42, 50], [65, 49], [29, 74], [90, 70]];   /* as the room picks them (home.js buildFishSpots, checked in the browser test) */
+const SPOTS = [0, 1, 2, 3, 4].map(i => { const P = i ? L.LAYOUT.platforms[i] : L.LAYOUT.jetty; return { i, stand: P.stand, post: P.post, pad: L.LAYOUT.catPads[i], cast: CAST[i], top: i ? bankTop(P) : 1 }; });
+const ENV = { dry: (x, z) => !L.isWater(x, z) && !blocked(x, z), water: (x, z) => L.isWater(x, z) && !blocked(x, z), top: (x, z) => L.topAt(x, z), path: L.isPath, keep: () => false };
+const PLANS = SPOTS.map(s => s.i === 0 ? { stall: L.LAYOUT.jetty.stall, rest: L.LAYOUT.jetty.cat } : planStop(s, ENV));
+
+test('every stop has its stall - cat - post - child on distinct cells, none on water, walkways or the pier (the jetty stall and cat stand on its deck)', () => {
+  PLANS.forEach((P, i) => { const s = SPOTS[i]; assert.ok(P, 'plan for stop ' + (i + 1));
+    const cells = [P.stall, P.rest, s.post, s.stand].map(c => c.join()); assert.equal(new Set(cells).size, 4, 'distinct cells at stop ' + (i + 1) + ': ' + cells.join(' | '));
+    for (const c of [P.stall, P.rest]){ assert.ok(!L.isPath(...c) && !inR(L.LAYOUT.pier, ...c) && !inR(BOAT, ...c), 'off walkways and the pier ' + c);
+      if (i) assert.ok(ENV.dry(...c), 'dry land beside the platform ' + c); else assert.ok(inR(L.LAYOUT.jetty.deck, ...c), 'on the jetty ' + c); }
+    if (i){ const d = L.LAYOUT.platforms[i].deck; assert.ok(inR(d, ...s.stand) && inR(d, ...s.post), 'child and post on the platform'); assert.ok(!L.isWater(...s.post), 'the post on the land-side corner'); assert.ok(L.isWater(...s.stand), 'the child out over the water'); }
+  });
+  const J = L.LAYOUT.jetty; assert.deepEqual([J.stall, J.cat, J.post, J.stand].map(c => c[1]), [95, 95, 95, 95], 'the jetty line runs along its south edge');
+  assert.ok(J.stall[0] < J.cat[0] && J.cat[0] < J.post[0] && J.post[0] < J.stand[0], 'west to east: stall, cat, post, child (casting east)');
+});
+
+test('each cast cell is open water within cast range of the child, not under a deck, pier, berth or boat', () => {
+  SPOTS.forEach(s => { assert.ok(ENV.water(...s.cast), 'open water at ' + s.cast); const half = 0, dx = Math.max(Math.abs(s.cast[0] - s.stand[0]) - half, 0), dz = Math.max(Math.abs(s.cast[1] - s.stand[1]) - half, 0);
+    assert.ok(Math.hypot(dx, dz) <= 2.5, 'within castRange: stop ' + (s.i + 1)); });
+});
+
+test('the jetty: deck cells are sea-side sand at y=1 entered from the beach, protected and walkable; the 2x2 platforms are protected too', () => {
+  const [x0, x1, z0, z1] = L.LAYOUT.jetty.deck;
+  for (let x = x0; x <= x1; x++){ for (let z = z0; z <= z1; z++){ assert.ok(L.locked(x, z), 'protected ' + x + ',' + z); assert.ok(!blocked(x, z) || inR(L.LAYOUT.jetty.deck, x, z)); assert.ok(!inR(L.LAYOUT.pier, x, z) && !inR(L.LAYOUT.berth, x, z), 'not the pier'); }
+    assert.ok(!L.isWater(x, z0 - 1) && L.topAt(x, z0 - 1) <= 2, 'the beach plaza meets the whole north edge at ' + x); }
+  for (const p of L.LAYOUT.platforms.filter(Boolean)) for (let x = p.deck[0]; x <= p.deck[1]; x++) for (let z = p.deck[2]; z <= p.deck[3]; z++) assert.ok(L.locked(x, z), 'platform protected ' + x + ',' + z);
+  assert.ok(inR(L.LAYOUT.jetty.deck, ...L.LAYOUT.catPads[0]) || Math.max(...L.LAYOUT.catPads[0].map((v, k) => Math.abs(v - [70, 94][k]))) <= 2, 'stop 1 pad sits on the jetty');
+});
+
+test('no fishing stop is left on the arrival pier: no pad, stand, post or stall on the pier, berth or trade boat', () => {
+  const onPier = c => inR(L.LAYOUT.pier, ...c) || inR(L.LAYOUT.berth, ...c) || inR(BOAT, ...c);
+  L.LAYOUT.catPads.forEach(c => assert.ok(!onPier(c), 'pad ' + c));
+  SPOTS.forEach((s, i) => [s.stand, s.post, s.cast, PLANS[i].stall, PLANS[i].rest].forEach(c => assert.ok(!onPier(c), 'stop ' + (i + 1) + ' cell ' + c)));
+});
+
+test('stop index = (2 x day + half) % 5: dawn and the afternoon move, no move at night, guests agree from the same day and hour', () => {
+  const o = { hour2: 13, nightFrom: 19 };
+  assert.equal(DAWN, 5);
+  assert.equal(stopIndex(0, 6, o), 0); assert.equal(stopIndex(0, 12.99, o), 0); assert.equal(stopIndex(0, 13, o), 1); assert.equal(stopIndex(0, 18.9, o), 1);
+  assert.equal(stopIndex(0, 22, o), 1, 'night: no move, still the afternoon stop'); assert.equal(stopIndex(0, 2, o), 1, 'small hours of the same island day: no move');
+  assert.equal(stopIndex(1, 5, o), 2, 'dawn of day 1'); assert.equal(stopIndex(1, 14, o), 3); assert.equal(stopIndex(2, 6, o), 4); assert.equal(stopIndex(2, 15, o), 0, 'wraps round the 5 stops');
+  assert.equal(moveAt(3, 16, o).ago, 3, 'hours since the afternoon move'); assert.equal(moveAt(3, 7, o).ago, 2, 'hours since dawn');
+  for (const h of [19, 20, 23, 0, 3, 4.9]) assert.equal(moveAt(4, h, o).m, moveAt(4, 18.9, o).m, 'no move at ' + h + ':00');
+  const off = { hour2: 21, nightFrom: 19 }; assert.equal(moveAt(2, 15, off).two, false, 'an afternoon hour at night means one move a day'); assert.equal(stopIndex(2, 15, off), 4, 'still 2 x day: the round keeps its order');
+});
+
+test('a walking route links every pair of consecutive stops over dry walkable cells, each step at most one block up or down', () => {
+  const PL = [...Object.values(L.LAYOUT.hosts).flatMap(h => [h.plot, h.floor]), ...Object.values(L.LAYOUT.sites), L.LAYOUT.rabbitTurtle.plot, L.LAYOUT.yard.slip];
+  const trees = new Set(L.treeCells(7).map(([x, z]) => x + ',' + z));
+  const walk = (x, z) => x >= 0 && z >= 0 && x < L.LAYOUT.size && z < L.LAYOUT.size && (inR(L.LAYOUT.jetty.deck, x, z) || (!inR(L.LAYOUT.bridge.span, x, z) && !L.isWater(x, z) && !blocked(x, z) && (L.isPath(x, z) || !PL.some(r => inR(r, x, z))) && !trees.has(x + ',' + z)));
+  const env = { walk, top: (x, z) => inR(L.LAYOUT.jetty.deck, x, z) ? 1 : L.topAt(x, z), path: L.isPath };
+  for (let k = 0; k < 5; k++){ const a = PLANS[k].rest, b = PLANS[(k + 1) % 5].rest, r = findRoute(a, b, env, L.LAYOUT.size);
+    assert.ok(r && r.length > 1, 'route from stop ' + (k + 1) + ' to stop ' + ((k + 1) % 5 + 1));
+    for (let j = 1; j < r.length; j++){ const [x, z] = r[j], [px, pz] = r[j - 1]; assert.equal(Math.abs(x - px) + Math.abs(z - pz), 1, 'side-by-side steps');
+      assert.ok(walk(x, z), 'walkable dry cell ' + r[j]); assert.ok(Math.abs(env.top(x, z) - env.top(px, pz)) <= 1.01, 'one block at most at ' + r[j]); } }
 });
 
 test('the cat is called เหมียวฟิชชี่ / Fishy Cat everywhere a player or parent reads it (owner 2026-12-10)', async () => {
