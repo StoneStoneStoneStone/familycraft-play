@@ -120,17 +120,19 @@ export const JUNK = JUNK_ROWS.map(([id, th, en, waters, size, jokeTh, jokeEn, fa
 export const JUNK_BAIT_KEY = { none: 'junkChanceNone', worm: 'junkChanceWorm', shrimp: 'junkChanceShrimp', glow: 'junkChanceGlow' };
 /* the chance a real bite is an odd find with this bait */
 export function junkChance(bait){ return T()[JUNK_BAIT_KEY[bait] || 'junkChanceNone'] || 0; }
-/* may this real bite be an odd find? st = the player's counters { bites: real bites so far, since: animal bites since the last odd-find bite, or null before the first } */
-export function junkEligible(st){
+/* may this real bite be an odd find? st = the player's counters { bites: real bites so far, since: animal bites since the last odd-find bite, or null before the first };
+   bait: without bait (none) the gap is junkMinFishBitesBetweenNone (owner 2026-12-10: no bait = 25% odd finds, never two in a row), with bait junkMinFishBitesBetween */
+export function junkEligible(st, bait = 'none'){
   const t = T(), bites = (st && st.bites) || 0, since = st && st.since;
-  return bites >= Math.round(t.junkFirstFishBites) && (since == null || since >= Math.round(t.junkMinFishBitesBetween));
+  const gap = (!bait || bait === 'none') && t.junkMinFishBitesBetweenNone != null ? t.junkMinFishBitesBetweenNone : t.junkMinFishBitesBetween;
+  return bites >= Math.round(t.junkFirstFishBites) && (since == null || since >= Math.round(gap));
 }
 /* the odd finds of one water, chosen equally (same list day and night) */
 export function junkOf(habitat){ return JUNK.filter(j => j.waters.includes(habitat)); }
 /* the catch of a real bite: an odd find first when eligible (jr() < the bait's junk chance), else the usual animal roll (rnd) */
 export function pickCatch(habitat, hour, bait, rnd, st, jr = rnd){
   const list = junkOf(habitat);
-  if (list.length && junkEligible(st) && jr() < junkChance(bait)) return list[Math.min(list.length - 1, Math.floor(jr() * list.length))];
+  if (list.length && junkEligible(st, bait) && jr() < junkChance(bait)) return list[Math.min(list.length - 1, Math.floor(jr() * list.length))];
   return pickAnimal(habitat, hour, bait, rnd);
 }
 /* the tap window for an odd find: the rod's normal difficulty-1 timing, never below junkWindowMin */

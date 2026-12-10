@@ -284,23 +284,27 @@ test('odd finds: water lists and shadow sizes as in junk.md (S/M/L fish shapes t
 });
 test('odd finds: tuning keys, chances per bait, the junk window, sells for 1 coin as a junk item', () => {
   const t = TUNING.fishing;
-  assert.deepEqual([t.junkChanceNone, t.junkChanceWorm, t.junkChanceShrimp, t.junkChanceGlow, t.junkFirstFishBites, t.junkMinFishBitesBetween, t.junkWindowMin, t.junkSellPrice], [.1, .07, .04, .02, 3, 5, .85, 1]);
-  assert.deepEqual(['none', 'worm', 'shrimp', 'glow'].map(junkChance), [.1, .07, .04, .02]);
+  assert.deepEqual([t.junkChanceNone, t.junkChanceWorm, t.junkChanceShrimp, t.junkChanceGlow, t.junkFirstFishBites, t.junkMinFishBitesBetween, t.junkMinFishBitesBetweenNone, t.junkWindowMin, t.junkSellPrice], [.25, .07, .04, .02, 3, 5, 1, .85, 1]);
+  assert.deepEqual(['none', 'worm', 'shrimp', 'glow'].map(junkChance), [.25, .07, .04, .02]);
   assert.equal(junkWindow(1), Math.max(tapWindow(1, 1), .85)); assert.equal(junkWindow(1), .85); assert.equal(junkWindow(7), tapWindow(7, 1));
   for (const j of JUNK){ assert.equal(j.sell, 1); const it = ITEMS['junk_' + j.id]; assert.ok(it, j.id); assert.equal(it.kind, 'junk'); assert.equal(it.stack, 16); assert.equal(it.junk, j.id); assert.equal(it.icon, 'junk_' + j.id); }
   const old = t.junkSellPrice; t.junkSellPrice = 2; assert.equal(JUNK[0].sell, 2); t.junkSellPrice = old;
 });
-test('odd finds bite rules: the first 3 real bites are animals, then 5 animal bites between two odd finds', () => {
-  assert.equal(junkEligible({ bites: 0, since: null }), false); assert.equal(junkEligible({ bites: 2, since: null }), false);
-  assert.equal(junkEligible({ bites: 3, since: null }), true);
-  assert.equal(junkEligible({ bites: 9, since: 4 }), false); assert.equal(junkEligible({ bites: 9, since: 5 }), true);
-  /* a player who always rolls junk when allowed: bites 4, 10, 16 ... are the odd finds, never closer than 6 apart */
-  let st = { bites: 0, since: null }; const kinds = [];
-  for (let k = 0; k < 20; k++){ const c = pickCatch('creek', 12, 'none', () => .99, st, () => 0); kinds.push(c.junk ? 'J' : 'A'); st = countBite(st, !!c.junk); }
+test('odd finds bite rules: the first 3 real bites are animals, then 5 animal bites between two odd finds with bait, 1 without', () => {
+  for (const b of ['none', 'worm']){ assert.equal(junkEligible({ bites: 0, since: null }, b), false); assert.equal(junkEligible({ bites: 2, since: null }, b), false); assert.equal(junkEligible({ bites: 3, since: null }, b), true); }
+  assert.equal(junkEligible({ bites: 9, since: 4 }, 'worm'), false); assert.equal(junkEligible({ bites: 9, since: 5 }, 'worm'), true);
+  assert.equal(junkEligible({ bites: 9, since: 0 }, 'none'), false); assert.equal(junkEligible({ bites: 9, since: 1 }, 'none'), true); assert.equal(junkEligible({ bites: 9, since: 1 }), true);
+  /* a player who always rolls junk when allowed: with bait bites 4, 10, 16 ... are the odd finds, never closer than 6 apart */
+  let st = { bites: 0, since: null }; let kinds = [];
+  for (let k = 0; k < 20; k++){ const c = pickCatch('creek', 12, 'worm', () => .99, st, () => 0); kinds.push(c.junk ? 'J' : 'A'); st = countBite(st, !!c.junk); }
   assert.equal(kinds.join(''), 'AAAJAAAAAJAAAAAJAAAA');
+  /* without bait: never two odd finds back to back */
+  st = { bites: 0, since: null }; kinds = [];
+  for (let k = 0; k < 12; k++){ const c = pickCatch('creek', 12, 'none', () => .99, st, () => 0); kinds.push(c.junk ? 'J' : 'A'); st = countBite(st, !!c.junk); }
+  assert.equal(kinds.join(''), 'AAAJAJAJAJAJ');
   /* chances per bait: just under the chance gives junk, at it gives the animal */
   const ok = { bites: 3, since: null };
-  for (const [b, c] of [['none', .1], ['worm', .07], ['shrimp', .04], ['glow', .02]]){
+  for (const [b, c] of [['none', .25], ['worm', .07], ['shrimp', .04], ['glow', .02]]){
     assert.ok(pickCatch('pond', 12, b, () => .99, ok, () => c - .001).junk, b); assert.ok(!pickCatch('pond', 12, b, () => .99, ok, () => c).junk, b);
   }
   /* the find is one of that water's five, chosen equally */
@@ -308,4 +312,12 @@ test('odd finds bite rules: the first 3 real bites are animals, then 5 animal bi
   assert.equal(seen.size, 4);
   /* not eligible: the plain animal roll, the junk stream never read */
   let read = 0; const a = pickCatch('pond', 12, 'none', () => 0, { bites: 1, since: null }, () => { read++; return 0; }); assert.equal(a.id, 'snakehead'); assert.equal(read, 0);
+});
+
+test('odd finds: 10,000 no-bait bites from a fresh player give about 20% odd finds (25% chance, never two in a row)', () => {
+  let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  let st = { bites: 0, since: null }, junk = 0, prev = false, twice = 0; const N = 10000;
+  for (let k = 0; k < N; k++){ const c = pickCatch('pond', 12, 'none', rnd, st, rnd); if (c.junk){ junk++; if (prev) twice++; } prev = !!c.junk; st = countBite(st, !!c.junk); }
+  const rate = junk / N; console.log('no-bait odd-find rate over 10,000 bites: ' + (rate * 100).toFixed(2) + '%');
+  assert.equal(twice, 0); assert.ok(rate > .18 && rate < .22, 'rate ' + rate);
 });

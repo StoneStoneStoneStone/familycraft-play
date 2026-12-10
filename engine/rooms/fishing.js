@@ -162,7 +162,7 @@ export class Fishing {
      with the right size; the same catch then bites (design/fishing/shadows/motion.md). Wait, nibbles, odds, window and costs are unchanged */
   land(){
     const g = this.g, hour = hourAfter(g.day.h, this.wait, TUNING.clock.dayMinutes);
-    this.eligible = junkEligible(this.stats); this.fish = pickCatch(this.spot.habitat, hour, this.bait, () => this.rnd(), this.stats, () => this.jrnd());
+    this.eligible = junkEligible(this.stats, this.bait); this.fish = pickCatch(this.spot.habitat, hour, this.bait, () => this.rnd(), this.stats, () => this.jrnd());
     this.shadows.approach(this.to, shadowSize(this.fish), Math.min(this.wait, this.nibbles.length ? this.nibbles[0] : this.wait), this.spot.i);
   }
   bite(){
