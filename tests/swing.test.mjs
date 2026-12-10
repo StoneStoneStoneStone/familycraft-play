@@ -69,10 +69,11 @@ try {
     if (!(r0.ph < .1)) return { r0 }; const ids = new Set(s.rec.filter(r => r.id).map(r => r.id)); return ids.size === 1 && s.hits.length === 1 || { ids: [...ids], hits: s.hits }`));
   // 2. the hit lands within one tick of the tool reaching the struck face (Ruling 2026-12-05: first touch on the down stroke, not the deepest point, because the tools pass into the block), for each tool and level
   for (const [id, hold, kind] of [['pickaxe', 0, 'stone'], ['pickaxe', .7, 'stone'], ['axe', 0, 'log'], ['axe', .7, 'log'], ['shovel', 0, 'ground'], ['shovel', .7, 'ground'], ['hoe', 0, 'ground'], ['hoe', .7, 'ground']])
-    await check(`contact_${id}_${hold ? 'strike' : 'tap'}`, () => run(p, `const t = T.setup(a[2]); const s = T.swing(a[0], { hold: a[1], t });
+    await check(`contact_${id}_${hold ? 'strike' : 'tap'}`, () => run(p, `const t0 = T.setup(a[2]); const t = /^(pickaxe|axe)$/.test(a[0]) ? { ...t0, n: [0, 1, 0] } : t0; const s = T.swing(a[0], { hold: a[1], t });   /* FC_Chop / FC_ChopAxe come down onto the top of the block (2026-12-10), so the touch is measured to its top face */
       const rec = s.rec.filter(r => r.id === s.first), hit = s.hits.find(h => h.id === s.first); if (!hit) return { noHit: s.hits };
-      const bi = T.touch(rec), hi = rec.findIndex(r => r.hit);
-      return (bi >= 0 && Math.abs(hi - bi) <= 1 && rec[hi].d < .15) || { around: rec.slice(Math.max(0, bi - 3), hi + 3).map(r => [+r.ct.toFixed(3), +r.d.toFixed(3), r.hit]), hitTick: hi, touchTick: bi, clip: rec[bi]?.clip, ctAtTouch: rec[bi]?.ct, ctAtHit: rec[hi]?.ct, dAtHit: rec[hi]?.d }`, id, hold, kind));
+      const bi = T.touch(rec, /^(pickaxe|axe|shovel)$/.test(a[0]) ? .02 : .15), hi = rec.findIndex(r => r.hit);   /* the chop is timed to the point actually entering the block, so the hitstop freeze shows it biting */
+      const ok = a[0] === 'shovel' ? bi >= 0 && hi >= bi && rec[hi].d < .02 : bi >= 0 && Math.abs(hi - bi) <= 1 && rec[hi].d < .15;   /* the shovel goes in first and breaks the soil on the pry (owner 2026-12-10): hit at or after the blade enters, blade still in the soil */
+      return ok || { around: rec.slice(Math.max(0, bi - 3), hi + 3).map(r => [+r.ct.toFixed(3), +r.d.toFixed(3), r.hit]), hitTick: hi, touchTick: bi, clip: rec[bi]?.clip, ctAtTouch: rec[bi]?.ct, ctAtHit: rec[hi]?.ct, dAtHit: rec[hi]?.d }`, id, hold, kind));
   // 3. exactly one dig effect per swing, and none before contact
   await check('oneDigPerSwing', () => run(p, `const t = T.setup('stone'); let cracks = []; const s = T.swing('pickaxe', { t, during: () => cracks.push(P.mineT) });
     const hi = s.rec.findIndex(r => r.hit); const before = cracks.slice(0, hi).every(c => c === 0), after = cracks.slice(hi + 2).every(c => c === cracks[hi + 1]);
@@ -83,16 +84,16 @@ try {
     return P.mineKey.startsWith(t.x + ',' + t.y + ',' + t.z + ',') || { key: P.mineKey }`));
   // 5. shovel: the held wind-up pose does not carry into the release; the scoop starts from the top of its window (sourceStartSec)
   await check('shovelChargeRestarts', () => run(p, `const t = T.setup('ground'); const s = T.swing('shovel', { hold: .7, t });
-    const r0 = s.rec[0]; const mono = s.rec.filter(r => r.id === s.first && r.clip === 'Dig').every((r, i, L) => !i || r.ct >= L[i - 1].ct - 1e-6);
-    return (r0.clip === 'Dig' && Math.abs(r0.ct - TUNING.swing.profiles.shovel.strike.sourceStartSec) < .03 && mono) || { r0, mono }`));
+    const r0 = s.rec[0]; const mono = s.rec.filter(r => r.id === s.first && r.clip === 'FC_Shovel').every((r, i, L) => !i || r.ct >= L[i - 1].ct - 1e-6);
+    return (r0.clip === 'FC_Shovel' && Math.abs(r0.ct - TUNING.swing.profiles.shovel.strike.sourceStartSec) < .03 && mono) || { r0, mono }`));
   // 6. two taps in a row with the same clip each start at the top and each land once
-  for (const [id, kind, clip] of [['shovel', 'ground', 'Dig'], ['pickaxe', 'stone', 'FC_Tap']])
+  for (const [id, kind, clip] of [['shovel', 'ground', 'FC_Shovel'], ['pickaxe', 'stone', 'FC_Chop']])
     await check(`backToBack_${id}`, () => run(p, `const t = T.setup(a[1]); T.equip(a[0]); const out = [];
       for (let n = 0; n < 2; n++){ const s = T.swing(a[0], { t, max: 400 }); out.push({ first: s.first, r0: s.rec[0], hits: s.hits.length }); }
       const st = TUNING.swing.profiles[a[0]].tap.sourceStartSec; return (out[0].first !== out[1].first && out.every(o => o.r0.clip === a[2] && Math.abs(o.r0.ct - st) < .03 && o.hits === 1)) || out`, id, kind, clip));
   // 7. jumping or landing mid-swing never swaps the clip
   await check('clipLockedThroughJump', () => run(p, `const t = T.setup('stone'); const s = T.swing('pickaxe', { t, during: k => { if (k === 3){ P.body.vy = 6; P.body.ground = false; } } });
-    const L = s.rec.filter(r => r.id === s.first).map(r => r.clip); return (L.every(c => c === L[0]) && L[0] === 'FC_Tap' && s.hits.length === 1) || L`));
+    const L = s.rec.filter(r => r.id === s.first).map(r => r.clip); return (L.every(c => c === L[0]) && L[0] === 'FC_Chop' && s.hits.length === 1) || L`));
   await check('airborneStartStaysStraightChop', () => run(p, `const t = T.setup('stone'); T.equip('pickaxe'); P.body.vy = 5; P.body.ground = false; T.step(); const s = T.swing('pickaxe', { t });
     const L = s.rec.filter(r => r.id === s.first).map(r => r.clip); return (L.length > 5 && L.every(c => c === 'FC_TapSlash') && s.hits.length === 1) || L`));
   // 8. hoe tap: the soil changes on the contact tick, not on release, and wears the hoe once
@@ -114,7 +115,7 @@ try {
   // 12. the swing is visible to the other players: the state packet carries the swing id and its phase
   await check('netCarriesSwing', () => run(p, `T.setup('stone'); T.equip('pickaxe'); P.mineDown(); T.step(); P.mineUp(); T.step(3); const sent = []; const n = g.net, real = n.send.bind(n);
     n.tx = n.tx || { send(){} }; n.send = m => { sent.push(m); }; n.sendT = 0; n.update(0, 0); n.send = real; const st = sent.find(m => m.k === 'st');
-    return (st && st.sw && st.sw.i === P.action.id && st.sw.c === 'FC_Tap' && st.sw.ph > 0) || st`));
+    return (st && st.sw && st.sw.i === P.action.id && st.sw.c === 'FC_Chop' && st.sw.ph > 0) || st`));
   await p.close();
 
   // the old models and hold-to-dig (game.html?fam=old)

@@ -94,10 +94,14 @@ export class Player {
     const cut = tool === 'sword' && type === 'slash' && !air ? (this.cutN = ((this.cutN || 0) + 1) % 3) : 0;   /* KayKit 1H cuts in turn, as before */
     const pr = swingProfile({ tool, type, kind, cut, airborne: air, whiff });
     const t = target ? { x: target.x, y: target.y, z: target.z, n: [...target.n], b: W.get(target.x, target.y, target.z) } : null;
+    /* the ground under his feet (owner 2026-12-10: a charged chop broke the floor before the pickaxe reached it): the keyed chop meets a block
+       in front at chest height first and only reaches the floor later in the clip, so a hit on the floor waits for that later moment */
+    if (t && !air && tool === 'pickaxe' && pr.clip === 'FC_Chop' && t.n[1] === 1 && t.y < Math.floor(this.body.y + .01)){ const gc = TUNING.swing?.profiles?.pickaxe?.groundContactSec;
+      pr.clip = 'FC_Hoe'; if (gc > 0 && gc > pr.clipStart) pr.clipContact = gc; }   /* FC_Hoe is FC_Chop up to the strike, then comes down to the floor in front of the right foot */
     const a = { ...(combat || {}), id: ++this.swingN, type, kind, tool: pr.tool, itemId: it.id, level, effect, target: t, face: this.face, cut, jump: air,
       clip: pr.clip, pose: pr.pose, dur: pr.dur, contactPhase: pr.contactPhase, clipStart: pr.clipStart, clipContact: pr.clipContact, clipEnd: pr.clipEnd,
       startTime: this.swingTime, t: 0, at: pr.dur * pr.contactPhase, phase: 0, hit: false, fresh: true, air: whiff };
-    if (t && pr.pose === 'scoop'){ const c = W.center(t.x, t.y, t.z), fx = Math.sin(this.face), fz = Math.cos(this.face), top = !!t.n[1];   /* where the shovel blade goes in: just inside the near edge of the cell's top (or the middle of the face it was swung at) */
+    if (t && (pr.pose === 'scoop' || pr.pose === 'fcshovel')){ const c = W.center(t.x, t.y, t.z), fx = Math.sin(this.face), fz = Math.cos(this.face), top = !!t.n[1];   /* where the shovel blade goes in: just inside the near edge of the cell's top (or the middle of the face it was swung at) */
       a.aimPt = top ? [c.x - fx * .2, c.y + .5 - .02, c.z - fz * .2] : [c.x + t.n[0] * .45, c.y + t.n[1] * .45, c.z + t.n[2] * .45]; }
     if (pr.tool === 'sword') g.swordFx.begin(toolTier(it));   /* sword trail + swing ring (owner pick B, 2026-12-09) */
     this.action = a; return a; }
