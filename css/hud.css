@@ -273,3 +273,6 @@ body.skin-c #hint.noRope::before,body.skin-c #hint.noRope::after{display:none}
 .bag-thumb{position:absolute;left:1px;right:1px;top:0;min-height:28px;border-radius:6px;background:linear-gradient(90deg,#FFE7A8,#F2B84B);border:2px solid #3A1F08;box-shadow:0 2px 0 #3A1F08;box-sizing:border-box}
 .bag-x{position:absolute;top:-12px;right:-12px;z-index:2;width:48px;height:48px;border-radius:50%;border:3px solid #3A1F08;background:#E5484D;box-shadow:0 4px 0 #3A1F08;display:grid;place-items:center;padding:0;cursor:pointer}
 .bag-x:active{transform:translateY(3px);box-shadow:0 1px 0 #3A1F08}
+
+/* walk stick (owner 2026-12-10): see-through while untouched, full colour while held; numbers in TUNING.joy */
+#joy{opacity:var(--joy-idle,.4);transition:opacity var(--joy-fade,180ms) ease}#joy.live{opacity:1}

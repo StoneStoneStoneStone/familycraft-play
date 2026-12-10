@@ -9,9 +9,9 @@ export class Input {
     const J = { id: null };
     const joyMove = e => { const r = joy.getBoundingClientRect(), R = r.width / 2, dx = e.clientX - r.left - R, dy = e.clientY - r.top - R, d = Math.hypot(dx, dy), m = R - 18, k = d > m ? m / d : 1;
       knob.style.transform = `translate(${dx * k}px,${dy * k}px)`; this.stick = { x: dx * k / m, y: dy * k / m }; this.onAny(); };
-    joy.addEventListener('pointerdown', e => { J.id = e.pointerId; joy.setPointerCapture(e.pointerId); joyMove(e); });
+    joy.addEventListener('pointerdown', e => { J.id = e.pointerId; joy.classList.add('live'); joy.setPointerCapture(e.pointerId); joyMove(e); });
     joy.addEventListener('pointermove', e => { if (e.pointerId === J.id) joyMove(e); });
-    const joyEnd = e => { if (e.pointerId === J.id){ J.id = null; this.stick = { x: 0, y: 0 }; knob.style.transform = ''; } };
+    const joyEnd = e => { if (e.pointerId === J.id){ J.id = null; this.stick = { x: 0, y: 0 }; knob.style.transform = ''; joy.classList.remove('live'); } };
     joy.addEventListener('pointerup', joyEnd); joy.addEventListener('pointercancel', joyEnd);
     // the world canvas
     const drags = new Map();

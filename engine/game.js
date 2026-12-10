@@ -46,6 +46,7 @@ export class Game {
     const bed = new THREE.Mesh(new THREE.CircleGeometry(90, 48), clay('#ffd98a')); bed.rotation.x = -Math.PI / 2; bed.position.y = -.02; this.scene.add(bed);
     this.sound = new Sound(); this.music = new Music(this.sound); this.ambience = new Ambience(this); this.particles = new Particles(this.scene); this.floaters = new Floaters(this.camera); this.npcs = new Npcs(this); this.anim = new Animator(this.scene); this.swordFx = new SwordFx(this);
     const $ = id => document.getElementById(id);
+    { const J = TUNING.joy || {}, st = document.documentElement.style; st.setProperty('--joy-idle', J.idleOpacity ?? .4); st.setProperty('--joy-fade', (J.fadeMs ?? 180) + 'ms'); }   /* walk stick look from tuning */
     this.input = new Input({ joy: $('joy'), knob: $('knob'), canvas, buttons: { jump: $('bJump'), bag: $('bUse'), sit: $('bSit') }, holds: { main: $('bMine') }, onAny: () => this.telemetry && this.telemetry.input() });
     addEventListener('resize', () => this.fit()); this.fit(); this.look = new SoftLook(this);   /* graphics style + quality from Settings (Classic = the plain render below) */
     this.clock = new THREE.Clock(); this.saveT = 0;
