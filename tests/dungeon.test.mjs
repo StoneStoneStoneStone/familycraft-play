@@ -771,7 +771,8 @@ try {
     return save?.bonebud_won===true && /^\\d{2}:\\d{2}$/.test(sign?.userData.time) &&
       sign.userData.time===expected;`);
   const home = await open('home');
-  C.noIslandBeetle = await run(home, "return !g.mobs.list.some(m=>m.kind==='beetle')");
+  // owner 2026-12-10: red lava cubes live in the dungeon AND on the island volcano (v6 zone, with a mini-boss); never elsewhere on the island
+  C.islandBeetlesOnVolcanoOnly = await run(home, "const b=g.mobs.list.filter(m=>m.kind==='beetle'); return b.length>0 && b.every(m=>m.zone==='lava')");
   C.islandUnchanged = await run(home, `const player=g.player;
     P.x+=3; player.safe=0; player.hurt(player.hp, 'test');
     return player.balloon===undefined && player.hp===player.maxHp &&
