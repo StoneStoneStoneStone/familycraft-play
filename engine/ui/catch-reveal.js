@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { fishModel } from '../rooms/fishing-look.js';
 import { studio, fishSnapshot } from './fishbook.js';
+import { i18n } from '../core/i18n.js';
 
 const BW = 844, BH = 390, GATE = 1, IN = .5, FACT = .75, OUT = .15, TURN = 8, BUBBLE = 2;
 const COIN = '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17" r="12" fill="#E5A92E"/><circle cx="16" cy="15.5" r="12" fill="#FFC94D" stroke="#3A1F08" stroke-width="2"/><circle cx="16" cy="15.5" r="8" fill="none" stroke="#F5A623" stroke-width="2"/><path d="M16 10.5l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="#FFF3C4"/></svg>';
@@ -19,7 +20,7 @@ export class CatchReveal {
     this.g = game; this.queue = []; this.cur = null; this.seen = new Set(); this.seq = 0; this.bubbles = new Map(); this._v = new THREE.Vector3();
     const el = this.el = document.createElement('div'); el.id = 'catchReveal'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.innerHTML = `<div class="crDim"></div><div class="crFlash"></div><div class="crBoard">
-      <div class="crRays"></div><div class="crCoin" aria-label="ราคาขาย / Sell value">${COIN}<b></b><span>SELL</span></div>
+      <div class="crRays"></div><div class="crCoin" aria-label="ราคาขาย / Sell value">${COIN}<b></b><span class="crSellW"></span></div>
       <div class="crStage"></div><canvas class="crModel" width="440" height="440" aria-hidden="true"></canvas>
       <div class="crInfo"><div class="crBadges"><span class="crType"></span><span class="crNew">ใหม่! / NEW!</span></div><h2 class="crTh" lang="th"></h2><p class="crEn" lang="en"></p></div>
       <div class="crCol"><div class="crPaper"><div class="crFact"><p class="crFactTh" lang="th"></p><p class="crFactEn" lang="en"></p></div><button class="crSpeak" type="button" aria-label="ฟังเสียง / Listen">${SPEAK}</button></div>
@@ -34,8 +35,11 @@ export class CatchReveal {
     el.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && this.cur && this.cur.t >= GATE){ e.preventDefault(); this.next(); } });
     el.querySelector('.crSpeak').onclick = () => this.speak();
     addEventListener('resize', () => this.fit());
+    this.sellWord(); i18n.onChange(() => this.sellWord());
     try { window.speechSynthesis && speechSynthesis.addEventListener('voiceschanged', () => { el.querySelector('.crSpeak').hidden = !this.voices().length; }); } catch (e){}   /* voices often arrive after load */
   }
+  /* the coin pill's word follows the game language (fix4: Thai mode said SELL): ขายได้ in Thai, SELL in English */
+  sellWord(){ const w = this.el.querySelector('.crSellW'), th = i18n.lang === 'th'; w.textContent = th ? 'ขายได้' : 'SELL'; w.lang = th ? 'th' : 'en'; }
   get active(){ return !!this.cur || this.queue.length > 0; }
   /* a landed catch, in order: c = { f (an animal or odd-find row), first, full, key }; repeated delivery of one key is dropped */
   push(c){

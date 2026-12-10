@@ -136,12 +136,20 @@ try {
   const R2 = await p.evaluate(async () => { const F = T.F(), R = F.reveal, el = R.el; F.stats = { bites: 5, since: null }; delete F.oddData.boot; const f = T.land1(1, .99, 12, 0); R.skip(1.1); await new Promise(r => setTimeout(r, 700));   /* the CSS fades run on real time */
     const $ = s => el.querySelector(s), joke = $('.crJoke').getBoundingClientRect(), paper = $('.crPaper').getBoundingClientRect();
     return { id: f.id, odd: el.classList.contains('odd'), type: $('.crType').textContent, trim: getComputedStyle($('.crType')).borderTopColor, newShown: getComputedStyle($('.crNew')).display !== 'none', jokeTh: $('.crJokeTh').textContent, jokeEn: $('.crJokeEn').textContent,
-      jokeOut: joke.top >= paper.bottom - 1 && joke.height > 20, coin: $('.crCoin b').textContent, th: $('.crTh').textContent, en: $('.crEn').textContent, factEn: $('.crFactEn').textContent }; });
-  C.revealJunk = R2.id === 'boot' && R2.odd && /ของแปลก/.test(R2.type) && R2.trim === 'rgb(229, 72, 77)' && R2.newShown && R2.jokeTh === 'อีกข้างไปไหนนะ?' && /other one/.test(R2.jokeEn) && R2.jokeOut && R2.coin === '1' && R2.th === 'รองเท้าบูต' && R2.en === 'Boot' && /wellies/.test(R2.factEn);
+      jokeOut: joke.top >= paper.bottom - 1 && joke.height > 20, coin: $('.crCoin b').textContent, th: $('.crTh').textContent, en: $('.crEn').textContent, factEn: $('.crFactEn').textContent, jokeFont: getComputedStyle($('.crJokeTh')).fontSize + '/' + getComputedStyle($('.crJokeEn')).fontSize }; });
+  C.revealJunk = R2.id === 'boot' && R2.odd && /ของแปลก/.test(R2.type) && R2.trim === 'rgb(229, 72, 77)' && R2.newShown && R2.jokeTh === 'อีกข้างไปไหนนะ?' && /other one/.test(R2.jokeEn) && R2.jokeOut && R2.coin === '1' && R2.th === 'รองเท้าบูต' && R2.en === 'Boot' && /wellies/.test(R2.factEn) && R2.jokeFont === '14px/13px';   /* fix4: the joke back at the reveal.md fact sizes */
   if (!C.revealJunk) console.log('reveal junk', R2);
   C.revealJunkNoClip = await p.evaluate(() => { const el = T.F().reveal.el, bad = []; for (const e of el.querySelectorAll('.crBoard *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'CANVAS' || getComputedStyle(e).display === 'none') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className); } window.__rbad = bad; return bad.length === 0; });
   if (!C.revealJunkNoClip) console.log('reveal junk clip', await p.evaluate(() => window.__rbad));
   await shot('reveal-junk-boot.jpg');
+  /* fix4: the coin pill's word follows the language: ขายได้ in Thai mode, SELL in English mode (and back) */
+  C.revealSellWord = await p.evaluate(async () => { const { i18n } = await import(new URL('engine/core/i18n.js', location.href).href), w = T.F().reveal.el.querySelector('.crCoin span'), was = i18n.lang;
+    i18n.set('th'); const th = w.textContent, thLang = w.lang; i18n.set('en'); const en = w.textContent; i18n.set(was); return th === 'ขายได้' && thLang === 'th' && en === 'SELL' && !/SELL/.test(th); });
+  /* fix4 shots: the duck (the longest joke) and the underpants */
+  for (const id of ['rubber_duck', 'underpants']){
+    await p.evaluate(async id => { const { JUNK } = await import(new URL('engine/rooms/fishing-rules.js', location.href).href), R = T.F().reveal; R.clear(); R.push({ f: JUNK.find(j => j.id === id), first: true }); R.skip(1.1); }, id);
+    await W(900); await shot('reveal-junk-' + id.replace('rubber_', '') + '.jpg'); }
+  await p.evaluate(() => T.F().reveal.clear());
   /* the speaker shows only when the device has a voice; a bag-full catch uses the same screen with the release line */
   C.revealSpeaker = await p.evaluate(() => { const R = T.F().reveal; return R.el.querySelector('.crSpeak').hidden === (R.voices().length === 0); });
   /* every odd find and every animal: the paper (and the joke under it) end above Continue, nothing clips */

@@ -4,33 +4,34 @@ import { TUNING } from '../data/tuning.js';
 
 const T = () => TUNING.fishing;
 
-// 12 real animals, 3 per habitat: easy ('both' = any time), a day animal and a night animal (the hard ones).
+// 12 real animals, 3 per habitat (facts, fix4 2026-12-10: ONE simple true sentence a 6-year-old understands, TH <= ~40 chars, EN <= 14 words;
+// the reveal and the fish book both read these): easy ('both' = any time), a day animal and a night animal (the hard ones).
 // `sell` is a getter so admin edits to TUNING.fishing.sell<Id> apply at once.
 const ROWS = [
   ['mackerel', 'ปลาทู', 'Indian Mackerel', 'sea', 'both', 1, 'sellMackerel',
-    'ปลาทูว่ายเป็นฝูงใหญ่ ยิ่งอยู่ด้วยกันมาก ก็ยิ่งปลอดภัย', 'Swims in huge schools; many fish together are safer.'],
+    'ปลาทูว่ายเป็นฝูงใหญ่ จะได้ปลอดภัย', 'Mackerel swim together in big groups to stay safe.'],
   ['puffer', 'ปลาปักเป้า', 'Pufferfish', 'sea', 'day', 4, 'sellPuffer',
-    'ตกใจเมื่อไหร่ ก็อมน้ำจนพองเป็นลูกบอลมีหนาม', 'Gulps water to blow up into a spiky ball when scared.'],
+    'ปลาปักเป้าตกใจจะอมน้ำพองเป็นลูกบอลหนาม', 'Scared pufferfish gulp water and puff up into a spiky ball.'],
   ['squid', 'หมึกกล้วย', 'Squid', 'sea', 'night', 5, 'sellSquid',
-    'มี 8 แขนกับหนวดยาว 2 เส้น พ่นหมึกหนี และชอบมาหาแสงไฟตอนกลางคืน', '8 arms + 2 long tentacles; squirts ink to escape; comes to light at night.'],
+    'หมึกพ่นน้ำหมึกเพื่อหนีศัตรู', 'Squid squirt ink to escape from danger.'],
   ['barb', 'ปลาตะเพียน', 'Silver Barb', 'creek', 'both', 1, 'sellBarb',
-    'อยู่รวมกันเป็นกลุ่มในน้ำไหล และกินพืชน้ำ', 'Lives in groups in flowing water and eats water plants.'],
+    'ปลาตะเพียนอยู่เป็นกลุ่มและกินพืชน้ำ', 'Silver barbs live in groups and eat water plants.'],
   ['perch', 'ปลาหมอ', 'Climbing Perch', 'creek', 'day', 3, 'sellPerch',
-    'หายใจด้วยอากาศได้ และดิ้นข้ามบกไปหาบ่อใหม่ได้', 'Breathes air and can wriggle over land to another pond.'],
+    'ปลาหมอหายใจอากาศได้ และคลานข้ามบกได้ด้วย', 'Climbing perch can breathe air and wriggle across land.'],
   ['catfish', 'ปลาดุก', 'Walking Catfish', 'creek', 'night', 4, 'sellCatfish',
-    'หนวดของปลาดุกใช้สัมผัสและรับรสอาหารในน้ำมืด', 'Its whiskers feel and taste food in dark water.'],
+    'ปลาดุกใช้หนวดรับรสอาหารในน้ำมืด', 'Catfish use their whiskers to taste food in dark water.'],
   ['tilapia', 'ปลานิล', 'Nile Tilapia', 'pond', 'both', 2, 'sellTilapia',
-    'แม่ปลาอมไข่และลูกปลาไว้ในปากให้ปลอดภัย', 'The mother keeps her eggs and babies safe in her mouth.'],
+    'แม่ปลานิลอมลูกไว้ในปากให้ปลอดภัย', 'Tilapia mums keep their babies safe inside their mouths.'],
   ['snakehead', 'ปลาช่อน', 'Striped Snakehead', 'pond', 'day', 3, 'sellSnakehead',
-    'ขึ้นมาฮุบอากาศเหนือน้ำ และพ่อแม่ช่วยกันเฝ้าลูก', 'Comes up to gulp air; both parents guard their babies.'],
+    'ปลาช่อนฮุบอากาศได้ พ่อแม่ช่วยกันเฝ้าลูก', 'Snakeheads gulp air, and both parents guard their babies.'],
   ['eel', 'ปลาไหลนา', 'Swamp Eel', 'pond', 'night', 4, 'sellEel',
-    'แทบไม่มีครีบ ซ่อนในโคลนตอนกลางวัน แล้วออกล่าตอนกลางคืน', 'Almost no fins; hides in mud by day and hunts at night.'],
+    'ปลาไหลซ่อนในโคลนกลางวัน ออกล่ากลางคืน', 'Swamp eels hide in mud by day and hunt at night.'],
   ['mullet', 'ปลากระบอก', 'Mullet', 'mouth', 'both', 2, 'sellMullet',
-    'กรองอาหารเล็กๆ จากโคลน และชอบกระโดดพ้นน้ำ', 'Sifts tiny food from mud and often leaps out of the water.'],
+    'ปลากระบอกหาอาหารในโคลน และชอบกระโดดพ้นน้ำ', 'Mullet find tiny food in mud and love to leap out of water.'],
   ['mudskipper', 'ปลาตีน', 'Mudskipper', 'mouth', 'day', 3, 'sellMudskipper',
-    'เดินบนโคลนด้วยครีบ และหายใจผ่านผิวหนังได้', 'Walks on mud with its fins and breathes through its skin.'],
+    'ปลาตีนเดินบนโคลนและหายใจทางผิวหนังได้', 'Mudskippers walk on mud and can breathe through their skin.'],
   ['mudcrab', 'ปูทะเล', 'Mud Crab', 'mouth', 'night', 5, 'sellMudcrab',
-    'เดินด้านข้าง ซ่อนในโคลนป่าชายเลน แล้วออกมาตอนกลางคืน', 'Walks sideways, hides in mangrove mud, comes out at night.'],
+    'ปูทะเลเดินข้างและซ่อนในโคลนป่าชายเลน', 'Mud crabs walk sideways and hide in mangrove mud.'],
 ];
 
 export const FISH = ROWS.map(([id, th, en, habitat, time, diff, sellKey, factTh, factEn]) => ({

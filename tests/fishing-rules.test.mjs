@@ -52,6 +52,10 @@ test('table', () => {
     assert.equal(FISH.filter(f => f.habitat === h && f.time === t).length, 1);
   assert.deepEqual(FISH.find(f => f.id === 'squid').sell, 10);
   for (const f of FISH) for (const k of ['th', 'en', 'factTh', 'factEn']) assert.ok(f[k], f.id + ' ' + k);
+  /* fix4: ONE simple sentence a 6-year-old understands: TH <= ~40 chars, EN <= 14 words, one full stop */
+  for (const f of FISH){ assert.ok([...f.factTh].length <= 42, f.id + ' TH ' + [...f.factTh].length); assert.ok(f.factEn.split(' ').length <= 14, f.id + ' EN words');
+    assert.match(f.factEn, /^[A-Z][^.;+]*\.$/, f.id + ' EN one sentence'); }
+  assert.equal(FISH.find(f => f.id === 'squid').factTh, 'หมึกพ่นน้ำหมึกเพื่อหนีศัตรู'); assert.equal(FISH.find(f => f.id === 'squid').factEn, 'Squid squirt ink to escape from danger.');
 });
 
 test('sell is a live getter on TUNING', () => {
