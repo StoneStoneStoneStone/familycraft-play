@@ -110,8 +110,15 @@ try {
   await check('frameRateIndependent', () => run(p, `const out = []; for (const hz of [30, 60, 120]){ T.dt = 1 / hz; const t = T.setup('stone'); const s = T.swing('pickaxe', { t, max: 600 }); const r = s.rec.find(r => r.hit); out.push(r && r.ct); }
     T.dt = 1 / 60; return out.every(c => c != null && Math.abs(c - out[1]) < 1e-3) || out`));
   // 11. sword: tapped cuts take turns, each is one record with its own clip
-  await check('swordCutsInTurn', () => run(p, `T.setup('ground'); const L = []; for (let n = 0; n < 3; n++){ const s = T.swing('sword', { max: 300 }); L.push(s.rec[0].clip); }
+  await check('swordCutsInTurn', () => run(p, `T.setup('ground'); P.tapped = null; T.step(2); const L = []; for (let n = 0; n < 3; n++){ const s = T.swing('sword', { max: 300 }); L.push(s.rec[0].clip); }   /* in the air: a cut at the floor skips the sideways slice */
     return (new Set(L).size === 3) || L`));
+  // 11b. the sword cuts blocks too, very slowly (owner 2026-12-10): soil and logs break after many cuts, each cut touches the block, stone drops nothing
+  await check('swordDigsSlowly', () => run(p, `const out = {};
+    for (const kind of ['ground', 'log', 'stone']){ const t = T.setup(kind), id0 = W.get(t.x, t.y, t.z); let n = 0, far = 0, slice = 0;
+      for (; n < 80 && W.get(t.x, t.y, t.z) === id0; n++){ P.tapped = t; T.step(2); const s = T.swing('sword', { t }); const h = s.rec.find(r => r.hit); if (!h || h.d > .15) far++; if (kind === 'ground' && /Horizontal/.test(s.rec[0].clip || '')) slice++; }
+      out[kind] = { n, far, slice, broken: !W.get(t.x, t.y, t.z) }; }
+    const ok = out.ground.broken && out.ground.n >= 6 && out.log.broken && out.log.n >= 15 && out.stone.broken && Object.values(out).every(o => !o.far && !o.slice);
+    return ok || out`));
   // 12. the swing is visible to the other players: the state packet carries the swing id and its phase
   await check('netCarriesSwing', () => run(p, `T.setup('stone'); T.equip('pickaxe'); P.mineDown(); T.step(); P.mineUp(); T.step(3); const sent = []; const n = g.net, real = n.send.bind(n);
     n.tx = n.tx || { send(){} }; n.send = m => { sent.push(m); }; n.sendT = 0; n.update(0, 0); n.send = real; const st = sent.find(m => m.k === 'st');
