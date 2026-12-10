@@ -4,17 +4,26 @@ the spot marker and the bobber, built by code in headless Blender 5.3 and export
 HOW IT WAS MADE (the route to reuse; design/ is gitignored, so this header is the committed record)
   Build:   /opt/homebrew/bin/blender -b --factory-startup --python tools/fishing_lowpoly.py            (build + check + export)
   Sheets:  /opt/homebrew/bin/blender -b --factory-startup --python tools/fishing_lowpoly.py -- render  (also tools/out/fishing/*.png)
+  Junk:    /opt/homebrew/bin/blender -b --factory-startup --python tools/fishing_lowpoly.py -- junk icons
+           (odd finds, 2026-12-10: writes ONLY models/junk.glb, so the three older GLBs stay byte-identical; `icons` also renders
+           tests/out/junk-models.png and tools/out/fishing/junk_<id>.png at 512 px with a clear background, then
+           `sips -Z 128 tools/out/fishing/junk_<id>.png --out img/items/junk_<id>.png` makes the item icons)
   Outputs: models/fish.glb (one root per fish id + <id>_hold empty), models/rods.glb (rod_<mat> x7 + rod_<mat>_line empty),
-           models/fish-props.glb (bait_worm, bait_shrimp, bait_glow, basketStall, spotMarker, bobber).
+           models/fish-props.glb (bait_worm, bait_shrimp, bait_glow, basketStall, spotMarker, bobber),
+           models/junk.glb (junk_<id> x10 + junk_<id>_hold empty: boot, underpants, rubber_duck, sock, bucket, mug, plastic_bottle,
+           sponge, comb, bowl; design/fishing/junk/lowpoly.md + junk-v2.png: each find wears a draped weed ribbon and a water drip).
   Route:   the project's proven prop route (tools/turbot_build.py): exec the shared helper fc_build.py for lin() and build plain
            bpy meshes, then export_scene.gltf GLB. NOTE: fc_build.py is read by ABSOLUTE path from the main game folder,
            ~/Documents/game/tools/fc_build.py (outside this worktree), so a build depends on that file being there.
   Shapes:  loft() bodies along X from (x, half width, half height, centre z) stations, fin() flat outlines (t=0: two-faced sheet),
            strip() column fins (barred tails), tube() arms/legs/barbels/eel/rod, eye() toy eyes, spots() hand-placed round
            markings (discs lying on a loft: puffer spots, perch gill/tail spots, mudskipper flecks). No random markings.
+           Junk adds lathe() (surface of revolution walked bottom -> out -> rim -> in, so hollow cups/buckets/bowls get outward
+           normals with no recalc), weed()/rim_weed() (two-faced ribbon over a rim; back face needs its OWN vertex copies or
+           Blender flags the mesh invalid) and drip() (6-tri drop).
   Colour:  per-face vertex colour (corner attribute 'Col' -> glTF COLOR_0, export_vertex_color='ACTIVE'); no UVs, no textures.
            The game (engine/rooms/fishing-look.js) swaps the material for clay('#fff', {vertexColors: true, bumpMap: null}).
-  Checks:  tri budget per model (fish 150-400, rod <=150, bait <=120, stall <=800) and named anatomy (squid_arm_1..8 +
+  Checks:  tri budget per model (fish 150-400, rod <=150, bait <=120, stall <=800, junk = the lowpoly.md caps 96-220) and named anatomy (squid_arm_1..8 +
            squid_tentacle_L/R, 8 catfish barbels, crab 2 claws + 6 walking legs + 2 paddles); exits 1 and writes nothing on a fail.
   Axes:    Blender Z up; fish head +X; front of the stall / marker board = -Y (glTF/three +Z). Units = three.js world units,
            matching the old stand-ins (fish ~1.3 long, marker 2.5 tall, stall 1.2 x 0.6, rod 1.4 with the root at the grip middle).
@@ -737,10 +746,218 @@ def mk_panel(name, w, h, t, bands, parent):
     F.append((3, 2, 1, 0)); C.append(OAK); F.append((4 * n, 4 * n + 1, 4 * n + 2, 4 * n + 3)); C.append(OAK)
     o = mk(name, V, F, C, parent, False, (0, 0, 0)); return o
 
+# ------------------------------------------------------------------ odd finds (junk catches, 2026-12-10)
+# design/fishing/junk/lowpoly.md (parts, tri caps) + junk-v2.png ("found in the water": a torn wellie with a hole and a flapping sole,
+# a weed strand and a water drip on each find). Z up, readable side -Y (three +Z), root at the centre of the base, <id>_hold empty.
+JUNK = {}
+TEAL, OAKJ, INKJ, CREAM, BERRY, SUN, SKY, LEAF, LEAFD, DRIP = '#2FB39E', '#B57A4E', '#3A1F08', '#F5E6D3', '#E5484D', '#FFC94D', '#A7D8FF', '#6BAF5D', '#4E8F45', '#D5F7FF'
+JUNK_CAP = {'junk_boot': 192, 'junk_underpants': 168, 'junk_rubber_duck': 208, 'junk_sock': 124, 'junk_bucket': 220, 'junk_mug': 176,
+            'junk_plastic_bottle': 112, 'junk_sponge': 96, 'junk_comb': 144, 'junk_bowl': 132}
+
+def junk_root(jid, hold):
+    r = empty(jid); JUNK[jid] = r; empty(jid + '_hold', hold, r); return r
+
+def lathe(name, prof, n, colfn, parent=None, sx=1.0, sy=1.0, phase=0.0, origin=(0, 0, 0)):
+    """surface of revolution round Z: prof = [(r, z)] walked bottom centre -> outside up -> over the rim -> inside down (r = 0: one point).
+    That walk order makes every face point out of the solid (outer wall out, inner wall into the cavity). colfn(i, a) -> hex, i = profile
+    segment, a = mid angle in degrees (0 = +X, -90 = -Y, the readable front). sx/sy squash the rings into ellipses."""
+    V, F, C, rings = [], [], [], []
+    for (r, z) in prof:
+        if r == 0: rings.append([len(V)]); V.append((0, 0, z)); continue
+        ring = []
+        for j in range(n):
+            a = 2 * pi * j / n + phase; ring.append(len(V)); V.append((r * cos(a) * sx, r * sin(a) * sy, z))
+        rings.append(ring)
+    for i in range(len(rings) - 1):
+        A, B = rings[i], rings[i + 1]
+        for j in range(n):
+            am = math.degrees(2 * pi * (j + .5) / n + phase); am = ((am + 180) % 360) - 180
+            if len(A) == 1: F.append((A[0], B[(j + 1) % n], B[j]))
+            elif len(B) == 1: F.append((A[j], A[(j + 1) % n], B[0]))
+            else: F.append((A[j], A[(j + 1) % n], B[(j + 1) % n], B[j]))
+            C.append(colfn(i, am))
+    return mk(name, V, F, C, parent, False, origin, recalc=False)
+
+def weed(name, pts, across, parent, width=.085):
+    """a strand of pond weed draped over the find: a two-faced ribbon along pts (3D), `across` = its width direction,
+    the last point is the pointed tip. Light green on one face, darker on the other so it reads as a leaf, not a sticker."""
+    A = Vector(across).normalized(); V, F, C = [], [], []; n = len(pts)
+    for k, p in enumerate(pts):
+        p = Vector(p)
+        if k == n - 1: V.append(tuple(p)); continue
+        w = width * (1 - .25 * k / max(1, n - 2)); V.append(tuple(p + A * w / 2)); V.append(tuple(p - A * w / 2))
+    t = len(V) - 1; m = len(V); V += V[:]                      # the back face gets its own copy of the points (shared ones = an invalid mesh)
+    for k in range(n - 2):
+        a, b, c, d = 2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2
+        F += [(a, b, c, d), (m + d, m + c, m + b, m + a)]; C += [LEAF, LEAFD]
+    a, b = 2 * (n - 2), 2 * (n - 2) + 1; F += [(a, b, t), (m + t, m + b, m + a)]; C += [LEAF, LEAFD]
+    return mk(name, V, F, C, parent, False, pts[0], recalc=False)
+
+def rim_weed(name, r, h, ang, parent, drop=.3, sx=1.0, sy=1.0, inner=.82):
+    """weed hooked over a round rim of radius r at height h, at rim angle ang (deg, -90 = the front): in, over, down the outside"""
+    c, s_ = cos(radians(ang)), sin(radians(ang)); P = lambda rr, z: (rr * c * sx, rr * s_ * sy, z)
+    pts = [P(r * inner, h - .05), P(r * 1.0, h + .03), P(r * 1.06, h - drop * .45), P(r * 1.02, h - drop)]
+    return weed(name, pts, (-s_, c, 0), parent)
+
+def drip(name, at, parent, r=.028):
+    """one water drop: a three-sided double cone (6 tris), point up"""
+    x, y, z = at; V = [(x, y, z + r * 1.8)] + [(x + r * cos(2 * pi * k / 3), y + r * sin(2 * pi * k / 3), z) for k in range(3)] + [(x, y, z - r * .9)]
+    F = [(0, 1, 2), (0, 2, 3), (0, 3, 1), (4, 2, 1), (4, 3, 2), (4, 1, 3)]
+    return mk(name, V, F, DRIP, parent, False, at)
+
+def build_boot():
+    """a torn teal wellie: hollow 8-sided shaft with a short inner wall and an ink inside, a ring-loft foot with an open (torn) toe,
+    an oak sole in two pieces: the heel part fixed, the front flapping down so there is a gap under the toe"""
+    R = junk_root('junk_boot', (.0, 0, .45))
+    lathe('junk_boot_shaft', [(.16, .2), (.165, .6), (.2, .72), (.2, .79), (.15, .79), (.145, .6), (0, .6)], 8,
+          lambda i, a: TEAL if i < 2 else (INKJ if i >= 4 else TEAL), R, phase=pi / 8)
+    st = [(-.17, .15, .13, .23), (.05, .16, .14, .22), (.24, .15, .11, .19), (.36, .12, .085, .17)]
+    foot = loft('junk_boot_foot', st, [90, 30, -30, -90], lambda x, a, i, side: INKJ if i >= len(st) else TEAL, R, smooth=False, cap_back=True, cap_front=True)
+    # the torn toe: the front cap faces are the dark hole (ink); a jagged teal rim is suggested by the loft's last ring
+    box('junk_boot_heelsole', (-.03, 0, .05), (.21, .17, .05), OAKJ, R, cols=[OAKJ, OAKJ, '#9A6540', OAKJ, '#7A4A22', OAKJ])
+    flap = box('junk_boot_flap', (0, 0, 0), (.15, .16, .04), OAKJ, None, cols=[OAKJ, OAKJ, '#9A6540', OAKJ, '#7A4A22', '#C98D5E'])
+    flap.data.transform(Matrix.Translation((.15, 0, 0)))           # hinge at the heel part's front edge: the sole flaps open
+    setp(flap, R); flap.location = (.18, 0, .05); flap.rotation_euler = (0, radians(16), 0)
+    rim_weed('junk_boot_weed', .2, .79, -62, R, drop=.36)
+    drip('junk_boot_drip', (.44, -.05, .02), R)
+    return R
+
+def build_underpants():
+    """striped briefs: a squashed 9-sided bowl of cloth (open waist with an inner wall), berry waistband, teal stripe, cream body,
+    two rounded leg openings painted on the lower sides"""
+    R = junk_root('junk_underpants', (0, 0, .36))
+    lathe('junk_underpants_body', [(0, .02), (.14, 0), (.32, .2), (.40, .33), (.43, .41), (.45, .6), (.40, .6), (.34, .3), (0, .25)], 9,
+          lambda i, a: TEAL if i == 3 else BERRY if i in (4, 5) else '#E3CDB4' if i >= 6 else CREAM, R, sx=1.0, sy=.62, phase=pi / 2)
+    # leg openings: a dark oval lying on each slanted lower side (the cloth slope from (.14, 0) to (.32, .2)), just proud of it
+    # placed at rim angle -90 +-52 (front left / front right) so they face the camera in the book, on the reveal and in the hand
+    for s, nm in ((1, 'L'), (-1, 'R')):
+        th = radians(-90 + s * 52); cx, cy = cos(th), sin(th); Q = Vector((1, .62, 1))
+        n = Vector((cx * .74, cy * .74 / .62, -.67)).normalized(); a1 = Vector((-cy * .62, cx, 0)).normalized(); a2 = Vector((cx * .67, cy * .67 * .62, .74)).normalized()
+        c = Vector((cx * .245, cy * .245 * .62, .11)) + n * .012; V = [tuple(c + n * .004)]
+        for k in range(6):
+            t = 2 * pi * k / 6; V.append(tuple(c + a1 * cos(t) * .1 + a2 * sin(t) * .085))
+        o = mk('junk_underpants_leg_' + nm, V, [(0, 1 + k, 1 + (k + 1) % 6) for k in range(6)], '#B8916E', R, False, tuple(c), recalc=False); fix_out(o, n)
+    rim_weed('junk_underpants_weed', .45, .6, -55, R, drop=.3, sy=.62)
+    drip('junk_underpants_drip', (0, -.3, .1), R)
+    return R
+
+def build_duck():
+    """a sun-yellow bath duck: low ring-loft body with a raised tail, a round head, two wedge wings, a two-tone oak beak and dot eyes"""
+    R = junk_root('junk_rubber_duck', (0, 0, .35))
+    st = [(-.36, .0, .0, .36), (-.3, .14, .12, .3), (-.1, .26, .2, .22), (.16, .25, .2, .2), (.3, .16, .13, .2)]
+    loft('junk_rubber_duck_body', st, [90, 45, 0, -45, -90], lambda x, a, i, side: SUN if a > -60 else '#F0B323', R, smooth=False, cap_front=True)
+    hs = [(-.13, .0, .0, .5), (-.1, .1, .1, .5), (.04, .14, .14, .52), (.13, .1, .1, .54), (.17, 0, 0, .54)]
+    head = loft('junk_rubber_duck_head', hs, [90, 30, -30, -90], lambda x, a, i, side: SUN, R, smooth=False)
+    head.location = (.16, 0, .0)
+    bk = loft('junk_rubber_duck_beak', [(.0, .07, .03, 0), (.13, .05, .02, -.01), (.16, 0, 0, -.02)], [90, 0, -90], lambda x, a, i, side: OAKJ if a >= 0 else '#9A6540', R, smooth=False, cap_back=False)
+    bk.location = (.31, 0, .51)
+    for s, nm in ((1, 'L'), (-1, 'R')):
+        fin('junk_rubber_duck_wing_' + nm, [(-.16, .02), (.08, .06), (.06, -.07)], '#F0B323', .05, at(-.02, s * .255, .27, ry=-12), R)
+        ey, ez = s * .118, .57
+        V = [(.27, ey, ez)] + [(.27 + .022 * cos(2 * pi * k / 5), ey, ez + .028 * sin(2 * pi * k / 5)) for k in range(5)]
+        o = mk('junk_rubber_duck_eye_' + nm, V, [(0, 1 + (k + 1) % 5, 1 + k) for k in range(5)], INKJ, R, False, (.27, ey, ez), recalc=False); fix_out(o, (0, s, 0))
+    weed('junk_rubber_duck_weed', [(-.12, .05, .43), (-.12, -.16, .38), (-.13, -.27, .24), (-.1, -.27, .1)], (1, 0, 0), R)
+    drip('junk_rubber_duck_drip', (.12, -.26, .12), R)
+    return R
+
+def build_sock():
+    """a floppy sky sock: a bent 8-sided ring loft, a short cuff lip with a shallow dark recess, berry toe and heel"""
+    R = junk_root('junk_sock', (0, 0, .3))
+    pth = [(-.08, 0, .64), (-.08, 0, .3), (-.05, 0, .11), (.12, 0, .11), (.3, 0, .11), (.42, 0, .12), (.5, 0, .13)]
+    rad = [.165, .155, .155, .15, .145, .12, 0]
+    tube('junk_sock_body', pth, rad, 8, lambda i, a, s: BERRY if i >= 4 or (i in (1, 2) and abs(a) > 110) else SKY, R, smooth=False, cap0=True, ref=(0, 1, 0), phase=pi / 8)
+    me = bpy.data.objects['junk_sock_body'].data
+    ca = me.color_attributes['Col']
+    for p in me.polygons:   # the cuff end cap: a dark recess
+        if len(p.vertices) == 8:
+            for li in p.loop_indices: ca.data[li].color_srgb = srgb('#5D8FB8')
+    rim_weed('junk_sock_weed', .16, .64, -60, R, drop=.26, inner=.7)
+    drip('junk_sock_drip', (-.1, -.15, .25), R)
+    return R
+
+def build_bucket():
+    """a berry sandcastle bucket: hollow tapered 10-sided shell with an inset floor and a thick lip, a sun handle on two pivot disks"""
+    R = junk_root('junk_bucket', (0, 0, .4))
+    lathe('junk_bucket_shell', [(0, 0), (.27, 0), (.36, .58), (.4, .6), (.4, .66), (.34, .66), (.27, .1), (0, .1)], 10,
+          lambda i, a: '#C93C41' if i in (3, 4) else ('#A8343A' if i >= 5 else BERRY), R, phase=pi / 10)
+    hp = []
+    for k in range(6):
+        t = pi * k / 5; hp.append((-.39 * cos(t), 0, .55 + .36 * sin(t)))
+    tube('junk_bucket_handle', hp, [.024] * 6, 5, lambda i, a, s: SUN, R, smooth=False, ref=(0, 1, 0))
+    for s, nm in ((1, 'R'), (-1, 'L')):
+        lathe('junk_bucket_pivot_' + nm, [(0, -.02), (.055, -.02), (.055, .02), (0, .02)], 4, lambda i, a: SUN, None).parent = R
+        o = bpy.data.objects['junk_bucket_pivot_' + nm]; o.matrix_parent_inverse.identity(); o.location = (s * .39, 0, .55); o.rotation_euler = (0, radians(90), 0)
+    rim_weed('junk_bucket_weed', .4, .66, -40, R, drop=.34)
+    drip('junk_bucket_drip', (-.1, -.33, .2), R)
+    return R
+
+def build_mug():
+    """a sky mug: hollow 8-sided cylinder with an inset floor, two teal rim bands, a chunky D handle"""
+    R = junk_root('junk_mug', (0, 0, .3))
+    lathe('junk_mug_cup', [(0, 0), (.24, 0), (.26, .05), (.26, .38), (.26, .5), (.205, .5), (.205, .12), (0, .12)], 8,
+          lambda i, a: TEAL if i in (3, 4) else ('#7FB4D9' if i >= 5 else SKY), R, phase=pi / 8)
+    tube('junk_mug_handle', [(-.24, 0, .4), (-.4, 0, .38), (-.42, 0, .2), (-.38, 0, .12), (-.24, 0, .12)], [.045] * 5, 5, lambda i, a, s: SKY, R, smooth=False, ref=(0, 1, 0))
+    rim_weed('junk_mug_weed', .26, .5, -35, R, drop=.28)
+    drip('junk_mug_drip', (.05, -.27, .22), R)
+    return R
+
+def build_bottle():
+    """a leaf-green plastic bottle: 8-sided loft with a broad shoulder, a short neck and a raised sun cap"""
+    R = junk_root('junk_plastic_bottle', (0, 0, .4))
+    lathe('junk_plastic_bottle_body', [(0, 0), (.25, 0), (.26, .5), (.13, .66), (.10, .73), (.125, .73), (.125, .85), (0, .85)], 8,
+          lambda i, a: SUN if i >= 4 else ('#5A9E4E' if a < -100 or a > 100 else LEAF), R, phase=pi / 8)
+    weed('junk_plastic_bottle_weed', [(.1, .06, .74), (.12, -.08, .72), (.2, -.18, .56), (.25, -.15, .3)], (.8, .6, 0), R)
+    drip('junk_plastic_bottle_drip', (.12, -.25, .32), R)
+    return R
+
+def build_sponge():
+    """a sun sponge: chamfered slab (ring loft along X), three shallow oak dimples on top and one on the front side"""
+    R = junk_root('junk_sponge', (0, 0, .2))
+    st = [(-.33, .2, .12, .18), (-.25, .28, .18, .19), (.25, .28, .18, .19), (.33, .2, .12, .18)]
+    loft('junk_sponge_body', st, [90, 35, -35, -90], lambda x, a, i, side: SUN if a > -60 else '#E8B53E', R, smooth=False)
+    V, F, C = [], [], []
+    for (x, y, z, nx, ny, nz, r) in ((-.12, -.08, .37, 0, 0, 1, .07), (.06, .1, .37, 0, 0, 1, .06), (.02, -.13, .37, 0, 0, 1, .045), (-.05, -.231, .19, 0, -1, 0, .065)):
+        n = Vector((nx, ny, nz)); up = Vector((1, 0, 0)); a1 = (up - n * up.dot(n)).normalized(); a2 = n.cross(a1); c = len(V); V.append(tuple(Vector((x, y, z)) + n * .003))
+        for k in range(5):          # a flat oak patch just proud of the face (sunk fans z-fought with it)
+            t = 2 * pi * k / 5; V.append(tuple(Vector((x, y, z)) + n * .006 + a1 * cos(t) * r + a2 * sin(t) * r * .8))
+        for k in range(5): F.append((c, c + 1 + k, c + 1 + (k + 1) % 5)); C.append(OAKJ)
+    mk('junk_sponge_dimples', V, F, C, R, False, (0, 0, 0), recalc=False)
+    weed('junk_sponge_weed', [(.16, .1, .38), (.17, -.14, .38), (.18, -.245, .27), (.2, -.245, .08)], (1, 0, 0), R)
+    drip('junk_sponge_drip', (-.3, -.24, .08), R)
+    return R
+
+def build_comb():
+    """a teal comb standing on its teeth: a thick extruded outline with a broad solid back and six rounded teeth"""
+    R = junk_root('junk_comb', (0, 0, .3))
+    teeth = []
+    for k in range(6):
+        x1 = .48 - k * .172; x0 = x1 - .1
+        teeth += [(x1, .2), (x1, .05), ((x0 + x1) / 2, 0), (x0, .05), (x0, .2)]
+    out = [(-.48, .44), (.48, .44), (.48, .2)] + teeth + [(-.48, .2)]
+    out = [p for i, p in enumerate(out) if i == 0 or p != out[i - 1]]
+    fin('junk_comb_body', out, TEAL, .09, None, R, (0, 0, 0))
+    weed('junk_comb_weed', [(.32, .07, .4), (.32, 0, .47), (.33, -.07, .36), (.36, -.07, .12)], (1, 0, 0), R)
+    drip('junk_comb_drip', (-.25, -.06, .3), R)
+    return R
+
+def build_bowl():
+    """a cream bowl: hollow 10-sided ring loft with a flat foot, an inset interior and a thick berry edge band"""
+    R = junk_root('junk_bowl', (0, 0, .2))
+    lathe('junk_bowl_shell', [(0, 0), (.17, 0), (.19, .05), (.39, .3), (.41, .37), (.35, .37), (0, .08)], 10,
+          lambda i, a: BERRY if i in (3, 4) else ('#E9D6BF' if i >= 5 else CREAM), R, phase=pi / 10)
+    rim_weed('junk_bowl_weed', .41, .37, -40, R, drop=.28)
+    drip('junk_bowl_drip', (-.15, -.3, .14), R)
+    return R
+
+def build_junk():
+    return [build_boot(), build_underpants(), build_duck(), build_sock(), build_bucket(), build_mug(), build_bottle(), build_sponge(), build_comb(), build_bowl()]
+
+
 # ------------------------------------------------------------------ build, check, export
 for fn in (build_mackerel, build_puffer, build_squid, build_barb, build_perch, build_catfish, build_tilapia, build_snakehead, build_eel, build_mullet, build_mudskipper, build_mudcrab):
     fn()
 RODS = build_rods(); BAITS = build_baits(); STALL = build_stall(); MARK = build_marker(); BOB = build_bobber()
+build_junk()
 
 ok = True; report = []
 def check(root, lo, hi):
@@ -751,6 +968,9 @@ for fid, r in FISH.items(): check(r, 150, 400)
 for r in RODS: check(r, 40, 150)
 for r in BAITS: check(r, 12, 120)
 check(STALL, 200, 800); check(MARK, 40, 400); check(BOB, 20, 150)
+for jid, r in JUNK.items(): check(r, 40, JUNK_CAP[jid])
+hold = all(any(c.name == jid + '_hold' for c in r.children) for jid, r in JUNK.items()); ok &= hold and len(JUNK) == 10
+report.append('junk %d roots, hold empties %s' % (len(JUNK), 'ok' if hold else 'MISSING'))
 arms = sorted(o.name for o in FISH['squid'].children if o.name.startswith('squid_arm_'))
 tent = sorted(o.name for o in FISH['squid'].children if o.name.startswith('squid_tentacle_'))
 sq = len(arms) == 8 and len(tent) == 2 and arms == ['squid_arm_%d' % k for k in range(1, 9)] and tent == ['squid_tentacle_L', 'squid_tentacle_R']
@@ -775,9 +995,11 @@ def export(path, roots):
 
 if not ok:
     print('[fishing_lowpoly] CHECK FAILED'); sys.exit(1)
-export(HERE + 'models/fish.glb', list(FISH.values()))
-export(HERE + 'models/rods.glb', RODS)
-export(HERE + 'models/fish-props.glb', BAITS + [STALL, MARK, BOB])
+if 'junk' not in ARGS:                 # `-- junk` writes only the odd finds (the other three GLBs stay byte-identical)
+    export(HERE + 'models/fish.glb', list(FISH.values()))
+    export(HERE + 'models/rods.glb', RODS)
+    export(HERE + 'models/fish-props.glb', BAITS + [STALL, MARK, BOB])
+export(HERE + 'models/junk.glb', list(JUNK.values()))
 
 # ------------------------------------------------------------------ contact sheets
 def render_sheets():
@@ -849,6 +1071,41 @@ def render_sheets():
     shoot(out + 'props-3d.png', 1600, 1000, .25, 1.05, 4.6)
     for o in tmp: bpy.data.objects.remove(o)
 
+def render_junk():
+    """the ten odd finds: one contact sheet (tests/out/junk-models.png, junk-v2 layout) and one transparent 512px picture each
+    (tools/out/fishing/junk_<id>.png; scaled to img/items/junk_<id>.png 128px with sips by the caller)"""
+    sc = bpy.context.scene; sc.render.engine = 'BLENDER_EEVEE'; sc.view_settings.view_transform = 'Standard'
+    w = bpy.data.worlds.new('WJ'); sc.world = w; w.use_nodes = True
+    bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = lin('F5E6D3'); bg.inputs[1].default_value = 1.0
+    for nm, rot, e in (('jkey', (50, 0, -35), 3.2), ('jfill', (70, 0, 150), 1.0)):
+        L = bpy.data.lights.new(nm, 'SUN'); L.energy = e; o = bpy.data.objects.new(nm, L); COL.objects.link(o); o.rotation_euler = [radians(a) for a in rot]
+    cam = bpy.data.cameras.new('jcam'); cam.type = 'ORTHO'; C = bpy.data.objects.new('jcam', cam); COL.objects.link(C); sc.camera = C
+    C.location = (0, -10, 0); C.rotation_euler = (radians(90), 0, 0)
+    for o in COL.objects:
+        if o.parent is None and o.type == 'EMPTY': o.hide_render = True; [setattr(c, 'hide_render', True) for c in o.children_recursive]
+    def show(r, on=True):
+        r.hide_render = not on
+        for c in r.children_recursive: c.hide_render = not on
+    ids = list(JUNK.keys()); view = (radians(14), 0, radians(-24))
+    for k, jid in enumerate(ids):
+        r = JUNK[jid]; show(r); r.location = ((k % 5) * 1.3 - 2.6, 0, -(k // 5) * 1.25); r.rotation_euler = view
+    sc.render.film_transparent = False; sc.render.resolution_x, sc.render.resolution_y = 1688, 880; cam.ortho_scale = 6.8
+    C.location = (0, -10, -.25); sc.render.filepath = HERE + 'tests/out/junk-models.png'; bpy.ops.render.render(write_still=True)
+    print('[fishing_lowpoly] render', sc.render.filepath)
+    out = HERE + 'tools/out/fishing/'; os.makedirs(out, exist_ok=True); sc.render.film_transparent = True
+    sc.render.resolution_x = sc.render.resolution_y = 512
+    for jid in ids: show(JUNK[jid], False)
+    for jid in ids:
+        r = JUNK[jid]; show(r); r.location = (0, 0, 0); r.rotation_euler = view
+        bpy.context.view_layer.update()
+        pts = [o.matrix_world @ Vector(c) for o in [r] + list(r.children_recursive) if o.type == 'MESH' for c in o.bound_box]
+        x0, x1 = min(p.x for p in pts), max(p.x for p in pts); z0, z1 = min(p.z for p in pts), max(p.z for p in pts)
+        C.location = ((x0 + x1) / 2, -10, (z0 + z1) / 2); cam.ortho_scale = max(x1 - x0, z1 - z0) * 1.12
+        sc.render.filepath = out + jid + '.png'; bpy.ops.render.render(write_still=True); show(r, False)
+    print('[fishing_lowpoly] junk icons', out)
+
 if 'render' in ARGS:
     render_sheets()
+if 'junk' in ARGS and 'icons' in ARGS:
+    render_junk()
 print('[fishing_lowpoly] done')

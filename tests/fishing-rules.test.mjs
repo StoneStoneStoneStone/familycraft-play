@@ -21,7 +21,7 @@ const hooks = registerHooks({
   },
 });
 const { TUNING } = await import(tuningUrl);
-const { FISH, BAIT, ROD_POWER, SPOT_HABITAT, isNight, tapWindow, pickAnimal, rollWait, SHADOW_SIZE, shadowSize, shadowLength, hourAfter } =
+const { FISH, BAIT, ROD_POWER, SPOT_HABITAT, isNight, tapWindow, pickAnimal, rollWait, SHADOW_SIZE, shadowSize, shadowLength, hourAfter, JUNK, junkChance, junkEligible, junkOf, pickCatch, junkWindow, countBite } =
   await import(new URL('../engine/rooms/fishing-rules.js', import.meta.url).href);
 const { ITEMS, RECIPES, toolTier } = await import(itemsUrl);
 const { apply } = await import(tuningUrl).finally(() => hooks.deregister());
@@ -257,4 +257,51 @@ test('the catch is reserved for the hour of its scheduled bite', () => {
   assert.ok(Math.abs(hourAfter(18.99, 6, 20) - 19.11) < 1e-9, '6 s at 20 min a day = .12 h');
   assert.ok(Math.abs(hourAfter(23.95, 10, 20) - .15) < 1e-9, 'wraps past midnight');
   assert.equal(pickAnimal('sea', hourAfter(18.99, 6, 20), 'glow', () => 0).id, 'squid', 'a cast at 18:59 that bites after 19:00 is a night catch');
+});
+
+/* ---- odd finds (design/fishing/junk/junk.md, Option 1) ---- */
+test('odd finds: ten items, Thai + English names, joke and fact both languages, owner fact lines for the mug and the sock', () => {
+  assert.deepEqual(JUNK.map(j => j.id), ['boot', 'underpants', 'rubber_duck', 'sock', 'bucket', 'mug', 'plastic_bottle', 'sponge', 'comb', 'bowl']);
+  for (const j of JUNK){
+    for (const k of ['th', 'jokeTh', 'factTh']) assert.match(j[k], /[\u0E00-\u0E7F]/, j.id + ' ' + k);
+    for (const k of ['en', 'jokeEn', 'factEn']) assert.match(j[k], /^[\x20-\x7E’]+$/, j.id + ' ' + k);
+    assert.ok(j.junk && j.diff === 1);
+  }
+  const by = Object.fromEntries(JUNK.map(j => [j.id, j]));
+  assert.equal(by.mug.factTh, 'แก้วเซรามิกทำจากดินเหนียวที่เผาในเตาร้อนมาก'); assert.equal(by.mug.factEn, 'Ceramic mugs are made of clay baked in a very hot kiln.');
+  assert.equal(by.sock.factTh, 'ถุงเท้าช่วยเก็บความอุ่นและซับเหงื่อที่เท้า'); assert.equal(by.sock.factEn, 'Socks keep feet warm and soak up sweat.');
+});
+test('odd finds: water lists and shadow sizes as in junk.md (S/M/L fish shapes too)', () => {
+  const want = { boot: ['creek', 'mouth', 'L'], underpants: ['pond', 'creek', 'M'], rubber_duck: ['pond', 'mouth', 'S'], sock: ['creek', 'pond', 'S'], bucket: ['sea', 'mouth', 'L'],
+    mug: ['pond', 'creek', 'M'], plastic_bottle: ['sea', 'mouth', 'M'], sponge: ['sea', 'pond', 'S'], comb: ['sea', 'creek', 'S'], bowl: ['pond', 'mouth', 'L'] };
+  for (const j of JUNK){ assert.deepEqual([...j.waters, shadowSize(j)], want[j.id], j.id); }
+  assert.deepEqual(['sea', 'creek', 'pond', 'mouth'].map(h => junkOf(h).length), [4, 5, 6, 5]);
+  assert.deepEqual(junkOf('sea').map(j => j.id), ['bucket', 'plastic_bottle', 'sponge', 'comb']);
+});
+test('odd finds: tuning keys, chances per bait, the junk window, sells for 1 coin as a junk item', () => {
+  const t = TUNING.fishing;
+  assert.deepEqual([t.junkChanceNone, t.junkChanceWorm, t.junkChanceShrimp, t.junkChanceGlow, t.junkFirstFishBites, t.junkMinFishBitesBetween, t.junkWindowMin, t.junkSellPrice], [.1, .07, .04, .02, 3, 5, .85, 1]);
+  assert.deepEqual(['none', 'worm', 'shrimp', 'glow'].map(junkChance), [.1, .07, .04, .02]);
+  assert.equal(junkWindow(1), Math.max(tapWindow(1, 1), .85)); assert.equal(junkWindow(1), .85); assert.equal(junkWindow(7), tapWindow(7, 1));
+  for (const j of JUNK){ assert.equal(j.sell, 1); const it = ITEMS['junk_' + j.id]; assert.ok(it, j.id); assert.equal(it.kind, 'junk'); assert.equal(it.stack, 16); assert.equal(it.junk, j.id); assert.equal(it.icon, 'junk_' + j.id); }
+  const old = t.junkSellPrice; t.junkSellPrice = 2; assert.equal(JUNK[0].sell, 2); t.junkSellPrice = old;
+});
+test('odd finds bite rules: the first 3 real bites are animals, then 5 animal bites between two odd finds', () => {
+  assert.equal(junkEligible({ bites: 0, since: null }), false); assert.equal(junkEligible({ bites: 2, since: null }), false);
+  assert.equal(junkEligible({ bites: 3, since: null }), true);
+  assert.equal(junkEligible({ bites: 9, since: 4 }), false); assert.equal(junkEligible({ bites: 9, since: 5 }), true);
+  /* a player who always rolls junk when allowed: bites 4, 10, 16 ... are the odd finds, never closer than 6 apart */
+  let st = { bites: 0, since: null }; const kinds = [];
+  for (let k = 0; k < 20; k++){ const c = pickCatch('creek', 12, 'none', () => .99, st, () => 0); kinds.push(c.junk ? 'J' : 'A'); st = countBite(st, !!c.junk); }
+  assert.equal(kinds.join(''), 'AAAJAAAAAJAAAAAJAAAA');
+  /* chances per bait: just under the chance gives junk, at it gives the animal */
+  const ok = { bites: 3, since: null };
+  for (const [b, c] of [['none', .1], ['worm', .07], ['shrimp', .04], ['glow', .02]]){
+    assert.ok(pickCatch('pond', 12, b, () => .99, ok, () => c - .001).junk, b); assert.ok(!pickCatch('pond', 12, b, () => .99, ok, () => c).junk, b);
+  }
+  /* the find is one of that water's five, chosen equally */
+  const seen = new Set(); for (let k = 0; k < 10; k++){ let n = 0; const c = pickCatch('sea', 12, 'none', () => .5, ok, () => n++ ? k / 10 : 0); seen.add(c.id); assert.ok(c.waters.includes('sea')); }
+  assert.equal(seen.size, 4);
+  /* not eligible: the plain animal roll, the junk stream never read */
+  let read = 0; const a = pickCatch('pond', 12, 'none', () => 0, { bites: 1, since: null }, () => { read++; return 0; }); assert.equal(a.id, 'snakehead'); assert.equal(read, 0);
 });

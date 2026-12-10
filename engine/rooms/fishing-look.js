@@ -7,11 +7,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clay } from '../fx/materials.js';
 import { boot } from '../core/boot.js';
+import { JUNK } from './fishing-rules.js';
 
 const LIB = {}, waiting = [], readyCbs = []; let loaded = false;
 export function onFishModels(cb){ if (loaded) cb(); else readyCbs.push(cb); }
 /* loaded after the island is playing (boot.later, like the other optional models; final review I7): the stand-ins and the swapIn wait list cover the gap */
-boot.later().then(() => { const L = new GLTFLoader(), files = { fish: 'fish.glb', rods: 'rods.glb', props: 'fish-props.glb' }; let left = 3;
+boot.later().then(() => { const L = new GLTFLoader(), files = { fish: 'fish.glb', rods: 'rods.glb', props: 'fish-props.glb', junk: 'junk.glb' }; let left = 4;
   for (const [k, f] of Object.entries(files)) L.load(new URL('../../models/' + f, import.meta.url).href, gl => {
     const vc = clay('#ffffff', { vertexColors: true, bumpMap: null });   /* the clay look over the models' painted vertex colours (no UVs, so no thumbprint bump) */
     gl.scene.traverse(o => { if (o.isMesh){ o.material = vc; o.castShadow = true; o.receiveShadow = true; } }); LIB[k] = gl.scene;
@@ -72,6 +73,7 @@ export function rodModel(mat = 'wood'){
 
 /* the caught animal as a coloured low-poly stand-in: body ellipsoid, tail cone, eye; head along +x, root at the body centre */
 export function fishModel(id){
+  if (JUNK.some(j => j.id === id)) return junkModel(id);
   const m = part('fish', id); if (m){ const g = new THREE.Group(); g.name = 'fish ' + id; g.add(m); g.userData.model = true; return g; }
   const col = FISH_COLOR[id] || '#9aa7b0', g = new THREE.Group(); g.name = 'fish ' + id;
   const body = mesh(new THREE.SphereGeometry(.5, 8, 6), col); body.scale.set(1, .42, .3); g.add(body);
@@ -79,6 +81,15 @@ export function fishModel(id){
   const fin = mesh(new THREE.ConeGeometry(.12, .25, 3), col, 0, .24, 0); fin.scale.z = .3; g.add(fin);
   g.add(mesh(new THREE.SphereGeometry(.05, 6, 5), '#1c1c1c', .34, .08, .13)); g.add(mesh(new THREE.SphereGeometry(.05, 6, 5), '#1c1c1c', .34, .08, -.13));
   return g;
+}
+
+/* an odd find (models/junk.glb, junk_<id>; design/fishing/junk/lowpoly.md): the model's root is the centre of its base, so it is moved to
+   sit centred on the group's origin like the fish (the leap, the book and the reveal all frame it the same way); a plain block until it loads */
+const JUNK_COLOR = { boot: '#2FB39E', underpants: '#F5E6D3', rubber_duck: '#FFC94D', sock: '#A7D8FF', bucket: '#E5484D', mug: '#A7D8FF', plastic_bottle: '#6BAF5D', sponge: '#FFC94D', comb: '#2FB39E', bowl: '#F5E6D3' };
+export function junkModel(id){
+  const g = new THREE.Group(); g.name = 'junk ' + id; g.userData.junk = id; const m = part('junk', 'junk_' + id);
+  if (m){ m.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()); m.position.sub(c); g.add(m); g.userData.model = true; return g; }
+  g.add(mesh(new THREE.BoxGeometry(.6, .5, .4), JUNK_COLOR[id] || '#B57A4E')); return g;
 }
 
 /* the bait on sale (owner 2026-12-10, design/fishing/ad/bait-in-game.md): fish-props.glb bait_worm / bait_shrimp / bait_glow, the same shape

@@ -9,7 +9,7 @@
 import { BLOCK } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
 import { cards } from '../data/cards.js';
-import { ROD_POWER, FISH } from '../rooms/fishing-rules.js';
+import { ROD_POWER, FISH, JUNK } from '../rooms/fishing-rules.js';
 
 export const ITEMS = {
   hand:    { icon: 'hand' },
@@ -97,6 +97,7 @@ for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.k
     ITEMS[id] = { icon: id, kind: 'rod', line: 'rod', mat, tier: Object.keys(MATS).indexOf(mat), power: ROD_POWER[mat], get dur(){ return this._dur ?? Math.round(TUNING.fishing.rodBites * uses); }, set dur(v){ this._dur = v; }, stack: 1 };   /* rodBites x uses unless code sets an explicit override; admin saves leave rods out (tuning.js snapshot/apply), so rodBites stays the one knob */   /* getter: tuning.js imports this file, so TUNING does not exist yet while it loads */
     RECIPES.splice(at++, 0, { out: id, n: 1, need: mat === 'wood' ? { planks: 2, rope: 1 } : { planks: 1, rope: 1, [mat]: 2 } }); } }
 for (const { id } of FISH) ITEMS['fish_' + id] = { icon: 'fish_' + id, fish: id, stack: 16 };
+for (const { id } of JUNK) ITEMS['junk_' + id] = { icon: 'junk_' + id, junk: id, kind: 'junk', stack: 16 };   /* odd finds (2026-12-10): only sold to the Fishy Cat, 1 coin each */
 for (const k of ['worm', 'shrimp', 'glow']) ITEMS['bait_' + k] = { icon: 'bait_' + k, bait: k, stack: 32 };
 export const ALIAS = { can_wood: 'can' };   // ids that were renamed: saves made 2026-12-05..08 hold can_wood, which is now 'can'
 export const toolTier = it => (it && (it.tool || it.kind === 'sword' || it.kind === 'rod') && it.mat) || 'wood';   // material of a held tool, sword or rod; anything else counts as wood

@@ -85,3 +85,54 @@ export function shadowSize(c){ return (c && (c.size || SHADOW_SIZE[c.id])) || 'M
 export function shadowLength(size){ const t = T(); return size === 'S' ? t.shadowSizeSmall : size === 'L' ? t.shadowSizeLarge : t.shadowSizeMedium; }
 /* the island hour `sec` real seconds from `hour` (the clock runs one day per TUNING.clock.dayMinutes): the catch is reserved for the hour of its scheduled bite */
 export function hourAfter(hour, sec, dayMinutes = 20){ return ((hour + sec * 24 / (Math.max(1, dayMinutes) * 60)) % 24 + 24) % 24; }
+
+/* ---- odd finds (junk catches, design/fishing/junk/junk.md, Option 1 "joke catch", owner 2026-12-10) ----
+   ten curiosities for the fish book's Odd finds page, sold to the Fishy Cat for TUNING.fishing.junkSellPrice each; no other use.
+   [id, Thai, English, waters, shadow size, joke TH, joke EN, fact TH, fact EN] (Mug and Sock facts replaced by the owner's lines) */
+const JUNK_ROWS = [
+  ['boot', 'รองเท้าบูต', 'Boot', ['creek', 'mouth'], 'L', 'อีกข้างไปไหนนะ?', 'Where’s the other one?',
+    'รองเท้าบูตยางช่วยให้เท้าแห้งเวลาเดินลุยน้ำ', 'Rubber wellies help keep your feet dry in puddles.'],
+  ['underpants', 'กางเกงใน', 'Underpants', ['pond', 'creek'], 'M', 'เกือบได้ปลากางเกงในแล้ว!', 'I nearly caught an underpants fish!',
+    'เส้นใยฝ้ายงอกออกมาจากเมล็ดฝ้าย', 'Cotton fibres grow from cotton seeds.'],
+  ['rubber_duck', 'เป็ดยาง', 'Rubber duck', ['pond', 'mouth'], 'S', 'เป็ดตัวนี้ไม่ต้องให้อาหาร', 'This duck doesn’t need feeding.',
+    'ของเล่นอาบน้ำที่หล่นลงทะเลในปี 1992 ช่วยให้นักวิทยาศาสตร์ศึกษากระแสน้ำ', 'Bath toys lost at sea in 1992 helped scientists study ocean currents.'],
+  ['sock', 'ถุงเท้า', 'Sock', ['creek', 'pond'], 'S', 'ปลาตัวไหนใส่ถุงเท้ากันนะ?', 'Which fish wears socks?',
+    'ถุงเท้าช่วยเก็บความอุ่นและซับเหงื่อที่เท้า', 'Socks keep feet warm and soak up sweat.'],
+  ['bucket', 'ถัง', 'Bucket', ['sea', 'mouth'], 'L', 'วันนี้ตกได้ถังเปล่า!', 'Today I caught an empty bucket!',
+    'น้ำหนึ่งลิตรหนักประมาณหนึ่งกิโลกรัม', 'One litre of water weighs about one kilogram.'],
+  ['mug', 'แก้วมีหู', 'Mug', ['pond', 'creek'], 'M', 'ปลาพักดื่มชาด้วยเหรอ?', 'Do fish take tea breaks?',
+    'แก้วเซรามิกทำจากดินเหนียวที่เผาในเตาร้อนมาก', 'Ceramic mugs are made of clay baked in a very hot kiln.'],
+  ['plastic_bottle', 'ขวดพลาสติก', 'Plastic bottle', ['sea', 'mouth'], 'M', 'ขวดมีฝา แต่ปลาไม่มี!', 'Bottles have caps. Fish don’t!',
+    'ขวดพลาสติกอาจใช้เวลาหลายร้อยปีกว่าจะแตกเป็นชิ้นเล็ก ๆ', 'A plastic bottle can take hundreds of years to break into smaller pieces.'],
+  ['sponge', 'ฟองน้ำ', 'Sponge', ['sea', 'pond'], 'S', 'ใครจะล้างจานใต้น้ำกันนะ?', 'Who does the washing-up underwater?',
+    'ฟองน้ำทะเลเป็นสัตว์', 'Sea sponges are animals.'],
+  ['comb', 'หวี', 'Comb', ['sea', 'creek'], 'S', 'ปลาต้องหวีผมด้วยเหรอ?', 'Do fish need a comb?',
+    'คนสมัยก่อนเคยแกะหวีจากกระดูก', 'Long ago, people carved combs from bone.'],
+  ['bowl', 'ชาม', 'Bowl', ['pond', 'mouth'], 'L', 'ใครทำชามหล่นนะ?', 'Who dropped their bowl?',
+    'คนทำชามจากดินเหนียวมาหลายพันปีแล้ว', 'People have made clay bowls for thousands of years.'],
+];
+/* junk: true marks an odd find everywhere (bag item junk_<id>, book page, reveal badge); diff 1 + time 'both' = the easy timing, never a big cheer */
+export const JUNK = JUNK_ROWS.map(([id, th, en, waters, size, jokeTh, jokeEn, factTh, factEn]) => ({
+  id, th, en, waters, size, jokeTh, jokeEn, factTh, factEn, junk: true, diff: 1, time: 'both',
+  get sell() { return Math.max(0, Math.round(T().junkSellPrice)); },
+}));
+export const JUNK_BAIT_KEY = { none: 'junkChanceNone', worm: 'junkChanceWorm', shrimp: 'junkChanceShrimp', glow: 'junkChanceGlow' };
+/* the chance a real bite is an odd find with this bait */
+export function junkChance(bait){ return T()[JUNK_BAIT_KEY[bait] || 'junkChanceNone'] || 0; }
+/* may this real bite be an odd find? st = the player's counters { bites: real bites so far, since: animal bites since the last odd-find bite, or null before the first } */
+export function junkEligible(st){
+  const t = T(), bites = (st && st.bites) || 0, since = st && st.since;
+  return bites >= Math.round(t.junkFirstFishBites) && (since == null || since >= Math.round(t.junkMinFishBitesBetween));
+}
+/* the odd finds of one water, chosen equally (same list day and night) */
+export function junkOf(habitat){ return JUNK.filter(j => j.waters.includes(habitat)); }
+/* the catch of a real bite: an odd find first when eligible (jr() < the bait's junk chance), else the usual animal roll (rnd) */
+export function pickCatch(habitat, hour, bait, rnd, st, jr = rnd){
+  const list = junkOf(habitat);
+  if (list.length && junkEligible(st) && jr() < junkChance(bait)) return list[Math.min(list.length - 1, Math.floor(jr() * list.length))];
+  return pickAnimal(habitat, hour, bait, rnd);
+}
+/* the tap window for an odd find: the rod's normal difficulty-1 timing, never below junkWindowMin */
+export function junkWindow(power){ return Math.max(tapWindow(power, 1), T().junkWindowMin); }
+/* the counters after a real bite (landed or missed) */
+export function countBite(st, junk){ const bites = ((st && st.bites) || 0) + 1; return { bites, since: junk ? 0 : (st && st.since != null ? st.since + 1 : null) }; }

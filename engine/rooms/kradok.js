@@ -16,7 +16,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { TUNING } from '../data/tuning.js';
 import { ITEMS } from '../items/items.js';
 import { i18n } from '../core/i18n.js';
-import { FISH, BAIT } from './fishing-rules.js';
+import { FISH, BAIT, JUNK } from './fishing-rules.js';
+/* everything the cat buys, in book order: the twelve animals, then the odd finds (junk_<id>, 1 coin each; design/fishing/junk/junk.md) */
+const SELLS = [...FISH, ...JUNK], itemOf = f => (f.junk ? 'junk_' : 'fish_') + f.id;
 import { LAYOUT, isWater, isPath, topAt } from './island-layout.js';
 import { kradokModel, basketStall, baitModel, backBasket, fishModel } from './fishing-look.js';
 import { planStop, moveAt, findRoute, walkPlan } from './fishy-stop.js';
@@ -25,12 +27,12 @@ const PLOTS = [...Object.values(LAYOUT.hosts).flatMap(h => [h.plot, h.floor]), .
 import { modelSnapshot } from '../ui/fishbook.js';
 
 const WORDS = {
-  th: { kr_title: 'ร้านเหมียวฟิชชี่', kr_bait: 'ซื้อเหยื่อ', kr_sell: 'ขายปลา', kr_x: 'ปิด', kr_buy: 'ซื้อ', kr_have: 'มี {n}', kr_hard: 'ปลาตัวยาก', kr_one: 'ขาย', kr_each: '/ ตัว', kr_all: 'ขายหมด',
+  th: { kr_title: 'ร้านเหมียวฟิชชี่', kr_bait: 'ซื้อเหยื่อ', kr_sell: 'ขายปลา', kr_x: 'ปิด', kr_buy: 'ซื้อ', kr_have: 'มี {n}', kr_hard: 'ปลาตัวยาก', kr_one: 'ขาย', kr_each: '/ ตัว', kr_each_junk: '/ ชิ้น', kr_all: 'ขายหมด',
     kr_prev: 'หน้าก่อน', kr_next: 'หน้าถัดไป', kr_none: 'ยังไม่มีปลาเลยนะ', kr_none2: 'ไปตกปลามา แล้วเอามาขายให้ฉันนะ', kr_short: 'เหรียญไม่พอ ขาดอีก {n} เหรียญ', kr_full: 'กระเป๋าเต็ม เก็บของให้ว่างสักช่องก่อนนะ',
     kr_got: 'ได้ {x} แล้ว!', kr_guest: 'ซื้อขายได้ที่เกาะของตัวเองนะ', kr_sold: 'ขายแล้ว ได้ {n} เหรียญ', bait_worm: 'ไส้เดือน', bait_shrimp: 'กุ้งฝอย', bait_glow: 'เหยื่อเรืองแสง',
     kr_hi: 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลาประจำเกาะ ทุกเช้ากับบ่ายฉันหาบร้านไปจุดตกปลาจุดใหม่', kr_away: 'กำลังหาบร้านไปจุดใหม่', kr_awayTalk: 'ขอโทษนะ ตอนนี้ร้านปิด ฉันกำลังหาบร้านไปจุดตกปลาจุดถัดไป ไปเจอกันที่นั่นนะ', kr_rod: 'นี่ คันเบ็ดไม้ ให้ฟรีหนึ่งคัน! ถือไว้ในมือ ไปยืนที่เสาตกปลา แล้วกดปุ่มเพื่อเหวี่ยงสาย', kr_rodNote: '+1 คันเบ็ดไม้',
     kr_rodFull: 'ฉันมีคันเบ็ดไม้ให้ฟรี แต่กระเป๋าเต็มแล้ว เก็บของให้ว่างสักช่อง แล้วกลับมาหาฉันนะ', kr_back: 'อ้าว มาอีกแล้ว วันนี้ปลากินเหยื่อดีนะ', kr_shopLine: 'เหยื่อดีช่วยให้ได้ปลาตัวยาก ส่วนปลาที่จับได้ เอามาขายให้ฉันได้เลย' },
-  en: { kr_title: "Fishy Cat's Shop", kr_bait: 'Buy bait', kr_sell: 'Sell fish', kr_x: 'Close', kr_buy: 'Buy', kr_have: 'Own {n}', kr_hard: 'Harder fish', kr_one: 'Sell', kr_each: '/ fish', kr_all: 'Sell all',
+  en: { kr_title: "Fishy Cat's Shop", kr_bait: 'Buy bait', kr_sell: 'Sell fish', kr_x: 'Close', kr_buy: 'Buy', kr_have: 'Own {n}', kr_hard: 'Harder fish', kr_one: 'Sell', kr_each: '/ fish', kr_each_junk: '/ each', kr_all: 'Sell all',
     kr_prev: 'Previous page', kr_next: 'Next page', kr_none: 'No fish yet!', kr_none2: 'Go fishing, then bring me what you catch.', kr_short: 'Not enough coins: {n} more', kr_full: 'Bag full. Free up a slot first',
     kr_got: 'Got {x}!', kr_guest: 'Trade on your own island', kr_sold: 'Sold for {n} coins', bait_worm: 'Worm', bait_shrimp: 'Shrimp', bait_glow: 'Glow lure',
     kr_hi: "Hi, I'm Fishy Cat, the island's fishing cat. Every morning and afternoon I carry my stall to a new fishing spot.", kr_away: 'On my way to the next spot', kr_awayTalk: "Sorry, the shop is closed while I carry my stall to the next fishing spot. See you there!", kr_rod: 'Here, a wood rod, free! Hold it, stand at a fishing post and press the button to cast.', kr_rodNote: '+1 wood rod',
@@ -58,7 +60,7 @@ const meter = chance => { const on = Math.max(0, Math.min(4, Math.round(chance *
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /* the 3D bait and fish on a clear background (the card's stage shows through), big enough for a 2x phone screen */
 export const baitPic = k => modelSnapshot('bait:' + k, () => { const g = baitModel(k); g.scale.setScalar(4); return g; }, { w: 384, h: 224, rot: [.5, -.55, .12], disc: false, fit: .84, fallback: 'img/items/bait_' + k + '.png' });
-export const fishPic = id => modelSnapshot('fishshop:' + id, () => fishModel(id), { w: 384, h: 224, rot: [.16, -.42, 0], disc: false, fit: .86, fallback: 'img/items/fish_' + id + '.png' });
+export const fishPic = id => modelSnapshot('fishshop:' + id, () => fishModel(id), { w: 384, h: 224, rot: [.16, -.42, 0], disc: false, fit: JUNK.some(j => j.id === id) ? 1.12 : .86,   /* odd finds are tall: framed whole */ fallback: 'img/items/' + (JUNK.some(j => j.id === id) ? 'junk_' : 'fish_') + id + '.png' });
 /* his head for the shop header: the bust when there is one, else one render of the 3D model's head (loaded once, then cached) */
 let headP = null;
 export function headPic(){
@@ -244,7 +246,7 @@ export class KradokShop {
   close(){ this.el.classList.remove('on'); }
   tab(t){ this.cur = t; this.page = 0; this.say(this.guest ? this.t('kr_guest') : ''); this.draw(); }
   /* the fish kinds in the bag (book order) and the pages of 3 */
-  kinds(){ return FISH.filter(f => this.g.inv.count('fish_' + f.id) > 0); }
+  kinds(){ return SELLS.filter(f => this.g.inv.count(itemOf(f)) > 0); }
   pages(){ return Math.max(1, Math.ceil(this.kinds().length / 3)); }
   turn(d){ const p = Math.max(0, Math.min(this.pages() - 1, this.page + d)); if (p === this.page) return; this.page = p; this.g.sound.play('pop'); this.draw(); }
   say(s){ const m = this.el.querySelector('.kMsg'); m.textContent = s || ''; m.classList.toggle('on', !!s); clearTimeout(this.sayT); if (s && !this.guest) this.sayT = setTimeout(() => m.classList.remove('on'), 2600); }   /* a pill over the bottom edge that fades; the guest line stays */
@@ -271,13 +273,13 @@ export class KradokShop {
       const e = document.createElement('div'); e.className = 'kEmpty'; e.innerHTML = `<span class="kEmptyFace"></span><p><b>${esc(this.t('kr_none'))}</b><span>${esc(this.t('kr_none2'))}</span></p>`;
       const f = this.face.cloneNode(); f.hidden = false; f.className = 'kPic'; f.onerror = () => { f.src = KRADOK.mapIcon; }; f.src = this.face.hidden || !this.face.src ? KRADOK.mapIcon : this.face.src; e.firstChild.append(f);
       this.list.append(e); this.list.classList.add('none'); return; }
-    all.slice(this.page * 3, this.page * 3 + 3).forEach((f, n) => { const c = I.count('fish_' + f.id), e = document.createElement('div'); e.className = 'kItem kFish'; e.dataset.id = f.id;
-      stage(e, n, pic(fishPic(f.id), 'img/items/fish_' + f.id + '.png')).insertAdjacentHTML('beforeend', `<i class="kQty">×${c}</i>`);
+    all.slice(this.page * 3, this.page * 3 + 3).forEach((f, n) => { const c = I.count(itemOf(f)), e = document.createElement('div'); e.className = 'kItem kFish' + (f.junk ? ' kJunk' : ''); e.dataset.id = f.id;
+      stage(e, n, pic(fishPic(f.id), 'img/items/' + itemOf(f) + '.png')).insertAdjacentHTML('beforeend', `<i class="kQty">×${c}</i>`);
       e.insertAdjacentHTML('beforeend', `<b class="kName${(i18n.lang === 'th' ? f.th : f.en).length > 13 ? ' long' : ''}">${esc(i18n.lang === 'th' ? f.th : f.en)}</b>`);
-      btn(e, 'kOne', `<span class="kLbl">${esc(this.t('kr_one'))}</span>${COIN}<span class="kNum">${f.sell}</span><span class="kEach">${esc(this.t('kr_each'))}</span>`, ev => { ev.stopPropagation(); if (!this.swiped) this.sell(f.id, 1); });
+      btn(e, 'kOne', `<span class="kLbl">${esc(this.t('kr_one'))}</span>${COIN}<span class="kNum">${f.sell}</span><span class="kEach">${esc(this.t(f.junk ? 'kr_each_junk' : 'kr_each'))}</span>`, ev => { ev.stopPropagation(); if (!this.swiped) this.sell(f.id, 1); });
       e.onclick = () => { if (!this.swiped) this.sell(f.id, 1); };   /* the whole card sells one too */
       this.list.append(e); });
-    const sum = all.reduce((a, f) => a + I.count('fish_' + f.id) * f.sell, 0);
+    const sum = all.reduce((a, f) => a + I.count(itemOf(f)) * f.sell, 0);
     if (pages > 1){ const pg = document.createElement('div'); pg.className = 'kPager';
       const arrow = (d, cls, label) => { const b = btn(pg, 'kArrow ' + cls, '<img src="img/ui/shop-arrow.svg" alt="" draggable="false">', () => this.turn(d)); b.disabled = d < 0 ? this.page === 0 : this.page === pages - 1; b.title = b.ariaLabel = label; return b; };
       arrow(-1, 'kPrev', this.t('kr_prev')); pg.insertAdjacentHTML('beforeend', `<b class="kPage">${this.page + 1} / ${pages}</b>`); arrow(1, 'kNext', this.t('kr_next')); this.foot.append(pg); }
@@ -292,18 +294,18 @@ export class KradokShop {
     this.busy = true; I.add(B.item, 1); this.busy = false; g.sound.play('pop'); g.track('kradok_buy', { bait: kind, price, coins: g.coins.get() });
     if (this.isOpen){ this.draw(); this.say(this.t('kr_got', { x: this.t('bait_' + kind) })); } return true;
   }
-  /* sell n of a fish (id 'squid' or 'fish_squid'): never more than the bag holds; returns how many were sold */
+  /* sell n of a fish or an odd find (id 'squid', 'fish_squid', 'boot' or 'junk_boot'): never more than the bag holds; returns how many were sold */
   sell(id, n = 1){
-    id = String(id).replace(/^fish_/, ''); const f = FISH.find(x => x.id === id), g = this.g, I = g.inv; if (!f || this.guest) return 0;
-    n = Math.min(Math.floor(n) || 0, I.count('fish_' + id)); if (n <= 0) return 0;
-    const coins = n * f.sell; this.busy = true; I.remove('fish_' + id, n); g.bus.emit('inv', { gained: -n, slot: -1 }); if (coins > 0) g.coins.add(coins, 'kradok_sell'); this.busy = false;
-    g.sound.play('star'); g.track('kradok_sell', { fish: id, n, coins }); g.saveSoon();
+    id = String(id).replace(/^(fish|junk)_/, ''); const f = SELLS.find(x => x.id === id), g = this.g, I = g.inv; if (!f || this.guest) return 0;
+    n = Math.min(Math.floor(n) || 0, I.count(itemOf(f))); if (n <= 0) return 0;
+    const coins = n * f.sell; this.busy = true; I.remove(itemOf(f), n); g.bus.emit('inv', { gained: -n, slot: -1 }); if (coins > 0) g.coins.add(coins, 'kradok_sell'); this.busy = false;
+    g.sound.play('star'); g.track('kradok_sell', { fish: id, n, coins, junk: !!f.junk }); g.saveSoon();
     if (this.isOpen){ this.draw(); this.say(this.t('kr_sold', { n: coins })); this.pop('pop', '.kPurse'); } return n;
   }
   /* sell every fish in the bag (all pages) in one go: one coin payout, one telemetry line per kind; returns the coins */
   sellAll(){
     if (this.guest) return 0; const g = this.g, I = g.inv; let total = 0, n = 0; this.busy = true;
-    for (const f of this.kinds()){ const c = I.count('fish_' + f.id); I.remove('fish_' + f.id, c); total += c * f.sell; n += c; g.track('kradok_sell', { fish: f.id, n: c, coins: c * f.sell }); }
+    for (const f of this.kinds()){ const c = I.count(itemOf(f)); I.remove(itemOf(f), c); total += c * f.sell; n += c; g.track('kradok_sell', { fish: f.id, n: c, coins: c * f.sell, junk: !!f.junk }); }
     if (n) g.bus.emit('inv', { gained: -n, slot: -1 }); if (total > 0) g.coins.add(total, 'kradok_sell'); this.busy = false; if (!n) return 0;
     g.sound.play('star'); g.saveSoon(); if (this.isOpen){ this.page = 0; this.draw(); this.say(this.t('kr_sold', { n: total })); this.pop('pop', '.kPurse'); } return total;
   }

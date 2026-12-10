@@ -7,7 +7,7 @@ import { TUNING } from '../data/tuning.js';
 import { ITEMS } from '../items/items.js';
 import { i18n } from '../core/i18n.js';
 import { SEA } from '../physics/body.js';
-import { ROD_POWER, FISH, tapWindow, pickAnimal, rollWait, shadowSize, hourAfter } from './fishing-rules.js';
+import { ROD_POWER, FISH, JUNK, tapWindow, pickCatch, rollWait, shadowSize, hourAfter, junkWindow, junkEligible, countBite } from './fishing-rules.js';
 import { FishShadows } from './fish-shadows.js';
 import { bobber, fishModel, baitModel, hookModel } from './fishing-look.js';
 import { FishBook, fishSnapshot } from '../ui/fishbook.js';
@@ -37,8 +37,8 @@ const WORDS = {
 export class Fishing {
   constructor(game, saved, pads){
     this.g = game; i18n.add(WORDS);   /* pads (LAYOUT.catPads) is accepted for the interface; the spots come from game.room.fishSpots */
-    this.bookData = { ...(saved && saved.book || {}) }; this.freeRod = !!(saved && saved.freeRod);
-    this.state = 'idle'; this.t = 0; this.debugRnd = null; this.manual = false;   /* tests: debugRnd replaces Math.random, manual stops real time so only step()/skip() move the loop */
+    Object.assign(this, Fishing.readSave(saved));
+    this.state = 'idle'; this.t = 0; this.debugRnd = null; this.debugJunk = null; this.manual = false;   /* tests: debugRnd replaces Math.random, manual stops real time so only step()/skip() move the loop */
     this.bob = bobber(); this.bob.visible = false; game.scene.add(this.bob);
     const ringMat = new THREE.MeshBasicMaterial({ color: '#fff6dc', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
     const geo = new THREE.RingGeometry(.42, .5, 40); geo.rotateX(-Math.PI / 2);
@@ -55,9 +55,16 @@ export class Fishing {
     this.bookUI = new FishBook(game, this);   /* the 4x3 fish book (opened from the bag panel); it counts as an open panel */
     this.shadows = new FishShadows(game, this);   /* idle fish shadows at every stop, and the one that swims to your bobber (fish-shadows.js) */
   }
+  /* the player's fishing save: the fish book, the free rod flag, the odd finds landed (by id, the book's Odd finds page) and the bite counters
+     (real bites so far + animal bites since the last odd-find bite, junk.md bite rules, per player across sessions). Old saves have no odd/bites: empty + zero */
+  static readSave(saved){ const s = saved || {};
+    return { bookData: { ...(s.book || {}) }, freeRod: !!s.freeRod, oddData: { ...(s.odd || {}) }, stats: { bites: Math.max(0, Math.floor(+s.bites || 0)), since: s.since != null && Number.isFinite(+s.since) ? +s.since : null } }; }
   rnd(){ return (this.debugRnd || Math.random)(); }
+  /* the odd-find roll: its own stream so tests that pin debugRnd keep their animals (debugJunk: a number or a function; with only debugRnd set, never junk) */
+  jrnd(){ const d = this.debugJunk; return typeof d === 'number' ? d : d ? d() : this.debugRnd ? 1 : Math.random(); }
+  oddBook(){ return { ...this.oddData }; }
   book(){ return { ...this.bookData }; }
-  save(){ return { book: this.book(), freeRod: this.freeRod }; }
+  save(){ return { book: this.book(), freeRod: this.freeRod, odd: this.oddBook(), bites: this.stats.bites, since: this.stats.since }; }
   giveFreeRod(){ if (this.freeRod) return false; if (!this.g.inv.add('rod_wood', 1)) return false; this.freeRod = true; this.g.saveSoon(); return true; }   /* the Fishy Cat's first wood rod, once per player (Task 6) */
   say(key, ms = 2600, vars){ this.g.hud.say(this.g.t(key, vars), ms); }
 
@@ -152,35 +159,36 @@ export class Fishing {
      with the right size; the same catch then bites (design/fishing/shadows/motion.md). Wait, nibbles, odds, window and costs are unchanged */
   land(){
     const g = this.g, hour = hourAfter(g.day.h, this.wait, TUNING.clock.dayMinutes);
-    this.fish = pickAnimal(this.spot.habitat, hour, this.bait, () => this.rnd());
+    this.eligible = junkEligible(this.stats); this.fish = pickCatch(this.spot.habitat, hour, this.bait, () => this.rnd(), this.stats, () => this.jrnd());
     this.shadows.approach(this.to, shadowSize(this.fish), Math.min(this.wait, this.nibbles.length ? this.nibbles[0] : this.wait), this.spot.i);
   }
   bite(){
     const g = this.g; if (this.bait !== 'none' && g.inv.count('bait_' + this.bait) < 1) this.bait = BAIT_ORDER.find(k => g.inv.count('bait_' + k) > 0) || 'none';   /* the cast's bait left the bag during the wait: the best bait still there (or none) is used up; the reserved catch stays */
     if (!this.fish) this.land();   /* (a bite with no landing never happens in play; kept safe for tests that jump states) */
     this.shadows.bite();
-    this.window = tapWindow(this.power, this.fish.diff, this.fish.time === 'both'); this.state = 'bite'; this.t = 0;
+    const f = this.fish; this.window = f.junk ? junkWindow(this.power) : tapWindow(this.power, f.diff, f.time === 'both'); this.state = 'bite'; this.t = 0;
+    this.stats = countBite(this.stats, !!f.junk);   /* a real bite: counts for the opening protection and the gap, landed or missed */
     this.splash(1, 6); g.sound.play('water'); this.pulse(true); g.hud.say(g.t('fish_bite'), Math.round(this.window * 1000) + 300);
-    g.bus.emit('fish_bite', { id: this.fish.id, spot: this.spot.i }); this.track('bite', { id: this.fish.id, window: Math.round(this.window * 100) / 100 }); this.tell('bite', this.to.x, this.to.z);
+    g.bus.emit('fish_bite', { id: f.id, spot: this.spot.i, junk: !!f.junk }); this.track('bite', { id: f.id, window: Math.round(this.window * 100) / 100, junk: !!f.junk, eligible: !!this.eligible, size: shadowSize(f), water: this.spot.habitat, night: g.day && g.day.night > .5 ? 1 : 0 }); this.tell('bite', this.to.x, this.to.z);
   }
   /* a real bite ends: caught (tapped in the window) or lost. Order: the fish into the bag, then bait, then the rod's use, so a rod breaking on this bite still lands the catch */
   resolve(caught){
     const g = this.g, I = g.inv, f = this.fish, P = g.player.body, at = this.to.clone(), bait = this.bait, rodId = this.rodId, win = this.window; if (caught) this.shadows.caught(); else this.shadows.escape(); this.reelIn(true); this.act(caught ? 'holdup' : 'reel');   /* landed: he lifts the rod and the catch up; lost: he pulls the empty line in */
     let first = false, full = false;
     if (caught){
-      first = !this.bookData[f.id]; this.bookData[f.id] = (this.bookData[f.id] || 0) + 1;
-      full = I.add('fish_' + f.id, 1) < 1; if (full) this.say('fish_full', 3000);
+      const D = f.junk ? this.oddData : this.bookData; first = !D[f.id]; D[f.id] = (D[f.id] || 0) + 1;   /* odd finds go to their own page: the fish totals stay separate */
+      full = I.add((f.junk ? 'junk_' : 'fish_') + f.id, 1) < 1; if (full) this.say('fish_full', 3000);
       this.popFish(f.id, at, full); this.showCard(f, first); g.sound.play('star');
-      g.bus.emit('fish_catch', { id: f.id, first, full }); this.tell('catch', at.x, at.z, f); if (f.diff >= 4) this.cheer(new THREE.Vector3(P.x, P.y + 1.4, P.z), false);
-    } else { this.splash(1.2, 10); g.sound.play('water'); this.say('fish_miss'); g.bus.emit('fish_miss', { id: f.id }); this.tell('miss', at.x, at.z); }
+      g.bus.emit('fish_catch', { id: f.id, first, full, junk: !!f.junk }); this.tell('catch', at.x, at.z, f); if (f.diff >= 4) this.cheer(new THREE.Vector3(P.x, P.y + 1.4, P.z), false);
+    } else { this.splash(1.2, 10); g.sound.play('water'); this.say('fish_miss'); g.bus.emit('fish_miss', { id: f.id, junk: !!f.junk }); this.tell('miss', at.x, at.z); }
     if (bait !== 'none') I.remove('bait_' + bait, 1);
     g.player.wearTool(true);   /* the tools' wear path: one use, and if that was the last, the rod breaks with the usual sound, burst and line */
     g.bus.emit('inv', { gained: 0, slot: -1 });
-    this.track(caught ? 'catch' : 'miss', { id: f.id, rod: rodId, bait, window: Math.round(win * 100) / 100 });
+    this.track(caught ? 'catch' : 'miss', { id: f.id, rod: rodId, bait, window: Math.round(win * 100) / 100, junk: !!f.junk, first: caught && first, size: shadowSize(f) });
     g.saveSoon();
   }
   /* co-op (Task 7): the net only SHOWS cast, bobber, catch pop and cheer; every player rolls their own wait and animal locally. Telemetry stays local. */
-  tell(e, x, z, f){ const n = this.g.net; if (!n || !n.on) return; n.send({ k: 'fish', e, id: n.id, x: +x.toFixed(2), z: +z.toFixed(2), ...(f ? { fi: f.id, d: f.diff } : {}) }); }
+  tell(e, x, z, f){ const n = this.g.net; if (!n || !n.on) return; n.send({ k: 'fish', e, id: n.id, x: +x.toFixed(2), z: +z.toFixed(2), ...(f ? { fi: f.id, d: f.diff, ...(f.junk ? { j: 1 } : {}) } : {}) }); }   /* j: an odd find (its id is looked up in JUNK) */
   remote(id){ return this.remotes.get(id) || null; }
   remoteCount(){ return this.remotes.size; }
   dropRemote(id){ const r = this.remotes.get(id); if (!r) return; this.remotes.delete(id); r.bob.removeFromParent(); r.ring.removeFromParent(); r.ring.geometry.dispose(); r.ring.material.dispose(); this.lastCatch.delete(id); r.bob.traverse(o => o.geometry?.dispose()); }
@@ -197,9 +205,9 @@ export class Fishing {
       if (e === 'cast'){ r.biting = false; g.bus.emit('fish_remote_cast', { id }); } else { r.biting = true; g.particles.burst(at, { color: '#dff6ff', n: 6, speed: 2, up: 2.6, size: .7 }); g.sound.play('pop'); }
     } else if (e === 'reel' || e === 'miss'){ this.dropRemote(id); }
     else if (e === 'catch'){
-      const f = FISH.find(q => q.id === m.fi); this.dropRemote(id); if (!f) return;
+      const f = (m.j ? JUNK : FISH).find(q => q.id === m.fi); this.dropRemote(id); if (!f) return;
       const now = performance.now(); if (now - (this.lastCatch.get(id) || -1e9) < 1500 || this.pops.length >= 6) return; this.lastCatch.set(id, now);   /* the cooldown intentionally drops a second catch pop from the same sender within 1.5 s (the bobber is still removed); at most 6 pops alive. The animal id travels as `fi` because `f` is the sender on the wire; difficulty comes from our own table */
-      this.popFish(f.id, at, true, true); g.bus.emit('fish_remote_pop', { id, fish: f.id });
+      this.popFish(f.id, at, true, true); g.bus.emit('fish_remote_pop', { id, fish: f.id, junk: !!f.junk });
       if (f.diff >= 4){ const rp = g.net.remotes.get(id), c = rp ? rp.pos.clone().add(new THREE.Vector3(0, 1.4, 0)) : at.clone().add(new THREE.Vector3(0, 1.4, 0)); this.cheer(c, true); }
     }
   }

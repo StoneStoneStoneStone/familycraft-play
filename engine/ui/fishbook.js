@@ -3,15 +3,17 @@
 // fishSnapshot(id) renders fishModel(id) once on ONE shared offscreen renderer and caches a dataURL (the catch card uses the same picture);
 // the cache is cleared when the fish models land (onFishModels), so a stand-in picture is never kept.
 import * as THREE from 'three';
-import { FISH } from '../rooms/fishing-rules.js';
+import { FISH, JUNK } from '../rooms/fishing-rules.js';
 import { fishModel, onFishModels } from '../rooms/fishing-look.js';
 import { i18n } from '../core/i18n.js';
 
 const WORDS = {
   th: { fb_title: 'สมุดปลา', fb_hint: 'แตะปลาที่จับได้ เพื่ออ่านเรื่องของมัน', fb_blank: 'ยังไม่เคยจับได้', fb_x: 'ปิด', fb_count: 'จับได้ {n}', fb_n: '{n} ตัว',
-    fb_sea: 'ทะเล', fb_creek: 'ลำธาร', fb_pond: 'บ่อ', fb_mouth: 'ปากแม่น้ำ', fb_both: 'ทั้งวัน', fb_day: 'กลางวัน', fb_night: 'กลางคืน' },
+    fb_sea: 'ทะเล', fb_creek: 'ลำธาร', fb_pond: 'บ่อ', fb_mouth: 'ปากแม่น้ำ', fb_both: 'ทั้งวัน', fb_day: 'กลางวัน', fb_night: 'กลางคืน',
+    fb_fish: 'สัตว์น้ำ', fb_odd: 'ของแปลกในน้ำ', fb_pcs: '{n} ชิ้น', fb_oddHint: 'แตะของแปลกที่ตกได้ เพื่ออ่านเรื่องของมัน' },
   en: { fb_title: 'Fish book', fb_hint: 'Tap a fish you caught to read about it', fb_blank: 'Not caught yet', fb_x: 'Close', fb_count: 'Caught {n}', fb_n: '{n} caught',
-    fb_sea: 'Sea', fb_creek: 'Creek', fb_pond: 'Pond', fb_mouth: 'River mouth', fb_both: 'Anytime', fb_day: 'Day', fb_night: 'Night' },
+    fb_sea: 'Sea', fb_creek: 'Creek', fb_pond: 'Pond', fb_mouth: 'River mouth', fb_both: 'Anytime', fb_day: 'Day', fb_night: 'Night',
+    fb_fish: 'Water animals', fb_odd: 'Odd finds', fb_pcs: '{n} found', fb_oddHint: 'Tap an odd find to read about it' },
 };
 const HABITATS = ['sea', 'creek', 'pond', 'mouth'], TIMES = ['both', 'day', 'night'];
 
@@ -59,13 +61,15 @@ export function modelSnapshot(key, make, { w = W, h = H, rot = [.22, -.5, 0], di
   cache.set(key, url); return url;
 }
 /* the fish picture (book tiles, catch card, the Fishy Cat's sell rows): the render sits on a soft cream disc so it reads on wood */
-export function fishSnapshot(id){ return modelSnapshot('fish:' + id, () => fishModel(id), { fallback: 'img/items/fish_' + id + '.png' }); }
+export function fishSnapshot(id){ return modelSnapshot('fish:' + id, () => fishModel(id), { fallback: 'img/items/' + (JUNK.some(j => j.id === id) ? 'junk_' : 'fish_') + id + '.png' }); }   /* odd finds too (fishModel knows their ids) */
 
 export class FishBook {
   constructor(game, fishing){
     this.g = game; this.F = fishing; i18n.add(WORDS); this.sel = null;
     const el = this.el = document.createElement('div'); el.id = 'fishBookP';
-    el.innerHTML = '<div class="card"><div class="fbHead"><h2></h2><span class="fbProg"></span><button class="fbX" type="button"></button></div><div class="fbGrid"></div><div class="fbDetail"></div></div>';
+    el.innerHTML = '<div class="card"><div class="fbHead"><h2></h2><div class="fbTabs" role="tablist"><button type="button" data-page="fish"><span></span><i></i></button><button type="button" data-page="odd"><span></span><i></i></button></div><span class="fbProg"></span><button class="fbX" type="button"></button></div><div class="fbGrid"></div><div class="fbDetail"></div></div>';
+    this.page = 'fish';   /* 'fish' = the 12 animals, 'odd' = the 10 odd finds (design/fishing/junk/junk.md: blank-first, totals kept apart) */
+    el.querySelectorAll('.fbTabs button').forEach(b => { b.onclick = () => { if (this.page === b.dataset.page) return; this.page = b.dataset.page; this.g.sound && this.g.sound.play('pop'); this.draw(); }; });
     document.body.append(el);
     this.grid = el.querySelector('.fbGrid'); this.detail = el.querySelector('.fbDetail');
     el.querySelector('.fbX').onclick = () => this.close();
@@ -77,14 +81,18 @@ export class FishBook {
   }
   get isOpen(){ return this.el.classList.contains('on'); }
   label(){ const B = document.getElementById('bagFish'); if (B) B.textContent = i18n.t('fb_title'); this.el.querySelector('h2').textContent = i18n.t('fb_title'); this.el.querySelector('.fbX').textContent = i18n.t('fb_x'); }
-  open(){
+  open(page = 'fish'){
     this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn();   /* the book is a panel: a line in the water is reeled in, no cost */
     const book = this.F.book(); if (!this.sel || !book[this.sel]) this.sel = (FISH.find(f => book[f.id]) || {}).id || null;
-    this.el.classList.add('on'); this.draw();
+    this.page = page; this.el.classList.add('on'); this.draw();
   }
   close(){ this.el.classList.remove('on'); }
   draw(){
-    const th = i18n.lang === 'th', book = this.F.book(), got = FISH.filter(f => book[f.id]).length;
+    const th = i18n.lang === 'th', book = this.F.book(), got = FISH.filter(f => book[f.id]).length, odd = this.F.oddBook ? this.F.oddBook() : {}, gotOdd = JUNK.filter(j => odd[j.id]).length;
+    this.el.querySelectorAll('.fbTabs button').forEach(b => { const fish = b.dataset.page === 'fish'; b.classList.toggle('on', b.dataset.page === this.page); b.setAttribute('aria-selected', String(b.dataset.page === this.page));
+      b.querySelector('span').textContent = i18n.t(fish ? 'fb_fish' : 'fb_odd'); b.querySelector('i').textContent = (fish ? got : gotOdd) + '/' + (fish ? FISH.length : JUNK.length); });
+    this.grid.classList.toggle('odd', this.page === 'odd'); this.el.querySelector('.card').dataset.page = this.page;
+    if (this.page === 'odd') return this.drawOdd(th, odd, gotOdd);
     this.el.querySelector('.fbProg').textContent = got + ' / ' + FISH.length; this.grid.innerHTML = '';
     for (const time of TIMES) for (const h of HABITATS){
       const f = FISH.find(x => x.habitat === h && x.time === time), n = book[f.id] || 0, t = document.createElement('button'); t.type = 'button';
@@ -104,5 +112,28 @@ export class FishBook {
     this.detail.innerHTML = ''; const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; this.detail.append(e); return e; };
     if (f && book[f.id]){ add('b', (th ? f.th : f.en) + ' · ' + (th ? f.en : f.th), 'fbName'); add('span', th ? f.factTh : f.factEn, 'fbFact'); add('i', i18n.t('fb_count', { n: book[f.id] }), 'fbN'); }
     else add('span', i18n.t('fb_hint'), 'fbFact hint');
+  }
+  /* the Odd finds page: 5 x 2 tiles, blank until landed (a ? and the waters it hides in), then its picture, name and count; the detail line
+     shows both names, the joke and the true fact */
+  drawOdd(th, odd, got){
+    this.el.querySelector('.fbProg').textContent = got + ' / ' + JUNK.length; this.grid.innerHTML = '';
+    if (!this.oddSel || !odd[this.oddSel]) this.oddSel = (JUNK.find(j => odd[j.id]) || {}).id || null;
+    for (const j of JUNK){
+      const n = odd[j.id] || 0, t = document.createElement('button'); t.type = 'button';
+      t.className = 'fbT odd ' + (n ? 'caught' : 'blank') + (n && this.oddSel === j.id ? ' on' : ''); t.dataset.id = j.id;
+      if (n){
+        t.innerHTML = '<img class="fbImg" alt="" draggable="false"><div class="fbTx"><b></b><i></i></div>';
+        t.querySelector('img').src = fishSnapshot(j.id); t.querySelector('b').textContent = th ? j.th : j.en; t.querySelector('i').textContent = i18n.t('fb_pcs', { n });
+        t.onclick = () => { this.oddSel = j.id; this.draw(); };
+      } else {
+        t.innerHTML = '<span class="fbQ" aria-hidden="true">?</span><div class="fbTx"><b></b></div>'; t.querySelector('b').textContent = j.waters.map(h => i18n.t('fb_' + h)).join(' · ');
+        t.setAttribute('aria-label', i18n.t('fb_blank'));
+      }
+      this.grid.append(t);
+    }
+    const j = JUNK.find(x => x.id === this.oddSel);
+    this.detail.innerHTML = ''; const add = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; this.detail.append(e); return e; };
+    if (j && odd[j.id]){ add('b', (th ? j.th : j.en) + ' · ' + (th ? j.en : j.th), 'fbName'); add('span', '“' + (th ? j.jokeTh : j.jokeEn) + '”', 'fbJoke'); add('span', th ? j.factTh : j.factEn, 'fbFact'); }
+    else add('span', i18n.t('fb_oddHint'), 'fbFact hint');
   }
 }
