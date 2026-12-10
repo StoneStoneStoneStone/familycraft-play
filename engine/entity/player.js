@@ -15,6 +15,8 @@ import { BLOCKS, BLOCK } from '../world/voxel.js';
 import { angDiff } from '../core/core.js';
 import { levelAt, maxLevelFor, cellsFor, swingProfile } from './charge.js';
 /* charge swing comes with the new family, which everyone plays since 2026-12-05; game.html?fam=old brings back the old models and hold-to-dig */
+/* how fast the held item digs a block: its own tool fast, any other tool slow, a sword very slow (owner 2026-12-10: the sword can cut blocks too, just not worth it) */
+const digSpeed = (it, b) => it.tool && it.tool === b.tool ? (it.dig || 4) : it.kind === 'sword' ? (TUNING.dig.swordDig ?? .25) : TUNING.dig.wrongTool;
 const CHARGE_ON = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') !== 'old';
 
 const REACH = 4.5, ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
@@ -34,6 +36,10 @@ export class Player {
   eye(){ return new THREE.Vector3(this.body.x, this.body.y + this.body.h * .85, this.body.z); }
   // reach is counted in cells around the body: 1 = the ring of blocks touching the player, in every direction,
   // from one below the feet to one above the head. Items may set `reach` (cells) later; default 1 (user, 2026-11-22).
+  /* the block a sword cut lands on (owner 2026-12-10): one the player picked (tapped, under the mouse, first person) or a block standing in front;
+     never the default aim at the ground ahead, or every swing in the open would chip the floor */
+  swordAim(){ const t = this.target, g = this.g, tp = this.tapped; if (!t || !g.rules.build || !this.inReach(t)) return false;
+    return t.n[1] !== 1 || !!g.input.hover || g.cam.mode === 'first' || !!(tp && tp.x === t.x && tp.y === t.y && tp.z === t.z); }
   inReach(t){ if (!t) return false; const W = this.g.world, b = this.body, R = this.g.inv.item.reach || 1,
     [cx, cy, cz] = W.cellOf(b.x, b.y + .05, b.z), top = W.cellOf(b.x, b.y + b.h - .05, b.z)[1];
     return Math.abs(t.x - cx) <= R && Math.abs(t.z - cz) <= R && t.y >= cy - R && t.y <= top + R; }
@@ -78,14 +84,17 @@ export class Player {
     if (this.action && this.action.type !== 'charge') return; this.action = null;
     if (it.farm === 'till'){ if (!lv){ this.use(); return; } this.tire(C['staminaL' + lv]); this.beginSwing({ type: 'strike', kind: 'strike', level: lv, effect: 'till', target: this.target }); return; }   /* hoe: a tap tills one cell as before, a charged swing tills 1, 3 in a row or 3x3 */
     if (it.farm === 'water'){ if (!lv) this.use(); else { this.tire(C['staminaL' + lv]); this.waterStrike(lv); } return; }   /* charged cans pour on release (owner 2026-12-05) */
-    if ((!it.tool && !sword) || (sword && !lv)){ if (!this.strikeMob()) this.airSwing(); return; }   /* bare hands keep the punch; a tapped sword keeps KayKit's three cuts in turn (owner 2026-12-03) */
+    if (sword && !lv){ if (this.strikeMob()) return;   /* a tapped sword keeps KayKit's three cuts in turn (owner 2026-12-03) */
+      if (this.swordAim()){ this.tire(TUNING.stamina.hit); this.beginSwing({ type: 'slash', effect: 'dig', target: this.target }); g.sound.play('slash'); }   /* nothing to fight: the cut lands on the block in front (owner 2026-12-10) */
+      else this.airSwing(); return; }
+    if (!it.tool && !sword){ if (!this.strikeMob()) this.airSwing(); return; }   /* bare hands keep the punch; a tapped sword keeps KayKit's three cuts in turn (owner 2026-12-03) */
     this.tire(lv ? C['staminaL' + lv] : TUNING.stamina.hit);
     const melee = this.activeMelee(it), near = r => g.mobs.list.filter(c => !c.dead && Math.hypot(c.body.x - this.body.x, c.body.z - this.body.z) < r && Math.abs(c.body.y - this.body.y) < 1.3);
     const m = near(melee.reach).sort((a, b) => Math.hypot(a.body.x - this.body.x, a.body.z - this.body.z) - Math.hypot(b.body.x - this.body.x, b.body.z - this.body.z))[0] || null;
     if (m) this.face = Math.atan2(m.body.x - this.body.x, m.body.z - this.body.z);
     const spin = sword && lv >= 2, dmg = Math.max(TUNING.gear.damageFloor, Math.round(melee.dmg * (lv ? C['dmgL' + lv] : 1)));
     const boss = g.room.fight === 'on' && g.room.boss?.brain.hp > 0 && this.bossInReach(g.room.boss, melee.reach);
-    this.beginSwing({ type: lv ? 'strike' : 'tap', kind: spin ? 'spin' : lv ? 'strike' : 'tap', level: lv, effect: !m && !boss && it.tool ? 'dig' : 'combat', target: this.target,
+    this.beginSwing({ type: lv ? 'strike' : 'tap', kind: spin ? 'spin' : lv ? 'strike' : 'tap', level: lv, effect: !m && !boss && (it.tool || (sword && this.swordAim() && !(spin && near(lv >= 3 ? C.spinReachL3 : C.spinReach).length))) ? 'dig' : 'combat', target: this.target,
       combat: { mob: m, melee: { ...melee, dmg }, mobs: spin ? near(lv >= 3 ? C.spinReachL3 : C.spinReach) : null, boss } });
     if (sword && g.room.breakables){
       const reach = spin ? (lv >= 3 ? C.spinReachL3 : C.spinReach) : TUNING.dungeonLoot.propReach;
@@ -99,21 +108,21 @@ export class Player {
      drawn there, then the hit lands. The target is fixed when the swing starts and checked again at contact. ---- */
   beginSwing({ type, kind = 'tap', level = 0, effect = 'none', target = null, combat = null, whiff = false }){
     const g = this.g, W = g.world, it = g.inv.item, tool = it.kind === 'sword' ? 'sword' : it.tool || 'hand', air = !this.body.ground;
-    const cut = tool === 'sword' && type === 'slash' && !air ? (this.cutN = ((this.cutN || 0) + 1) % 3) : 0;   /* KayKit 1H cuts in turn, as before */
+    let cut = tool === 'sword' && type === 'slash' && !air ? (this.cutN = ((this.cutN || 0) + 1) % 3) : 0;   /* KayKit 1H cuts in turn, as before */
+    if (cut === 1 && effect === 'dig' && target && target.n[1] === 1) cut = this.cutN = 2;   /* the sideways slice passes over the floor, so a cut at the ground uses a downward one */
     const pr = swingProfile({ tool, type, kind, cut, airborne: air, whiff });
     const t = target ? { x: target.x, y: target.y, z: target.z, n: [...target.n], b: W.get(target.x, target.y, target.z) } : null;
+    /* the ground under his feet (owner 2026-12-10: a charged chop broke the floor before the pickaxe reached it): the keyed chop meets a block
+       in front at chest height first and only reaches the floor later in the clip, so a hit on the floor waits for that later moment */
+    if (t && !air && tool === 'pickaxe' && pr.clip === 'FC_Chop' && t.n[1] === 1 && t.y < Math.floor(this.body.y + .01)){ const gc = TUNING.swing?.profiles?.pickaxe?.groundContactSec;
+      pr.clip = 'FC_Hoe'; if (gc > 0 && gc > pr.clipStart) pr.clipContact = gc; }   /* FC_Hoe is FC_Chop up to the strike, then comes down to the floor in front of the right foot */
     const a = { ...(combat || {}), id: ++this.swingN, type, kind, tool: pr.tool, itemId: it.id, level, effect, target: t, face: this.face, cut, jump: air,
       clip: pr.clip, pose: pr.pose, dur: pr.dur, contactPhase: pr.contactPhase, clipStart: pr.clipStart, clipContact: pr.clipContact, clipEnd: pr.clipEnd,
       startTime: this.swingTime, t: 0, at: pr.dur * pr.contactPhase, phase: 0, hit: false, fresh: true, air: whiff };
-    if (t && pr.pose === 'scoop'){ const c = W.center(t.x, t.y, t.z), fx = Math.sin(this.face), fz = Math.cos(this.face), top = !!t.n[1];   /* where the shovel blade goes in: just inside the near edge of the cell's top (or the middle of the face it was swung at) */
-      a.aimPt = top ? [c.x - fx * .2, c.y + .5 - .02, c.z - fz * .2] : [c.x + t.n[0] * .45, c.y + t.n[1] * .45, c.z + t.n[2] * .45]; }
-    /* pickaxe and axe chop (GPT design 2026-12-09): the pick point meets the top face pickInset inside the edge nearest the player (the design's .06 put it a hand from our big chibi faces); the axe edge
-       meets the near side face sideUp above its middle (the design's .08 below the top is at our chibis' chin). A side face with a block on top, or a top face, takes the other one. aimN = that face's outward normal */
-    if (t && pr.pose === 'tool' && (pr.tool === 'pickaxe' || pr.tool === 'axe')){ const c = W.center(t.x, t.y, t.z), side = !t.n[1];
-      const nx = side ? t.n[0] : -Math.round(Math.sin(this.face)), nz = side ? t.n[2] : (nx ? 0 : -Math.sign(Math.cos(this.face)) || -1), open = !W.get(t.x, t.y + 1, t.z);
-      const useTop = !side || (pr.tool === 'pickaxe' && open);
-      if (useTop){ const k = .5 - (TUNING.swing?.chop?.pickInset ?? .2); a.aimPt = [c.x + nx * k, c.y + .5, c.z + nz * k]; a.aimN = [0, 1, 0]; }
-      else { a.aimPt = [c.x + nx * .5, c.y + (TUNING.swing?.chop?.sideUp ?? 0), c.z + nz * .5]; a.aimN = [nx, 0, nz]; } }
+    if (t && (pr.pose === 'scoop' || pr.pose === 'fcshovel')){ const c = W.center(t.x, t.y, t.z), fx = Math.sin(this.face), fz = Math.cos(this.face), top = !!t.n[1];   /* where the shovel blade goes in: just inside the near edge of the cell's top (or the middle of the face it was swung at) */
+      a.aimPt = top ? [c.x - fx * .2, c.y + .5 - .02, c.z - fz * .2] : [c.x + t.n[0] * .45, c.y + t.n[1] * .45, c.z + t.n[2] * .45];
+      if (pr.pose === 'fcshovel'){ const B = this.body, dx = c.x - B.x, dz = c.z - B.z, dl = Math.hypot(dx, dz) || 1;   /* a cell picked beside or behind him (owner 2026-12-10): the shovel still digs in front of his right foot, it never bends round to reach it */
+        if ((dx * fx + dz * fz) / dl < Math.cos(25 * Math.PI / 180)) a.aimPt = [B.x + fx * .57 - fz * .09, top ? c.y + .5 - .02 : B.y - .02, B.z + fz * .57 + fx * .09]; } }
     if (pr.tool === 'sword') g.swordFx.begin(toolTier(it));   /* sword trail + swing ring (owner pick B, 2026-12-09) */
     this.action = a; return a; }
   /* moves the swing clock by dt, but never past the contact moment in one step; the first call only shows phase 0 */
@@ -130,7 +139,7 @@ export class Player {
     const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } return; }
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (b && b.solid && b.hard === Infinity) return this.bonk(t, b); if (!b || !b.solid) return;
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
-    const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / (it.tool && it.tool === bb.tool ? (it.dig || 4) : TUNING.dig.wrongTool) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
+    const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / digSpeed(it, bb) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
     const time = need(b), right = !!it.tool && it.tool === b.tool; this.mineT += cyc * n; this.crackUntil = performance.now() + C.crackHold * 1000;
     const nv = new THREE.Vector3(...t.n), at = W.center(t.x, t.y, t.z).add(nv.clone().multiplyScalar(.51)); this.crackK = Math.min(.999, this.mineT / time);
     g.sound.dig(b.id, this.crackK, J.pitchRise); if (lv >= 2) g.sound.play('slam'); g.cam.shake = Math.max(g.cam.shake, J.strikeShake * (1 + lv * .8)); g.hitStop(J.strikeStopMs * (1 + lv)); g.particles.chips(at, nv, tint(b.id), b.id); this.wobT = 0; this.wearTool();
@@ -191,13 +200,13 @@ export class Player {
   dig(dt){
     const g = this.g, W = g.world, t = this.target; if (!t || !g.rules.build){ this.stopDig(); return; }
     if (W.lock && W.lock(t.x, t.z)){ this.bonk(t); this.lockedSay(); this.stopDig(); return; }
-    // weapons (melee, no tool) only fight; they never dig or break blocks (user, 2026-11-22)
-    const held = g.inv.item; if (held.melee && !held.tool){ if (!this.noDigT || performance.now() - this.noDigT > 900){ this.noDigT = performance.now(); g.sound.play('no'); } this.stopDig(); return; }
+    /* swords dig too, very slowly (owner 2026-12-10; was fight-only from 2026-11-22); other weapons still only fight */
+    const held = g.inv.item; if (held.melee && !held.tool && held.kind !== 'sword'){ if (!this.noDigT || performance.now() - this.noDigT > 900){ this.noDigT = performance.now(); g.sound.play('no'); } this.stopDig(); return; }
     const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } this.mining = false; return; }
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity){ if (b && b.solid) this.bonk(t, b); this.stopDig(); return; }
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const J = TUNING.juice;
-    const it = g.inv.item, right = !!it.tool && it.tool === b.tool, time = b.hard / (right ? (it.dig || 4) : TUNING.dig.wrongTool) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
+    const it = g.inv.item, right = !!it.tool && it.tool === b.tool, time = b.hard / digSpeed(it, b) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
     this.mineT += dt; this.tire(dt * TUNING.stamina.digPerSec);
     if (!this.action) this.beginSwing({ type: 'mine', kind: 'tap', effect: 'legacyDig', target: t });   /* one chop = one swing record; the next starts once this one has recovered */
     this.wobble(dt);
@@ -208,7 +217,7 @@ export class Player {
   /* the contact of one hold-to-dig chop: cracks grow, the block flashes, and it breaks only here, so the break lines up with the tool touching it */
   legacyDigContact(a){ const g = this.g, W = g.world, t = a.target, J = TUNING.juice; if (!t || !g.rules.build || !this.mining) return;
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || W.get(t.x, t.y, t.z) !== t.b || this.mineKey !== t.x + ',' + t.y + ',' + t.z + ',' + b.id) return;   /* aim moved on: this chop lands on nothing */
-    const it = g.inv.item, right = !!it.tool && it.tool === b.tool, time = b.hard / (right ? (it.dig || 4) : TUNING.dig.wrongTool) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow), cyc = TUNING.dig.chopSec || .5;
+    const it = g.inv.item, right = !!it.tool && it.tool === b.tool, time = b.hard / digSpeed(it, b) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow), cyc = TUNING.dig.chopSec || .5;
     const n = new THREE.Vector3(...t.n), at = W.center(t.x, t.y, t.z).add(n.clone().multiplyScalar(.51));
     if (!n.y){ at.y += .1; } else { const f = new THREE.Vector3(Math.sin(a.face), 0, Math.cos(a.face)).multiplyScalar(-.18); at.add(f); }
     this.crackK = Math.min(.999, this.mineT / time);   // cracks grow on each strike, not between them (mining juice step 2)

@@ -35,7 +35,7 @@ import { ITEMS } from '../items/items.js';
 import { BLOCKS } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
 import { wifiQueue } from './wifi-queue.js';
-const SWING_CLIP_OK = new Set(['FC_Tap', 'FC_Strike', 'FC_Spin', 'FC_TapSlash', 'Dig', 'Pickaxing', 'Digging', 'Working_A', 'Melee_1H_Attack_Slice_Horizontal', 'Melee_1H_Attack_Stab', 'Melee_Unarmed_Attack_Punch_A']);
+const SWING_CLIP_OK = new Set(['FC_Chop', 'FC_ChopAxe', 'FC_Hoe', 'FC_Shovel', 'FC_Tap', 'FC_Strike', 'FC_Spin', 'FC_TapSlash', 'Dig', 'Pickaxing', 'Digging', 'Working_A', 'Melee_1H_Attack_Slice_Horizontal', 'Melee_1H_Attack_Stab', 'Melee_Unarmed_Attack_Punch_A']);
 const fin = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 /* a swing descriptor from the wire is used only if every number is sane and the clip is one of ours */
 function okSwing(w){ return !!w && Number.isInteger(w.i) && w.i > 0 && SWING_CLIP_OK.has(w.c) && typeof w.p === 'string' && w.p.length < 16 && fin(w.ph, 0, 1) && fin(w.d, .05, 5) && fin(w.cp, .01, .99) && fin(w.s0, 0, 20) && fin(w.sc, 0, 20) && fin(w.se, 0, 20) && (!w.se || w.s0 <= w.se); }
