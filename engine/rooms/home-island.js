@@ -8,7 +8,7 @@ import { clay, roundBox } from '../fx/materials.js';
 import { rng } from '../core/core.js';
 import { buildTradeBoat } from '../world/trade-boat.js';
 import { SEA } from '../physics/body.js';
-import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, isWater, treeCells, archFeet } from './island-layout.js';
+import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, isWater, treeCells, archFeet, islandTrees } from './island-layout.js';
 export { PROTECTED, locked };
 
 // the keys other files read (size, height, save version, pier, berth, spawn, hosts, spawners, stars) come straight from the layout
@@ -35,10 +35,8 @@ export const TREE_GROUND = [BLOCK.grass, BLOCK.moss_turf, BLOCK.ochre_clay];
 // what lies under a surface when it is not soil: bare rock and the creek bed sit on stone, beaches on sand
 const UNDER = { basalt: 'stone', shell_limestone: 'stone', pebble_bed: 'stone', chalk_sand: 'sand', ripple_sand: 'sand', sand: 'sand' };
 
-// the trees of the island: the layout's scatter minus any whose canopy (radius 2) would swallow the Trail Arch
-// (and the construction sites, whose fences and boards would otherwise sit under leaves)
-const CLEAR = [(([x, z]) => [x - 4, x + 4, z - 4, z + 5])(LAYOUT.rabbitTurtle.arch), ...Object.values(LAYOUT.sites).map(([x0, x1, z0, z1]) => [x0 - 3, x1 + 3, z0 - 3, z1 + 3])];
-export const islandTrees = () => treeCells(7).filter(([x, z]) => !CLEAR.some(r => inRect(r, x, z)));
+// the trees of the island (island-layout.js islandTrees: pure, so the fishing stops plan round them in node too)
+export { islandTrees };
 
 // Fox's quest hints: the nearest tree that really grows near his plot, and a stone block set on the nearest bare grass cell
 export function foxSpots(){

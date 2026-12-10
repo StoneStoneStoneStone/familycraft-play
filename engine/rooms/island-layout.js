@@ -343,3 +343,8 @@ export function treeCells(seed = 7) {
   }
   return out;
 }
+
+// the trees of the island: the layout's scatter minus any whose canopy (radius 2) would swallow the Trail Arch
+// (and the construction sites, whose fences and boards would otherwise sit under leaves). Moved here from home-island.js (fix6) so it stays pure.
+const CLEAR = [(([x, z]) => [x - 4, x + 4, z - 4, z + 5])(LAYOUT.rabbitTurtle.arch), ...Object.values(LAYOUT.sites).map(([x0, x1, z0, z1]) => [x0 - 3, x1 + 3, z0 - 3, z1 + 3])];
+export const islandTrees = () => treeCells(7).filter(([x, z]) => !CLEAR.some(r => inRect(r, x, z)));

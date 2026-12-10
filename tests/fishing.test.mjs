@@ -313,6 +313,29 @@ try {
     await p.evaluate(yaw => { window.__g.cam.yaw = yaw; }, best); }
   await W(1500); await p.screenshot({ path: kOut('fishy-stall.jpg'), type: 'jpeg', quality: 88 });
   C.stallInView = await p.evaluate(() => { const g = window.__g, v = K.k().npc.prop.position.clone().project(g.camera), u = K.k().npc.p.clone().project(g.camera); g.player.model.visible = true; K.k().hold = 0; K.k().place(K.k().stopFor(g.day.d)); return v.z < 1 && Math.abs(v.x) < .8 && Math.abs(v.y) < .8 && u.z < 1 && Math.abs(u.x) < .9; });
+  /* fix6 (owner 2026-12-10, final review 2 M1): a small protected ring round each stop (stop-ring.js): the stall, cat, post, child, the cast lane and a 1-cell lane.
+     On a fresh island every ring cell is locked; a new block or a dig there is refused with the islanders' "can't build here" line; cells just outside stay free */
+  C.ringAllLocked = await p.evaluate(() => { const g = window.__g, R = g.room, W = g.world, has = c => R.stopRing.has(c[0] + ',' + c[1]);
+    return R.stopRing.size >= 30 && R.stopRing.size <= 60 && [...R.stopRing].every(k => { const [x, z] = k.split(',').map(Number); return W.lock(x, z); })
+      && R.fishSpots.every(s => [s.stand, s.post, s.cast, s.plans[0].stall, s.plans[0].rest].every(has)) && R.fishSpots.every(s => s.plans.length >= 2); });
+  C.ringTight = await p.evaluate(() => { const g = window.__g, R = g.room, W = g.world; return R.fishSpots.filter(s => s.i).every(s => { let n = 0, free = 0;
+    for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++){ const x = s.stand[0] + dx, z = s.stand[1] + dz; if (R.stopRing.has(x + ',' + z)) n++; else if (!R.isWater(x, z) && !W.lock(x, z)) free++; }
+    return n <= 12 && free > 0; }); });
+  await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2 });
+  await p.evaluate(() => { const g = window.__g, W = g.world, B = g.player.body, k = K.k(); k.place(2); k.hold = 99; B.x = W.wx(65); B.z = W.wx(53); B.y = W.top(65, 53) + .01; B.vx = B.vz = B.vy = 0; g.player.model.visible = true; g.cam.pitch = .95; T.F().reveal.clear(); });
+  { let best = 0, bestD = 9; for (let j = 0; j < 16; j++){ const yaw = j * Math.PI / 8, d = await p.evaluate(async yaw => { const g = window.__g, W = g.world; g.cam.yaw = yaw; await new Promise(r => setTimeout(r, 200));
+      const v = K.k().npc.p.clone().project(g.camera), c = new (g.camera.position.constructor)(W.wx(66), W.top(66, 53), W.wx(53)).project(g.camera); return v.z > 1 || c.z > 1 ? 9 : Math.abs(v.x + c.x) / 2 + Math.abs((v.y + c.y) / 2 + .05); }, yaw); if (d < bestD){ bestD = d; best = yaw; } }
+    await p.evaluate(yaw => { window.__g.cam.yaw = yaw; }, best); await W(900); }
+  C.ringRefuse = await p.evaluate(() => { const g = window.__g, R = g.room, W = g.world, P = g.player, B = P.body, I = g.inv, x = 66, z = 53, top = W.top(x, z);
+    B.x = W.wx(65); B.z = W.wx(53); B.y = W.top(65, 53) + .01; B.vx = B.vz = B.vy = 0;
+    let k = I.slots.findIndex((s, i) => i < 8 && s && s.id === 'planks'); if (k < 0){ k = I.slots.findIndex((s, i) => i < 8 && !s); if (k < 0) k = 7; I.slots[k] = { id: 'planks', n: 8 }; } I.select(k);
+    const said = [], say = g.hud.say; g.hud.say = function(t, ms){ said.push(t); return say.call(this, t, ms); };
+    const t = () => ({ x, y: top - 1, z, n: [0, 1, 0], b: W.get(x, top - 1, z) }), b0 = W.get(x, top - 1, z);
+    P.lockT = 0; P.target = t(); P.use(); const notPlaced = !W.get(x, top, z) && said[0] === g.t('home_locked');
+    P.lockT = 0; P.digStrike({ target: t(), level: 0, face: P.face }); const notDug = W.get(x, top - 1, z) === b0 && said[1] === g.t('home_locked');
+    g.hud.say = say; P.lockT = 0; P.lockedSay(); return R.stopRing.has(x + ',' + z) && notPlaced && notDug && /[฀-๿]/.test(said[0]); });
+  await W(250); await p.screenshot({ path: kOut('fix6-ring-refuse.jpg'), type: 'jpeg', quality: 88 });
+  await p.evaluate(() => { const g = window.__g; K.k().hold = 0; K.k().place(K.k().stopFor(g.day.d)); }); await p.setViewport({ width: 1180, height: 560, deviceScaleFactor: 1.5 });
   /* two shots: stand near a marker, hide the player, turn the camera until the marker is nearest the middle of the screen */
   const shot = async (i, dx, dz, file, pitch = .3) => {
     await p.evaluate((i, dx, dz, pitch) => { const g = window.__g, W = g.world, s = g.room.fishSpots[i], B = g.player.body, x = s.stand[0] + dx, z = s.stand[1] + dz; B.x = W.wx(x); B.z = W.wx(z); B.y = W.top(x, z) + .01; g.cam.pitch = pitch; g.player.model.visible = false; }, i, dx, dz, pitch);
@@ -339,13 +362,29 @@ try {
     const [hx, hz] = land(2)[0], ht = W.top(hx, hz); W.set(hx, ht - 1, hz, 0);   /* a hole dug in the pond bank */
     const [bx, bz] = land(3)[0], bt = W.top(bx, bz); W.set(bx, bt, bz, BLOCK.planks);   /* a block on the river-mouth bank */
     const [sx, sz] = wet(4), sy = R.fishSpots.find(s => s.i === 4).top - 1; W.set(sx, sy, sz, BLOCK.stone);   /* a sea build where the outer-beach deck block goes */
-    W.lock = lk; g.save(); return { B: { stone: BLOCK.stone, planks: BLOCK.planks, deck: BLOCK.boat_deck }, hole: [hx, ht - 1, hz], bank: [bx, bt, bz], sea: [sx, sy, sz] }; });
+    const s2 = R.fishSpots.find(s => s.i === 2), [qx, qz] = s2.plans[0].stall, qt = W.top(qx, qz); W.set(qx, qt, qz, BLOCK.stone);   /* fix6: a block from before the ring on the pond stop's stall cell */
+    const s4 = R.fishSpots.find(s => s.i === 4), ln = [s4.stand[0] + s4.out[0], s4.stand[1] + s4.out[1]], lt = W.top(ln[0], ln[1]); W.set(ln[0], lt, ln[1], BLOCK.planks);   /* and one in the outer-beach cast lane */
+    W.lock = lk; g.save(); return { B: { stone: BLOCK.stone, planks: BLOCK.planks, deck: BLOCK.boat_deck }, hole: [hx, ht - 1, hz], bank: [bx, bt, bz], sea: [sx, sy, sz],
+      ring: { stall: [qx, qt, qz], lane: [ln[0], lt, ln[1]], plans: s2.plans.map(P => [P.stall, P.rest]) } }; });
   await p.reload({ waitUntil: 'networkidle0', timeout: 90000 }); await ready();
   C.oldSaveBuildsKept = await p.evaluate(o => { const W = window.__g.world, B = o.B;
     return W.get(69, 1, 94) === B.stone && W.get(69, 2, 94) === B.stone && W.get(70, 0, 93) === B.planks && !W.get(...o.hole) && W.get(...o.bank) === B.planks && W.get(...o.sea) === B.stone; }, old);
   C.oldSaveBuildsFree = await p.evaluate(o => { const W = window.__g.world; return [[69, 94], [70, 93], [o.hole[0], o.hole[2]], [o.bank[0], o.bank[2]], [o.sea[0], o.sea[2]]].every(([x, z]) => !W.lock(x, z)); }, old);
   C.oldSaveRestLocked = await p.evaluate((o, cells) => { const W = window.__g.world, skip = [[69, 94], [70, 93], [o.hole[0], o.hole[2]], [o.bank[0], o.bank[2]], [o.sea[0], o.sea[2]]].map(c => c.join());
     return W.get(68, 0, 95) === o.B.deck && cells.filter(([x, z]) => !skip.includes(x + ',' + z)).every(([x, z]) => W.lock(x, z)); }, old, deckCells());
+  /* fix6: the blocks from before the ring are kept and free to dig (no "can't build" line, the dig starts); the stall takes the pond stop's first fallback (the same on every machine);
+     every other ring cell stays locked */
+  await p.waitForFunction(() => window.__g.room.kradok, { timeout: 30000 });
+  C.ringOldKept = await p.evaluate(o => { const W = window.__g.world, r = o.ring; return W.get(...r.stall) === o.B.stone && W.get(...r.lane) === o.B.planks && !W.lock(r.stall[0], r.stall[2]) && !W.lock(r.lane[0], r.lane[2]); }, old);
+  C.ringOldDiggable = await p.evaluate(o => { const g = window.__g, W = g.world, P = g.player, B = P.body, [x, y, z] = o.ring.stall, said = [], say = g.hud.say;
+    B.x = W.wx(x); B.z = W.wx(z + 1); B.y = y + .01; B.vx = B.vz = B.vy = 0; g.inv.select(Math.max(0, g.inv.slots.findIndex((s, i) => i < 8 && s && s.id === 'pickaxe')));   /* on the bank beside it (a tree's leaves can hang high over that cell) */
+    g.hud.say = function(t, ms){ said.push(t); return say.call(this, t, ms); }; P.lockT = 0; P.digStrike({ target: { x, y, z, n: [0, 0, 1], b: W.get(x, y, z) }, level: 0, face: P.face }); g.hud.say = say;
+    const ok = !said.includes(g.t('home_locked')) && (P.mineT > 0 || W.get(x, y, z) === 0); P.stopDig && P.stopDig(); return ok; }, old);
+  C.ringFallback = await p.evaluate(o => { const g = window.__g, R = g.room, k = R.kradok, P = k.plan(2), want = o.ring.plans[1], E = R.stopEnv; k.place(2); const st = [Math.round(k.npc.prop.position.x + g.world.H0), Math.round(k.npc.prop.position.z + g.world.H0)];
+    const ok = P.stall.join() === want[0].join() && P.rest.join() === want[1].join() && st.join() === want[0].join() && [P.stall, P.rest].every(c => E.dry(...c) && !E.keep(...c) && !E.path(...c));
+    k.place(k.stopFor(g.day.d)); return ok; }, old);
+  C.ringRestLocked = await p.evaluate(o => { const R = window.__g.room, W = window.__g.world, skip = [o.ring.stall, o.ring.lane].map(c => c[0] + ',' + c[2]);
+    return [...R.stopRing].filter(k => !skip.includes(k)).every(k => { const [x, z] = k.split(',').map(Number); return W.lock(x, z) || [[69, 94], [70, 93], [o.hole[0], o.hole[2]], [o.bank[0], o.bank[2]], [o.sea[0], o.sea[2]]].some(c => c.join() === k); }); }, old);
 } finally {
   console.log(JSON.stringify(C, null, 1)); console.log('errors', errs.slice(0, 5)); await b.close();
 }

@@ -21,7 +21,7 @@ import { FISH, BAIT, JUNK } from './fishing-rules.js';
 const SELLS = [...FISH, ...JUNK], itemOf = f => (f.junk ? 'junk_' : 'fish_') + f.id;
 import { LAYOUT, isWater, isPath, topAt } from './island-layout.js';
 import { kradokModel, basketStall, baitModel, backBasket, fishModel } from './fishing-look.js';
-import { planStop, moveAt, findRoute, walkPlan } from './fishy-stop.js';
+import { moveAt, findRoute, walkPlan } from './fishy-stop.js';
 /* islanders' plots and buildings he walks round (a walkway through one is fine) */
 const PLOTS = [...Object.values(LAYOUT.hosts).flatMap(h => [h.plot, h.floor]), ...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot, LAYOUT.yard.slip];
 import { modelSnapshot } from '../ui/fishbook.js';
@@ -78,10 +78,10 @@ const PACK = 1.4, SEEN = 30;
 export class Kradok {
   constructor(game, npc, room){ this.g = game; this.npc = npc; this.room = room; this.pauseSec = 3; this.speed = 1.1; this.hold = 0;   /* hold: seconds he stands still (only the tests set it, to keep him in a photo) */ this.pad = -1; this.wait = 0; this.trip = null; this.away = false;
     npc.prop.name = 'basket stall';
-    /* the waterside plan of every fishing stop, worked out once (the layout does not move). Stop 1 is the beach jetty, laid out by hand (LAYOUT.jetty):
-       stall - cat - post - child along its south edge, facing the lane to the north. Stops with no fitting water edge are left out of the round. */
-    const J = LAYOUT.jetty;
-    this.plans = (room.fishSpots || []).map(s => s.i === 0 ? { stall: J.stall.slice(), rest: J.cat.slice(), stroll: null, stallFace: Math.PI, restFace: Math.PI } : planStop(s, this.env()));
+    /* the waterside plan of every fishing stop, from the layout only (home.js buildFishSpots, stop-ring.js), so host and guests always agree (fix6).
+       Stop 1 is the beach jetty, laid out by hand (LAYOUT.jetty): stall - cat - post - child along its south edge, facing the lane to the north.
+       Stops with no fitting water edge are left out of the round. plans[k] is the first plan; plan(i) takes a fallback where an older save's block sits on it. */
+    this.plans = (room.fishSpots || []).map(s => (s.plans && s.plans[0]) || null);
     this.stops = this.plans.map((p, i) => p ? (room.fishSpots[i].i) : -1).filter(i => i >= 0);
     /* the basket he carries on his back between stops (the stall packs away into it) */
     this.basket = backBasket(); this.basket.visible = false; this.wearBasket();
@@ -95,13 +95,13 @@ export class Kradok {
   stopOf(m){ const S = this.stops.length ? this.stops : LAYOUT.catPads.map((_, i) => i); return S[((m % S.length) + S.length) % S.length]; }
   /* the stop for an island day and hour: (2 x day + half) over the round, half 1 after the afternoon move (host and guests work it out the same) */
   stopFor(day, hour = this.g.day.h){ return this.stopOf(this.sched(day, hour, true).m); }
-  plan(i){ const k = (this.room.fishSpots || []).findIndex(s => s.i === i); return k >= 0 ? this.plans[k] : null; }
-  /* the cell tests planStop uses: real water (not the pier deck, berth, trade boat, jetty or platforms), dry land, walkways, and the pier's props (benches, seats, lamps, pot, rails) */
-  env(){
-    const W = this.g.world, R = this.room, keep = [...((R.pier && R.pier.userData.keepOut) || []), ...((R.fishJetty && R.fishJetty.userData.keepOut) || [])], FR = .6;
-    return { dry: (x, z) => W.inside(x, 1, z) && !isWater(x, z) && !R.fishBlocked(x, z), water: (x, z) => isWater(x, z) && !R.fishBlocked(x, z), top: (x, z) => W.top(x, z), path: isPath,
-      keep: (x, z) => { const wx = W.wx(x), wz = W.wx(z); return keep.some(k => Math.hypot(Math.max(k.x0 - wx, 0, wx - k.x1), Math.max(k.z0 - wz, 0, wz - k.z1)) < FR); } };
-  }
+  /* the plan in use at stop i: the first of its layout plans (stop-ring.js, a fixed order) whose stall and rest cells are free (no player's block or hole
+     from an older save; nobody can build there anew), else the first plan. The same on every machine with the same world */
+  plan(i){ const k = (this.room.fishSpots || []).findIndex(s => s.i === i); if (k < 0) return null; const L = this.room.fishSpots[k].plans || [this.plans[k]], W = this.g.world, R = this.room;
+    const free = c => !R.stopCellFree || R.stopCellFree(W, c[0], c[1]);
+    return L.find(P => P && free(P.stall) && free(P.rest)) || this.plans[k]; }
+  /* the cell tests the stop plans use (stop-ring.js layoutEnv: the layout's water, dry land, heights, walkways, trees and the deck props) */
+  env(){ return this.room.stopEnv; }
   /* a cell he may cross on his walk between stops: the island's own dry ground (no water, no player's build or hole, no islander's plot or building
      unless a walkway runs through it, not the pier, berth, boat or boardwalk), the fishing jetty, and Uncle Beaver's bridge once it is built */
   walkable(x, z){

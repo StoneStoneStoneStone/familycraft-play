@@ -223,6 +223,26 @@ test('a walking route links every pair of consecutive stops over dry walkable ce
       assert.ok(walk(x, z), 'walkable dry cell ' + r[j]); assert.ok(Math.abs(env.top(x, z) - env.top(px, pz)) <= 1.01, 'one block at most at ' + r[j]); } }
 });
 
+/* fix6 (owner 2026-12-10, final review 2 M1): stop plans from the layout only, with fallbacks in a fixed order, and the small protected ring round each stop */
+const SR = await import(new URL('../engine/rooms/stop-ring.js', import.meta.url).href);
+test('stop-ring: plans come from the layout alone (same every time), fallbacks in a fixed order never on a tree, walkway or the plan before', () => {
+  const env = SR.layoutEnv(blocked), shade = SR.treeShade(), outOf = i => { const P = L.LAYOUT.platforms[i], wet = [];
+    for (let x = P.deck[0]; x <= P.deck[1]; x++) for (let z = P.deck[2]; z <= P.deck[3]; z++) if (L.isWater(x, z)) wet.push([x, z]);
+    return [Math.sign(wet.reduce((a, c) => a + c[0], 0) / wet.length - (P.deck[0] + P.deck[1]) / 2), Math.sign(wet.reduce((a, c) => a + c[1], 0) / wet.length - (P.deck[2] + P.deck[3]) / 2)]; };
+  const want = { 1: [[39, 47], [39, 48]], 2: [[68, 52], [67, 52]], 3: [[33, 72], [32, 72]], 4: [[86, 68], [87, 68]] };
+  for (const i of [1, 2, 3, 4]){ const s = { ...SPOTS[i], out: outOf(i), deck: L.LAYOUT.platforms[i].deck }, a = SR.stopPlans(s, env), b = SR.stopPlans(s, SR.layoutEnv(blocked));
+    assert.deepEqual(a, b, 'deterministic ' + i); assert.ok(a.length >= 2, 'a fallback at stop ' + (i + 1)); assert.deepEqual([a[0].stall, a[0].rest], want[i], 'the plan the game has always used at stop ' + (i + 1));
+    const seen = new Set(); a.forEach(P => { for (const c of [P.stall, P.rest]){ assert.ok(!shade.has(c.join()) && !L.isPath(...c) && env.dry(...c), 'stop ' + (i + 1) + ' cell ' + c); }
+      assert.ok(!seen.has(P.stall.join()) && !seen.has(P.rest.join()), 'a fallback leaves out the cells before it'); seen.add(P.stall.join()); seen.add(P.rest.join()); });
+    const ring = SR.stopRing(s, a[0], SR.castCell(s, blocked, 2.5, (x, z) => !shade.has(x + ',' + z)), env);
+    assert.ok(ring.size >= 6 && ring.size <= 12, 'a tight ring at stop ' + (i + 1) + ': ' + ring.size);
+    for (const c of [a[0].stall, a[0].rest, s.stand, s.post]) assert.ok(ring.has(c.join()), 'ring holds ' + c); }
+  const J = SR.jettyPlans(); assert.deepEqual([J[0].stall, J[0].rest], [L.LAYOUT.jetty.stall, L.LAYOUT.jetty.cat]); assert.ok(J.length >= 2 && J.every(P => inR(L.LAYOUT.jetty.deck, ...P.stall) && inR(L.LAYOUT.jetty.deck, ...P.rest)));
+  assert.equal(SR.jettyPlans((x, z) => x === 69 && z === 94).length, 2, 'a fallback on a prop cell (lamp, rail) is dropped');
+  const jr = SR.stopRing({ i: 0, stand: L.LAYOUT.jetty.stand, post: L.LAYOUT.jetty.post }, J[0], [75, 95], env);
+  assert.deepEqual([...jr].sort(), ['69,95', '70,95', '72,95', '73,95', '74,95', '75,95'], 'the jetty ring: stall, cat, post, child and the cast lane east');
+});
+
 test('the cat is called เหมียวฟิชชี่ / Fishy Cat everywhere a player or parent reads it (owner 2026-12-10)', async () => {
   const { readFileSync, readdirSync, statSync } = await import('node:fs'), root = new URL('../', import.meta.url).pathname, files = [];
   const walk = d => { for (const f of readdirSync(root + d)){ const p = d + '/' + f; if (statSync(root + p).isDirectory()) walk(p); else if (/\.(js|html)$/.test(f)) files.push(p); } };

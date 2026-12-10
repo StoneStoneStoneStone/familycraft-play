@@ -14,8 +14,9 @@ import { Fishing } from './fishing.js';
 import { Kradok, KradokShop, KRADOK, KRADOK_PROPS } from './kradok.js';
 import { registerNpc } from '../entity/npc.js';
 import { SPOT_HABITAT } from './fishing-rules.js';
-import { ISLAND, locked, deckLocked, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, buildJetty, buildPlatform, platformTop, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
+import { ISLAND, locked, deckLocked, columnNatural, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, buildJetty, buildPlatform, platformTop, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
 import { LAYOUT, isWater, lockedBase, topAt } from './island-layout.js';
+import { layoutEnv, castCell, stopPlans, jettyPlans, stopRing, treeShade } from './stop-ring.js';
 import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
 import { buildBoat, boatCells } from '../world/boat.js';
@@ -44,7 +45,7 @@ export default {
     const W = game.world;
     game.day.set(saved && saved.clock != null ? saved.clock : TUNING.clock.startHour); game.day.d = Math.max(0, (saved && saved.day) | 0);   /* the island day: picks the Fishy Cat's stall stop */ if (saved && saved.world){ W.load(saved.world); scatter(game, 9); if (!saved.ores) addOres(W); }   // islands saved before ores get them once
     else this.terrain(game);
-    W.lock = (x, z) => lockedBase(x, z) || deckLocked(W, x, z) || (this.boatBuilt && this.deckCell(x, z));   /* the fishing decks lock cell by cell (home-island.js deckLocked) */   /* islanders' plots, the pier and the green cannot be dug or built on (owner, 2026-11-26); nor can the boat deck */
+    W.lock = (x, z) => lockedBase(x, z) || deckLocked(W, x, z) || this.ringLocked(W, x, z) || (this.boatBuilt && this.deckCell(x, z));   /* the fishing decks lock cell by cell (home-island.js deckLocked); the ring round each fishing stop the same way (fix6, stop-ring.js) */   /* islanders' plots, the pier and the green cannot be dug or built on (owner, 2026-11-26); nor can the boat deck */
     this.spawners.forEach(s => game.mobs.add(s.x, s.z, s));
     // the creek and the pond hold water quads just above their beds (the sea plane only reaches the island's edge)
     this.water = buildWater(game);
@@ -101,24 +102,34 @@ export default {
      Stop 1 is the beach jetty (LAYOUT.jetty: cast east along the south row), stops 2-5 a small platform (LAYOUT.platforms: cast straight out over the water).
      The arrival pier has no fishing spot any more. The sign faces the land, so it reads from the lane behind. */
   buildFishSpots(game){
-    const W = game.world, R = TUNING.fishing.castRange, ceil = Math.ceil(R) + 2; this.fishSpots = [];
-    const open = (x, z) => { let n = 0; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (isWater(x + dx, z + dz) && !this.fishBlocked(x + dx, z + dz)) n++; return n; };
+    const W = game.world, R = TUNING.fishing.castRange, blocked = (x, z) => this.fishBlocked(x, z), shade = treeShade(); this.fishSpots = []; this.stopRing = new Set();
+    /* the deck props (benches, seats, lamps, pot, rails): built from the layout at every load, so host and guests see the same */
+    const keepBoxes = [...((this.pier && this.pier.userData.keepOut) || []), ...((this.fishJetty && this.fishJetty.userData.keepOut) || [])], FR = .6;
+    const keep = (x, z) => { const wx = W.wx(x), wz = W.wx(z); return keepBoxes.some(k => Math.hypot(Math.max(k.x0 - wx, 0, wx - k.x1), Math.max(k.z0 - wz, 0, wz - k.z1)) < FR); };
+    this.stopEnv = layoutEnv(blocked, keep);
     LAYOUT.catPads.forEach(([cx, cz], i) => {
-      const J = LAYOUT.jetty, P = i === 0 ? J : LAYOUT.platforms[i], stand = P.stand, post = P.post, [sx, sz] = stand;
+      const J = LAYOUT.jetty, P = i === 0 ? J : LAYOUT.platforms[i], stand = P.stand, post = P.post;
       const wet = []; if (i) for (let x = P.deck[0]; x <= P.deck[1]; x++) for (let z = P.deck[2]; z <= P.deck[3]; z++) if (isWater(x, z)) wet.push([x, z]);
       const out = i === 0 ? [1, 0] : (() => { const mx = wet.reduce((a, c) => a + c[0], 0) / wet.length, mz = wet.reduce((a, c) => a + c[1], 0) / wet.length, lx = (P.deck[0] + P.deck[1]) / 2, lz = (P.deck[2] + P.deck[3]) / 2; return [Math.sign(mx - lx), Math.sign(mz - lz)]; })();
-      /* the cast cell: open water ahead of the stand (the jetty: along its south row), as far as castRange allows and close to the straight line out; ties go to the more open water */
-      let best = null;
-      for (let x = sx - ceil; x <= sx + ceil; x++) for (let z = sz - ceil; z <= sz + ceil; z++){ if (!isWater(x, z) || this.fishBlocked(x, z) || W.top(x, z) > topAt(x, z)) continue;   /* not water a player has built in (final review 2, M8) */
-        const dx = x - sx, dz = z - sz, d = Math.hypot(dx, dz), ahead = dx * out[0] + dz * out[1], side = Math.abs(dx * out[1] - dz * out[0]);
-        if (d > R || ahead < 1 || (J.castRow && i === 0 && side)) continue; const sc = d - .6 * side, o = open(x, z);
-        if (!best || sc > best.sc + 1e-6 || (Math.abs(sc - best.sc) < 1e-6 && o > best.o)) best = { x, z, sc, o }; }
-      if (!best){ console.warn('fishing spot', i, 'has no open water within', R); return; }
+      /* the cast cell (stop-ring.js castCell): from the layout (open water, not under a tree), so the ring's cast lane is the same everywhere;
+         water a player has built in (an older save: the ring keeps new builds out) is skipped, as before (final review 2, M8) */
+      const S = { stand, out, castRow: i === 0 && !!J.castRow }, layoutCast = castCell(S, blocked, R, (x, z) => !shade.has(x + ',' + z));
+      const cast = castCell(S, blocked, R, (x, z) => !shade.has(x + ',' + z) && W.top(x, z) <= topAt(x, z)) || layoutCast;
+      if (!cast){ console.warn('fishing spot', i, 'has no open water within', R); return; }
       const face = i === 0 ? Math.PI : Math.atan2(-out[0], -out[1]);   /* the board faces the lane (the jetty: north to the plaza; a platform: inland) */
       const marker = spotMarker(); marker.position.set(W.wx(post[0]), (i === 0 ? 1 : platformTop(P)) + .05, W.wx(post[1])); marker.rotation.y = face; game.scene.add(marker);
-      this.fishSpots.push({ i, pad: [cx, cz], stand, half: 0, top: i === 0 ? 1 : platformTop(P), out, deck: i === 0 ? J.deck : P.deck, habitat: SPOT_HABITAT[i], cast: [best.x, best.z], post: [post[0], post[1]], at: [post[0], post[1]], marker });
+      const spot = { i, pad: [cx, cz], stand, half: 0, top: i === 0 ? 1 : platformTop(P), out, deck: i === 0 ? J.deck : P.deck, habitat: SPOT_HABITAT[i], cast: [cast[0], cast[1]], post: [post[0], post[1]], at: [post[0], post[1]], marker };
+      /* the Fishy Cat's plan and fallbacks, from the layout only (fix6: host and guests always agree), and the protected ring round the stop */
+      spot.plans = i === 0 ? jettyPlans(keep) : stopPlans(spot, this.stopEnv);
+      stopRing(spot, spot.plans[0], layoutCast, this.stopEnv).forEach(c => this.stopRing.add(c));
+      this.fishSpots.push(spot);
     });
   },
+  /* a ring cell (stop-ring.js) is locked while it is as the island laid it; a player's block or hole there from an older save stays free to dig and build */
+  ringLocked(W, x, z){ return !!this.stopRing && this.stopRing.has(x + ',' + z) && columnNatural(W, x, z); },
+  /* may the cat or his stall stand on this planned cell? The jetty deck as laid, or the island's own ground (no player's block or hole) */
+  stopCellFree(W, x, z){ const J = LAYOUT.jetty.deck;
+    return x >= J[0] && x <= J[1] && z >= J[2] && z <= J[3] ? deckLocked(W, x, z) : columnNatural(W, x, z); },
   deckCell(x, z){ const [cx, cz] = this.dock; return x >= cx - 2 && x <= cx + 2 && z >= cz && z <= cz + 1; },
   get dock(){ const [ex, ez] = LAYOUT.yard.dockEnd; return [ex + 4, ez]; },   /* the middle of the deck: five cells long, its stern against the jetty's end */
   deckY(game){ const [ex, ez] = LAYOUT.yard.dockEnd; return game.world.top(ex + 1, ez) - 1; },   /* one step down from the jetty */

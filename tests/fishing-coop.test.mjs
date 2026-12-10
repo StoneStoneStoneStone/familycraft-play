@@ -22,6 +22,16 @@ const code = await run(A, `await N.make(); return N.code`); await run(Bp, `await
 C.bothConnected = (await run(A, `return N.status`)) === 'together' && (await run(Bp, `return N.status`)) === 'together';
 await run(A, SETUP); await run(Bp, SETUP);
 const hostId = await run(A, `return N.id`);
+/* fix6 (final review 2, M1): each stop's plan comes from the layout and the ring only. Different live edits near every stop on each side (outside the ring, not sent over the net)
+   leave host and guest with the same stops, the same plans (stored and worked out again now) and the same plan in use; the edits are taken back afterwards */
+const planOf = seed => `const R=g.room, K=R.kradok, { stopPlans } = await import(new URL('engine/rooms/stop-ring.js', location.href).href), { BLOCK } = await import(new URL('engine/world/voxel.js', location.href).href);
+  const lk=Wd.lock, made=[]; Wd.lock=null; for (const s of R.fishSpots) for (let dx=-5; dx<=5; dx++) for (let dz=-5; dz<=5; dz++){ const x=s.stand[0]+dx, z=s.stand[1]+dz;
+    if (R.stopRing.has(x+','+z) || R.isWater(x,z) || R.fishBlocked(x,z) || (x+z)%${seed}) continue; const y=Wd.top(x,z); if (y>=Wd.H-1) continue; Wd.set(x,y,z,BLOCK.stone); made.push([x,y,z]); }
+  const out = JSON.stringify({ stops: K.stops, plans: R.fishSpots.map(s => s.plans), now: R.fishSpots.map(s => s.i ? stopPlans(s, R.stopEnv) : null), use: R.fishSpots.map(s => K.plan(s.i)), ring: [...R.stopRing].sort() });
+  for (const [x,y,z] of made) Wd.set(x,y,z,0); Wd.lock=lk; return made.length + '|' + out;`;
+{ const [hn, h] = (await run(A, planOf(2))).split('|'), [gn, gp] = (await run(Bp, planOf(3))).split('|'), H = JSON.parse(h);
+  C.coopPlansSame = +hn > 20 && +gn > 20 && h === gp && H.stops.length === 5 && JSON.stringify(H.now.slice(1)) === JSON.stringify(H.plans.slice(1)) && H.use.every((u, i) => JSON.stringify(u) === JSON.stringify(H.plans[i][0])); }
+
 /* old clients: an unknown k, and a malformed fish message, are ignored without a throw or a change */
 C.oldClientIgnores = await run(Bp, `const n0=F.remoteCount(); N.recv({k:'zzz_future',f:'ZZZZ',e:'cast',x:1,z:1}); N.recv({k:'fish',f:'ZZZZ',e:'nonsense',x:'a',z:null}); N.recv({k:'fish',f:'ZZZZ',e:'cast',x:NaN,z:Infinity}); return F.remoteCount()===n0`);
 /* senders: an unknown id makes no bobber; fake ids never pass the known-peer check; catch spam gives 1 cheer and at most 1 pop */
