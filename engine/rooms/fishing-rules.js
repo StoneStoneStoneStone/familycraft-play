@@ -75,3 +75,13 @@ export function rollWait(rnd){
   const t = T();
   return { wait: t.waitMin + rnd() * (t.waitMax - t.waitMin), nibbles: 1 + Math.floor(rnd() * t.nibblesMax) };
 }
+
+/* ---- fish shadows (design/fishing/shadows/motion.md; owner 2026-12-10: ONE fish shape in 3 sizes for every catch, so children guess) ----
+   the size class of each animal's shadow (the crab, squid and eel use the fish shape of their size: a big shadow might be anything) */
+export const SHADOW_SIZE = { mackerel: 'S', puffer: 'M', squid: 'L', barb: 'S', perch: 'M', catfish: 'L', tilapia: 'M', snakehead: 'L', eel: 'L', mullet: 'M', mudskipper: 'S', mudcrab: 'L' };
+/* the size class of a catch (an animal row, or anything with a .size), 'M' when unknown */
+export function shadowSize(c){ return (c && (c.size || SHADOW_SIZE[c.id])) || 'M'; }
+/* the shadow's length in cells for a size class (TUNING.fishing.shadowSizeSmall / Medium / Large) */
+export function shadowLength(size){ const t = T(); return size === 'S' ? t.shadowSizeSmall : size === 'L' ? t.shadowSizeLarge : t.shadowSizeMedium; }
+/* the island hour `sec` real seconds from `hour` (the clock runs one day per TUNING.clock.dayMinutes): the catch is reserved for the hour of its scheduled bite */
+export function hourAfter(hour, sec, dayMinutes = 20){ return ((hour + sec * 24 / (Math.max(1, dayMinutes) * 60)) % 24 + 24) % 24; }

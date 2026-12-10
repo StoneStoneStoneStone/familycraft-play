@@ -21,7 +21,7 @@ const hooks = registerHooks({
   },
 });
 const { TUNING } = await import(tuningUrl);
-const { FISH, BAIT, ROD_POWER, SPOT_HABITAT, isNight, tapWindow, pickAnimal, rollWait } =
+const { FISH, BAIT, ROD_POWER, SPOT_HABITAT, isNight, tapWindow, pickAnimal, rollWait, SHADOW_SIZE, shadowSize, shadowLength, hourAfter } =
   await import(new URL('../engine/rooms/fishing-rules.js', import.meta.url).href);
 const { ITEMS, RECIPES, toolTier } = await import(itemsUrl);
 const { apply } = await import(tuningUrl).finally(() => hooks.deregister());
@@ -75,7 +75,7 @@ test('rollWait', () => {
 });
 
 test('tuning keys', () => {
-  for (const k of ['windowBase', 'windowPerPower', 'windowPerDiff', 'windowMin', 'rodBites', 'nightFrom', 'nightTo', 'baitChanceWorm', 'baitPriceGlow', 'sellSquid', 'cheerRange', 'catchCardHold'])
+  for (const k of ['windowBase', 'windowPerPower', 'windowPerDiff', 'windowMin', 'rodBites', 'nightFrom', 'nightTo', 'baitChanceWorm', 'baitPriceGlow', 'sellSquid', 'cheerRange'])
     assert.ok(k in TUNING.fishing, k);
 });
 
@@ -229,4 +229,32 @@ test('the cat is called เหมียวฟิชชี่ / Fishy Cat everywh
   assert.deepEqual(bad, []);
   const k = readFileSync(root + 'engine/rooms/kradok.js', 'utf8');
   assert.ok(k.includes("'ร้านเหมียวฟิชชี่'") && k.includes(`"Fishy Cat's Shop"`) && /th: 'เหมียวฟิชชี่'/.test(k) && /en: 'Fishy Cat'/.test(k));
+});
+
+/* ---- fish shadows (owner 2026-12-10): one fish shape, 3 sizes, every catch has a size class ---- */
+test('shadow size class per catch: every animal is S, M or L as in motion.md, crab/squid/eel are big fish shapes', () => {
+  for (const f of FISH) assert.ok(['S', 'M', 'L'].includes(shadowSize(f)), f.id);
+  assert.equal(Object.keys(SHADOW_SIZE).length, 12);
+  assert.deepEqual(['mackerel', 'barb', 'mudskipper'].map(id => shadowSize({ id })), ['S', 'S', 'S']);
+  assert.deepEqual(['puffer', 'perch', 'tilapia', 'mullet'].map(id => shadowSize({ id })), ['M', 'M', 'M', 'M']);
+  assert.deepEqual(['squid', 'catfish', 'snakehead', 'eel', 'mudcrab'].map(id => shadowSize({ id })), ['L', 'L', 'L', 'L', 'L']);
+  assert.equal(shadowSize({ id: 'x', size: 'S' }), 'S', 'a catch can carry its own size (odd finds)');
+  assert.ok(shadowLength('S') < shadowLength('M') && shadowLength('M') < shadowLength('L'));
+  assert.ok(shadowLength('L') <= 1.05, 'a little smaller than the mockup big fish (1.10 cells)');
+});
+test('shadow tuning: every key from motion.md except the night rim, colours are hex', () => {
+  for (const k of ['shadowSizeSmall', 'shadowSizeMedium', 'shadowSizeLarge', 'shadowIdleMin', 'shadowIdleMax', 'shadowIdleSpeed', 'shadowApproachDistance', 'shadowApproachTime', 'shadowFadeIn', 'shadowWiggleHz', 'shadowWiggleDegrees', 'shadowNibbleTime', 'shadowNibbleDistance', 'shadowBiteDimTime', 'shadowEscapeSpeed', 'shadowEscapeTime', 'shadowEscapeFade', 'shadowCatchFade', 'shadowBankClearance', 'shadowDayIdleAlpha', 'shadowDayActiveAlpha', 'shadowNightIdleAlpha', 'shadowNightActiveAlpha', 'shadowEdgeSoftness'])
+    assert.equal(typeof TUNING.fishing[k], 'number', k);
+  assert.match(TUNING.fishing.shadowDayColor, /^#[0-9A-F]{6}$/i); assert.match(TUNING.fishing.shadowNightColor, /^#[0-9A-F]{6}$/i);
+  assert.ok(!Object.keys(TUNING.fishing).some(k => /Rim/.test(k)), 'no night rim keys (it would give the night animals away)');
+  const old = TUNING.fishing.shadowDayColor;
+  try { apply({ tuning: { fishing: { shadowDayColor: '#112233' } } }); assert.equal(TUNING.fishing.shadowDayColor, '#112233');
+    apply({ tuning: { fishing: { shadowDayColor: 'red; x' } } }); assert.equal(TUNING.fishing.shadowDayColor, '#112233', 'only #rrggbb is taken'); }
+  finally { TUNING.fishing.shadowDayColor = old; }
+});
+test('the catch is reserved for the hour of its scheduled bite', () => {
+  assert.ok(Math.abs(hourAfter(18.99, 0) - 18.99) < 1e-9);
+  assert.ok(Math.abs(hourAfter(18.99, 6, 20) - 19.11) < 1e-9, '6 s at 20 min a day = .12 h');
+  assert.ok(Math.abs(hourAfter(23.95, 10, 20) - .15) < 1e-9, 'wraps past midnight');
+  assert.equal(pickAnimal('sea', hourAfter(18.99, 6, 20), 'glow', () => 0).id, 'squid', 'a cast at 18:59 that bites after 19:00 is a night catch');
 });

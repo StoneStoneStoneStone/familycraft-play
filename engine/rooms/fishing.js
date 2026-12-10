@@ -7,7 +7,8 @@ import { TUNING } from '../data/tuning.js';
 import { ITEMS } from '../items/items.js';
 import { i18n } from '../core/i18n.js';
 import { SEA } from '../physics/body.js';
-import { ROD_POWER, FISH, tapWindow, pickAnimal, rollWait } from './fishing-rules.js';
+import { ROD_POWER, FISH, tapWindow, pickAnimal, rollWait, shadowSize, hourAfter } from './fishing-rules.js';
+import { FishShadows } from './fish-shadows.js';
 import { bobber, fishModel, baitModel, hookModel } from './fishing-look.js';
 import { FishBook, fishSnapshot } from '../ui/fishbook.js';
 
@@ -52,6 +53,7 @@ export class Fishing {
     this.hangLine = new THREE.Mesh(lg, this.line.material); this.hangLine.name = 'hanging line'; this.hangLine.visible = false; this.hangLine.frustumCulled = false; game.scene.add(this.hangLine);
     this.pops = []; this.remotes = new Map(); this.lastCatch = new Map();   /* other players' bobbers, keyed by their net id (Task 7) */
     this.bookUI = new FishBook(game, this);   /* the 4x3 fish book (opened from the bag panel); it counts as an open panel */
+    this.shadows = new FishShadows(game, this);   /* idle fish shadows at every stop, and the one that swims to your bobber (fish-shadows.js) */
   }
   rnd(){ return (this.debugRnd || Math.random)(); }
   book(){ return { ...this.bookData }; }
@@ -97,7 +99,7 @@ export class Fishing {
   tip(out){ const P = this.g.player.body; return (this.g.anim && this.g.anim.rodTip && this.g.anim.rodTip(out)) || out.set(P.x, P.y + 1.3, P.z); }
   /* the player's rod clip for this moment (character.js FISH_CLIP): never over a swing, a bite of food or a hurt, only over another fishing clip */
   act(type){ const P = this.g.player, a = P.action; if (a && !/^(cast|fishwait|reel|holdup)$/.test(a.type)) return; P.action = type ? { type, t: 0, dur: type === 'fishwait' ? 1e9 : CLIP_SEC[type], at: 1e9 } : null; }
-  reelIn(quiet){ if (this.state !== 'idle' && !quiet){ this.tell('reel', this.to.x, this.to.z); this.act('reel'); } else if (this.g.player.action?.type === 'fishwait') this.act(null); this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
+  reelIn(quiet){ if (this.state === 'wait' || this.state === 'bite') this.shadows.escape(); if (this.state !== 'idle' && !quiet){ this.tell('reel', this.to.x, this.to.z); this.act('reel'); } else if (this.g.player.action?.type === 'fishwait') this.act(null); this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
   pulse(on){ const b = document.getElementById('bMine'); if (b) b.classList.toggle('bite', on); }
 
   update(dt, t){
@@ -106,7 +108,7 @@ export class Fishing {
       if (!rod || I.sel !== this.slot || rod.id !== this.rodId || this.spotHere() !== this.spot || this.panelOpen()) this.reelIn();
     }
     if ((this.state === 'wait' || this.state === 'bite') && !this.g.player.action) this.act('fishwait');   /* rod held out over the water while waiting */
-    this.updateRemotes(dt, t); this.updatePops(dt); this.updateCard(dt); this.step(this.manual ? 0 : dt, t); this.updateHang(t);
+    this.updateRemotes(dt, t); this.updatePops(dt); this.updateCard(dt); this.step(this.manual ? 0 : dt, t); this.updateHang(t); this.shadows.update(dt, t);
   }
   /* the bait the next cast puts on the hook: the best one in the bag */
   hookBait(){ const I = this.g.inv; return BAIT_ORDER.find(k => I.count('bait_' + k) > 0) || 'none'; }
@@ -129,9 +131,9 @@ export class Fishing {
       if (this.t < CAST_RELEASE){ this.tip(this.from); this.bob.position.copy(this.from); }
       else { const fly = Math.min(1, (this.t - CAST_RELEASE) / Math.max(.05, F.castTravel - CAST_RELEASE)); this.bob.position.lerpVectors(this.from, this.to, fly); this.bob.position.y += Math.sin(fly * Math.PI) * F.castArc; }
       const k = Math.min(1, this.t / F.castTravel);
-      if (k >= 1){ this.state = 'wait'; this.t = 0; this.splash(.6, 4); this.castRig.visible = false; }   /* the float settles: the bait is under water, out of view, so the float stays easy to follow */
+      if (k >= 1){ this.state = 'wait'; this.t = 0; this.splash(.6, 4); this.castRig.visible = false; this.land(); }   /* the float settles: the bait is under water, out of view, so the float stays easy to follow */
     } else if (this.state === 'wait'){
-      while (this.nibbles.length && this.t >= this.nibbles[0]){ this.nibbles.shift(); this.nibT = .4; this.g.sound.play('pop'); }
+      while (this.nibbles.length && this.t >= this.nibbles[0]){ this.nibbles.shift(); this.nibT = .4; this.g.sound.play('pop'); this.shadows.nibble(); }
       if (this.t >= this.wait) this.bite();
     } else if (this.state === 'bite' && this.t > this.window) this.resolve(false);
     /* the bobber: bobs, dips on a nibble, is pulled under while the fish bites; the ring: small on a nibble, big and pulsing on the bite */
@@ -146,16 +148,24 @@ export class Fishing {
     if (this.line.visible){ this.tip(_tip); _end.set(this.bob.position.x, this.bob.position.y + .12, this.bob.position.z); const L = this.line, d = _tip.distanceTo(_end);   /* stretch the line tube from the rod tip to the bobber */
       L.position.copy(_tip); L.scale.set(1, 1, Math.max(d, 1e-3)); L.lookAt(_end); }
   }
+  /* the float settles: the catch is reserved now (one roll, for the hour of the scheduled bite, the cast's water and bait), so its shadow can swim in
+     with the right size; the same catch then bites (design/fishing/shadows/motion.md). Wait, nibbles, odds, window and costs are unchanged */
+  land(){
+    const g = this.g, hour = hourAfter(g.day.h, this.wait, TUNING.clock.dayMinutes);
+    this.fish = pickAnimal(this.spot.habitat, hour, this.bait, () => this.rnd());
+    this.shadows.approach(this.to, shadowSize(this.fish), Math.min(this.wait, this.nibbles.length ? this.nibbles[0] : this.wait), this.spot.i);
+  }
   bite(){
-    const g = this.g; if (this.bait !== 'none' && g.inv.count('bait_' + this.bait) < 1) this.bait = BAIT_ORDER.find(k => g.inv.count('bait_' + k) > 0) || 'none';   /* the cast's bait left the bag during the wait: the best bait still there, or none */
-    this.fish = pickAnimal(this.spot.habitat, g.day.h, this.bait, () => this.rnd());   /* rolled now, from the hour at the bite (night may have started while waiting) */
+    const g = this.g; if (this.bait !== 'none' && g.inv.count('bait_' + this.bait) < 1) this.bait = BAIT_ORDER.find(k => g.inv.count('bait_' + k) > 0) || 'none';   /* the cast's bait left the bag during the wait: the best bait still there (or none) is used up; the reserved catch stays */
+    if (!this.fish) this.land();   /* (a bite with no landing never happens in play; kept safe for tests that jump states) */
+    this.shadows.bite();
     this.window = tapWindow(this.power, this.fish.diff, this.fish.time === 'both'); this.state = 'bite'; this.t = 0;
     this.splash(1, 6); g.sound.play('water'); this.pulse(true); g.hud.say(g.t('fish_bite'), Math.round(this.window * 1000) + 300);
     g.bus.emit('fish_bite', { id: this.fish.id, spot: this.spot.i }); this.track('bite', { id: this.fish.id, window: Math.round(this.window * 100) / 100 }); this.tell('bite', this.to.x, this.to.z);
   }
   /* a real bite ends: caught (tapped in the window) or lost. Order: the fish into the bag, then bait, then the rod's use, so a rod breaking on this bite still lands the catch */
   resolve(caught){
-    const g = this.g, I = g.inv, f = this.fish, P = g.player.body, at = this.to.clone(), bait = this.bait, rodId = this.rodId, win = this.window; this.reelIn(true); this.act(caught ? 'holdup' : 'reel');   /* landed: he lifts the rod and the catch up; lost: he pulls the empty line in */
+    const g = this.g, I = g.inv, f = this.fish, P = g.player.body, at = this.to.clone(), bait = this.bait, rodId = this.rodId, win = this.window; if (caught) this.shadows.caught(); else this.shadows.escape(); this.reelIn(true); this.act(caught ? 'holdup' : 'reel');   /* landed: he lifts the rod and the catch up; lost: he pulls the empty line in */
     let first = false, full = false;
     if (caught){
       first = !this.bookData[f.id]; this.bookData[f.id] = (this.bookData[f.id] || 0) + 1;
