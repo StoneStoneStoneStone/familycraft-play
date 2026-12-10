@@ -6,8 +6,9 @@
 // Layout is drawn on an 844 x 390 board scaled to the screen, so every size holds at phone size.
 // Premium look (owner pick "A mixed with B", 2026-12-10, design/fishing/premium): the centre is B, the clay icon standing on the lit oak pedestal
 // (reveal_pedestal) with the soft rays behind it (reveal_rays, slow turn, screen blend) and the warm glow on its top (reveal_glow); everything around it
-// is A: the oak frame, the teal (animal) or riverbed (odd find) wash, the painted type plate, the NEW! ribbon, the oak-and-cream plaque with the
-// name, the English word, the joke, the fact, the speaker and Continue, the painted coin. A friend's bubble is the painted cream bubble with the clay icon.
+// is A: the oak frame, the teal (animal) or riverbed (odd find) wash, the painted type plate, the painted coin. The right side is Panel A
+// "Collector's Plaque" (fix8, owner pick, design/fishing/premium/reveal-panel/reveal-panel.md): a small NEW! ribbon, the carved name plaque, the joke
+// as a speech tag, the fact on the pinned paper (img/fishing/fishing_pinned_fact_paper.png), a round teal Listen beside a wide Sun Continue. A friend's bubble is the painted cream bubble with the clay icon.
 import * as THREE from 'three';
 import { iconUrl, fishingImg, coinImg } from './fish-icons.js';
 import { i18n } from '../core/i18n.js';
@@ -30,9 +31,9 @@ export class CatchReveal {
       <p class="crFull"><span lang="th">กระเป๋าเต็ม ปล่อยกลับน้ำไปแล้ว</span><span lang="en">Bag full, so it went back in the water</span></p>
       <div class="crPlaque"><p class="crNew"><b lang="th">ใหม่!</b><span lang="en">NEW!</span></p>
       <div class="crInfo"><h2 class="crTh" lang="th"></h2><p class="crEn" lang="en"></p></div>
-      <div class="crJoke"><p class="crJokeTh" lang="th"></p><p class="crJokeEn" lang="en"></p></div>
-      <div class="crPaper"><div class="crFact"><p class="crFactTh" lang="th"></p><p class="crFactEn" lang="en"></p></div><button class="crSpeak" type="button" aria-label="ฟังเสียง / Listen">${SPEAK}</button></div>
-      <button class="crGo" type="button" disabled><b lang="th">แตะเพื่อไปต่อ</b><span lang="en">Tap to continue</span></button></div></div>`;
+      <div class="crMid"><div class="crJoke"><p class="crJokeTh" lang="th"></p><p class="crJokeEn" lang="en"></p></div>
+      <div class="crPaper"><div class="crFact"><p class="crFactTh" lang="th"></p><p class="crFactEn" lang="en"></p></div></div></div>
+      <button class="crSpeak" type="button" aria-label="ฟังเสียง / Listen">${SPEAK}</button><button class="crGo" type="button" disabled><b lang="th">แตะเพื่อไปต่อ</b><span lang="en">Tap to continue</span></button></div></div>`;
     document.body.append(el);
     this.board = el.querySelector('.crBoard'); this.icon = el.querySelector('.crIcon'); this.go = el.querySelector('.crGo');
     /* a fresh press: only a pointer that went down after the gate opened (a held press from the catch or the last reveal never counts) */
@@ -62,9 +63,14 @@ export class CatchReveal {
     $('.crJokeTh').textContent = f.jokeTh || ''; $('.crJokeEn').textContent = f.jokeEn || ''; $('.crCoin b').textContent = String(f.sell);
     this.go.disabled = true; $('.crSpeak').hidden = !this.voices().length; this.stopSpeech();
     el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); this.fit();
+    this.fitText();
     this.icon.src = iconUrl(f);   /* fix7 (owner): the clay icon the shop uses stands on the pedestal, bobbing gently (css/fishing.css crBob); no 3D model is loaded */
     this.g.track && this.g.track('fish', { ev: 'reveal', id: f.id, junk: !!f.junk, first: !!c.first });
   }
+  /* Panel A (fix8): the joke tag and the fact paper share the space between the name plaque and the footer; a long joke or fact steps the
+     words down one or two sizes (tight, tighter) so nothing ever runs under Continue */
+  fitText(){ const el = this.el, mid = el.querySelector('.crMid'); el.classList.remove('tight', 'tighter');
+    for (const k of ['tight', 'tighter']){ if (mid.scrollHeight <= mid.clientHeight + 1) break; el.classList.add(k); } }
   /* the board keeps its 844 x 390 layout and is scaled to fit the screen */
   fit(){ const s = Math.min(innerWidth / BW, innerHeight / BH); this.board.style.transform = `translate(-50%, -50%) scale(${s})`; }
   update(dt){

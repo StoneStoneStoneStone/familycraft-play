@@ -92,7 +92,7 @@ export function hourAfter(hour, sec, dayMinutes = 20){ return ((hour + sec * 24 
    [id, Thai, English, waters, shadow size, joke TH, joke EN, fact TH, fact EN] (Mug and Sock facts replaced by the owner's lines) */
 const JUNK_ROWS = [
   ['boot', 'รองเท้าบูต', 'Boot', ['creek', 'mouth'], 'L', 'อีกข้างไปไหนนะ?', 'Where’s the other one?',
-    'รองเท้าบูตยางช่วยให้เท้าแห้งเวลาเดินลุยน้ำ', 'Rubber wellies help keep your feet dry in puddles.'],
+    'บูตยางช่วยให้เท้าแห้งเวลาเดินลุยน้ำ', 'Rubber boots keep feet dry in puddles.'],
   ['underpants', 'กางเกงใน', 'Underpants', ['pond', 'creek'], 'M', 'เกือบได้ปลากางเกงในแล้ว!', 'I nearly caught an underpants fish!',
     'เส้นใยฝ้ายงอกออกมาจากเมล็ดฝ้าย', 'Cotton fibres grow from cotton seeds.'],
   ['rubber_duck', 'เป็ดยาง', 'Rubber duck', ['pond', 'mouth'], 'S', 'เป็ดตัวนี้ไม่ต้องให้อาหาร', 'This duck doesn’t need feeding.',
