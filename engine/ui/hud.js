@@ -99,7 +99,7 @@ export class Hud {
     /* Graphics: art style (Classic / Soft painted) and quality; engine/fx/softlook.js applies them at once and saves them */
     document.querySelectorAll('#gfxStyle button').forEach(b => b.onclick = () => { if (!game.look) return; game.look.setStyle(b.dataset.v); this.syncSet(); game.track('setting_change', { key: 'gfx_style', value: b.dataset.v }); });
     document.querySelectorAll('#gfxQ button').forEach(b => b.onclick = () => { if (!game.look) return; game.look.setQuality(b.dataset.v); this.syncSet(); game.track('setting_change', { key: 'gfx_quality', value: b.dataset.v }); });
-    $('bagX').onclick = () => this.bag(false); $('bagP').addEventListener('pointerdown', e => { if (e.target === $('bagP')) this.bag(false); });
+    $('bagX').onclick = () => this.bag(false); $('bagXT').onclick = () => this.bag(false); $('bagP').addEventListener('pointerdown', e => { if (e.target === $('bagP')) this.bag(false); });
     this.slots(); this.syncSet(); this.view(game.cam ? game.cam.mode : 'third');
   }
   skin(k){ document.body.classList.remove('skin-a', 'skin-b', 'skin-c'); document.body.classList.add('skin-' + k); store.set('fc-skin', k); document.querySelectorAll('#skins button').forEach(b => b.classList.toggle('on', b.dataset.s === k)); }
@@ -118,7 +118,16 @@ export class Hud {
     this.mainUses = ['water', 'sprout', 'apple', 'box'].includes(kind);   // these act once per press (place, plant, water, eat); the rest dig or hit while held
     if ($('bagP').classList.contains('on')) this.drawBag(); if ($('craftP').classList.contains('on')) this.drawCraft();
   }
-  bag(open){ $('bagP').classList.toggle('on', open); if (open){ this.pick = null; this.drawBag(); } }
+  bag(open){ $('bagP').classList.toggle('on', open); if (open){ this.pick = null; this.drawBag(); this.bagRail(); } }
+  /* the bag's own scroll rail (owner 2026-12-10: phones hide the browser scrollbar): shows how far down you are, drag it or tap it to scroll */
+  bagRail(){ const G = $('bagGrid'), R = $('bagRail'), T = $('bagThumb'); if (!G || !R) return;
+    const sync = () => { const over = G.scrollHeight - G.clientHeight; R.classList.toggle('off', over <= 2); if (over <= 2) return;
+      const h = Math.max(28, R.clientHeight * G.clientHeight / G.scrollHeight); T.style.height = h + 'px'; T.style.top = (R.clientHeight - h) * G.scrollTop / over + 'px'; };
+    if (!this.bagRailOn){ this.bagRailOn = true; G.addEventListener('scroll', sync, { passive: true }); addEventListener('resize', sync);
+      const go = e => { const r = R.getBoundingClientRect(), h = T.offsetHeight, u = Math.min(1, Math.max(0, (e.clientY - r.top - h / 2) / Math.max(1, r.height - h))); G.scrollTop = u * (G.scrollHeight - G.clientHeight); };
+      R.addEventListener('pointerdown', e => { e.preventDefault(); R.setPointerCapture(e.pointerId); go(e); R.onpointermove = go; });
+      R.addEventListener('pointerup', () => { R.onpointermove = null; }); R.addEventListener('pointercancel', () => { R.onpointermove = null; }); }
+    requestAnimationFrame(sync); }
   drawBag(){
     const inv = this.g.inv, el = this.bagEl; el.innerHTML = '';
     inv.slots.forEach((s, i) => { const d = document.createElement('div'); d.className = 'slot' + (i < HOTBAR ? ' hot' : '') + (i === this.pick ? ' on' : ''); d.innerHTML = this.slotHtml(s);

@@ -262,3 +262,14 @@ body.skin-c #bSit{background:radial-gradient(circle at 50% 30%,#bfe3f5,#6a9fbf 6
 
 /* a character's call-out sign hangs on nothing (owner 2026-12-09) */
 body.skin-c #hint.noRope::before,body.skin-c #hint.noRope::after{display:none}
+
+/* bag on a sideways phone (owner 2026-12-10): the card fits the screen, the grid scrolls with a visible wooden bar, a round red close sits top right */
+#bagP .card{position:relative;max-height:calc(100vh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column;box-sizing:border-box}
+#bagP h2,#bagP small,#bagX{flex:none}
+#bagGrid{flex:1 1 auto;min-height:0;max-height:100%;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:2px 8px 2px 2px;align-content:start;}
+#bagGrid::-webkit-scrollbar{display:none}
+.bag-scroll{flex:1 1 auto;min-height:0;display:flex;gap:8px;margin-bottom:12px}.bag-scroll #bagGrid{margin-bottom:0}
+.bag-rail{flex:none;width:16px;border-radius:8px;background:linear-gradient(#5a3414,#7a4a22);box-shadow:inset 0 2px 3px rgba(58,31,8,.35);position:relative;touch-action:none;cursor:pointer}.bag-rail.off{visibility:hidden}
+.bag-thumb{position:absolute;left:1px;right:1px;top:0;min-height:28px;border-radius:6px;background:linear-gradient(90deg,#FFE7A8,#F2B84B);border:2px solid #3A1F08;box-shadow:0 2px 0 #3A1F08;box-sizing:border-box}
+.bag-x{position:absolute;top:-12px;right:-12px;z-index:2;width:48px;height:48px;border-radius:50%;border:3px solid #3A1F08;background:#E5484D;box-shadow:0 4px 0 #3A1F08;display:grid;place-items:center;padding:0;cursor:pointer}
+.bag-x:active{transform:translateY(3px);box-shadow:0 1px 0 #3A1F08}
