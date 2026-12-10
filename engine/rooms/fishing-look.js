@@ -1,7 +1,7 @@
 // Fishing look (owner 2026-12-09): the fishing spots, bobber, rod in hand, the caught animal, the bait and the Fishy Cat's basket stall (code name kradok).
 // Task 9 (2026-12-10): the real low-poly models come from models/fish.glb, rods.glb and fish-props.glb (built by tools/fishing_lowpoly.py,
 // vertex-coloured, one named root per model). They load once; until they arrive (or if a file fails) the stand-ins below are used.
-// spotMarker / bobber / rodModel / baitModel / hookModel / basketStall return a group whose stand-in is swapped for the model in place when it lands;
+// fishSign / bobber / rodModel / baitModel / hookModel / basketStall return a group whose stand-in is swapped for the model in place when it lands;
 // fishModel(id) stays synchronous (the catch reveal renders it at once): a model copy when loaded, else the stand-in.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -36,19 +36,14 @@ const FISH_COLOR = { mackerel: '#59746C', puffer: '#947235', squid: '#DE825F', b
 
 const mesh = (geo, color, x = 0, y = 0, z = 0, o) => { const m = new THREE.Mesh(geo, clay(color, o)); m.position.set(x, y, z); m.castShadow = true; return m; };
 
-/* a rope post with a little fish board, standing on a casting shelf; the board faces +z (the caller turns the group toward the water) */
-export function spotMarker(){
-  const g = new THREE.Group(); g.name = 'fishing spot';
-  g.add(mesh(new THREE.CylinderGeometry(.09, .11, 1.5, 7), '#8a5a34', 0, .75, 0));
-  g.add(mesh(new THREE.CylinderGeometry(.14, .14, .06, 7), '#6b4426', 0, 1.52, 0));
-  const board = mesh(new THREE.BoxGeometry(.62, .4, .06), '#f3e9d2', 0, 1.2, .1); g.add(board);
-  const fish = mesh(new THREE.ConeGeometry(.11, .3, 4), '#2aa6c8', -.02, 1.2, .14); fish.rotation.z = Math.PI / 2; g.add(fish);
-  const tail = mesh(new THREE.ConeGeometry(.09, .12, 3), '#2aa6c8', .17, 1.2, .14); tail.rotation.z = -Math.PI / 2; g.add(tail);
-  const fish2 = fish.clone(), tail2 = tail.clone(); fish2.position.z = tail2.position.z = .06; g.add(fish2, tail2);   /* the same fish on the back of the board, so it reads from both sides */
-  g.add(mesh(new THREE.ConeGeometry(.1, .3, 3), '#ffc94d', 0, 1.8, 0), mesh(new THREE.CylinderGeometry(.02, .02, .3, 4), '#fff6e8', 0, 1.65, 0));   /* a gold pennant on top, easy to spot from far */
-  g.scale.setScalar(1.3);
-  const rope = new THREE.Mesh(new THREE.TorusGeometry(.18, .025, 5, 10, Math.PI * 1.5), clay('#d9b777')); rope.position.set(0, .55, 0); rope.rotation.x = Math.PI / 2; rope.castShadow = true; g.add(rope);
-  const out = new THREE.Group(); out.name = g.name; out.add(g); g.name = 'fishing spot stand-in'; return swapIn(out, 'props', 'spotMarker');
+/* the fish sign (fix7, owner pick A "carved mackerel", design/fishing/sign/sign.md): an oak board cut to a fish, painted both sides, on a short stub.
+   0.68 wide, 0.70 tall; the painted face looks +z (the caller turns it toward the water). The stand-in is a plain oak board until fish-props.glb lands */
+export function fishSign(){
+  const g = new THREE.Group(); g.name = 'fish sign stand-in';
+  g.add(mesh(new THREE.BoxGeometry(.12, .3, .09), '#b57a4e', .03, .15, 0), mesh(new THREE.BoxGeometry(.6, .4, .1), '#2fb39e', 0, .46, 0));
+  const out = new THREE.Group(); out.name = 'fish sign'; out.add(g);
+  /* a tiny Teal emission on the painted back, so the fish still reads after dark (the glow stays on the surface, no light) */
+  return swapIn(out, 'props', 'fishSign', c => c.traverse(o => { if (o.isMesh && /^fishSign_teal/.test(o.name)) o.material = clay('#ffffff', { vertexColors: true, bumpMap: null, emissive: '#2FB39E', emissiveIntensity: .22 }); }));
 }
 
 /* red and white float */

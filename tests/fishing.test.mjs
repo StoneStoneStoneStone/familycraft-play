@@ -12,12 +12,13 @@ const ready = async () => { await p.waitForFunction(() => window.__g && window._
 try {
   await p.goto(BASE + 'game.html?debug&fresh', { waitUntil: 'networkidle0', timeout: 90000 }); await ready();
   await p.evaluate(() => { window.g0 = () => window.__g; });
-  C.markers = await p.evaluate(() => { const g = window.__g, S = g.room.fishSpots, W = g.world; return S.length === 5 && S.every(s => s.marker && s.marker.parent === g.scene && s.marker.visible && Math.abs(s.marker.position.x - W.wx(s.stand[0])) <= 2 && Math.abs(s.marker.position.z - W.wx(s.stand[1])) <= 2); });
+  /* fix7: the fish signs (design A): two on the jetty, one on each platform, in the scene, each within 6 cells of the child's stand */
+  C.markers = await p.evaluate(() => { const g = window.__g, S = g.room.fishSpots, W = g.world; return S.length === 5 && S.every(s => s.signs && s.signs.length === (s.i ? 1 : 2) && s.marker === s.signs[0] && s.signs.every(m => m.parent === g.scene && m.visible && Math.abs(m.position.x - W.wx(s.stand[0])) <= 6 && Math.abs(m.position.z - W.wx(s.stand[1])) <= 2)); });
   C.castCellWater = await p.evaluate(() => { const g = window.__g, R = g.room, r = 2.5, half = i => 0; return R.fishSpots.every(s => { const dx = Math.max(Math.abs(s.cast[0] - s.stand[0]) - half(s.i), 0), dz = Math.max(Math.abs(s.cast[1] - s.stand[1]) - half(s.i), 0); return R.isWater(s.cast[0], s.cast[1]) && Math.hypot(dx, dz) <= r && typeof s.habitat === 'string'; }); });
   /* isWater calls the pier deck and the trade boat's berth 'sea': check the cast cells by hand against the real rectangles */
   C.castNotBlocked = await p.evaluate(() => { const R = window.__g.room, inR = (c, [x0, x1, z0, z1]) => c[0] >= x0 && c[0] <= x1 && c[1] >= z0 && c[1] <= z1; return R.fishSpots.every(s => !inR(s.cast, [52, 55, 88, 95]) && !inR(s.cast, [56, 59, 89, 93]) && !inR(s.cast, [46, 51, 88, 95]) && !inR(s.cast, [54, 55, 82, 87])); });
   /* stops-brief 2026-12-10: stop 1 is on the beach jetty (deck y=1, casting east), not the arrival pier */
-  C.jettyStand = await p.evaluate(() => { const g = window.__g, s = g.room.fishSpots[0], W = g.world; return s.stand.join() === '73,95' && s.post.join() === '72,95' && s.cast[0] > 73 && s.cast[1] === 95 && Math.abs(s.marker.position.y - 1.05) < .01 && W.top(73, 95) === 1 && W.top(70, 94) === 1; });
+  C.jettyStand = await p.evaluate(() => { const g = window.__g, s = g.room.fishSpots[0], W = g.world; return s.stand.join() === '73,95' && s.post.join() === '72,95' && s.cast[0] > 73 && s.cast[1] === 95 && Math.abs(s.marker.position.y - 1) < .01 && W.top(73, 95) === 1 && W.top(70, 94) === 1; });
   /* the arrival pier keeps no fishing sign or spot: no marker, stand, post, cast or pad on the pier, berth or trade boat */
   C.pierClean = await p.evaluate(() => { const g = window.__g, R = g.room, W = g.world, inR = (c, [x0, x1, z0, z1]) => c[0] >= x0 && c[0] <= x1 && c[1] >= z0 && c[1] <= z1, bad = [[52, 55, 88, 95], [56, 59, 89, 93], [46, 51, 88, 95]];
     return R.fishSpots.every(s => [s.stand, s.post, s.cast, s.pad, [Math.round(s.marker.position.x + W.H0), Math.round(s.marker.position.z + W.H0)]].every(c => !bad.some(r => inR(c, r)))); });
@@ -29,9 +30,16 @@ try {
   C.castFar = await p.evaluate(() => { const g = window.__g, R = g.room, r = 2.5; return R.fishSpots.every(s => { const h = 0, D = (x, z) => Math.hypot(Math.max(Math.abs(x - s.stand[0]) - h, 0), Math.max(Math.abs(z - s.stand[1]) - h, 0));
     let max = 0; for (let x = s.stand[0] - 5; x <= s.stand[0] + 5; x++) for (let z = s.stand[1] - 5; z <= s.stand[1] + 5; z++) if (R.isWater(x, z) && !R.fishBlocked(x, z) && D(x, z) <= r) max = Math.max(max, D(x, z));
     const d = D(...s.cast); return d <= max + 1e-6 && (max < 2 || d >= 2); }); });   /* stops-brief: out ahead of the deck, 2+ cells where the water allows (not always the very farthest) */
-  /* (C2): the post stands beside the stand (off the stand cell / pad), on ground at the stand's height, its board facing the stand */
-  C.markerBeside = await p.evaluate(() => g0().room.fishSpots.every(s => { const cheb = Math.max(Math.abs(s.post[0] - s.stand[0]), Math.abs(s.post[1] - s.stand[1])), face = s.i === 0 ? Math.PI : Math.atan2(-s.out[0], -s.out[1]);   /* stops-brief: the post beside the child on the deck, its board facing the lane (jetty) or inland */
-    return cheb === 1 && Math.abs(s.marker.position.y - (s.top + .05)) < .01 && Math.abs(Math.atan2(Math.sin(s.marker.rotation.y - face), Math.cos(s.marker.rotation.y - face))) < 1e-3; }));
+  /* fix7: the signs stand on the deck's edge (the jetty: its side rims outside the walkable bounds; a platform: the water lip of the cell that is not the child's),
+     never on the stall, cat or child cell, about 0.7 tall, at deck height, the post on the deck and the board looking out over the water */
+  C.markerBeside = await p.evaluate(() => { const g = window.__g, W = g.world, J = g.room.fishJetty.userData.bounds, cell = m => [Math.round(m.position.x + W.H0), Math.round(m.position.z + W.H0)];
+    return g0().room.fishSpots.every(s => s.signs.every(m => { const c = cell(m), b = new THREE_Box(m); if (Math.abs(m.position.y - (s.top + (s.i ? .05 : 0))) > .01 || b.h < .6 || b.h > .8) return false;
+      if (c[0] === s.stand[0] && c[1] === s.stand[1]) return false;
+      if (s.i === 0) return (m.position.x < J.x0 || m.position.x > J.x1) && c[1] === 94 && c[0] >= 68 && c[0] <= 73;
+      const [x0, x1, z0, z1] = s.deck; return c[0] >= x0 && c[0] <= x1 && c[1] >= z0 && c[1] <= z1 && g.room.isWater(c[0], c[1]) && Math.abs(Math.atan2(Math.sin(m.rotation.y - Math.atan2(s.out[0], s.out[1])), Math.cos(m.rotation.y - Math.atan2(s.out[0], s.out[1])))) < 1e-3; }));
+    function THREE_Box(m){ let y0 = 1e9, y1 = -1e9; m.updateMatrixWorld(true); m.traverse(o => { if (o.isMesh){ o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); y0 = Math.min(y0, bb.min.y); y1 = Math.max(y1, bb.max.y); } }); return { h: y1 - y0 }; } });
+  /* fix7: no rope rail on the beach jetty (posts and ropes gone), the lantern stays */
+  C.jettyNoRail = await p.evaluate(() => { const J = window.__g.room.fishJetty, loose = J.children.filter(o => o.isMesh && !o.isInstancedMesh).length; let lamp = 0; J.traverse(o => { if (/lantern/.test(o.name)) lamp++; }); return loose === 0 && lamp >= 1;   /* rail posts and rope spans were plain meshes straight on the jetty group */ });
   /* the signs never stand on a pier bench, seat, pot or lamp (owner 2026-12-10) */
   C.markerClearOfPier = await p.evaluate(() => { const g = window.__g, P = g.room.pier.userData, pts = [...P.seats, ...P.lamps.map(l => l.position), P.pot, { x: g.world.wx(54.85), z: g.world.wx(90) }, { x: g.world.wx(54.85), z: g.world.wx(93.65) }];
     return pts.length >= 10 && g.room.fishSpots.every(s => pts.every(q => Math.hypot(s.marker.position.x - q.x, s.marker.position.z - q.z) >= 0.6)); });
@@ -151,7 +159,7 @@ try {
     document.querySelector('#fishBookP .fbX').click(); return shown && open && !document.getElementById('fishBookP').classList.contains('on'); });
   /* the catch card shows the same render, name, the new badge, the fact and the count */
   C.catchCardImg = await p.evaluate(async () => { const g = window.__g, F = T.F(); T.reset(); F.bookData = {}; T.rod(30); T.place(0); F.press(); T.toBite(); F.press(); await new Promise(r => setTimeout(r, 700));
-    const c = F.reveal.el, cv = c.querySelector('canvas.crModel'); F.reveal.skip(1); return c.classList.contains('on') && !!cv && cv.width > 0 && c.textContent.includes('ปลาทู') && c.textContent.includes('NEW!') && getComputedStyle(c.querySelector('.crNew')).display !== 'none' && c.querySelector('.crFactTh').textContent.length > 10; });   /* final3: the catch reveal replaced the catch card */
+    const c = F.reveal.el, cv = c.querySelector('img.crIcon'); F.reveal.skip(1); return c.classList.contains('on') && !!cv && /fish_mackerel\.png/.test(cv.src) && c.textContent.includes('ปลาทู') && c.textContent.includes('NEW!') && getComputedStyle(c.querySelector('.crNew')).display !== 'none' && c.querySelector('.crFactTh').textContent.length > 10; });   /* final3: the catch reveal replaced the catch card */
   await W(300); await p.screenshot({ path: OUT('catch-card.jpg'), type: 'jpeg', quality: 88 });
   C.cardInside844 = await p.evaluate(() => { const c = window.__g.room.fishing.reveal.el.querySelector('.crBoard'), r = c.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1; });
   await vp(1180, 560);

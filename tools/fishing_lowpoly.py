@@ -1,15 +1,23 @@
 """FamilyCraft fishing low-poly models (Task 9, 2026-12-10): 12 catch animals, 7 rods, 3 baits, Kradok's basket stall,
-the spot marker and the bobber, built by code in headless Blender 5.3 and exported as three GLBs.
+the fish sign (fix7: replaced the old rope post + board "spotMarker") and the bobber, built by code in headless Blender 5.3 and exported as three GLBs.
 
 HOW IT WAS MADE (the route to reuse; design/ is gitignored, so this header is the committed record)
   Build:   /opt/homebrew/bin/blender -b --factory-startup --python tools/fishing_lowpoly.py            (build + check + export)
   Sheets:  /opt/homebrew/bin/blender -b --factory-startup --python tools/fishing_lowpoly.py -- render  (also tools/out/fishing/*.png)
+  Sign:    /opt/homebrew/bin/blender -b --factory-startup --python tools/fishing_lowpoly.py -- props sign
+           (fix7, 2026-12-10, owner pick A "carved mackerel", design/fishing/sign/sign.md + sign-A.png: writes ONLY models/fish-props.glb,
+           so fish.glb, rods.glb and junk.glb stay byte-identical; `sign` renders tools/out/fishing/fish-sign.png front + turned to compare
+           with sign-A.png). build_sign(): one Oak board extruded from a 20-point fish outline (dorsal fin, deep tail fork) with a 0.016
+           bevel ring each side (_inset() offsets the CCW outline along its mean edge normals), an 8-sided chamfered post whose top ends
+           inside the belly, and the paint as flat single-sided n-gons (flat()) just proud of both faces: Teal back, Cream belly split
+           by one shared curve, Sun tail, Ink hexagon eye and two Ink strokes. 0.68 wide, 0.70 tall (0.23 stub), 0.10 deep, 252 tris
+           (check 120-300). Game: fishing-look.js fishSign() (teal pieces get a tiny emissive), placed by home-island.js signSpots().
   Junk:    /opt/homebrew/bin/blender -b --factory-startup --python tools/fishing_lowpoly.py -- junk icons
            (odd finds, 2026-12-10: writes ONLY models/junk.glb, so the three older GLBs stay byte-identical; `icons` also renders
            tests/out/junk-models.png and tools/out/fishing/junk_<id>.png at 512 px with a clear background, then
            `sips -Z 128 tools/out/fishing/junk_<id>.png --out img/items/junk_<id>.png` makes the item icons)
   Outputs: models/fish.glb (one root per fish id + <id>_hold empty), models/rods.glb (rod_<mat> x7 + rod_<mat>_line empty),
-           models/fish-props.glb (bait_worm, bait_shrimp, bait_glow, basketStall, spotMarker, bobber),
+           models/fish-props.glb (bait_worm, bait_shrimp, bait_glow, basketStall, fishSign, bobber),
            models/junk.glb (junk_<id> x10 + junk_<id>_hold empty: boot, underpants, rubber_duck, sock, bucket, mug, plastic_bottle,
            sponge, comb, bowl; design/fishing/junk/lowpoly.md + junk-v2.png: each find wears a draped weed ribbon and a water drip).
   Route:   the project's proven prop route (tools/turbot_build.py): exec the shared helper fc_build.py for lin() and build plain
@@ -35,7 +43,7 @@ HOW IT WAS MADE (the route to reuse; design/ is gitignored, so this header is th
   Checks:  tri budget per model (fish 150-400, rod <=150, bait <=120, stall <=800, junk = the lowpoly.md caps 96-220) and named anatomy (squid_arm_1..8 +
            squid_tentacle_L/R, 8 catfish barbels, crab 2 claws + 6 walking legs + 2 paddles); exits 1 and writes nothing on a fail.
   Axes:    Blender Z up; fish head +X; front of the stall / marker board = -Y (glTF/three +Z). Units = three.js world units,
-           matching the old stand-ins (fish ~1.3 long, marker 2.5 tall, stall 1.2 x 0.6, rod 1.4 with the root at the grip middle).
+           matching the old stand-ins (fish ~1.3 long, fish sign 0.70 tall, stall 1.2 x 0.6, rod 1.4 with the root at the grip middle).
   Gotchas: parent with o.parent + identity inverse (matrix_world is stale before a depsgraph update); recalc normals on closed
            meshes but never on two-faced sheets (wind those by signed area); the loft mirror list skips +-90; the crab is turned
            claws-first (-Y) for the fish book camera; in game the rod is lifted .06 to the fist and fishModel copies own geometry.
@@ -625,28 +633,57 @@ def build_bobber():
     tube('bobber_stick', [(0, 0, .08), (0, 0, .21), (0, 0, .235)], [.016, .012, 0], 4, lambda i, a, s: '#FFF6E8', r, smooth=False, ref=(1, 0, 0))
     return r
 
-def build_marker():
-    """rope post with a fish board (board faces -Y = three +Z) and a gold pennant; final size, ground at z 0"""
-    r = empty('spotMarker'); wood, woodD = '#8A5A34', '#6B4426'
-    tube('spotMarker_post', [(0, 0, 0), (0, 0, 1.0), (0, 0, 1.98)], [.145, .13, .12], 6, lambda i, a, s: wood if i == 0 else '#94633B', r, smooth=False, ref=(1, 0, 0))
-    tube('spotMarker_cap', [(0, 0, 1.96), (0, 0, 2.03), (0, 0, 2.04)], [.18, .17, 0], 6, lambda i, a, s: woodD, r, smooth=False, ref=(1, 0, 0), cap0=True)
-    # board: oak frame + cream face on both sides, a teal fish and a sky wave painted as flat pieces
-    box('spotMarker_frame', (0, -.2, 1.56), (.44, .05, .29), OAK, r)
-    box('spotMarker_board', (0, -.2, 1.56), (.4, .062, .25), '#F5E6D3', r)
-    box('spotMarker_bracket', (0, -.1, 1.56), (.06, .06, .05), '#6B4426', r)
+# ------------------------------------------------------------------ fish sign (fix7, owner pick A "carved mackerel", design/fishing/sign/sign.md)
+SIGN_V = 1.15                                   # the outline below is drawn at 0.405 high; x1.15 -> the sheet's 0.47 fish on a 0.23 stub = 0.70 tall
+SIGN_C = .23 + .17 * SIGN_V                     # board centre height: the tail tips (v -0.17) sit on top of the 0.23 stub
+SIGN_OUT = [(.34, .01), (.31, .08), (.24, .135), (.12, .16), (.02, .235), (-.045, .215), (-.065, .15), (-.13, .085), (-.17, .05), (-.29, .17),
+            (-.345, .16), (-.26, 0), (-.345, -.16), (-.29, -.17), (-.17, -.05), (-.10, -.10), (0, -.145), (.12, -.15), (.24, -.12), (.31, -.07)]
+def _inset(pts, d):
+    """move each outline point d inward along the mean of its two edge normals (counter-clockwise outline)"""
+    n = len(pts); out = []
+    for k in range(n):
+        (ax, ay), (bx, by), (cx, cy) = pts[k - 1], pts[k], pts[(k + 1) % n]
+        e1 = Vector((bx - ax, by - ay)).normalized(); e2 = Vector((cx - bx, cy - by)).normalized()
+        nl = Vector((-e1.y, e1.x)) + Vector((-e2.y, e2.x))          # left normals = inward for a CCW outline
+        nl = nl.normalized() if nl.length > 1e-6 else Vector((-e1.y, e1.x))
+        out.append((bx + nl.x * d, by + nl.y * d))
+    return out
+def _sv(u, v, y): return (u, y, SIGN_C + v * SIGN_V)
+def flat(name, pts, col, y, side, parent):
+    """one single-sided n-gon in the board plane at depth y, facing -Y (side -1, the front) or +Y (side +1, the back)"""
+    area = sum(pts[k][0] * pts[(k + 1) % len(pts)][1] - pts[(k + 1) % len(pts)][0] * pts[k][1] for k in range(len(pts)))
+    idx = list(range(len(pts))) if area > 0 else list(reversed(range(len(pts))))   # CCW in (u, v) = normal -Y
+    if side > 0: idx = list(reversed(idx))
+    return mk(name, [_sv(u, v, y) for (u, v) in pts], [tuple(idx)], col, parent, False, None, recalc=False)
+def build_sign():
+    """the carved mackerel: one beveled Oak board cut to the fish outline (dorsal fin, deep tail fork) on a chamfered Oak post,
+    both faces painted as flat pieces (Teal back, Cream belly, Sun tail, Ink eye + two strokes). Front -Y (three +Z), ground at z 0."""
+    r = empty('fishSign'); T, b = .05, .016                      # half thickness of the board, bevel
+    O = SIGN_OUT; I = _inset(O, b); n = len(O)
+    V = [_sv(u, v, -T) for (u, v) in I] + [_sv(u, v, -T + b) for (u, v) in O] + [_sv(u, v, T - b) for (u, v) in O] + [_sv(u, v, T) for (u, v) in I]
+    F = [tuple(reversed(range(n))), tuple(3 * n + k for k in range(n))]
+    for ring in range(3):
+        a0, a1 = ring * n, (ring + 1) * n
+        for k in range(n): F.append((a0 + k, a0 + (k + 1) % n, a1 + (k + 1) % n, a1 + k))
+    mk('fishSign_board', V, F, OAK, r, False, None, recalc=True)
+    # chamfered square post (8 sides, open bottom), up into the board
+    pw, pd, pc, top = .062, .044, .016, SIGN_C - .1      # wider than deep: the board (0.10 deep) hides the post's top, which ends inside the belly
+    ring8 = [(pw, pd - pc), (pw - pc, pd), (-pw + pc, pd), (-pw, pd - pc), (-pw, -pd + pc), (-pw + pc, -pd), (pw - pc, -pd), (pw, -pd + pc)]
+    Vp = [(x + .03, y, 0) for (x, y) in ring8] + [(x + .03, y, top) for (x, y) in ring8]
+    Fp = [(k, (k + 1) % 8, 8 + (k + 1) % 8, 8 + k) for k in range(8)] + [tuple(8 + k for k in range(8))]
+    mk('fishSign_post', Vp, Fp, ['#A86E44', '#B57A4E'] * 4 + ['#B57A4E'], r, False, None, recalc=True)
+    # paint, the same on both faces (mirrored through the board, so the fish reads as a cut-out from either side)
+    SPLIT = [(.30, .02), (.2, 0), (.08, 0), (-.05, .015), (-.145, .03)]
+    TEAL = SPLIT[::-1] + [(.285, .06), (.225, .11), (.12, .133), (.02, .205), (-.04, .18), (-.055, .12), (-.115, .065)]
+    CREAM_ = SPLIT + [(-.145, -.02), (-.09, -.072), (0, -.117), (.12, -.122), (.225, -.097), (.285, -.055), (.312, -.01)]
+    TAIL = [(-.19, .035), (-.285, .14), (-.318, .132), (-.233, 0), (-.318, -.132), (-.285, -.14), (-.19, -.035)]
+    EYE = [(.22 + .024 * cos(a * pi / 3), -.022 + .024 * sin(a * pi / 3)) for a in range(6)]
+    def stroke(x): return [(x - .012, -.06), (x + .008, 0), (x + .03, .07), (x + .054, .066), (x + .032, -.004), (x + .014, -.066)]
     for s, nm in ((-1, 'front'), (1, 'back')):
-        M = at(-.02 * s, -.2 + s * .064, 1.6, rz=0 if s < 0 else 180)
-        fin('spotMarker_fish_' + nm, [(-.17, 0), (-.05, .09), (.08, .07), (.13, 0), (.21, .08), (.21, -.08), (.13, 0), (.08, -.07), (-.05, -.09)], '#2AA6C8', .004, M, r)
-        fin('spotMarker_wave_' + nm, [(-.3, -.15), (-.15, -.11), (0, -.15), (.15, -.11), (.3, -.15), (.3, -.19), (-.3, -.19)], '#A7D8FF', .004, at(0, -.2 + s * .064, 1.6, rz=0 if s < 0 else 180), r)
-        eye('spotMarker_fisheye_' + nm, (-.06 if s < 0 else .06, -.2 + s * .069, 1.62), (0, s, 0), .018, r, seg=6, white='#FFF6E8', pupil=INK)
-    # gold pennant on a pale stick
-    tube('spotMarker_flagstick', [(0, 0, 2.02), (0, 0, 2.46), (0, 0, 2.49)], [.022, .018, 0], 4, lambda i, a, s: '#FFF6E8', r, smooth=False, ref=(1, 0, 0))
-    fin('spotMarker_pennant', [(0, 2.44), (0, 2.22), (.32, 2.33)], '#FFC94D', .02, parent=r)
-    # rope coil around the post
-    pth = []
-    for k in range(13):
-        a = 2 * pi * k / 8; pth.append((cos(a) * .17, sin(a) * .17, .62 + k * .014))
-    tube('spotMarker_rope', pth, [.032] * 13, 3, lambda i, a, s: '#D9B777' if i % 2 else '#C9A464', r, smooth=False)
+        y1, y2 = s * (T + .003), s * (T + .006)
+        flat('fishSign_teal_' + nm, TEAL, '#2FB39E', y1, s, r); flat('fishSign_belly_' + nm, CREAM_, '#F5E6D3', y1, s, r)
+        flat('fishSign_tail_' + nm, TAIL, '#FFC94D', y1, s, r); flat('fishSign_eye_' + nm, EYE, INK, y2, s, r)
+        flat('fishSign_stroke1_' + nm, stroke(-.03), INK, y2, s, r); flat('fishSign_stroke2_' + nm, stroke(.045), INK, y2, s, r)
     return r
 
 def box(name, c, h, col, parent=None, cols=None):
@@ -1055,7 +1092,7 @@ def build_junk():
 # ------------------------------------------------------------------ build, check, export
 for fn in (build_mackerel, build_puffer, build_squid, build_barb, build_perch, build_catfish, build_tilapia, build_snakehead, build_eel, build_mullet, build_mudskipper, build_mudcrab):
     fn()
-RODS = build_rods(); BAITS = build_baits(); STALL = build_stall(); MARK = build_marker(); BOB = build_bobber()
+RODS = build_rods(); BAITS = build_baits(); STALL = build_stall(); SIGN = build_sign(); BOB = build_bobber()
 build_junk()
 
 ok = True; report = []
@@ -1066,7 +1103,7 @@ def check(root, lo, hi):
 for fid, r in FISH.items(): check(r, 150, 400)
 for r in RODS: check(r, 40, 150)
 for r in BAITS: check(r, 12, 120)
-check(STALL, 200, 800); check(MARK, 40, 400); check(BOB, 20, 150)
+check(STALL, 200, 800); check(SIGN, 120, 300); check(BOB, 20, 150)
 for jid, r in JUNK.items(): check(r, 40, JUNK_CAP[jid])
 hold = all(any(c.name == jid + '_hold' for c in r.children) for jid, r in JUNK.items()); ok &= hold and len(JUNK) == 10
 report.append('junk %d roots, hold empties %s' % (len(JUNK), 'ok' if hold else 'MISSING'))
@@ -1094,11 +1131,13 @@ def export(path, roots):
 
 if not ok:
     print('[fishing_lowpoly] CHECK FAILED'); sys.exit(1)
-if 'junk' not in ARGS:                 # `-- junk` writes only the odd finds (the other three GLBs stay byte-identical)
+if 'junk' not in ARGS and 'props' not in ARGS:   # `-- junk` / `-- props` write only that GLB (the others stay byte-identical)
     export(HERE + 'models/fish.glb', list(FISH.values()))
     export(HERE + 'models/rods.glb', RODS)
-    export(HERE + 'models/fish-props.glb', BAITS + [STALL, MARK, BOB])
-export(HERE + 'models/junk.glb', list(JUNK.values()))
+if 'junk' not in ARGS:
+    export(HERE + 'models/fish-props.glb', BAITS + [STALL, SIGN, BOB])
+if 'props' not in ARGS:
+    export(HERE + 'models/junk.glb', list(JUNK.values()))
 
 # ------------------------------------------------------------------ contact sheets
 def render_sheets():
@@ -1165,7 +1204,7 @@ def render_sheets():
         show(r); r.location = (-1.6 + k * .55, 0, 1.6); r.scale = (2.4, 2.4, 2.4); r.rotation_euler = (radians(10), 0, radians(-25))
         tmp.append(label(r.name, (-1.6 + k * .55, -1, 1.25), .07))
     show(STALL); STALL.location = (-.6, 0, 0); STALL.rotation_euler = (radians(12), 0, radians(-25)); tmp.append(label('basketStall', (-.6, -1, -.2), .09))
-    show(MARK); MARK.location = (1.0, 0, -.1); MARK.rotation_euler = (radians(8), 0, radians(-25)); tmp.append(label('spotMarker', (1., -1, -.25), .09))
+    show(SIGN); SIGN.location = (1.0, 0, -.1); SIGN.scale = (2, 2, 2); SIGN.rotation_euler = (radians(8), 0, radians(-25)); tmp.append(label('fishSign x2', (1., -1, -.25), .09))
     show(BOB); BOB.location = (1.9, 0, .5); BOB.scale = (3, 3, 3); tmp.append(label('bobber x3', (1.9, -1, .1), .08))
     shoot(out + 'props-3d.png', 1600, 1000, .25, 1.05, 4.6)
     for o in tmp: bpy.data.objects.remove(o)
@@ -1221,8 +1260,31 @@ def render_junk():
     im.pixels.foreach_set(np.ascontiguousarray(sheet[::-1]).ravel()); im.filepath_raw = HERE + 'tests/out/junk-models.png'; im.file_format = 'PNG'; im.save()
     print('[fishing_lowpoly] compare sheet', im.filepath_raw)
 
+def render_sign():
+    """tools/out/fishing/fish-sign.png: the sign front-on and turned, on cream, to compare with design/fishing/sign/sign-A.png"""
+    sc = bpy.context.scene; sc.render.engine = 'BLENDER_EEVEE'; sc.view_settings.view_transform = 'Standard'; sc.render.film_transparent = False
+    w = bpy.data.worlds.new('WS'); sc.world = w; w.use_nodes = True
+    bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = lin('F5E6D3'); bg.inputs[1].default_value = 1.0
+    for nm, rot, e in (('skey', (50, 0, -35), 3.0), ('sfill', (70, 0, 150), 1.0)):
+        L = bpy.data.lights.new(nm, 'SUN'); L.energy = e; o = bpy.data.objects.new(nm, L); COL.objects.link(o); o.rotation_euler = [radians(a) for a in rot]
+    cam = bpy.data.cameras.new('scam'); cam.type = 'ORTHO'; C = bpy.data.objects.new('scam', cam); COL.objects.link(C); sc.camera = C
+    for o in COL.objects:
+        if o.parent is None and o.type == 'EMPTY': o.hide_render = True; [setattr(c, 'hide_render', True) for c in o.children_recursive]
+    SIGN.hide_render = False
+    for c in SIGN.children_recursive: c.hide_render = False
+    twin = SIGN.copy(); COL.objects.link(twin)
+    for c in SIGN.children:
+        k = c.copy(); COL.objects.link(k); k.parent = twin; k.matrix_parent_inverse.identity(); k.hide_render = False
+    SIGN.location = (-.5, 0, 0); SIGN.rotation_euler = (radians(6), 0, 0); twin.location = (.5, 0, 0); twin.rotation_euler = (radians(10), 0, radians(-32))
+    C.location = (0, -10, .36); C.rotation_euler = (radians(90), 0, 0); cam.ortho_scale = 2.1
+    sc.render.resolution_x, sc.render.resolution_y = 1400, 720
+    os.makedirs(HERE + 'tools/out/fishing/', exist_ok=True); sc.render.filepath = HERE + 'tools/out/fishing/fish-sign.png'; bpy.ops.render.render(write_still=True)
+    print('[fishing_lowpoly] render', sc.render.filepath)
+
 if 'render' in ARGS:
     render_sheets()
+if 'sign' in ARGS:
+    render_sign()
 if 'junk' in ARGS and 'icons' in ARGS:
     render_junk()
 print('[fishing_lowpoly] done')

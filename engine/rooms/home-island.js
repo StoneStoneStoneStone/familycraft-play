@@ -290,18 +290,28 @@ export function buildJetty(game){
   [[bx[0] + .14, bx[1] - .14], [bx[2] + .14, bx[3] - .14]].forEach(([a, b]) => { const len = Math.hypot(b - a, .9), t = Math.atan2(b - a, .9); [t, -t].forEach(r => B((a + b) / 2, top - .95, ez1 - .05, .15, len, .12, BEAM, 0, -r)); });   /* X braces on the sea face */
   [ex0 + .2, (ex0 + ex1) / 2, ex1 - .2].forEach(x => piles.push([x, ez1 - .2, -1.4], [x, ez0 + .35, -.2]));   /* 6 piles: the sea row down to the sea floor, the shore row into the sand */
   const g = timber(boxes, piles, top - .5); g.name = 'beach jetty';
-  /* rope rail (posts on the deck edge): the west side, the north-east corner down to row 94 (the child's cell at the east end stays open to cast), and behind the stall
-     and the cat along the south edge; the north edge is open to the plaza. The teal-cap lantern stands on the south-west corner. */
-  const rx0 = ex0 + .12, rx1 = ex1 - .12, rz0 = ez0 + .15, rz1 = ez1 - .12, V = V3, lampAt = [rx0, rz1];
-  const posts = [[rx0, rz0], [rx0, (rz0 + rz1) / 2], [rx1, rz0], [rx1, W.wx(94) + .3], [W.wx(69) + .45, rz1], [W.wx(70) + .5, rz1]];
-  posts.forEach(([x, z]) => cyl(g, .06, .62, C.oak, x, top + .31, z, 8));
-  [[posts[0], posts[1]], [posts[1], lampAt], [posts[2], posts[3]], [lampAt, posts[4]], [posts[4], posts[5]]].forEach(([a, b]) => rope(g, V(a[0], top + .55, a[1]), V(b[0], top + .55, b[1]), .08));
+  /* no rope rail (owner fix7, 2026-12-10): the teal-cap lantern on the south-west corner and the two fish signs on the side edges (signSpots) */
+  const lampAt = [ex0 + .12, ez1 - .12], V = V3;
   const lamp = pierLantern(.32); lamp.scale.setScalar(1.6); lamp.position.set(lampAt[0], top, lampAt[1]); g.add(lamp);
   const glass = lamp.getObjectByName('opal glass'); game.day?.lamp(V(lampAt[0], top + glass.position.y * 1.6 + .15, lampAt[1]), glass.material, 3.9);
   const box4 = (x, z, h) => ({ x0: x - h, x1: x + h, z0: z - h, z1: z + h });
-  g.userData.keepOut = [box4(lampAt[0], lampAt[1], .35), ...posts.map(([x, z]) => box4(x, z, .12))];
+  g.userData.keepOut = [box4(lampAt[0], lampAt[1], .35), ...signSpots(W, 0).map(s => box4(s.x, s.z, .2))];
   g.userData.bounds = { x0: ex0 + .22, x1: ex1 - .22, z0: ez0, z1: ez1 - .2 };   /* home.js keeps people on the deck (the north edge is open) */
   game.scene.add(g); return g;
+}
+/* the fish signs of one fishing stop (owner fix7, design A "carved mackerel", design/fishing/sign/sign.md), in world units: { x, y, z, yaw }.
+   Stop 0, the beach jetty: two signs, one on each side edge (row 94, the post on the deck rim outside the walkable bounds), each looking out over
+   the water beside it and turned a little toward the open sea to the south; the stall, cat and child cells (row 95) stay clear.
+   Stops 1-4, a platform: one sign on the lip of the water cell that is not the child's, at its outside corner, looking straight out over the water. */
+export function signSpots(W, i){
+  if (i === 0){ const [x0, x1, , ] = LAYOUT.jetty.deck, z = W.wx(94), y = 1;
+    return [{ x: W.wx(x0) - .5 + .14, y, z, yaw: -Math.PI / 2 + .45 }, { x: W.wx(x1) + .5 - .14, y, z, yaw: Math.PI / 2 - .45 }]; }
+  const p = LAYOUT.platforms[i]; if (!p) return [];
+  const [x0, x1, z0, z1] = p.deck, wet = []; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (isWater(x, z)) wet.push([x, z]);
+  const c = wet.find(([x, z]) => x !== p.stand[0] || z !== p.stand[1]); if (!c) return [];
+  const lx = (x0 + x1) / 2, lz = (z0 + z1) / 2, mx = wet.reduce((a, q) => a + q[0], 0) / wet.length, mz = wet.reduce((a, q) => a + q[1], 0) / wet.length;
+  const out = [Math.sign(mx - lx), Math.sign(mz - lz)], sd = [Math.sign(c[0] - p.stand[0]), Math.sign(c[1] - p.stand[1])];
+  return [{ x: W.wx(c[0]) + out[0] * .36 + sd[0] * .08, y: platformTop(p) + .05, z: W.wx(c[1]) + out[1] * .36 + sd[1] * .08, yaw: Math.atan2(out[0], out[1]) }];
 }
 /* a small fishing platform (2 x 2: the bank row and the water row), flush with the bank; the fish sign stands on it (home.js buildFishSpots) */
 export const platformTop = p => { const [x0, x1, z0, z1] = p.deck; let top = 1; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (!isWater(x, z)) top = Math.max(top, columnAt(x, z).top); return top; };   /* the bank as the island laid it (a tree's leaves overhead do not count) */

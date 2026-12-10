@@ -9,12 +9,12 @@ import { clay } from '../fx/materials.js';
 import { rng, store } from '../core/core.js';
 import { FoxQuest } from './quest-fox.js';
 import { BeaverQuest } from './quest-beaver.js';
-import { spotMarker } from './fishing-look.js';
+import { fishSign } from './fishing-look.js';
 import { Fishing } from './fishing.js';
 import { Kradok, KradokShop, KRADOK, KRADOK_PROPS } from './kradok.js';
 import { registerNpc } from '../entity/npc.js';
 import { SPOT_HABITAT } from './fishing-rules.js';
-import { ISLAND, locked, deckLocked, columnNatural, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, buildJetty, buildPlatform, platformTop, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
+import { ISLAND, locked, deckLocked, columnNatural, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, buildJetty, buildPlatform, platformTop, signSpots, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
 import { LAYOUT, isWater, lockedBase, topAt } from './island-layout.js';
 import { layoutEnv, castCell, stopPlans, jettyPlans, stopRing, treeShade } from './stop-ring.js';
 import { leadTravel } from './dungeon/travel.js';
@@ -116,9 +116,9 @@ export default {
       const S = { stand, out, castRow: i === 0 && !!J.castRow }, layoutCast = castCell(S, blocked, R, (x, z) => !shade.has(x + ',' + z));
       const cast = castCell(S, blocked, R, (x, z) => !shade.has(x + ',' + z) && W.top(x, z) <= topAt(x, z)) || layoutCast;
       if (!cast){ console.warn('fishing spot', i, 'has no open water within', R); return; }
-      const face = i === 0 ? Math.PI : Math.atan2(-out[0], -out[1]);   /* the board faces the lane (the jetty: north to the plaza; a platform: inland) */
-      const marker = spotMarker(); marker.position.set(W.wx(post[0]), (i === 0 ? 1 : platformTop(P)) + .05, W.wx(post[1])); marker.rotation.y = face; game.scene.add(marker);
-      const spot = { i, pad: [cx, cz], stand, half: 0, top: i === 0 ? 1 : platformTop(P), out, deck: i === 0 ? J.deck : P.deck, habitat: SPOT_HABITAT[i], cast: [cast[0], cast[1]], post: [post[0], post[1]], at: [post[0], post[1]], marker };
+      /* the fish signs (fix7, design A): two on the jetty's side edges, one on each platform's water lip; spot.post stays the layout cell beside the child */
+      const signs = signSpots(W, i).map(o => { const m = fishSign(); m.position.set(o.x, o.y, o.z); m.rotation.y = o.yaw; game.scene.add(m); return m; }), marker = signs[0];
+      const spot = { signs, i, pad: [cx, cz], stand, half: 0, top: i === 0 ? 1 : platformTop(P), out, deck: i === 0 ? J.deck : P.deck, habitat: SPOT_HABITAT[i], cast: [cast[0], cast[1]], post: [post[0], post[1]], at: [post[0], post[1]], marker };
       /* the Fishy Cat's plan and fallbacks, from the layout only (fix6: host and guests always agree), and the protected ring round the stop */
       spot.plans = i === 0 ? jettyPlans(keep) : stopPlans(spot, this.stopEnv);
       stopRing(spot, spot.plans[0], layoutCast, this.stopEnv).forEach(c => this.stopRing.add(c));
