@@ -76,7 +76,7 @@ export function headPic(){
 /* the walk between stops: a timer per phase (seconds) and how far away a player still counts as watching him (world units) */
 const PACK = 1.4, SEEN = 30;
 export class Kradok {
-  constructor(game, npc, room){ this.g = game; this.npc = npc; this.room = room; this.pauseSec = 3; this.speed = 1.1; this.hold = 0; this.pad = -1; this.wait = 0; this.trip = null; this.away = false;
+  constructor(game, npc, room){ this.g = game; this.npc = npc; this.room = room; this.pauseSec = 3; this.speed = 1.1; this.hold = 0;   /* hold: seconds he stands still (only the tests set it, to keep him in a photo) */ this.pad = -1; this.wait = 0; this.trip = null; this.away = false;
     npc.prop.name = 'basket stall';
     /* the waterside plan of every fishing stop, worked out once (the layout does not move). Stop 1 is the beach jetty, laid out by hand (LAYOUT.jetty):
        stall - cat - post - child along its south edge, facing the lane to the north. Stops with no fitting water edge are left out of the round. */
@@ -87,10 +87,14 @@ export class Kradok {
     this.basket = backBasket(); this.basket.visible = false; this.wearBasket();
     const s = this.sched(); this.m = s.m; this.place(this.stopOf(s.m)); }   /* a load or a join: he is at the stop for the current time (his place on a walk is not saved) */
   /* the schedule (fishy-stop.js moveAt): the last move and the seconds since it started, from the island day and hour (a guest takes both from the host) */
-  sched(day = this.g.day.d, hour = this.g.day.h){ const T = TUNING.fishing, r = moveAt(day, hour, { hour2: T.catMoveHour2, nightFrom: T.nightFrom }); return { ...r, sec: r.ago * Math.max(1, TUNING.clock.dayMinutes) * 60 / 24 }; }
+  sched(day = this.g.day.d, hour = this.g.day.h, own = false){ const T = TUNING.fishing; let r = moveAt(day, hour, { hour2: T.catMoveHour2, nightFrom: T.nightFrom, dawn: Number.isFinite(T.nightTo) ? T.nightTo : 5 });
+    /* a guest follows the host's own move (net 'st'/'snap' mv), never its own clock: between host messages, with the host's tab hidden or the host in a talk,
+       a guest's clock can run past dawn or the afternoon move on its own, and he must not walk off (or back to yesterday's stop) (final review 2, I2) */
+    const hm = this.g.day.hostMv; if (!own && this.g.guest && Number.isInteger(hm) && hm !== r.m) r = { ...r, m: hm, ago: 0 };
+    return { ...r, sec: r.ago * Math.max(1, TUNING.clock.dayMinutes) * 60 / 24 }; }
   stopOf(m){ const S = this.stops.length ? this.stops : LAYOUT.catPads.map((_, i) => i); return S[((m % S.length) + S.length) % S.length]; }
   /* the stop for an island day and hour: (2 x day + half) over the round, half 1 after the afternoon move (host and guests work it out the same) */
-  stopFor(day, hour = this.g.day.h){ return this.stopOf(this.sched(day, hour).m); }
+  stopFor(day, hour = this.g.day.h){ return this.stopOf(this.sched(day, hour, true).m); }
   plan(i){ const k = (this.room.fishSpots || []).findIndex(s => s.i === i); return k >= 0 ? this.plans[k] : null; }
   /* the cell tests planStop uses: real water (not the pier deck, berth, trade boat, jetty or platforms), dry land, walkways, and the pier's props (benches, seats, lamps, pot, rails) */
   env(){
@@ -102,7 +106,7 @@ export class Kradok {
      unless a walkway runs through it, not the pier, berth, boat or boardwalk), the fishing jetty, and Uncle Beaver's bridge once it is built */
   walkable(x, z){
     const W = this.g.world, r = rc => x >= rc[0] && x <= rc[1] && z >= rc[2] && z <= rc[3]; if (!W.inside(x, 1, z)) return false;
-    if (r(LAYOUT.jetty.deck)) return true; if (r(LAYOUT.bridge.span)) return W.top(x, z) > 2;
+    if (r(LAYOUT.jetty.deck)) return W.solid(x, 0, z) && !W.solid(x, 1, z) && !W.solid(x, 2, z);   /* the deck, not a player's block left on it (an older save) */ if (r(LAYOUT.bridge.span)) return W.top(x, z) > 2;
     if (isWater(x, z) || this.room.fishBlocked(x, z)) return false;
     if (!isPath(x, z) && PLOTS.some(r)) return false;
     const t = topAt(x, z); return W.solid(x, t - 1, z) && !W.solid(x, t, z) && !W.solid(x, t + 1, z);   /* the ground as laid, two clear blocks above it (a tree's high leaves are fine) */
@@ -120,7 +124,7 @@ export class Kradok {
     return null; }
   place(i){
     const W = this.g.world, n = this.npc, k = n.prop, spot = (this.room.fishSpots || []).find(s => s.i === i) || null, P = this.plan(i);
-    this.pad = i; this.day = this.g.day.d; this.stall = null; this.spot = spot; this.planned = !!P; this.trip = null; this.setAway(false);
+    this.pad = i; this.stall = null; this.spot = spot; this.planned = !!P; this.trip = null; this.setAway(false);
     k.visible = true; k.scale.setScalar(1); this.basket.visible = false;
     if (P){   /* at the water edge: stall - cat - post - child (fishy-stop.js) */
       this.centre = spot.stand; this.stall = P.stall;
@@ -157,7 +161,7 @@ export class Kradok {
   startTrip(to, sec){
     const W = this.g.world, n = this.npc, from = [Math.round(n.p.x + W.H0), Math.round(n.p.z + W.H0)], P = this.plan(to), goal = P ? P.rest : LAYOUT.catPads[to];
     const route = findRoute(from, goal, this.walkEnv(), W.N);
-    if (!route || route.length < 2){ this.place(to); return; }   /* no way there (should not happen on the island): he is simply at the new stop */
+    if (!route || route.length < 2){ if (this.onMove) this.onMove(); this.place(to); return; }   /* no way there (players walled him in): he is simply at the new stop, and a shop or talk open at the old one closes */
     const pts = route.map(([x, z]) => new THREE.Vector3(W.wx(x), Math.max(W.top(x, z), 1), W.wx(z))), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]) );
     const v = Math.max(.3, TUNING.fishing.catWalkSpeed || 1.6), L = cum[cum.length - 1];
     this.trip = { to, route, pts, cum, L, v, plan: walkPlan(L, v), p: 0, unpack: -1, from: this.pad, stallFrom: n.prop.position.clone() }; this.setAway(true);
@@ -184,7 +188,7 @@ export class Kradok {
   }
   update(dt){
     const g = this.g, n = this.npc, W = g.world, s = this.sched();
-    if (s.m !== this.m){ const was = this.m, to = this.stopOf(s.m); this.m = s.m;   /* a move (dawn or the afternoon move; a guest's clock comes from the host) */
+    if (s.m !== this.m && !(g.guest && s.m < this.m && this.m - s.m <= 2)){ const was = this.m, to = this.stopOf(s.m); this.m = s.m;   /* a move (dawn or the afternoon move; a guest's comes from the host). A guest never steps back one or two moves (an older host sends no mv) */
       if (to !== (this.trip ? this.trip.to : this.pad)){ if (this.trip) this.trip = null; if (Math.abs(s.m - was) > 2){ if (this.onMove) this.onMove(); this.place(to); } else this.startTrip(to, s.sec); } }
     if (this.trip){ this.updateTrip(dt, s.sec); return; }
     if (this.hold > 0){ this.hold -= dt; return; }
@@ -202,9 +206,9 @@ export class Kradok {
 }
 
 export class KradokShop {
-  constructor(game, npc, fishing, saved){
+  constructor(game, npc, fishing){
     this.g = game; this.npc = npc; this.F = fishing; this.cur = 'bait'; this.page = 0; i18n.add(WORDS);
-    /* one source of truth for the free rod: Fishing.freeRod, saved in the room's optional `fishing` key (`saved` is that same key, kept for the interface) */
+    /* one source of truth for the free rod: Fishing.freeRod, saved in the room's optional `fishing` key */
     const el = this.el = document.createElement('div'); el.id = 'kradokP';
     el.innerHTML = '<div class="kCard"><div class="kHead"><span class="kFaceBox"><img class="kFace" alt="" draggable="false" hidden></span><h2></h2>'
       + '<div class="kTabs"><button type="button" data-tab="bait"><img src="img/ui/shop-bait.svg" alt="" draggable="false"><span></span></button><button type="button" data-tab="sell"><img src="img/ui/shop-fish.svg" alt="" draggable="false"><span></span></button></div>'

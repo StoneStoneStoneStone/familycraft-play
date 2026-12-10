@@ -49,16 +49,14 @@ export function planStop(spot, env, reach = 5){
    moveAt(day, hour) gives the last move m (stop index = m % stops) and how many game hours ago it started: the same on host and guests,
    since guests take the day and the hour from the host. */
 export const DAWN = 5;
-export function moveAt(day, hour, { hour2 = 13, nightFrom = 19 } = {}){
-  const d = Math.max(0, day | 0), h = ((+hour % 24) + 24) % 24, two = hour2 > DAWN && hour2 < nightFrom;
-  if (!two) return { m: 2 * d, ago: (h - DAWN + 24) % 24, two };   /* before dawn the day has not turned yet: still the last dawn move */
-  if (h >= DAWN && h < hour2) return { m: 2 * d, ago: h - DAWN, two };
+export function moveAt(day, hour, { hour2 = 13, nightFrom = 19, dawn = DAWN } = {}){   /* dawn: the end of night (TUNING.fishing.nightTo), when the day turns (clock.js) */
+  const d = Math.max(0, day | 0), h = ((+hour % 24) + 24) % 24, two = hour2 > dawn && hour2 < nightFrom;
+  if (!two) return { m: 2 * d, ago: (h - dawn + 24) % 24, two };   /* before dawn the day has not turned yet: still the last dawn move */
+  if (h >= dawn && h < hour2) return { m: 2 * d, ago: h - dawn, two };
   return { m: 2 * d + 1, ago: (h - hour2 + 24) % 24, two };
 }
 /* the stop for a move: (2 * day + half) % n with half 0 at dawn, 1 in the afternoon */
 export const stopIndex = (day, hour, opt, n = 5) => { const { m } = moveAt(day, hour, opt); return ((m % n) + n) % n; };
-/* the stop he left for move m (the move before it) */
-export const prevMove = (m, two) => (two ? m - 1 : m - 2);
 
 /* ---- his walk between stops: the cheapest 4-way route over walkable cells, each step at most one block up or down ----
    env.walk(x, z) a cell he may cross (dry land as the island laid it, the jetty deck, a built bridge; never water, plots, the pier or a player's build)

@@ -54,8 +54,8 @@ export class Fishing {
     this.hangLine = new THREE.Mesh(lg, this.line.material); this.hangLine.name = 'hanging line'; this.hangLine.visible = false; this.hangLine.frustumCulled = false; game.scene.add(this.hangLine);
     this.pops = []; this.remotes = new Map(); this.lastCatch = new Map();   /* other players' bobbers, keyed by their net id (Task 7) */
     this.bookUI = new FishBook(game, this);   /* the 4x3 fish book (opened from the bag panel); it counts as an open panel */
-    this.shadows = new FishShadows(game, this);
-    this.reveal = new CatchReveal(game);   /* the full-screen catch reveal (design A Spotlight) and friends' catch bubbles (catch-reveal.js) */   /* idle fish shadows at every stop, and the one that swims to your bobber (fish-shadows.js) */
+    this.shadows = new FishShadows(game, this);   /* idle fish shadows at every stop, and the one that swims to your bobber (fish-shadows.js) */
+    this.reveal = new CatchReveal(game);   /* the full-screen catch reveal (design A Spotlight) and friends' catch bubbles (catch-reveal.js) */
   }
   /* the player's fishing save: the fish book, the free rod flag, the odd finds landed (by id, the book's Odd finds page) and the bite counters
      (real bites so far + animal bites since the last odd-find bite, junk.md bite rules, per player across sessions). Old saves have no odd/bites: empty + zero */

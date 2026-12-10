@@ -292,5 +292,5 @@ body.skin-c #knob,#knob{width:47%!important;height:47%!important;margin:-23.5%!i
 #load .pbar{width:100%;height:20px;border:3px solid var(--fc-ink);border-radius:12px;background:#5a3414;box-shadow:inset 0 3px 0 rgba(0,0,0,.3);overflow:hidden}
 #load .pbar i{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(#ffe08a,var(--fc-sun) 55%,#e5a92e);box-shadow:inset 0 2px 0 rgba(255,255,255,.6)}
 #load .ld small{font:700 15px var(--fc-font-head);opacity:.9}
-/* fishing (owner 2026-12-09): the main button pulses while a fish bites; the catch card (cream panel, wood frame from .clay) */
+/* fishing (owner 2026-12-09): the main button pulses while a fish bites (the catch card is gone: the catch reveal, css/fishing.css, shows a catch) */
 #act #bMine.bite{animation:fishBite .3s ease-in-out infinite alternate}@keyframes fishBite{to{transform:scale(1.13);filter:drop-shadow(0 0 10px #ffe08a) brightness(1.15)}}

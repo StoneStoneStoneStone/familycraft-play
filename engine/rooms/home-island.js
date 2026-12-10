@@ -262,8 +262,25 @@ function timber(boxes, piles, pileTop){   /* boxes: [x, y, z, w, h, d, colour, r
   [tim, pil].forEach(m => { m.castShadow = m.receiveShadow = true; g.add(m); }); tim.name = 'timber'; pil.name = 'piles'; return g;
 }
 const OAK = ['#CF9461', '#C98C58', '#D69C69'], BEAM = '#9A6440';
-export function jettyCells(W){ const [x0, x1, z0, z1] = LAYOUT.jetty.deck, lk = W.lock; W.lock = null;   /* protected cells: lift the lock while the deck is laid */
-  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++){ for (let y = 1; y < W.H; y++) if (W.get(x, y, z)) W.set(x, y, z, 0); W.set(x, 0, z, BLOCK.boat_deck); } W.lock = lk; }
+/* ---- old saves (final review 2, I1): the decks never delete or lock a player's blocks ----
+   A save from before the jetty and platforms (2026-12-10) can hold a player's build or hole on a deck cell (the open sea and those banks were free).
+   The deck is laid only on a cell that holds nothing but the island as it was laid (or the deck itself); a cell with a player's block or hole keeps it,
+   gets no deck block, and stays free to dig and build (deckLocked). Every other deck cell is locked, so it stays as laid. */
+function naturalBlock(x, y, z){ const c = columnAt(x, z), top = c.top; if (y >= top) return 0; if (y === top - 1) return BLOCK[c.surface]; if (y === 0) return BLOCK.bedrock;
+  if (y >= top - 1 - c.soilDepth){ const u = BLOCK[UNDER[c.surface] || c.under]; return u === BLOCK.stone ? -1 : u; } return -1; }   /* -1: stone, gold or an ore */
+const naturalOk = (b, e) => (e === -1 ? b !== 0 : e === 0 ? !b || b === BLOCK.leaves : b === e);   /* a tree's leaves overhead count as the island's own */
+export function columnNatural(W, x, z){ for (let y = 0; y < W.H; y++) if (!naturalOk(W.get(x, y, z), naturalBlock(x, y, z))) return false; return true; }
+const jettyFree = (W, x, z) => { for (let y = 1; y < W.H; y++) if (W.get(x, y, z)) return false; const b = W.get(x, 0, z); return !b || b === BLOCK.boat_deck || b === naturalBlock(x, 0, z); };
+const platformWetFree = (W, x, z, deckY) => { for (let y = columnAt(x, z).top; y < W.H; y++){ const b = W.get(x, y, z); if (b && b !== BLOCK.leaves && !(y === deckY && b === BLOCK.boat_deck)) return false; } return true; };
+/* is this deck cell locked? Only where the deck is really laid (jetty and platform water cells: the deck block is there, nothing of a player's on it) or, on a platform's bank row, the bank is as laid */
+export function deckLocked(W, x, z){
+  if (inRect(LAYOUT.jetty.deck, x, z)) return W.get(x, 0, z) === BLOCK.boat_deck && jettyFree(W, x, z);
+  const p = LAYOUT.platforms.find(p => p && inRect(p.deck, x, z)); if (!p) return false;
+  if (!isWater(x, z)) return columnNatural(W, x, z);
+  const y = platformTop(p) - 1; return W.get(x, y, z) === BLOCK.boat_deck && platformWetFree(W, x, z, y);
+}
+export function jettyCells(W){ const [x0, x1, z0, z1] = LAYOUT.jetty.deck, lk = W.lock, kept = []; W.lock = null;   /* protected cells: lift the lock while the deck is laid */
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++){ if (jettyFree(W, x, z)) W.set(x, 0, z, BLOCK.boat_deck); else kept.push([x, z]); } W.lock = lk; return kept; }
 export function buildJetty(game){
   const W = game.world, J = LAYOUT.jetty, [x0, x1, z0, z1] = J.deck, ex0 = W.wx(x0) - .5, ex1 = W.wx(x1) + .5, ez0 = W.wx(z0) - .5, ez1 = W.wx(z1) + .5, top = 1;
   jettyCells(W);
@@ -291,7 +308,7 @@ export function buildJetty(game){
 /* a small fishing platform (2 x 2: the bank row and the water row), flush with the bank; the fish sign stands on it (home.js buildFishSpots) */
 export const platformTop = p => { const [x0, x1, z0, z1] = p.deck; let top = 1; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (!isWater(x, z)) top = Math.max(top, columnAt(x, z).top); return top; };   /* the bank as the island laid it (a tree's leaves overhead do not count) */
 export function platformCells(W, p){ const [x0, x1, z0, z1] = p.deck, top = platformTop(p), lk = W.lock; W.lock = null;
-  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (isWater(x, z)){ for (let y = top; y < top + 3; y++) if (W.get(x, y, z)) W.set(x, y, z, 0); W.set(x, top - 1, z, BLOCK.boat_deck); }
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (isWater(x, z) && platformWetFree(W, x, z, top - 1)){ for (let y = top; y < top + 3; y++) if (W.get(x, y, z) === BLOCK.leaves) W.set(x, y, z, 0); W.set(x, top - 1, z, BLOCK.boat_deck); }   /* headroom: only a tree's leaves are cleared */
   W.lock = lk; return top; }
 export function buildPlatform(game, p){
   const W = game.world, [x0, x1, z0, z1] = p.deck, top = platformCells(W, p), ex0 = W.wx(x0) - .5, ex1 = W.wx(x1) + .5, ez0 = W.wx(z0) - .5, ez1 = W.wx(z1) + .5;

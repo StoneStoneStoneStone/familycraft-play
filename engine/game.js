@@ -73,7 +73,7 @@ export class Game {
     else { this.player.spawn(...room.spawn); if (room.spawnFace !== undefined) this.player.face = room.spawnFace; }
     this.hud.hearts(this.player.hp, this.player.maxHp);
     const inp = this.input;
-    inp.on('jump', () => this.talking || this.player.jump()); inp.on('use', () => this.talking || this.player.use()); inp.on('mineDown', () => this.talking || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
+    inp.on('jump', () => this.talking || this.held() || this.player.jump()); inp.on('use', () => this.talking || this.player.use()); inp.on('mineDown', () => this.talking || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
     inp.on('mainDown', () => { if (this.talking) return; this.hud.mainUses ? this.player.use() : this.player.mineDown(); }); inp.on('mainUp', () => this.player.mineUp());   // the on-screen main button: use what is held, or dig / hit
     inp.on('tap', p => this.player.tap(p.x, p.y)); inp.on('slot', i => this.inv.select(i)); inp.on('view', () => this.toggleView()); inp.on('sit', () => this.player.sit()); inp.on('craft', () => this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); inp.on('bag', () => this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
     this.bus.on('block_place', () => this.saveSoon()); this.bus.on('block_break', () => this.saveSoon()); this.bus.on('inv', () => this.saveSoon());
@@ -100,6 +100,7 @@ export class Game {
   toggleView(){ return;   // first-person view is off for now (owner, 2026-11-26)
     const m = this.cam.toggle(); if (m === 'first') this.cam.yaw = this.player.face; this.hud.view(m); this.track('setting_change', { key: 'view', value: m }); }
   saveSoon(){ this.saveT = 1.5; }
+  held(){ const R = this.room && this.room.fishing && this.room.fishing.reveal; return !!(R && R.active); }   /* the catch reveal is on screen: no walking, turning or jumping behind it (final review 2, M4) */
   holding(){ const s = this.inv.slots[this.inv.sel]; return s ? s.id : 'hand'; }
   applySnapshot(m){
     const W = this.world, rle = m.world, size = W.N * W.N * W.H;
@@ -116,7 +117,7 @@ export class Game {
     const P = this.player; store.set(SAVE + this.room.id, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(), player: { x: P.seatSpot?.standX ?? P.body.x, z: P.body.z, hp: P.hp, sp: P.sp, face: P.face }, farm: this.farm.save(), ...this.room.save(this) }); }
   loop(){
     let dt = Math.min(this.clock.getDelta(), .05); const t = this.clock.elapsedTime, impactPaused = this.stopT > 0; if (this.stopT > 0){ this.stopT -= dt; dt *= .03; } this.roomTime += dt;   // stopT: a freeze frame when a hit lands (hitStop)
-    this.input.update(); const look = this.input.takeLook(); if (this.talking){ this.input.move.x = this.input.move.y = 0; look.dx = look.dy = look.zoom = 0; }
+    this.input.update(); const look = this.input.takeLook(); if (this.talking || this.held()){ this.input.move.x = this.input.move.y = 0; look.dx = look.dy = look.zoom = 0; }
     this.player.update(dt, t, impactPaused);   /* a swing that has landed holds its contact pose through the freeze frame */ this.net.update(dt, t); this.drops.update(dt, t); this.mobs.update(dt); this.farm.update(dt, t);
     this.room.update && this.room.update(this, dt, t); this.npcs.update(dt, t);
     this.world.rebuild(); this.particles.update(dt); this.floaters.update(dt); this.minimap && this.minimap.update(dt);

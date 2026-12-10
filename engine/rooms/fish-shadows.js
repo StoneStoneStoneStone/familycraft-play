@@ -20,7 +20,7 @@ function fishTexture(){
   if (TEX) return TEX;
   const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
   const blur = Math.max(1, Math.round((T().shadowEdgeSoftness ?? .08) * 64));
-  x.filter = 'blur(' + blur + 'px)'; x.fillStyle = '#fff';
+  x.fillStyle = '#fff'; x.shadowColor = '#fff'; x.shadowBlur = blur * 2; x.shadowOffsetX = 1000; x.translate(-1000, 0);   /* the shapes are drawn off the canvas and only their blurred shadow lands on it: works where ctx.filter does not (Safari before 18) */
   x.beginPath(); x.ellipse(146, 64, 92, 38, 0, 0, Math.PI * 2); x.fill();                                               /* body */
   x.beginPath(); x.moveTo(70, 64); x.quadraticCurveTo(42, 40, 16, 22); x.quadraticCurveTo(30, 64, 16, 106); x.quadraticCurveTo(42, 88, 70, 64); x.fill();   /* forked tail */
   x.beginPath(); x.moveTo(120, 30); x.quadraticCurveTo(150, 8, 178, 30); x.fill();                                      /* back fin */

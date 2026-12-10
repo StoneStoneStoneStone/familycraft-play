@@ -324,6 +324,25 @@ try {
   await p.evaluate(() => { window.__g.save = () => {}; const s = JSON.parse(localStorage.getItem('fc-save2-home')); delete s.fishing;   /* no save on the way out, so the old-style save is what loads */ localStorage.setItem('fc-save2-home', JSON.stringify(s)); });
   await p.reload({ waitUntil: 'networkidle0', timeout: 90000 }); await ready();
   C.oldSaveLoads = await p.evaluate(() => { const g = window.__g, F = g.room.fishing; return !!F && Object.keys(F.book()).length === 0 && F.save().freeRod === false && F.state === 'idle'; });
+  /* final review 2, I1: a save from before the jetty and platforms keeps a player's builds and holes on deck cells (never deleted, still diggable); the rest of each deck is laid and locked */
+  const deckCells = () => { const out = [], L = [[68, 73, 93, 95], [39, 40, 49, 50], [65, 66, 51, 52], [31, 32, 73, 74], [87, 88, 69, 70]]; L.forEach(([x0, x1, z0, z1], k) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) out.push([x, z, k]); }); return out; };
+  C.allDecksLocked = await p.evaluate(cells => cells.every(([x, z]) => window.__g.world.lock(x, z)), deckCells());
+  const old = await p.evaluate(async () => { const g = window.__g, W = g.world, { BLOCK } = await import(new URL('engine/world/voxel.js', location.href).href), R = g.room, lk = W.lock; W.lock = null;
+    const land = i => { const P = R.platforms[i] && R.fishSpots.find(s => s.i === i), d = P.deck, out = []; for (let x = d[0]; x <= d[1]; x++) for (let z = d[2]; z <= d[3]; z++) if (!R.isWater(x, z)) out.push([x, z]); return out; };
+    const wet = i => { const d = R.fishSpots.find(s => s.i === i).deck; for (let x = d[0]; x <= d[1]; x++) for (let z = d[2]; z <= d[3]; z++) if (R.isWater(x, z)) return [x, z]; };
+    W.set(69, 1, 94, BLOCK.stone); W.set(69, 2, 94, BLOCK.stone);   /* a hut wall built on the sand/sea before the jetty */
+    W.set(70, 0, 93, BLOCK.planks);                                  /* a sea floor build where the deck block now goes */
+    W.set(68, 0, 95, 0);                                             /* an untouched cell from before the jetty: no deck block yet */
+    const [hx, hz] = land(2)[0], ht = W.top(hx, hz); W.set(hx, ht - 1, hz, 0);   /* a hole dug in the pond bank */
+    const [bx, bz] = land(3)[0], bt = W.top(bx, bz); W.set(bx, bt, bz, BLOCK.planks);   /* a block on the river-mouth bank */
+    const [sx, sz] = wet(4), sy = R.fishSpots.find(s => s.i === 4).top - 1; W.set(sx, sy, sz, BLOCK.stone);   /* a sea build where the outer-beach deck block goes */
+    W.lock = lk; g.save(); return { B: { stone: BLOCK.stone, planks: BLOCK.planks, deck: BLOCK.boat_deck }, hole: [hx, ht - 1, hz], bank: [bx, bt, bz], sea: [sx, sy, sz] }; });
+  await p.reload({ waitUntil: 'networkidle0', timeout: 90000 }); await ready();
+  C.oldSaveBuildsKept = await p.evaluate(o => { const W = window.__g.world, B = o.B;
+    return W.get(69, 1, 94) === B.stone && W.get(69, 2, 94) === B.stone && W.get(70, 0, 93) === B.planks && !W.get(...o.hole) && W.get(...o.bank) === B.planks && W.get(...o.sea) === B.stone; }, old);
+  C.oldSaveBuildsFree = await p.evaluate(o => { const W = window.__g.world; return [[69, 94], [70, 93], [o.hole[0], o.hole[2]], [o.bank[0], o.bank[2]], [o.sea[0], o.sea[2]]].every(([x, z]) => !W.lock(x, z)); }, old);
+  C.oldSaveRestLocked = await p.evaluate((o, cells) => { const W = window.__g.world, skip = [[69, 94], [70, 93], [o.hole[0], o.hole[2]], [o.bank[0], o.bank[2]], [o.sea[0], o.sea[2]]].map(c => c.join());
+    return W.get(68, 0, 95) === o.B.deck && cells.filter(([x, z]) => !skip.includes(x + ',' + z)).every(([x, z]) => W.lock(x, z)); }, old, deckCells());
 } finally {
   console.log(JSON.stringify(C, null, 1)); console.log('errors', errs.slice(0, 5)); await b.close();
 }

@@ -67,6 +67,8 @@ export class CatchReveal {
     const box = new THREE.Box3().setFromObject(m), mid = box.getCenter(new THREE.Vector3()); m.position.sub(mid);
     this.rig = { tilt, turn, m, r: Math.max(.2, box.getSize(new THREE.Vector3()).length() / 2), id };
   }
+  still(id){ this.drop(); const img = new Image(), ctx = this.ctx, cv = this.cv; img.onload = () => { if (!this.cur || this.cur.f.id !== id) return; const s = Math.min(cv.width / img.width, cv.height / img.height);
+    ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(img, (cv.width - img.width * s) / 2, (cv.height - img.height * s) / 2, img.width * s, img.height * s); }; try { img.src = fishSnapshot(id); } catch (e){} }
   drop(){ if (!this.rig) return; this.rig.tilt.traverse(o => o.geometry?.dispose()); this.rig = null; }
   draw(t){
     if (!this.rig) return; const S = studio(), R = this.rig, w = this.cv.width, h = this.cv.height;
@@ -82,7 +84,7 @@ export class CatchReveal {
     if (c.out >= 0){ c.out += dt; if (c.out >= OUT){ this.cur = null; this.drop(); if (this.queue.length) this.start(); else this.hide(); } return; }
     if (c.t >= IN) el.classList.add('in'); if (c.t >= FACT) el.classList.add('fact');
     if (c.t >= GATE && this.go.disabled){ this.go.disabled = false; el.classList.add('ready'); try { this.go.focus({ preventScroll: true }); } catch (e){} }
-    if (c.t >= IN - .1) this.draw(c.t - IN);
+    if (c.t >= IN - .1 && !c.still) try { this.draw(c.t - IN); } catch (e){ c.still = true; this.still(c.f.id); }   /* no second WebGL context (iOS limits, low memory): a still picture, the frame goes on */
   }
   /* tests: run the reveal clock forward */
   skip(sec){ for (let k = 0, n = Math.ceil(sec / .02); k < n; k++) this.update(Math.min(.02, sec - k * .02)); }

@@ -14,8 +14,8 @@ import { Fishing } from './fishing.js';
 import { Kradok, KradokShop, KRADOK, KRADOK_PROPS } from './kradok.js';
 import { registerNpc } from '../entity/npc.js';
 import { SPOT_HABITAT } from './fishing-rules.js';
-import { ISLAND, locked, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, buildJetty, buildPlatform, platformTop, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
-import { LAYOUT, isWater } from './island-layout.js';
+import { ISLAND, locked, deckLocked, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, buildJetty, buildPlatform, platformTop, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
+import { LAYOUT, isWater, lockedBase, topAt } from './island-layout.js';
 import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
 import { buildBoat, boatCells } from '../world/boat.js';
@@ -44,7 +44,7 @@ export default {
     const W = game.world;
     game.day.set(saved && saved.clock != null ? saved.clock : TUNING.clock.startHour); game.day.d = Math.max(0, (saved && saved.day) | 0);   /* the island day: picks the Fishy Cat's stall stop */ if (saved && saved.world){ W.load(saved.world); scatter(game, 9); if (!saved.ores) addOres(W); }   // islands saved before ores get them once
     else this.terrain(game);
-    W.lock = (x, z) => locked(x, z) || (this.boatBuilt && this.deckCell(x, z));   /* islanders' plots, the pier and the green cannot be dug or built on (owner, 2026-11-26); nor can the boat deck */
+    W.lock = (x, z) => lockedBase(x, z) || deckLocked(W, x, z) || (this.boatBuilt && this.deckCell(x, z));   /* the fishing decks lock cell by cell (home-island.js deckLocked) */   /* islanders' plots, the pier and the green cannot be dug or built on (owner, 2026-11-26); nor can the boat deck */
     this.spawners.forEach(s => game.mobs.add(s.x, s.z, s));
     // the creek and the pond hold water quads just above their beds (the sea plane only reaches the island's edge)
     this.water = buildWater(game);
@@ -81,7 +81,7 @@ export default {
     const B = ISLAND.hosts.beaver; this.beaver = null; game.npcs.add('beaver', B.at[0], B.at[1], { face: B.face, prop: [B.at[0] + 1, B.at[1] - 2], propFace: B.face }).then(n => { if (n) this.beaver = new BeaverQuest(game, n, saved && saved.beaver, [ISLAND.bridge.span[0], ISLAND.bridge.span[1], ISLAND.bridge.span[2]]); });
     /* the Fishy Cat (code name kradok) and his basket stall (Task 6): today's fishing stop, a new stop each dawn (Kradok.stopFor) */
     const kp = LAYOUT.catPads[game.day.d % LAYOUT.catPads.length]; this.kradok = this.kradokShop = null; registerNpc(KRADOK, KRADOK_PROPS); game.npcs.add('kradok', kp[0], kp[1], { prop: [kp[0], kp[1] - 1] }).then(n => { if (!n) return;
-      this.kradokShop = n.quest = new KradokShop(game, n, this.fishing, saved && saved.fishing); this.kradok = new Kradok(game, n, this);
+      this.kradokShop = n.quest = new KradokShop(game, n, this.fishing); this.kradok = new Kradok(game, n, this);
       this.kradok.onMove = () => { this.kradokShop.close(); if (game.npcs.talking === n) game.npcs.end(); };   /* dawn moves him: his shop and talk close */ });
     if (!saved || !saved.player){ game.cam.yaw = Math.PI; game.cam.pitch = .38; game.player.face = Math.PI; }
     if (saved) for (const [id, n, x, y, z] of saved.drops || []) game.drops.spawn(id, x, y, z, { n, pop: false });
@@ -109,7 +109,7 @@ export default {
       const out = i === 0 ? [1, 0] : (() => { const mx = wet.reduce((a, c) => a + c[0], 0) / wet.length, mz = wet.reduce((a, c) => a + c[1], 0) / wet.length, lx = (P.deck[0] + P.deck[1]) / 2, lz = (P.deck[2] + P.deck[3]) / 2; return [Math.sign(mx - lx), Math.sign(mz - lz)]; })();
       /* the cast cell: open water ahead of the stand (the jetty: along its south row), as far as castRange allows and close to the straight line out; ties go to the more open water */
       let best = null;
-      for (let x = sx - ceil; x <= sx + ceil; x++) for (let z = sz - ceil; z <= sz + ceil; z++){ if (!isWater(x, z) || this.fishBlocked(x, z)) continue;
+      for (let x = sx - ceil; x <= sx + ceil; x++) for (let z = sz - ceil; z <= sz + ceil; z++){ if (!isWater(x, z) || this.fishBlocked(x, z) || W.top(x, z) > topAt(x, z)) continue;   /* not water a player has built in (final review 2, M8) */
         const dx = x - sx, dz = z - sz, d = Math.hypot(dx, dz), ahead = dx * out[0] + dz * out[1], side = Math.abs(dx * out[1] - dz * out[0]);
         if (d > R || ahead < 1 || (J.castRow && i === 0 && side)) continue; const sc = d - .6 * side, o = open(x, z);
         if (!best || sc > best.sc + 1e-6 || (Math.abs(sc - best.sc) < 1e-6 && o > best.o)) best = { x, z, sc, o }; }

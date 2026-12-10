@@ -131,6 +131,8 @@ const wetRects = [];
 for (let tz = 0; tz < MAP.length; tz++) for (let tx = 0; tx < MAP[0].length; tx++) { const k = KIND_OF[MAP[tz][tx]]; if (k === 'creek' || k === 'pond') wetRects.push([tx * 4, tx * 4 + 3, tz * 4, tz * 4 + 3]); }
 const padRect = ([x, z]) => [x - 1, x + 1, z - 1, z + 1];
 export const archFeet = ([x, z]) => [[x, z - 1], [x, z + 2]];
+const DECKS = [LAYOUT.jetty.deck, ...LAYOUT.platforms.filter(Boolean).map(p => p.deck)];
+const within = (a, b) => a[0] >= b[0] && a[1] <= b[1] && a[2] >= b[2] && a[3] <= b[3];
 export const PROTECTED = [
   LAYOUT.pier, LAYOUT.berth, ...LAYOUT.boardwalk,
   ...routeRects,
@@ -139,9 +141,13 @@ export const PROTECTED = [
   ...archFeet(LAYOUT.rabbitTurtle.arch).map(([x, z]) => [x, x, z, z]),
   LAYOUT.bridge.span, ...LAYOUT.bridge.approaches,
   ...wetRects, LAYOUT.yard.slip, ...LAYOUT.catPads.map(padRect),
-  LAYOUT.jetty.deck, ...LAYOUT.platforms.filter(Boolean).map(p => p.deck)   // the fishing jetty and platforms: walkable, never dug or built over (like the pier deck)
+  ...DECKS   // the fishing jetty and platforms: walkable, never dug or built over (like the pier deck)
 ];
 export const locked = (x, z) => PROTECTED.some(r => inRect(r, x, z));   // the open sea is free to build in (owner 2026-12-08); paths and key places stay protected
+/* the cells protected before the fishing jetty and platforms came (2026-12-10). In a game the deck cells are locked one by one instead
+   (home-island.js deckLocked): a player's build or hole from an older save stays theirs to dig, and the deck skips that cell (final review 2, I1) */
+const BEFORE_DECKS = PROTECTED.filter(r => !DECKS.includes(r) && !DECKS.some(d => within(r, d)));
+export const lockedBase = (x, z) => BEFORE_DECKS.some(r => inRect(r, x, z));
 
 // ---- heights, built once ----
 const N = SIZE * SIZE;

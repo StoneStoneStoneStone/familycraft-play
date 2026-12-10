@@ -33,7 +33,7 @@ export const EVENTS = {
   kradok_buy:     'bought bait at Fishy Cat (เหมียวฟิชชี่) the fishing cat (d: bait, price, coins)',
   kradok_sell:    'sold fish to Fishy Cat (เหมียวฟิชชี่) (d: fish, n, coins)',
   kradok_free_rod:'Fishy Cat (เหมียวฟิชชี่) gave the free wood rod, once per player (d: none)',
-  fish:           'fishing step (d: ev cast|bite|catch|miss, id, rod, bait, window, spot)',
+  fish:           'fishing step (d: ev cast|bite|catch|miss|reveal|reveal_done|reveal_speak, id, rod, bait, window, spot; reveal: id, junk, first; reveal_done: ms open)',
   // quest mini-games (sub-games shell)
   level_start:    'a quest level began (d: room, level, age band)',
   level_complete: 'a quest level was finished (d: room, level, stars, seconds, hints)',

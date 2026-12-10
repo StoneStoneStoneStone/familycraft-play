@@ -1,6 +1,6 @@
 // Fish book (owner 2026-12-10): a 4 x 3 grid (columns sea / creek / pond / river mouth, rows anytime / day / night).
 // Blank tiles show the place and a drawn sun / moon hint; caught tiles show the fish render, name, count; a tap on a caught tile shows its true fact below the grid.
-// fishSnapshot(id) renders fishModel(id) once on ONE shared offscreen renderer and caches a dataURL (the catch card uses the same picture);
+// fishSnapshot(id) renders fishModel(id) once on ONE shared offscreen renderer and caches a dataURL (the catch reveal's still fallback and friends' catch bubbles use the same picture);
 // the cache is cleared when the fish models land (onFishModels), so a stand-in picture is never kept.
 import * as THREE from 'three';
 import { FISH, JUNK } from '../rooms/fishing-rules.js';
@@ -63,7 +63,7 @@ export function modelSnapshot(key, make, { w = W, h = H, rot = [.22, -.5, 0], di
   } catch (e){ console.warn('model snapshot failed', key, e); }
   cache.set(key, url); return url;
 }
-/* the fish picture (book tiles, catch card, the Fishy Cat's sell rows): the render sits on a soft cream disc so it reads on wood */
+/* the fish picture (book tiles, catch bubbles, the Fishy Cat's sell rows): the render sits on a soft cream disc so it reads on wood */
 export function fishSnapshot(id){ return modelSnapshot('fish:' + id, () => fishModel(id), { fallback: 'img/items/' + (JUNK.some(j => j.id === id) ? 'junk_' : 'fish_') + id + '.png' }); }   /* odd finds too (fishModel knows their ids) */
 
 export class FishBook {

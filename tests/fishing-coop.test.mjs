@@ -75,6 +75,18 @@ await run(A, `F.reelIn(); g.save()`); await W(1500); const hs0 = await run(A, `r
 await run(Bp, `T.go(1,0); T.bite(); F.press()`); await W(900);
 C.guestNoHostWrite = JSON.stringify(await run(A, `return [localStorage.getItem('fc-save2-home'), JSON.stringify(F.book())]`)) === JSON.stringify(hs0)
   && (await run(Bp, `const before=localStorage.getItem('fc-save2-home'); g.save(); return localStorage.getItem('fc-save2-home')===before && Object.keys(F.book()).length>0`));
+/* final review 2, I2: the guest's Fishy Cat follows the host's move (mv = 2 x day + half), not its own clock. The host's clock is frozen just before dawn
+   (a hidden tab or a talk); the guest's clock runs past dawn and past the afternoon move with no new host day: he must stay. Then the host's dawn moves him
+   forward, and a late message (or an older host with no mv) never sends him back. */
+await run(A, `g.day.running = () => false; g.day.d = 7; g.day.h = 4.99; g.day.apply()`); await W(900);
+C.coopDawnHold = await run(Bp, `for(let k=0;k<80&&!g.room.kradok;k++) await wait(100); const K=g.room.kradok, d=g.day; if(!K) return false; for(let k=0;k<30&&K.m!==15;k++) await wait(100);
+  const ok0 = d.hostMv===15 && K.m===15, at = () => K.trip ? K.trip.to : K.pad;
+  d.h = 5.2; K.update(.016); const a = K.m, ta = at(); d.h = 13.5; K.update(.016); return ok0 && a===15 && K.m===15 && ta===K.stopOf(15) && at()===K.stopOf(15)`);
+await run(A, `g.day.d = 8; g.day.h = 5.01; g.day.apply()`); await W(900);
+C.coopDawnForward = await run(Bp, `const K=g.room.kradok; for(let k=0;k<30&&K.m!==16;k++) await wait(100); return g.day.hostMv===16 && K.m===16 && (K.trip ? K.trip.to : K.pad)===K.stopOf(16)`);
+C.coopNoBack = await run(Bp, `const K=g.room.kradok, d=g.day; N.recv({k:'st',f:'${hostId}',x:0,y:0,z:0,fa:0,sp:0,hr:13.5,dy:7,mv:15}); K.update(.016); const late = d.hostMv===16 && K.m===16;
+  d.hostMv = undefined; d.d = 7; d.h = 13.5; K.update(.016); return late && K.m===16 && (K.trip ? K.trip.to : K.pad)===K.stopOf(16)`);   /* an older host sends no mv: one or two steps back are ignored */
+await run(A, `delete g.day.running`);
 /* a player who leaves takes the bobber with them */
 await run(A, `T.go(1,.99)`); await W(700);
 await run(A, `N.leave()`); await W(1200);
