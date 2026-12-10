@@ -282,6 +282,9 @@ try {
     return it.length === 3 && it.map(e => e.dataset.id).join() === 'mackerel,squid,tilapia' && !!sq && sq.querySelector('.kQty').textContent === '×2' && sq.querySelector('.kOne').textContent.includes(String(TUNING.fishing.sellSquid)) && sq.querySelector('.kOne').textContent.includes('/ ตัว')
       && sq.querySelectorAll('button').length === 1 && !!sq.querySelector('img.kPic') && sq.querySelector('img.kPic').naturalWidth > 0 && P.querySelector('.kPage').textContent === '1 / 2' && P.querySelector('.kPrev').disabled && !P.querySelector('.kNext').disabled
       && P.querySelector('.kSellAll .kTotal').textContent === String(2 * 10 + 4 * 1 + 2 + 10 + 2 * 6) && P.querySelector('.kSellAll').getBoundingClientRect().height >= 48 && !/กระดก|Kradok|Sell/.test(P.textContent); });
+  /* fix6 (owner 2026-12-10): the Sell tab is ขายของ (fish and odd finds), Sell in English mode */
+  C.sellTabLabel = await p.evaluate(async () => { const { i18n } = await import(new URL('engine/core/i18n.js', location.href).href), lab = () => document.querySelector('#kradokP .kTabs button[data-tab="sell"] span').textContent, was = i18n.lang;
+    i18n.set('th'); const th = lab(); i18n.set('en'); const en = lab(); i18n.set(was); return th === 'ขายของ' && en === 'Sell' && !/ขายปลา/.test(document.getElementById('kradokP').textContent); });
   const ns = await kNoClip(); C.panelNoClip = C.panelNoClip && ns.ok; if (!ns.ok) console.log('sell 844', ns); await p.screenshot({ path: kOut('shop2-sell.jpg'), type: 'jpeg', quality: 88 });
   /* page 2 by the arrow, back by a swipe */
   await p.evaluate(() => document.querySelector('#kradokP .kNext').click()); await W(400);
