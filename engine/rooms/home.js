@@ -42,7 +42,7 @@ export default {
   },
   build(game, saved){ this.saved = saved;
     const W = game.world;
-    game.day.set(saved && saved.clock != null ? saved.clock : TUNING.clock.startHour); game.day.d = Math.max(0, (saved && saved.day) | 0);   /* the island day: Kradok's stall stop is day % 5 */ if (saved && saved.world){ W.load(saved.world); scatter(game, 9); if (!saved.ores) addOres(W); }   // islands saved before ores get them once
+    game.day.set(saved && saved.clock != null ? saved.clock : TUNING.clock.startHour); game.day.d = Math.max(0, (saved && saved.day) | 0);   /* the island day: picks the Fishy Cat's stall stop */ if (saved && saved.world){ W.load(saved.world); scatter(game, 9); if (!saved.ores) addOres(W); }   // islands saved before ores get them once
     else this.terrain(game);
     W.lock = (x, z) => locked(x, z) || (this.boatBuilt && this.deckCell(x, z));   /* islanders' plots, the pier and the green cannot be dug or built on (owner, 2026-11-26); nor can the boat deck */
     this.spawners.forEach(s => game.mobs.add(s.x, s.z, s));
@@ -77,7 +77,7 @@ export default {
     this.racePlot.userData.banner.visible = false;
     // Uncle Beaver and his workshop (bridge game); his real bridge spans the creek east of his plot (cells x36-39, row z58)
     const B = ISLAND.hosts.beaver; this.beaver = null; game.npcs.add('beaver', B.at[0], B.at[1], { face: B.face, prop: [B.at[0] + 1, B.at[1] - 2], propFace: B.face }).then(n => { if (n) this.beaver = new BeaverQuest(game, n, saved && saved.beaver, [ISLAND.bridge.span[0], ISLAND.bridge.span[1], ISLAND.bridge.span[2]]); });
-    /* Kradok the fisher cat and his basket stall (Task 6): today's fishing stop, a new stop each dawn */
+    /* the Fishy Cat (code name kradok) and his basket stall (Task 6): today's fishing stop, a new stop each dawn (Kradok.stopFor) */
     const kp = LAYOUT.catPads[game.day.d % LAYOUT.catPads.length]; this.kradok = this.kradokShop = null; registerNpc(KRADOK, KRADOK_PROPS); game.npcs.add('kradok', kp[0], kp[1], { prop: [kp[0], kp[1] - 1] }).then(n => { if (!n) return;
       this.kradokShop = n.quest = new KradokShop(game, n, this.fishing, saved && saved.fishing); this.kradok = new Kradok(game, n, this);
       this.kradok.onMove = () => { this.kradokShop.close(); if (game.npcs.talking === n) game.npcs.end(); };   /* dawn moves him: his shop and talk close */ });
@@ -99,7 +99,7 @@ export default {
     const W = game.world, R = TUNING.fishing.castRange, ceil = Math.ceil(R) + 2; this.fishSpots = [];
     const open = (x, z) => { let n = 0; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) if (isWater(x + dx, z + dz) && !this.fishBlocked(x + dx, z + dz)) n++; return n; };
     LAYOUT.catPads.forEach(([cx, cz], i) => {
-      /* the Sea Pier pad is Kradok's stall stop and its water is the trade boat's berth: fish from the pier deck's south edge instead (owner ruling) */
+      /* the Sea Pier pad was the cat's stall stop and its water is the trade boat's berth: fish from the pier deck's south edge instead (owner ruling) */
       const pier = i === 0, stand = pier ? [53, LAYOUT.pier[3]] : [cx, cz], half = pier ? 0 : 1, [sx0, sz0] = stand; let best = null;
       /* the cast cell: the FARTHEST unblocked water cell within castRange (so the bobber lands clear of the bank or deck, 2+ cells out where the water allows); ties go to the more open water */
       for (let x = sx0 - ceil; x <= sx0 + ceil; x++) for (let z = sz0 - ceil; z <= sz0 + ceil; z++){ if (!isWater(x, z) || this.fishBlocked(x, z)) continue;

@@ -249,7 +249,7 @@ export class Net {
     }
   }
   // the host's island clock is the shared one: guests take its hour from snap and from every host st message
-  hour(h, dy){ const d = this.g.day; h = Number(h); if (!d || !Number.isFinite(h)) return; d.h = ((h % 24) + 24) % 24; if (Number.isInteger(dy) && dy >= 0) d.d = dy; d.apply(); }   /* dy: the host's island day (Kradok's stall stop); older hosts do not send it */
+  hour(h, dy){ const d = this.g.day; h = Number(h); if (!d || !Number.isFinite(h)) return; d.h = ((h % 24) + 24) % 24; if (Number.isInteger(dy) && dy >= 0) d.d = dy; d.apply(); }   /* dy: the host's island day (the Fishy Cat's stall stop); older hosts do not send it */
   snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, boat: g.room.boatBuilt ? 1 : 0, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;

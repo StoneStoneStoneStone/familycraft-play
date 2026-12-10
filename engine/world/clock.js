@@ -28,7 +28,7 @@ i18n.add({ th: { clk_morning: 'เช้า', clk_day: 'กลางวัน', 
            en: { clk_morning: 'Morning', clk_day: 'Daytime', clk_evening: 'Evening', clk_night: 'Night' } });
 const cA = new THREE.Color(), cB = new THREE.Color();
 
-const DAWN = 5;   // a new island day starts at dawn (the end of night, TUNING.fishing.nightTo): the day count goes up and Kradok moves his stall
+const DAWN = 5;   // a new island day starts at dawn (the end of night, TUNING.fishing.nightTo): the day count goes up and the Fishy Cat (kradok.js) moves his stall
 export class Clock {
   constructor(game){ this.g = game; this.h = TUNING.clock.startHour; this.d = 0;   /* d: island days since the island began, counted at each dawn (saved by the home room) */ this.night = 0; this.dir = new THREE.Vector3(-14, 22, 10).normalize(); this.el = document.getElementById('clock'); this.phase = null; this.on = false;
     this.sky = new NightSky(game.scene); this.sea = new Sea(game);

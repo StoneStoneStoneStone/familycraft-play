@@ -106,7 +106,7 @@ export function workshop(){
   g.scale.setScalar(.75); return g;
 }
 const PROPS = { kart: crateKart, workshop };
-/* a room adds its own islander (def) and their props at build time, so this engine part stays free of any one game (Kradok: home.js) */
+/* a room adds its own islander (def) and their props at build time, so this engine part stays free of any one game (the Fishy Cat: home.js) */
 export function registerNpc(def, props = {}){ NPCS[def.id] = def; Object.assign(PROPS, props); }
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 

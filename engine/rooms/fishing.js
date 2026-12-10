@@ -8,7 +8,7 @@ import { ITEMS } from '../items/items.js';
 import { i18n } from '../core/i18n.js';
 import { SEA } from '../physics/body.js';
 import { ROD_POWER, FISH, tapWindow, pickAnimal, rollWait } from './fishing-rules.js';
-import { bobber, fishModel } from './fishing-look.js';
+import { bobber, fishModel, baitModel, hookModel } from './fishing-look.js';
 import { FishBook, fishSnapshot } from '../ui/fishbook.js';
 
 /* the player's rod clips (assets/anim/FC_Fish.glb, keyed in Blender at 24 fps, Task 10): seconds each one-shot runs, and when in the cast the
@@ -16,6 +16,18 @@ import { FishBook, fishSnapshot } from '../ui/fishbook.js';
 const LINE_R = .016;   // fishing line radius in blocks: reads as a thin bright thread at 844x390
 const CLIP_SEC = { cast: 14 / 24, reel: 12 / 24, holdup: 22 / 24 }, CAST_RELEASE = 5 / 24, _tip = new THREE.Vector3(), _end = new THREE.Vector3();
 const BAIT_ORDER = ['glow', 'shrimp', 'worm'];   // the best bait in the bag goes on the hook
+const HANG = .5, RIG_DROP = .2;   // the float hangs this far below the rod tip while the line is up; the hook this far below the float
+/* the hook and the bait on it (owner 2026-12-10, design/fishing/ad/bait-in-game.md): a bare hook when there is no bait; the bait is hung by its middle
+   (the glow lure by its front eyelet). setRigBait swaps the bait shown, one cached model per kind. */
+function makeRig(){ const g = new THREE.Group(); g.name = 'hook rig'; const hook = hookModel(); g.add(hook);
+  const leader = new THREE.Mesh(new THREE.CylinderGeometry(.005, .005, RIG_DROP, 5), new THREE.MeshBasicMaterial({ color: '#fffaf0' })); leader.name = 'hook leader'; leader.position.y = RIG_DROP / 2; g.add(leader);   /* the short line from the float down to the hook */ g.userData.baits = {}; g.userData.kind = 'none'; g.userData.keep = true; return g; }   /* keep: the float's model swap leaves it in place */
+function setRigBait(rig, kind){
+  if (rig.userData.kind === kind) return; rig.userData.kind = kind; const B = rig.userData.baits;
+  for (const k in B) B[k].visible = k === kind;
+  if (kind !== 'none' && !B[kind]){ const m = B[kind] = baitModel(kind); m.name = 'rig bait ' + kind;
+    if (kind === 'glow'){ m.rotation.z = -Math.PI / 2; m.position.set(0, -.13, 0); } else { m.rotation.z = kind === 'worm' ? .25 : -.2; m.position.set(.03, -.13, 0); }
+    rig.add(m); }
+}
 const WORDS = {
   th: { fish_far: 'เดินไปที่เสาตกปลาก่อนนะ', fish_scared: 'เร็วไปนิด ปลาตกใจหนีไปแล้ว ลองใหม่นะ', fish_miss: 'ช้าไปนิด ปลาว่ายหนีไปแล้ว', fish_full: 'กระเป๋าเต็ม ปล่อยปลากลับน้ำไปแล้ว', fish_new: 'ตัวใหม่ในสมุดปลา!', fish_count: 'จับได้ {n} ตัว', fish_bite: 'กดเลย!' },
   en: { fish_far: 'Walk to a fishing post first', fish_scared: 'Too early, the fish got scared. Try again', fish_miss: 'Too late, it swam away', fish_full: 'Bag full, so it swam free', fish_new: 'New in your fish book!', fish_count: 'Caught {n}', fish_bite: 'Now!' },
@@ -34,13 +46,17 @@ export class Fishing {
     const lg = new THREE.CylinderGeometry(LINE_R, LINE_R, 1, 5, 1, true); lg.translate(0, .5, 0); lg.rotateX(Math.PI / 2);
     this.line = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: '#fffaf0' })); this.line.name = 'fishing line';
     this.line.visible = false; this.line.frustumCulled = false; game.scene.add(this.line);
+    /* the rig: hook + bait under the flying float (cast), and a float hanging from the rod tip while a rod is held and the line is up (idle) */
+    this.castRig = makeRig(); this.castRig.position.y = -RIG_DROP; this.bob.add(this.castRig);
+    this.hang = bobber(); this.hang.name = 'hanging float'; this.hangRig = makeRig(); this.hangRig.position.y = -RIG_DROP; this.hang.add(this.hangRig); this.hang.visible = false; game.scene.add(this.hang);
+    this.hangLine = new THREE.Mesh(lg, this.line.material); this.hangLine.name = 'hanging line'; this.hangLine.visible = false; this.hangLine.frustumCulled = false; game.scene.add(this.hangLine);
     this.pops = []; this.remotes = new Map(); this.lastCatch = new Map();   /* other players' bobbers, keyed by their net id (Task 7) */
     this.bookUI = new FishBook(game, this);   /* the 4x3 fish book (opened from the bag panel); it counts as an open panel */
   }
   rnd(){ return (this.debugRnd || Math.random)(); }
   book(){ return { ...this.bookData }; }
   save(){ return { book: this.book(), freeRod: this.freeRod }; }
-  giveFreeRod(){ if (this.freeRod) return false; if (!this.g.inv.add('rod_wood', 1)) return false; this.freeRod = true; this.g.saveSoon(); return true; }   /* Kradok's first wood rod, once per player (Task 6) */
+  giveFreeRod(){ if (this.freeRod) return false; if (!this.g.inv.add('rod_wood', 1)) return false; this.freeRod = true; this.g.saveSoon(); return true; }   /* the Fishy Cat's first wood rod, once per player (Task 6) */
   say(key, ms = 2600, vars){ this.g.hud.say(this.g.t(key, vars), ms); }
 
   /* the spot the player stands at (within castRange of its stand cell, as home.js measured the cast cell), or null */
@@ -73,7 +89,7 @@ export class Fishing {
     this.nibbles = Array.from({ length: r.nibbles }, (_, k) => r.wait * (k + 1) / (r.nibbles + 1) * .9);   /* false nibbles spread through the wait, none right at the bite */
     this.act('cast'); this.from = this.tip(new THREE.Vector3()); this.to = new THREE.Vector3(W.wx(cx), this.waterY(cx, cz), W.wx(cz));
     g.player.face = Math.atan2(this.to.x - P.x, this.to.z - P.z);
-    this.state = 'cast'; this.t = 0; this.bob.visible = this.line.visible = true; this.bob.position.copy(this.from);
+    this.state = 'cast'; this.t = 0; this.bob.visible = this.line.visible = true; this.bob.position.copy(this.from); setRigBait(this.castRig, this.bait); this.castRig.visible = true;
     g.sound.play('slash'); g.bus.emit('fish_cast', { spot: spot.i }); this.track('cast'); this.tell('cast', this.to.x, this.to.z); return true;
   }
   /* reel in with no cost (scared fish, switched item, walked away, opened a panel) */
@@ -90,7 +106,19 @@ export class Fishing {
       if (!rod || I.sel !== this.slot || rod.id !== this.rodId || this.spotHere() !== this.spot || this.panelOpen()) this.reelIn();
     }
     if ((this.state === 'wait' || this.state === 'bite') && !this.g.player.action) this.act('fishwait');   /* rod held out over the water while waiting */
-    this.updateRemotes(dt, t); this.updatePops(dt); this.updateCard(dt); this.step(this.manual ? 0 : dt, t);
+    this.updateRemotes(dt, t); this.updatePops(dt); this.updateCard(dt); this.step(this.manual ? 0 : dt, t); this.updateHang(t);
+  }
+  /* the bait the next cast puts on the hook: the best one in the bag */
+  hookBait(){ const I = this.g.inv; return BAIT_ORDER.find(k => I.count('bait_' + k) > 0) || 'none'; }
+  /* while a rod is in the hand and the line is up, the float hangs under the rod tip with the hook and the bait below it */
+  updateHang(t = 0){
+    const show = this.state === 'idle' && !!this.rodSlot() && !this.panelOpen() && !!(this.g.anim && this.g.anim.rodTip && this.g.anim.rodTip(_tip));
+    this.hang.visible = this.hangLine.visible = show; if (!show) return;
+    setRigBait(this.hangRig, this.hookBait());
+    const W = this.g.world, gy = Math.max(W.top(Math.round(_tip.x + W.H0), Math.round(_tip.z + W.H0)), 1);
+    const drop = Math.max(.1, Math.min(HANG, _tip.y - gy - RIG_DROP - .28));   /* the bait never sinks into the ground under the tip (rod held low on land: the float rides up the line) */
+    this.hang.position.set(_tip.x + Math.sin(t * 1.7) * .015, _tip.y - drop, _tip.z + Math.cos(t * 1.3) * .015); this.hang.rotation.y = this.g.player.face || 0;
+    _end.set(this.hang.position.x, this.hang.position.y + .12, this.hang.position.z); this.hangLine.position.copy(_tip); this.hangLine.scale.set(1, 1, Math.max(_tip.distanceTo(_end), 1e-3)); this.hangLine.lookAt(_end);
   }
   /* test driver: run the loop forward sec seconds in small steps */
   skip(sec){ for (let k = 0, n = Math.ceil(sec / .02); k < n; k++) this.step(Math.min(.02, sec - k * .02)); }
@@ -101,7 +129,7 @@ export class Fishing {
       if (this.t < CAST_RELEASE){ this.tip(this.from); this.bob.position.copy(this.from); }
       else { const fly = Math.min(1, (this.t - CAST_RELEASE) / Math.max(.05, F.castTravel - CAST_RELEASE)); this.bob.position.lerpVectors(this.from, this.to, fly); this.bob.position.y += Math.sin(fly * Math.PI) * F.castArc; }
       const k = Math.min(1, this.t / F.castTravel);
-      if (k >= 1){ this.state = 'wait'; this.t = 0; this.splash(.6, 4); }
+      if (k >= 1){ this.state = 'wait'; this.t = 0; this.splash(.6, 4); this.castRig.visible = false; }   /* the float settles: the bait is under water, out of view, so the float stays easy to follow */
     } else if (this.state === 'wait'){
       while (this.nibbles.length && this.t >= this.nibbles[0]){ this.nibbles.shift(); this.nibT = .4; this.g.sound.play('pop'); }
       if (this.t >= this.wait) this.bite();

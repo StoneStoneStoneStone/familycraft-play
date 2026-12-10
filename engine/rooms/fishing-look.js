@@ -1,7 +1,7 @@
-// Fishing look (owner 2026-12-09): the fishing spots, bobber, rod in hand, the caught animal and Kradok's basket stall.
+// Fishing look (owner 2026-12-09): the fishing spots, bobber, rod in hand, the caught animal, the bait and the Fishy Cat's basket stall (code name kradok).
 // Task 9 (2026-12-10): the real low-poly models come from models/fish.glb, rods.glb and fish-props.glb (built by tools/fishing_lowpoly.py,
 // vertex-coloured, one named root per model). They load once; until they arrive (or if a file fails) the stand-ins below are used.
-// spotMarker / bobber / rodModel / basketStall return a group whose stand-in is swapped for the model in place when it lands;
+// spotMarker / bobber / rodModel / baitModel / hookModel / basketStall return a group whose stand-in is swapped for the model in place when it lands;
 // fishModel(id) stays synchronous (the fish book renders it at once): a model copy when loaded, else the stand-in. onFishModels(cb) runs when they land.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -27,7 +27,7 @@ function part(lib, name){
 /* g keeps its stand-in children until the model is loaded, then they are swapped for the model (now if it already is).
    The wait list holds g weakly: a group dropped (and collected) before the files land gets no copy. */
 function swapIn(g, lib, name, place){
-  const go = gg => { const c = part(lib, name); if (!c) return; for (const ch of [...gg.children]){ gg.remove(ch); ch.traverse(o => o.geometry?.dispose()); } if (place) place(c); gg.add(c); gg.userData.model = true; };
+  const go = gg => { const c = part(lib, name); if (!c) return; for (const ch of [...gg.children]){ if (ch.userData.keep) continue; gg.remove(ch); ch.traverse(o => o.geometry?.dispose()); } if (place) place(c); gg.add(c); gg.userData.model = true; };   /* userData.keep: a child the game added (the hook rig under a float) stays */
   if (loaded) go(g); else { const ref = new WeakRef(g); waiting.push(() => { const gg = ref.deref(); if (gg) go(gg); }); } return g;
 }
 
@@ -81,7 +81,26 @@ export function fishModel(id){
   return g;
 }
 
-/* Kradok (Task 6 stand-in until models/npc-kradok.glb, Task 10): a blocky ginger tabby cat in a straw brim hat with a teal band,
+/* the bait on sale (owner 2026-12-10, design/fishing/ad/bait-in-game.md): fish-props.glb bait_worm / bait_shrimp / bait_glow, the same shape
+   in the shop cards, the stall trays and on the hook. id 'worm' | 'shrimp' | 'glow' (or 'bait_worm'...). Root at the bait's middle, about 0.3 long, head along +x. */
+const BAIT_LOOK = { worm: '#C97A6A', shrimp: '#E8957A', glow: '#2FB39E' };
+export function baitModel(id){
+  const k = String(id || '').replace(/^bait_/, ''), g = new THREE.Group(), c = BAIT_LOOK[k] || BAIT_LOOK.worm; g.name = 'bait ' + k;
+  if (k === 'glow'){ const b = mesh(new THREE.SphereGeometry(.06, 7, 5), c); b.scale.set(1.7, .8, .7); g.add(b); g.add(mesh(new THREE.ConeGeometry(.03, .06, 4), '#D5F7FF', -.12, 0, 0)); }
+  else if (k === 'shrimp'){ const b = mesh(new THREE.TorusGeometry(.07, .03, 5, 8, Math.PI * 1.2), c); g.add(b); }
+  else { for (let i = 0; i < 4; i++) g.add(mesh(new THREE.BoxGeometry(.07, .045, .045), i % 2 ? c : '#A85E58', -.1 + i * .065, Math.sin(i * 1.6) * .025, 0)); }
+  return swapIn(g, 'props', 'bait_' + (BAIT_LOOK[k] ? k : 'worm'));
+}
+/* a small hook on a short trace: the eye at the origin, hanging down -y (the bait hangs on it; a bare hook when there is no bait) */
+export function hookModel(){
+  const g = new THREE.Group(); g.name = 'hook';
+  const steel = '#AABCC6', shank = mesh(new THREE.CylinderGeometry(.008, .008, .12, 4), steel, 0, -.06, 0); g.add(shank);
+  const bend = mesh(new THREE.TorusGeometry(.028, .008, 4, 8, Math.PI), steel, .028, -.12, 0); bend.rotation.z = Math.PI; g.add(bend);
+  g.add(mesh(new THREE.CylinderGeometry(.007, .007, .04, 4), steel, .056, -.1, 0));
+  return g;
+}
+
+/* the Fishy Cat (code name kradok; Task 6 stand-in until models/npc-kradok.glb, Task 10): a blocky ginger tabby cat in a straw brim hat with a teal band,
    cream shirt, teal apron with a cream pocket, a little woven basket at the hip and a hooked J tail. Feet at y=0, faces +z, height `size`.
    userData.standIn tells Npcs to skip the bone animator (it gives him a small idle bob instead). */
 export function kradokModel(size = 1.45){
@@ -105,7 +124,15 @@ export function kradokModel(size = 1.45){
   g.userData = { standIn: true, bones: {}, def: null, headHW: .31 }; return g;
 }
 
-/* Kradok's basket stall (stand-in, Task 9 swaps the GLB): a low bamboo table, two woven baskets (one of bait tubes), a fish sign on a pole. Front is +z. */
+/* the Fishy Cat's basket stall (stand-in, Task 9 swaps the GLB): a low bamboo table, two woven baskets (one of bait tubes), a fish sign on a pole. Front is +z.
+   With the GLB (owner 2026-12-10): its baked tray shapes are hidden and one real bait sample (baitModel) lies in each tray, worm / shrimp / glow left to right. */
+export const STALL_TRAYS = [['worm', -.22], ['shrimp', .055], ['glow', .32]];   /* tray middles along the stall (x), at the tray top y .31 (tools/fishing_lowpoly.py build_stall) */
+function trayBait(c){
+  c.traverse(o => { if (/^basketStall_(worm|shrimp|lure)_\d/.test(o.name)) o.visible = false; });
+  const g = new THREE.Group(); g.name = 'stall bait';
+  STALL_TRAYS.forEach(([k, x], i) => { const b = baitModel(k); b.position.set(x, .345, .02); b.rotation.set(0, i === 1 ? .5 : -.35, 0); b.scale.setScalar(k === 'glow' ? 1.05 : 1.15); g.add(b); });
+  c.add(g);
+}
 export function basketStall(){
   const g = new THREE.Group(); g.name = 'basket stall';
   const bamboo = '#C9A45A', straw = '#E8C25A', strawD = '#B98F38', B = (w, h, d, c, x, y, z) => g.add(mesh(new THREE.BoxGeometry(w, h, d), c, x, y, z));
@@ -120,5 +147,5 @@ export function basketStall(){
   B(.5, .3, .04, '#f3e9d2', -.3, 1.62, -.3);
   const f = mesh(new THREE.ConeGeometry(.08, .24, 4), '#2aa6c8', -.32, 1.62, -.27); f.rotation.z = Math.PI / 2; g.add(f);
   const t = mesh(new THREE.ConeGeometry(.07, .1, 3), '#2aa6c8', -.18, 1.62, -.27); t.rotation.z = -Math.PI / 2; g.add(t);
-  g.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); return swapIn(g, 'props', 'basketStall');
+  g.traverse(o => { if (o.isMesh) o.receiveShadow = true; }); return swapIn(g, 'props', 'basketStall', trayBait);
 }

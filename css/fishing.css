@@ -33,49 +33,70 @@
 #fishCard .fcImg{flex:none;width:clamp(96px,26vw,150px);aspect-ratio:8/5;object-fit:contain;filter:drop-shadow(0 3px 0 rgba(60,30,5,.35))}
 #fishCard .fcTx{flex:1;min-width:0;overflow-wrap:anywhere}
 #fishCard h3{font-family:var(--fc-font-head)}
-/* Kradok's stall panel (Task 6): the dress-up shop's frame (wood panel, ink edge, cream cards, sun tabs, coin pill) at in-game size. Landscape phones 844x390 up. */
+/* The Fishy Cat's shop (code name kradok; Shop A, design/fishing/ad/shop-A.png, owner 2026-12-10): wood frame, cream cards, sun tabs, coin pill,
+   Fredoka (EN) / Mitr (TH headings) / Prompt (TH body). Bait tab: 3 cards with the 3D bait on a sky panel. Sell tab: 2 columns + the total cell. Landscape phones 844x390 up. */
 #kradokP{position:fixed;inset:0;z-index:8;display:none;place-items:center;background:rgba(40,22,8,.55);font-family:var(--fc-font-body);color:var(--fc-ink)}
 #kradokP.on{display:grid}
-#kradokP .kCard{box-sizing:border-box;width:min(96vw,820px);height:min(94vh,540px);display:flex;flex-direction:column;gap:8px;padding:10px 14px 10px;border:3px solid var(--fc-ink);border-radius:var(--fc-r-lg);background:var(--fc-wood);box-shadow:var(--fc-drop)}
-#kradokP .kHead{display:flex;align-items:center;gap:10px;flex:none;min-height:38px}
-#kradokP h2{flex:1;min-width:0;margin:0;font:700 clamp(19px,3.6vh,26px)/1.15 var(--fc-font-head);color:var(--fc-paper);text-shadow:0 2px 0 var(--fc-ink);white-space:nowrap}
+#kradokP .kCard{position:relative;box-sizing:border-box;width:min(96vw,820px);height:min(94vh,540px);display:flex;flex-direction:column;gap:8px;padding:10px 14px 12px;border:3px solid var(--fc-ink);border-radius:var(--fc-r-lg);background:var(--fc-wood);box-shadow:var(--fc-drop)}
+#kradokP .kHead{display:flex;align-items:center;gap:10px;flex:none;min-height:44px}
+#kradokP .kFace{flex:none;width:46px;height:46px;border-radius:12px;border:3px solid var(--fc-ink);background:var(--fc-sky);object-fit:cover;box-sizing:border-box}
+#kradokP .kFace[hidden]{display:none}
+#kradokP .kTitle{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.15}
+#kradokP h2{margin:0;font:700 clamp(19px,3.6vh,26px)/1.2 var(--fc-font-head);color:var(--fc-paper);text-shadow:0 2px 0 var(--fc-ink);white-space:nowrap;overflow:hidden;text-overflow:clip}
+#kradokP .kTitle small{font:700 13px/1.25 var(--fc-font-head);color:var(--fc-paper);text-shadow:0 1.5px 0 var(--fc-ink);white-space:nowrap}
 #kradokP .kPurse{flex:none;display:flex;align-items:center;gap:5px;background:var(--fc-paper);border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);padding:2px 14px 2px 5px;font:700 20px/1.2 var(--fc-font-head)}
 #kradokP .kPurse .kCoin{width:26px;height:26px}
 #kradokP .kPurse.short{animation:kNo .4s}#kradokP .kPurse.pop{animation:kPop .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes kNo{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}@keyframes kPop{40%{transform:scale(1.15)}}
-#kradokP .kX{flex:none;border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);background:var(--fc-paper);color:var(--fc-ink);font:700 15px/1.2 var(--fc-font-head);padding:5px 16px;box-shadow:0 3px 0 var(--fc-ink);cursor:pointer}
-#kradokP .kTabs{display:flex;gap:6px;flex:none}
-#kradokP .kTabs button{flex:1;font:700 15px/1.25 var(--fc-font-head);padding:6px 4px;border-radius:var(--fc-r-md);border:3px solid var(--fc-ink);background:var(--fc-cream);color:var(--fc-ink);cursor:pointer}
+#kradokP .kX{flex:none;border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);background:var(--fc-paper);color:var(--fc-ink);font:700 15px/1.2 var(--fc-font-head);padding:5px 14px;min-height:38px;box-shadow:0 3px 0 var(--fc-ink);cursor:pointer;white-space:nowrap}
+#kradokP .kTabs{display:flex;gap:8px;flex:none}
+#kradokP .kTabs button{flex:1;font:700 15px/1.25 var(--fc-font-head);padding:6px 4px;min-height:40px;border-radius:var(--fc-r-pill);border:3px solid var(--fc-ink);background:var(--fc-cream);color:var(--fc-ink);cursor:pointer}
 #kradokP .kTabs button.on{background:var(--fc-sun)}
 #kradokP .kList{flex:1;min-height:0;overflow:auto;display:grid;gap:8px;align-content:start;padding:2px}
-#kradokP .kList.bait{grid-template-columns:repeat(3,minmax(0,1fr));align-content:stretch}
-#kradokP .kList.sell{grid-template-columns:repeat(2,minmax(0,1fr))}
-#kradokP .kList.bait .kItem{align-content:space-evenly;padding:8px 12px}
-#kradokP .kList.bait .kIc{width:clamp(52px,15vh,88px);height:clamp(52px,15vh,88px)}
-#kradokP .kList.bait .kMeter{width:clamp(74px,20vh,112px);height:auto}
-#kradokP .kList.bait .kMeterRow{font-size:clamp(12px,2.6vh,15px)}
-#kradokP .kList.sell .kItem{grid-template-columns:auto minmax(0,1fr) auto;padding:4px 8px}
-#kradokP .kList.sell .kIc{width:clamp(38px,9vh,52px);height:clamp(38px,9vh,52px)}
-#kradokP .kList.sell .kRow{grid-column:auto;flex-wrap:nowrap}
-#kradokP .kItem{box-sizing:border-box;min-width:0;border:3px solid var(--fc-ink);border-radius:var(--fc-r-md);background:var(--fc-paper);padding:6px 8px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 8px}
-#kradokP .kIc{width:clamp(40px,10vh,60px);height:clamp(40px,10vh,60px);object-fit:contain;filter:drop-shadow(0 2px 0 rgba(60,30,5,.3))}
+#kradokP .kItem{box-sizing:border-box;min-width:0;border:3px solid var(--fc-ink);border-radius:var(--fc-r-md);background:var(--fc-paper);padding:6px 8px}
 #kradokP .kTx{min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere;line-height:1.3}
-#kradokP .kTx b{font:700 clamp(14px,3vh,18px)/1.25 var(--fc-font-head)}
-#kradokP .kTx small{font:600 13px/1.35 var(--fc-font-body);color:var(--fc-oak-dark);display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+#kradokP .kTx b{font:700 clamp(14px,3vh,18px)/1.3 var(--fc-font-head)}
+#kradokP .kTx small{font:700 12px/1.35 var(--fc-font-head);color:var(--fc-oak-dark);display:flex;align-items:center;gap:3px;flex-wrap:wrap}
 #kradokP .kCoin{width:18px;height:18px;flex:none;vertical-align:middle}
-#kradokP .kMeterRow{grid-column:1/-1;display:flex;align-items:center;gap:6px;font:600 12px/1.3 var(--fc-font-body);color:var(--fc-oak-dark)}
-#kradokP .kMeter{width:66px;height:13px;flex:none}
-#kradokP .kRow{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
-#kradokP .kHave{flex:1;min-width:0;font:700 13px/1.3 var(--fc-font-head);font-style:normal;color:var(--fc-bark)}
-#kradokP .kRow button{display:flex;align-items:center;gap:4px;border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);font:700 15px/1.2 var(--fc-font-head);padding:4px 10px;min-height:34px;cursor:pointer;color:var(--fc-ink);box-shadow:0 3px 0 var(--fc-ink);white-space:nowrap}
+#kradokP .kPic{display:block;object-fit:contain;pointer-events:none}
+/* bait cards: sky panel with the 3D bait, name, meter, own + Buy. The sky panel takes the free height, so no empty band is left */
+#kradokP .kList.bait{grid-template-columns:repeat(3,minmax(0,1fr));align-content:stretch}
+#kradokP .kBait{display:flex;flex-direction:column;gap:4px;padding:7px 8px 8px}
+#kradokP .kSky{flex:1 1 0;min-height:38px;border-radius:10px;background:var(--fc-sky);position:relative;overflow:hidden}
+#kradokP .kSky .kPic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}   /* the render fits the sky panel whatever its height */
+#kradokP .kBait .kTx b{font-size:clamp(14px,2.9vh,17px)}
+#kradokP .kMeterRow{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#FFFDF6;border-radius:8px;padding:2px 8px}
+#kradokP .kMeterRow span{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+#kradokP .kMeterRow b{font:700 12px/1.3 var(--fc-font-head);color:var(--fc-bark)}
+#kradokP .kMeterRow small{font:600 11px/1.3 var(--fc-font-head);color:var(--fc-oak-dark)}
+#kradokP .kMeter{width:clamp(66px,16vh,88px);height:auto;flex:none}
+#kradokP .kRow{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+#kradokP .kHave{flex:1;min-width:0;font:700 12px/1.3 var(--fc-font-head);font-style:normal;color:var(--fc-bark);white-space:nowrap}
+#kradokP .kRow button{display:flex;align-items:center;gap:4px;border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);font:700 14px/1.2 var(--fc-font-head);padding:3px 10px;min-height:40px;cursor:pointer;color:var(--fc-ink);box-shadow:0 3px 0 var(--fc-ink);white-space:nowrap}
 #kradokP .kRow button:disabled{opacity:.45;cursor:default;box-shadow:0 2px 0 var(--fc-ink)}
 #kradokP .kRow button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
 #kradokP .kBuy,#kradokP .kAll{background:var(--fc-sun)}
 #kradokP .kOne{background:var(--fc-cream)}
-#kradokP .kEmpty{grid-column:1/-1;margin:16px 0;text-align:center;color:var(--fc-paper);font:600 17px/1.4 var(--fc-font-head);text-shadow:0 2px 0 var(--fc-ink)}
-#kradokP .kFoot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:24px;color:var(--fc-paper);font:600 14px/1.3 var(--fc-font-head);text-shadow:0 1.5px 0 var(--fc-ink)}
-#kradokP .kMsg{flex:1;min-width:0}
-#kradokP .kTotal{display:flex;align-items:center;gap:4px;text-align:right}
-#kradokP .kTotal b{font-size:17px}
-@media (max-height:500px){#kradokP .kCard{padding:8px 12px;gap:6px}#kradokP .kHead{min-height:34px}#kradokP .kPurse{font-size:17px;padding:1px 12px 1px 4px}#kradokP .kPurse .kCoin{width:22px;height:22px}
-  #kradokP .kTabs button{font-size:14px;padding:4px}#kradokP .kRow button{min-height:30px;font-size:14px;padding:2px 8px}#kradokP .kItem{padding:5px 7px}}
+/* sell rows: fish render | name + count x price | Sell 1 | Sell all; the total value is the last cell */
+#kradokP .kList.sell{grid-template-columns:repeat(2,minmax(0,1fr));align-content:stretch}
+#kradokP .kFish,#kradokP .kSum{display:flex;align-items:center;gap:6px;padding:4px 8px}
+#kradokP .kFish .kPic{flex:none;width:clamp(44px,10vh,56px);height:auto;aspect-ratio:8/5}
+#kradokP .kFish .kTx{flex:1}
+#kradokP .kFish .kTx b{font-size:clamp(13px,2.7vh,16px)}
+#kradokP .kFish .kTx small{font-size:11px;gap:2px}
+#kradokP .kFish .kTx small .kCoin{width:13px;height:13px}
+#kradokP .kFish .kQty{font-style:normal;display:inline-flex;align-items:center;gap:2px;white-space:nowrap}   /* "4 × coin 1" never splits over two lines */
+#kradokP .kFish .kRow{flex:none;gap:5px}
+#kradokP .kFish .kRow button{font-size:12px;padding:2px 7px;min-height:40px}
+#kradokP .kFish .kRow .kCoin{width:15px;height:15px}
+#kradokP .kSum{justify-content:space-between;background:#FFFDF6}
+#kradokP .kSum .kTx{flex:1}
+#kradokP .kTotal{display:flex;align-items:center;gap:4px;font:700 18px/1.2 var(--fc-font-head)}
+#kradokP .kTotal .kCoin{width:22px;height:22px}
+#kradokP .kEmpty{grid-column:1/-1;margin:12px 0;text-align:center;color:var(--fc-paper);font:600 17px/1.4 var(--fc-font-head);text-shadow:0 2px 0 var(--fc-ink)}
+/* messages (got bait, short of coins, sold, guest): a pill over the bottom edge of the frame, never taking a row of its own */
+#kradokP .kMsg{position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);max-width:88%;box-sizing:border-box;padding:3px 16px;border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);background:var(--fc-paper);font:700 14px/1.3 var(--fc-font-head);color:var(--fc-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;transition:opacity .2s;z-index:2}
+#kradokP .kMsg.on{opacity:1}
+@media (max-height:500px){#kradokP .kCard{padding:8px 12px 10px;gap:6px}#kradokP .kHead{min-height:40px}#kradokP .kFace{width:40px;height:40px}#kradokP .kPurse{font-size:17px;padding:1px 12px 1px 4px}#kradokP .kPurse .kCoin{width:22px;height:22px}
+  #kradokP .kX{min-height:34px;padding:3px 12px}#kradokP .kTabs button{font-size:14px;padding:3px 4px;min-height:36px}#kradokP .kRow button{min-height:36px;font-size:13px;padding:2px 8px}
+  #kradokP .kFish .kRow button{min-height:36px;font-size:12px;padding:1px 6px}#kradokP .kItem{padding:5px 7px}}

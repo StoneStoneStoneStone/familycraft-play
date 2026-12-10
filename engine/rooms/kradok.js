@@ -1,38 +1,46 @@
-// Kradok (กระดก, fishing design 2026-12-10): the bamboo-basket fisher cat of the home island.
-// Kradok: his basket stall stands on one of the 5 fishing stops (LAYOUT.catPads, pad = island day % 5); at each dawn he carries it to the next.
-//   Beside it he walks a short loop of 8 dry cells, resting 3 s at each, and never steps on water, the pier berth or the trade boat.
-// KradokShop: his talk cards (the first talk gives one free wood rod, once per player) and his panel: Bait (buy) and Sell fish.
+// The Fishy Cat (เหมียวฟิชชี่ / Fishy Cat, renamed by the owner 2026-12-10; code name kradok: file, ids, save keys and telemetry ids stay).
+// Kradok: his basket stall stands at one of the fishing stops (one per island day, at each dawn he carries it to the next).
+//   At a stop, his stall and his rest spot stand right at the water edge beside the fishing post, in the order stall - cat - post - child,
+//   with the lane behind them clear (fishy-stop.js planStop, design/fishing/ad/stall-spots.png). A stop with no fitting water edge is skipped.
+//   He rests beside the post and now and then steps past his basket and back; he never steps on water, the pier, berth, trade boat or the stall.
+// KradokShop: his talk cards (the first talk gives one free wood rod, once per player) and his panel (Shop A, design/fishing/ad/shop-A.png):
+//   Buy bait (3 cards with the 3D bait) and Sell fish (2 columns + the total). TH and EN side by side, the player's language first.
 //   The panel counts as an open panel for fishing (fishing.js panelOpen), so a line in the water reels in for free.
 //   Trading is for a player on their own island: a guest's bag is never saved, so for guests the buttons are off (with a TH/EN line) and there is no free rod.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { TUNING } from '../data/tuning.js';
 import { ITEMS } from '../items/items.js';
 import { i18n } from '../core/i18n.js';
 import { FISH, BAIT } from './fishing-rules.js';
-import { LAYOUT, isWater } from './island-layout.js';
-import { kradokModel, basketStall } from './fishing-look.js';
+import { LAYOUT, isWater, isPath } from './island-layout.js';
+import { kradokModel, basketStall, baitModel } from './fishing-look.js';
+import { planStop } from './fishy-stop.js';
+import { modelSnapshot, fishSnapshot } from '../ui/fishbook.js';
 
 const WORDS = {
-  th: { kr_title: 'ร้านกระดก', kr_bait: 'ซื้อเหยื่อ', kr_sell: 'ขายปลา', kr_x: 'ปิด', kr_buy: 'ซื้อ', kr_have: 'มี {n}', kr_hard: 'ปลาตัวยาก', kr_each: 'ตัวละ', kr_one: 'ขาย 1', kr_all: 'ขายหมด',
-    kr_total: 'ปลาทั้งหมดขายได้', kr_none: 'ยังไม่มีปลาในกระเป๋า ไปตกปลากันก่อนนะ', kr_baitHint: 'เหยื่อดี ปลาตัวยากมากินบ่อยขึ้น', kr_short: 'เหรียญยังไม่พอ ขาดอีก {n} เหรียญ', kr_full: 'กระเป๋าเต็ม เก็บของให้ว่างสักช่องก่อนนะ',
-    kr_got: 'ได้ {x} แล้ว!', kr_n: '{n} ตัว', kr_guest: 'ซื้อขายได้ที่เกาะของตัวเองนะ', kr_sold: 'ขายแล้ว ได้ {n} เหรียญ', bait_worm: 'ไส้เดือน', bait_shrimp: 'กุ้งฝอย', bait_glow: 'เหยื่อเรืองแสง',
-    kr_hi: 'สวัสดี ฉันกระดก แมวตกปลาประจำเกาะ ทุกเช้าฉันหาบร้านไปจุดตกปลาจุดใหม่', kr_rod: 'นี่ คันเบ็ดไม้ ให้ฟรีหนึ่งคัน! ถือไว้ในมือ ไปยืนที่เสาตกปลา แล้วกดปุ่มเพื่อเหวี่ยงสาย', kr_rodNote: '+1 คันเบ็ดไม้',
+  th: { kr_title: 'ร้านเหมียวฟิชชี่', kr_bait: 'ซื้อเหยื่อ', kr_sell: 'ขายปลา', kr_x: 'ปิด', kr_buy: 'ซื้อ', kr_have: 'มี {n}', kr_hard: 'ปลาตัวยาก', kr_one: 'ขาย 1', kr_all: 'ขายหมด',
+    kr_total: 'มูลค่ารวม', kr_none: 'ยังไม่มีปลาในกระเป๋า ไปตกปลากันก่อนนะ', kr_short: 'เหรียญยังไม่พอ ขาดอีก {n} เหรียญ', kr_full: 'กระเป๋าเต็ม เก็บของให้ว่างสักช่องก่อนนะ',
+    kr_got: 'ได้ {x} แล้ว!', kr_guest: 'ซื้อขายได้ที่เกาะของตัวเองนะ', kr_sold: 'ขายแล้ว ได้ {n} เหรียญ', bait_worm: 'ไส้เดือน', bait_shrimp: 'กุ้งฝอย', bait_glow: 'เหยื่อเรืองแสง',
+    kr_hi: 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลาประจำเกาะ ทุกเช้าฉันหาบร้านไปจุดตกปลาจุดใหม่', kr_rod: 'นี่ คันเบ็ดไม้ ให้ฟรีหนึ่งคัน! ถือไว้ในมือ ไปยืนที่เสาตกปลา แล้วกดปุ่มเพื่อเหวี่ยงสาย', kr_rodNote: '+1 คันเบ็ดไม้',
     kr_rodFull: 'ฉันมีคันเบ็ดไม้ให้ฟรี แต่กระเป๋าเต็มแล้ว เก็บของให้ว่างสักช่อง แล้วกลับมาหาฉันนะ', kr_back: 'อ้าว มาอีกแล้ว วันนี้ปลากินเหยื่อดีนะ', kr_shopLine: 'เหยื่อดีช่วยให้ได้ปลาตัวยาก ส่วนปลาที่จับได้ เอามาขายให้ฉันได้เลย' },
-  en: { kr_title: "Kradok's stall", kr_bait: 'Buy bait', kr_sell: 'Sell fish', kr_x: 'Close', kr_buy: 'Buy', kr_have: 'Have {n}', kr_hard: 'Harder fish', kr_each: 'each', kr_one: 'Sell 1', kr_all: 'Sell all',
-    kr_total: 'All your fish sell for', kr_none: 'No fish in your bag yet. Go fishing first', kr_baitHint: 'Better bait brings the harder fish more often', kr_short: 'Not enough coins yet: {n} more', kr_full: 'Bag full. Free up a slot first',
-    kr_got: 'Got {x}!', kr_n: '{n} caught', kr_guest: 'Trade on your own island', kr_sold: 'Sold for {n} coins', bait_worm: 'Worm', bait_shrimp: 'Shrimp', bait_glow: 'Glow bait',
-    kr_hi: "Hi, I'm Kradok, the island's fishing cat. Every morning I carry my stall to a new fishing spot.", kr_rod: 'Here, a wood rod, free! Hold it, stand at a fishing post and press the button to cast.', kr_rodNote: '+1 wood rod',
+  en: { kr_title: "Fishy Cat's Shop", kr_bait: 'Buy bait', kr_sell: 'Sell fish', kr_x: 'Close', kr_buy: 'Buy', kr_have: 'Own {n}', kr_hard: 'Harder fish', kr_one: 'Sell 1', kr_all: 'All',
+    kr_total: 'Total fish value', kr_none: 'No fish in your bag yet. Go fishing first', kr_short: 'Not enough coins yet: {n} more', kr_full: 'Bag full. Free up a slot first',
+    kr_got: 'Got {x}!', kr_guest: 'Trade on your own island', kr_sold: 'Sold for {n} coins', bait_worm: 'Worm', bait_shrimp: 'Shrimp', bait_glow: 'Glow lure',
+    kr_hi: "Hi, I'm Fishy Cat, the island's fishing cat. Every morning I carry my stall to a new fishing spot.", kr_rod: 'Here, a wood rod, free! Hold it, stand at a fishing post and press the button to cast.', kr_rodNote: '+1 wood rod',
     kr_rodFull: 'I have a free wood rod for you, but your bag is full. Free up a slot and come back.', kr_back: 'Back again? The fish are biting today.', kr_shopLine: 'Good bait helps you catch the harder fish. Bring me what you catch and I will buy it.' },
 };
 // KRADOK: his islander def, added to NPCS by home.js (registerNpc). He carries his basket stall to the next fishing stop at each dawn,
 // gives each player one wood rod (once), sells bait and buys fish (below). His talk is cards from KradokShop.script().
 // ready:true since Task 10: models/npc-kradok.glb (local Hunyuan3D-2mv from design/fishing/kradok3d views -> paint3d -> rig3, like Uncle Beaver); set ready:false to fall back to the low-poly stand-in (standIn) without fetching a file. bustOne: one bust picture for every face.
 // No bust art yet: bust stays null (no request, the card shows no picture) until it is set to 'img/npc/kradok/bust.webp'; a picture that fails to load is hidden, never shown broken.
+// The shop header shows the bust when there is one, else a small render of his 3D head (headPic).
 export const KRADOK = {
-  id: 'kradok', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'กระดก', en: 'Kradok', bust: null, bustOne: true, voice: 'music/voice/kradok/',
+  id: 'kradok', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: null, bustOne: true, voice: 'music/voice/kradok/',
   prop: 'basketStall', propR: .85, subjects: [], levels: [],
-  lines: { th: () => [['smug', null, 'สวัสดี ฉันกระดก แมวตกปลา']], en: () => [['smug', null, "Hi, I'm Kradok the fishing cat."]] },
-  words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้กระดกอีกนิดนะ', shop: 'ร้าน / Shop' },
-           en: { talk: 'Talk to', next: 'Next', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Kradok', shop: 'Shop / ร้าน' } }
+  lines: { th: () => [['smug', null, 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลา']], en: () => [['smug', null, "Hi, I'm Fishy Cat, the fishing cat."]] },
+  words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้เหมียวฟิชชี่อีกนิดนะ', shop: 'ร้าน / Shop' },
+           en: { talk: 'Talk to', next: 'Next', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Fishy Cat', shop: 'Shop / ร้าน' } }
 };
 export const KRADOK_PROPS = { basketStall };
 const KINDS = ['worm', 'shrimp', 'glow'];
@@ -40,48 +48,84 @@ const COIN = '<svg class="kCoin" viewBox="0 0 32 32" aria-hidden="true"><circle 
 /* the "harder fish" meter: 5 bars, filled = round(chance x 5) (none .10 = 1, worm .30 = 2, shrimp .55 = 3, glow .80 = 4) */
 const meter = chance => { const on = Math.max(0, Math.min(5, Math.round(chance * 5 + 1e-9))); let s = '<svg class="kMeter" viewBox="0 0 74 14" aria-hidden="true">';
   for (let i = 0; i < 5; i++) s += `<rect class="${i < on ? 'on' : 'off'}" x="${1 + i * 14.6}" y="${13 - 6 - i * 1.5}" width="12" height="${6 + i * 1.5}" rx="2" fill="${i < on ? '#FFC94D' : '#F5E6D3'}" stroke="#3A1F08" stroke-width="1.5"/>`; return s + '</svg>'; };
-const cap = s => s[0].toUpperCase() + s.slice(1);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+/* the 3D bait on a clear background (the card's sky panel shows through) */
+export const baitPic = k => modelSnapshot('bait:' + k, () => { const g = baitModel(k); g.scale.setScalar(4); return g; }, { w: 192, h: 120, rot: [.5, -.55, .12], disc: false, fit: 1.12, fallback: 'img/items/bait_' + k + '.png' });
+/* his head for the shop header: the bust when there is one, else one render of the 3D model's head (loaded once, then cached) */
+let headP = null;
+export function headPic(){
+  if (KRADOK.bust) return Promise.resolve(KRADOK.bust);
+  return headP || (headP = new Promise(res => new GLTFLoader().load(new URL('../../' + KRADOK.file, import.meta.url).href, gl => {
+    res(modelSnapshot('npc:kradok', () => gl.scene, { w: 128, h: 128, rot: [0, .3, 0], disc: false, fit: 1.04,
+      frame: m => { const b = new THREE.Box3(), v = new THREE.Vector3(); m.updateMatrixWorld(true);   /* the mesh's own points (a skinned model's object box is not reliable): the top half is the hat and head */
+        m.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i += 7) b.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld)); });
+        const h = b.max.y - b.min.y; b.min.y = b.max.y - h * .5; return b; } }));
+  }, undefined, () => res(''))));
+}
 
 export class Kradok {
   constructor(game, npc, room){ this.g = game; this.npc = npc; this.room = room; this.pauseSec = 3; this.speed = 1.1; this.hold = 0; this.pad = -1; this.wait = 0;
-    npc.prop.name = 'basket stall'; this.place(game.day.d % LAYOUT.catPads.length); }
-  /* a cell he may stand on: dry land at the pad's height, not the pier, berth, trade boat or boardwalk, never the stall's own cell */
-  ok(x, z, top){ const W = this.g.world; return W.inside(x, 1, z) && !isWater(x, z) && !this.room.fishBlocked(x, z) && Math.abs(W.top(x, z) - top) <= 1.01 && !(this.stall && x === this.stall[0] && z === this.stall[1]); }
-  /* the shortest walk from a to b in side-by-side steps over good cells (a step never cuts a corner), within 5 cells of the pad; null if there is none */
-  walk(a, b, top){ const [cx, cz] = LAYOUT.catPads[this.pad], key = c => c[0] + ',' + c[1], from = new Map([[key(a), null]]), q = [a];
-    while (q.length){ const c = q.shift(); if (c[0] === b[0] && c[1] === b[1]){ const out = []; for (let k = key(c); k; k = from.get(k)) out.unshift(k.split(',').map(Number)); return out.slice(1); }
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const n = [c[0] + dx, c[1] + dz]; if (from.has(key(n)) || Math.max(Math.abs(n[0] - cx), Math.abs(n[1] - cz)) > 5 || !this.ok(n[0], n[1], top)) continue; from.set(key(n), key(c)); q.push(n); } }
-    return null; }
-  /* stall on the pad cell farthest from the spot's cast water, facing the pad's middle; the 8 stops sit round the pad, ordered round it, joined by dry walks */
-  place(i){
-    const W = this.g.world, n = this.npc, [cx, cz] = LAYOUT.catPads[i], spot = (this.room.fishSpots || []).find(s => s.i === i), cast = spot ? spot.cast : [cx, cz + 3], top = W.top(cx, cz);
-    this.pad = i; this.day = this.g.day.d; this.stall = null;
-    let best = null; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++){ const x = cx + dx, z = cz + dz, d = Math.hypot(x - cast[0], z - cast[1]); if ((dx || dz) && this.ok(x, z, top) && (!best || d > best.d)) best = { x, z, d }; }
-    this.stall = best ? [best.x, best.z] : [cx, cz - 1];
-    const k = n.prop; k.position.set(W.wx(this.stall[0]), Math.max(W.top(...this.stall), 1), W.wx(this.stall[1])); k.rotation.y = Math.atan2(cx - this.stall[0], cz - this.stall[1]);
-    const ang = ([x, z]) => Math.atan2(z - cz, x - cx), ring = r => { const out = []; for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (Math.max(Math.abs(dx), Math.abs(dz)) === r && this.ok(cx + dx, cz + dz, top)) out.push([cx + dx, cz + dz]); return out; };
-    let cells = ring(2); for (let r = 3; cells.length < 8 && r <= 4; r++) cells = cells.concat(ring(r)); if (cells.length < 8) cells = cells.concat(ring(1));
-    const start = cells.find(c => this.walk(c, [cx, cz], top) || (c[0] === cx && c[1] === cz)) || null; cells = start ? cells.filter(c => c === start || this.walk(start, c, top)).sort((a, b) => ang(a) - ang(b)) : [];   /* only stops he can walk between */
-    this.loop = cells.length > 8 ? Array.from({ length: 8 }, (_, j) => cells[Math.floor(j * cells.length / 8)]) : cells;
-    /* the route: every step of every walk (stop to stop, wrapping round); the stops are where he rests */
-    this.route = []; this.loop.forEach((c, j) => { const prev = this.loop[(j + this.loop.length - 1) % this.loop.length], w = this.loop.length > 1 ? this.walk(prev, c, top) || [c] : [c]; w.forEach((s, m) => this.route.push({ at: s, stop: m === w.length - 1 })); });
-    if (!this.route.length) this.route.push({ at: [cx, cz], stop: true });   /* nowhere to walk: he stands on the pad */
-    this.k = this.route.findIndex(r => r.stop); this.wait = this.pauseSec; this.moveTo(this.route[this.k].at); n.walking = false;
-    n.home = Math.atan2(k.position.x - n.p.x, k.position.z - n.p.z);
+    npc.prop.name = 'basket stall';
+    /* the waterside plan of every fishing stop, worked out once (the layout does not move); stops with no fitting water edge are left out of the round */
+    this.plans = (room.fishSpots || []).map(s => planStop(s, this.env()));
+    this.stops = this.plans.map((p, i) => p ? (room.fishSpots[i].i) : -1).filter(i => i >= 0);
+    this.place(this.stopFor(game.day.d)); }
+  /* the stop for an island day: the next stop of the round each dawn (host and guests work it out the same from the day) */
+  stopFor(day){ const S = this.stops.length ? this.stops : LAYOUT.catPads.map((_, i) => i); return S[((day | 0) % S.length + S.length) % S.length]; }
+  plan(i){ const k = (this.room.fishSpots || []).findIndex(s => s.i === i); return k >= 0 ? this.plans[k] : null; }
+  /* the cell tests planStop uses: real water (not the pier deck, berth or trade boat), dry land, walkways, and the pier's props (benches, seats, lamps, pot, rails) */
+  env(){
+    const W = this.g.world, R = this.room, keep = (R.pier && R.pier.userData.keepOut) || [], FR = .6;
+    return { dry: (x, z) => W.inside(x, 1, z) && !isWater(x, z) && !R.fishBlocked(x, z), water: (x, z) => isWater(x, z) && !R.fishBlocked(x, z), top: (x, z) => W.top(x, z), path: isPath,
+      keep: (x, z) => { const wx = W.wx(x), wz = W.wx(z); return keep.some(k => Math.hypot(Math.max(k.x0 - wx, 0, wx - k.x1), Math.max(k.z0 - wz, 0, wz - k.z1)) < FR); } };
   }
-  moveTo([x, z]){ const W = this.g.world, n = this.npc; n.p.set(W.wx(x), Math.max(W.top(x, z), 1), W.wx(z)); n.m.position.copy(n.p); }
+  /* a cell he may stand on: dry land at the stop's height, not the pier, berth, trade boat or boardwalk, never the stall's own cell or the child's casting cells */
+  ok(x, z){ const W = this.g.world, s = this.planned ? this.spot : null, half = s && s.stand[0] === s.pad[0] && s.stand[1] === s.pad[1] ? 1 : 0;
+    return W.inside(x, 1, z) && !isWater(x, z) && !this.room.fishBlocked(x, z) && !(this.stall && x === this.stall[0] && z === this.stall[1])
+      && !(s && Math.max(Math.abs(x - s.stand[0]), Math.abs(z - s.stand[1])) <= half) && !(s && x === s.post[0] && z === s.post[1]); }
+  /* the shortest walk from a to b in side-by-side steps over good cells, each step at most one block up or down (a step never cuts a corner), within 6 cells of the stop; null if there is none */
+  walk(a, b){ const W = this.g.world, [cx, cz] = this.centre, key = c => c[0] + ',' + c[1], from = new Map([[key(a), null]]), q = [a];
+    while (q.length){ const c = q.shift(); if (c[0] === b[0] && c[1] === b[1]){ const out = []; for (let k = key(c); k; k = from.get(k)) out.unshift(k.split(',').map(Number)); return out.slice(1); }
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const n = [c[0] + dx, c[1] + dz]; if (from.has(key(n)) || Math.max(Math.abs(n[0] - cx), Math.abs(n[1] - cz)) > 6 || !this.ok(n[0], n[1]) || Math.abs(W.top(n[0], n[1]) - W.top(c[0], c[1])) > 1.01) continue; from.set(key(n), key(c)); q.push(n); } }
+    return null; }
+  place(i){
+    const W = this.g.world, n = this.npc, k = n.prop, spot = (this.room.fishSpots || []).find(s => s.i === i) || null, P = this.plan(i);
+    this.pad = i; this.day = this.g.day.d; this.stall = null; this.spot = spot; this.planned = !!P;
+    if (P){   /* at the water edge: stall - cat - post - child (fishy-stop.js) */
+      this.centre = spot.stand; this.stall = P.stall;
+      k.position.set(W.wx(P.stall[0]), Math.max(W.top(...P.stall), 1), W.wx(P.stall[1])); k.rotation.y = P.stallFace;
+      this.loop = [P.rest]; if (P.stroll && this.walk(P.rest, P.stroll) && this.walk(P.stroll, P.rest)) this.loop.push(P.stroll);
+      this.restFace = P.restFace;
+    } else {   /* no plan (no spot data): the old way, the stall on the pad cell farthest from the cast water, a short loop round the pad */
+      const [cx, cz] = LAYOUT.catPads[i], cast = spot ? spot.cast : [cx, cz + 3], top = W.top(cx, cz); this.centre = [cx, cz];
+      let best = null; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++){ const x = cx + dx, z = cz + dz, d = Math.hypot(x - cast[0], z - cast[1]); if ((dx || dz) && this.ok(x, z) && Math.abs(W.top(x, z) - top) <= 1.01 && (!best || d > best.d)) best = { x, z, d }; }
+      this.stall = best ? [best.x, best.z] : [cx, cz - 1];
+      k.position.set(W.wx(this.stall[0]), Math.max(W.top(...this.stall), 1), W.wx(this.stall[1])); k.rotation.y = Math.atan2(cx - this.stall[0], cz - this.stall[1]);
+      const ring = r => { const out = []; for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (Math.max(Math.abs(dx), Math.abs(dz)) === r && this.ok(cx + dx, cz + dz) && Math.abs(W.top(cx + dx, cz + dz) - top) <= 1.01) out.push([cx + dx, cz + dz]); return out; };
+      const c = ring(2).find(c => this.walk(c, [cx, cz])); this.loop = c ? [c] : []; this.restFace = null;
+    }
+    /* the route: every step of every walk (stop to stop, wrapping round); the stops are where he rests */
+    this.route = []; this.loop.forEach((c, j) => { const prev = this.loop[(j + this.loop.length - 1) % this.loop.length], w = this.loop.length > 1 ? this.walk(prev, c) || [c] : [c]; w.forEach((s, m) => this.route.push({ at: s, stop: m === w.length - 1 })); });
+    if (!this.route.length) this.route.push({ at: this.centre, stop: true });   /* nowhere to walk: he stands at the stop */
+    this.k = this.route.findIndex(r => r.stop); this.wait = this.pauseSec * 2; this.moveTo(this.route[this.k].at); n.walking = false;
+    n.home = this.restFace ?? Math.atan2(k.position.x - n.p.x, k.position.z - n.p.z);
+  }
+  moveTo([x, z]){ const W = this.g.world, n = this.npc; n.p.set(W.wx(x), Math.max(W.top(x, z), 1), W.wx(z)); this.sync(); }
+  /* put the model where he is. The bone animator keeps a rigged model at the base spot it saw first (character.js Animator U.baseX/Y/Z):
+     move that base too, or the model stays at the old stop while only his name tag walks (found 2026-12-10) */
+  sync(){ const n = this.npc, U = n.m.userData; n.m.position.copy(n.p); if (U && U.baseX !== undefined){ U.baseX = n.p.x; U.baseY = n.p.y; U.baseZ = n.p.z; } }
   update(dt){
     const g = this.g, n = this.npc, W = g.world;
-    if (g.day.d !== this.day){ if (this.onMove) this.onMove(); this.place(g.day.d % LAYOUT.catPads.length); }   /* a new island day (dawn; a guest takes it only from the host): close his shop, carry the stall to the next stop */
+    if (g.day.d !== this.day){ if (this.onMove) this.onMove(); this.place(this.stopFor(g.day.d)); }   /* a new island day (dawn; a guest takes it only from the host): close his shop, carry the stall to the next stop */
     if (this.hold > 0){ this.hold -= dt; return; }
     const P = g.player.body, near = Math.hypot(P.x - n.p.x, P.z - n.p.z) < TUNING.npc.talkRange + 1.5;
     if (g.npcs.talking === n || near){ n.walking = false; return; }   /* he stops for a customer */
     if (this.wait > 0){ this.wait -= dt; n.walking = false; return; }
     const r = this.route[(this.k + 1) % this.route.length], tx = W.wx(r.at[0]), tz = W.wx(r.at[1]), dx = tx - n.p.x, dz = tz - n.p.z, d = Math.hypot(dx, dz), step = this.speed * dt;
     n.walking = d > 1e-6; n.speed = this.speed; if (n.walking) n.home = Math.atan2(dx, dz);
-    if (d <= step){ this.k = (this.k + 1) % this.route.length; n.p.x = tx; n.p.z = tz; if (r.stop) this.wait = this.pauseSec; }
+    if (d <= step){ this.k = (this.k + 1) % this.route.length; n.p.x = tx; n.p.z = tz; if (r.stop){ const atRest = this.loop[0] && r.at[0] === this.loop[0][0] && r.at[1] === this.loop[0][1]; this.wait = this.pauseSec * (atRest ? 2 : 1); if (this.restFace != null) n.home = this.restFace; } }   /* he rests longer beside the post, facing the lane */
     else { n.p.x += dx / d * step; n.p.z += dz / d * step; }
-    n.p.y = Math.max(W.top(Math.round(n.p.x + W.H0), Math.round(n.p.z + W.H0)), 1); n.m.position.copy(n.p);
+    n.p.y = Math.max(W.top(Math.round(n.p.x + W.H0), Math.round(n.p.z + W.H0)), 1); this.sync();
   }
 }
 
@@ -90,8 +134,9 @@ export class KradokShop {
     this.g = game; this.npc = npc; this.F = fishing; this.cur = 'bait'; i18n.add(WORDS);
     /* one source of truth for the free rod: Fishing.freeRod, saved in the room's optional `fishing` key (`saved` is that same key, kept for the interface) */
     const el = this.el = document.createElement('div'); el.id = 'kradokP';
-    el.innerHTML = '<div class="kCard"><div class="kHead"><h2></h2><span class="kPurse"></span><button class="kX" type="button"></button></div><div class="kTabs"><button type="button" data-t="bait"></button><button type="button" data-t="sell"></button></div><div class="kList"></div><div class="kFoot"><span class="kMsg"></span><span class="kTotal"></span></div></div>';
+    el.innerHTML = '<div class="kCard"><div class="kHead"><img class="kFace" alt="" draggable="false" hidden><div class="kTitle"><h2></h2><small></small></div><span class="kPurse"></span><button class="kX" type="button"></button></div><div class="kTabs"><button type="button" data-t="bait"></button><button type="button" data-t="sell"></button></div><div class="kList"></div><span class="kMsg" aria-live="polite"></span></div>';
     document.body.append(el); this.list = el.querySelector('.kList');
+    const face = el.querySelector('.kFace'); face.onerror = () => { face.hidden = true; }; this.face = face;
     el.querySelector('.kX').onclick = () => this.close(); el.addEventListener('pointerdown', e => { if (e.target === el) this.close(); });
     el.querySelectorAll('.kTabs button').forEach(b => b.onclick = () => { this.g.sound.play('pop'); this.tab(b.dataset.t); });
     addEventListener('keydown', e => { if (e.code === 'Escape' && this.isOpen) this.close(); });
@@ -99,6 +144,9 @@ export class KradokShop {
     i18n.onChange(() => this.isOpen && this.draw());
   }
   t(k, v){ return this.g.t(k, v); }
+  /* both languages, the player's first: 'ซื้อ · Buy' / 'Buy · ซื้อ' */
+  two(k, v){ const f = (L, key) => { let s = WORDS[L][key]; for (const [a, b] of Object.entries(v || {})) s = s.replace('{' + a + '}', b); return s; }, th = f('th', k), en = f('en', k); return i18n.lang === 'th' ? th + ' · ' + en : en + ' · ' + th; }
+  other(k){ return WORDS[i18n.lang === 'th' ? 'en' : 'th'][k]; }
   get isOpen(){ return this.el.classList.contains('on'); }
   /* a guest's bag is never saved (game.save stops for guests) while coins are, so a guest cannot trade and gets no free rod: it would vanish, or fish could be sold twice */
   get guest(){ return !!this.g.guest; }
@@ -113,34 +161,39 @@ export class KradokShop {
     cards.push({ face: 'point', text: this.t('kr_shopLine'), ok: this.npc.def.words[i18n.lang].shop, later: this.npc.def.words[i18n.lang].later, onOk: () => { this.open(); } });
     return cards;
   }
-  open(tab = 'bait'){ this.g.hud.bag && this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn(); this.el.classList.add('on'); this.tab(tab); }
+  open(tab = 'bait'){ this.g.hud.bag && this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn(); this.el.classList.add('on'); this.tab(tab);
+    headPic().then(u => { if (u){ this.face.src = u; this.face.hidden = false; } }); }
   close(){ this.el.classList.remove('on'); }
   tab(t){ this.cur = t; this.say(this.guest ? this.t('kr_guest') : ''); this.draw(); }
-  say(s){ this.el.querySelector('.kMsg').textContent = s || ''; }
+  say(s){ const m = this.el.querySelector('.kMsg'); m.textContent = s || ''; m.classList.toggle('on', !!s); clearTimeout(this.sayT); if (s && !this.guest) this.sayT = setTimeout(() => m.classList.remove('on'), 2600); }   /* a pill over the bottom edge that fades; the guest line stays */
   purse(){ this.el.querySelector('.kPurse').innerHTML = COIN + '<b>' + this.g.coins.get() + '</b>'; }
   pop(e, at){ const q = this.el.querySelector(at); if (!q) return; q.classList.remove(e); void q.offsetWidth; q.classList.add(e); }
   draw(){
-    const el = this.el, th = i18n.lang === 'th', I = this.g.inv; el.querySelector('h2').textContent = this.t('kr_title'); el.querySelector('.kX').textContent = this.t('kr_x'); this.purse();
-    el.querySelectorAll('.kTabs button').forEach(b => { b.textContent = this.t('kr_' + b.dataset.t); b.classList.toggle('on', b.dataset.t === this.cur); });
-    this.list.innerHTML = ''; this.list.className = 'kList ' + this.cur; const tot = el.querySelector('.kTotal');
-    const item = (id, icon, name, other) => { const e = document.createElement('div'); e.className = 'kItem'; e.dataset.id = id; e.innerHTML = `<img class="kIc" alt="" draggable="false" src="img/items/${icon}.png"><div class="kTx"><b></b><small></small></div>`;
-      e.querySelector('b').textContent = name; e.querySelector('small').textContent = other; this.list.append(e); return e; };
+    const el = this.el, th = i18n.lang === 'th', I = this.g.inv; el.querySelector('h2').textContent = this.t('kr_title'); el.querySelector('.kTitle small').textContent = this.other('kr_title');
+    el.querySelector('.kX').textContent = this.two('kr_x'); this.purse();
+    el.querySelectorAll('.kTabs button').forEach(b => { b.textContent = this.two('kr_' + b.dataset.t); b.classList.toggle('on', b.dataset.t === this.cur); });
+    this.list.innerHTML = ''; this.list.className = 'kList ' + this.cur; this.list.style.gridTemplateRows = '';
     const btn = (host, cls, html, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.innerHTML = html; b.onclick = fn; b.disabled = this.guest; host.append(b); return b; };
-    if (this.cur === 'bait'){
-      tot.textContent = this.t('kr_baitHint');
-      for (const k of KINDS){ const B = BAIT[k], price = TUNING.fishing[B.priceKey], other = th ? cap(k === 'glow' ? 'glow bait' : k) : WORDS.th['bait_' + k];
-        const e = item(k, B.item, this.t('bait_' + k), other), m = document.createElement('div'); m.className = 'kMeterRow'; m.innerHTML = meter(TUNING.fishing[B.chanceKey]) + `<span>${this.t('kr_hard')}</span>`; e.append(m);
-        const row = document.createElement('div'); row.className = 'kRow'; row.innerHTML = `<i class="kHave">${this.t('kr_have', { n: I.count(B.item) })}</i>`; e.append(row);
-        btn(row, 'kBuy', `${this.t('kr_buy')} ${COIN}<span>${price}</span>`, () => this.buy(k)); }
+    const pic = (src, fb) => { const i = document.createElement('img'); i.className = 'kPic'; i.alt = ''; i.draggable = false; i.onerror = () => { i.onerror = null; i.src = fb; }; i.src = src; return i; };
+    if (this.cur === 'bait'){   /* Shop A: three cards, each the 3D bait on a sky panel, its name, the harder-fish meter, how many you own, and Buy with the price */
+      for (const k of KINDS){ const B = BAIT[k], price = TUNING.fishing[B.priceKey], e = document.createElement('div'); e.className = 'kItem kBait'; e.dataset.id = k;
+        const sky = document.createElement('div'); sky.className = 'kSky'; sky.append(pic(baitPic(k), 'img/items/' + B.item + '.png')); e.append(sky);
+        e.insertAdjacentHTML('beforeend', `<div class="kTx"><b>${esc(this.t('bait_' + k))}</b><small>${esc(this.other('bait_' + k))}</small></div>`
+          + `<div class="kMeterRow"><span><b>${esc(this.t('kr_hard'))}</b><small>${esc(this.other('kr_hard'))}</small></span>${meter(TUNING.fishing[B.chanceKey])}</div>`);
+        const row = document.createElement('div'); row.className = 'kRow'; row.innerHTML = `<i class="kHave">${esc(this.two('kr_have', { n: I.count(B.item) }))}</i>`; e.append(row);
+        btn(row, 'kBuy', `${esc(this.two('kr_buy'))} ${COIN}<span>${price}</span>`, () => this.buy(k)); this.list.append(e); }
       return;
     }
-    let sum = 0;
+    let sum = 0;   /* two columns of fish rows: the fish render, its name, how many x the price, Sell 1 and Sell all (with the coins); the total value fills the last cell */
+    const rows = Math.max(3, Math.ceil((FISH.filter(f => I.count('fish_' + f.id)).length + 1) / 2)); this.list.style.gridTemplateRows = `repeat(${rows}, minmax(56px, 1fr))`;   /* at least 3 rows share the height, so there is no empty band below */
     for (const f of FISH){ const n = I.count('fish_' + f.id); if (!n) continue; sum += n * f.sell;
-      const e = item(f.id, 'fish_' + f.id, th ? f.th : f.en, `${this.t('kr_n', { n })} · ${this.t('kr_each')} `), sm = e.querySelector('small'); sm.insertAdjacentHTML('beforeend', COIN + `<span>${f.sell}</span>`);
+      const e = document.createElement('div'); e.className = 'kItem kFish'; e.dataset.id = f.id; e.append(pic(fishSnapshot(f.id), 'img/items/fish_' + f.id + '.png'));
+      e.insertAdjacentHTML('beforeend', `<div class="kTx"><b>${esc(th ? f.th : f.en)}</b><small>${esc(th ? f.en : f.th)} ·<i class="kQty">${n} × ${COIN}<span>${f.sell}</span></i></small></div>`);
       const row = document.createElement('div'); row.className = 'kRow'; e.append(row);
-      btn(row, 'kOne', this.t('kr_one'), () => this.sell(f.id, 1)); btn(row, 'kAll', `${this.t('kr_all')} ${COIN}<span>${n * f.sell}</span>`, () => this.sell(f.id, I.count('fish_' + f.id))); }
+      btn(row, 'kOne', esc(this.two('kr_one')), () => this.sell(f.id, 1)); btn(row, 'kAll', `${esc(this.two('kr_all'))} ${COIN}<span>${n * f.sell}</span>`, () => this.sell(f.id, I.count('fish_' + f.id))); this.list.append(e); }
     if (!sum){ const e = document.createElement('p'); e.className = 'kEmpty'; e.textContent = this.t('kr_none'); this.list.append(e); }
-    tot.innerHTML = ''; tot.append(this.t('kr_total') + ' '); tot.insertAdjacentHTML('beforeend', COIN + `<b>${sum}</b>`);
+    const tot = document.createElement('div'); tot.className = 'kItem kSum';
+    tot.innerHTML = `<div class="kTx"><b>${esc(this.t('kr_total'))}</b><small>${esc(this.other('kr_total'))}</small></div><span class="kTotal">${COIN}<b>${sum}</b></span>`; this.list.append(tot);
   }
   /* one piece of bait: room in the bag first, then the coins; refused (nothing changes) when short or full */
   buy(kind){

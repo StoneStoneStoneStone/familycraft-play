@@ -124,3 +124,57 @@ test('sell prices are whole coins (final review I8)', () => {
   try { TUNING.fishing.sellSquid = 10.5; assert.ok(Number.isInteger(FISH.find(f => f.id === 'squid').sell)); }
   finally { TUNING.fishing.sellSquid = old; }
 });
+
+/* ---- the Fishy Cat's waterside stop (owner 2026-12-10, design/fishing/ad/stall-spots.png): fishy-stop.js planStop ---- */
+const { planStop, faceFromWater } = await import(new URL('../engine/rooms/fishy-stop.js', import.meta.url).href);
+const cheb = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]));
+
+test('planStop on a straight shore: stall - cat - post - child along the water, the lane behind them clear', () => {
+  /* water is z <= 9, land z >= 10, a walkway along z = 13; the child's 3x3 pad at (10, 11), post at (12, 10), casting north */
+  const env = { water: (x, z) => z <= 9, dry: (x, z) => z >= 10, top: () => 4, path: (x, z) => z === 13, keep: () => false };
+  const spot = { stand: [10, 11], pad: [10, 11], cast: [10, 7], post: [12, 10] }, P = planStop(spot, env);
+  assert.ok(P, 'a plan');
+  const nearWater = c => [-1, 0, 1].some(dx => [-1, 0, 1].some(dz => env.water(c[0] + dx, c[1] + dz)));
+  assert.ok(nearWater(P.stall) && nearWater(P.rest), 'stall and rest spot at the water edge');
+  assert.ok(P.rest[0] > 12 && P.stall[0] > P.rest[0], `order stall - cat - post - child along x: ${P.stall} ${P.rest}`);
+  assert.ok(cheb(P.stall, P.rest) <= 2 && cheb(P.rest, spot.post) <= 2, 'the cat beside the post, the stall beside the cat');
+  assert.ok(!env.path(...P.stall) && !env.path(...P.rest), 'never on the walkway');
+  assert.equal(P.stallFace, 0, 'the stall faces the lane (+z), its back to the water');
+});
+
+test('planStop skips keep-out props, posts and the child cells, takes the child side when the post side has no edge', () => {
+  const env = { water: (x, z) => z <= 9, dry: (x, z) => z >= 10, top: () => 4, path: () => false, keep: (x, z) => x >= 13 };   /* benches and lamps east of the post */
+  const spot = { stand: [10, 11], pad: [10, 11], cast: [10, 7], post: [12, 10] }, P = planStop(spot, env);
+  assert.ok(P && P.stall[0] < 9 && P.rest[0] < 9 && P.stall[0] < P.rest[0], `the child's other side: ${P && P.stall} ${P && P.rest}`);
+  for (const c of [P.stall, P.rest]) assert.ok(!env.keep(...c) && cheb(c, spot.stand) > 1 && !(c[0] === 12 && c[1] === 10));
+});
+
+test('planStop: no water edge on dry land near the stand (the pier deck) gives no plan, so that stop is skipped', () => {
+  const env = { water: () => false, dry: (x, z) => !(x >= 8 && x <= 12), top: () => 3, path: () => false, keep: () => false };
+  assert.equal(planStop({ stand: [10, 20], pad: [4, 4], cast: [10, 23], post: [11, 20] }, env), null);
+  assert.equal(faceFromWater([5, 5], (x, z) => x === 6), -Math.PI / 2, 'water to the east: the front faces west');
+});
+
+test('planStop on the real island layout: every non-pier stop has a waterside plan off the walkways', async () => {
+  const { LAYOUT, isWater, isPath } = await import(new URL('../engine/rooms/island-layout.js', import.meta.url).href);
+  const inR = ([x0, x1, z0, z1], x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1, boat = [46, 51, 88, 95];
+  const blocked = (x, z) => inR(LAYOUT.pier, x, z) || inR(LAYOUT.berth, x, z) || inR(boat, x, z) || LAYOUT.boardwalk.some(r => inR(r, x, z));
+  const env = { dry: (x, z) => !isWater(x, z) && !blocked(x, z), water: (x, z) => isWater(x, z) && !blocked(x, z), top: () => 4, path: isPath, keep: () => false };
+  const spots = [{ stand: [53, 95], pad: [50, 86], cast: [54, 97], post: [54, 95] }, { stand: [38, 50], pad: [38, 50], cast: [41, 48], post: [37, 48] },
+    { stand: [62, 46], pad: [62, 46], cast: [65, 48], post: [61, 48] }, { stand: [34, 74], pad: [34, 74], cast: [31, 72], post: [35, 72] }, { stand: [85, 70], pad: [85, 70], cast: [87, 73], post: [83, 71] }];
+  assert.equal(planStop(spots[0], env), null, 'the Sea Pier stand is on the deck: no waterside cell, so day 0 never puts him by the trade boat');
+  for (const s of spots.slice(1)){ const P = planStop(s, env); assert.ok(P, 'plan for ' + s.pad);
+    for (const c of [P.stall, P.rest]){ assert.ok(env.dry(...c) && !isPath(...c), 'dry, off the walkway ' + c); assert.ok([-1, 0, 1].some(dx => [-1, 0, 1].some(dz => env.water(c[0] + dx, c[1] + dz))), 'at the water ' + c); } }
+});
+
+test('the cat is called เหมียวฟิชชี่ / Fishy Cat everywhere a player or parent reads it (owner 2026-12-10)', async () => {
+  const { readFileSync, readdirSync, statSync } = await import('node:fs'), root = new URL('../', import.meta.url).pathname, files = [];
+  const walk = d => { for (const f of readdirSync(root + d)){ const p = d + '/' + f; if (statSync(root + p).isDirectory()) walk(p); else if (/\.(js|html)$/.test(f)) files.push(p); } };
+  walk('engine'); for (const f of readdirSync(root)) if (/\.html$/.test(f)) files.push(f);
+  const bad = [];
+  for (const f of files){ const src = readFileSync(root + f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');   /* comments are not UI */
+    for (const m of src.matchAll(/(['"`])((?:\\.|(?!\1).)*)\1/g)) if (/กระดก|Kradok/.test(m[2])) bad.push(f + ': ' + m[2].slice(0, 40)); }
+  assert.deepEqual(bad, []);
+  const k = readFileSync(root + 'engine/rooms/kradok.js', 'utf8');
+  assert.ok(k.includes("'ร้านเหมียวฟิชชี่'") && k.includes(`"Fishy Cat's Shop"`) && /th: 'เหมียวฟิชชี่'/.test(k) && /en: 'Fishy Cat'/.test(k));
+});

@@ -23,9 +23,9 @@ export function timeIcon(time){
   return `<svg class="fbIc ${time}" viewBox="0 0 ${time === 'both' ? 46 : 24} 24" aria-hidden="true">${body}</svg>`;
 }
 
-/* ---- the shared fish render ---- */
+/* ---- the shared model render (fish, bait, the Fishy Cat's head) ---- */
 let R = null; const cache = new Map();
-onFishModels(() => cache.clear());   /* a picture taken of a stand-in before the fish models arrived is redrawn from the model */
+onFishModels(() => { for (const k of [...cache.keys()]) if (!k.startsWith('npc:')) cache.delete(k); });   /* a picture taken of a stand-in before the fishing models arrived is redrawn from the model */
 const W = 256, H = 160;
 function setup(){
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
@@ -38,25 +38,28 @@ function setup(){
   const pic = document.createElement('canvas'); pic.width = W; pic.height = H;
   return { r, scene, pic, cam: new THREE.PerspectiveCamera(28, W / H, .05, 50) };
 }
-export function fishSnapshot(id){
-  if (cache.has(id)) return cache.get(id);
-  let url = 'img/items/fish_' + id + '.png';   /* only if the render fails */
+/* one picture of a model, cached under key: m is the model (removed and its geometry disposed after), rot its turn,
+   w x h the picture size, disc a soft cream disc behind it, frame(m) an optional Box3 to fit (default: the whole model), fit the margin */
+export function modelSnapshot(key, make, { w = W, h = H, rot = [.22, -.5, 0], disc = true, frame = null, fit = 1.18, fallback = '' } = {}){
+  if (cache.has(key)) return cache.get(key);
+  let url = fallback;
   try {
-    R = R || setup();
-    const m = fishModel(id); m.rotation.set(.22, -.5, 0); R.scene.add(m); m.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3()), t = Math.tan(R.cam.fov * Math.PI / 360);
-    const dist = Math.max(size.y / (2 * t), size.x / (2 * t * R.cam.aspect)) * 1.18 + size.z / 2;
+    R = R || setup(); R.r.setSize(w, h, false); R.pic.width = w; R.pic.height = h; R.cam.aspect = w / h; R.cam.updateProjectionMatrix();
+    const m = make(); m.rotation.set(...rot); R.scene.add(m); m.updateMatrixWorld(true);
+    const box = frame ? frame(m) : new THREE.Box3().setFromObject(m), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3()), t = Math.tan(R.cam.fov * Math.PI / 360);
+    const dist = Math.max(size.y / (2 * t), size.x / (2 * t * R.cam.aspect)) * fit + size.z / 2;
     R.cam.position.set(mid.x, mid.y, mid.z + dist); R.cam.lookAt(mid);
     R.r.render(R.scene, R.cam);
-    /* the render sits on a soft cream disc so it reads on the wooden catch card and book tiles */
-    const c = R.pic.getContext('2d'); c.clearRect(0, 0, W, H);
-    const gr = c.createRadialGradient(W / 2, H / 2, H * .1, W / 2, H / 2, H * .62); gr.addColorStop(0, 'rgba(255,248,236,1)'); gr.addColorStop(.72, 'rgba(255,244,226,.95)'); gr.addColorStop(1, 'rgba(255,244,226,0)');
-    c.fillStyle = gr; c.beginPath(); c.ellipse(W / 2, H / 2, W * .49, H * .49, 0, 0, Math.PI * 2); c.fill();
+    const c = R.pic.getContext('2d'); c.clearRect(0, 0, w, h);
+    if (disc){ const gr = c.createRadialGradient(w / 2, h / 2, h * .1, w / 2, h / 2, h * .62); gr.addColorStop(0, 'rgba(255,248,236,1)'); gr.addColorStop(.72, 'rgba(255,244,226,.95)'); gr.addColorStop(1, 'rgba(255,244,226,0)');
+      c.fillStyle = gr; c.beginPath(); c.ellipse(w / 2, h / 2, w * .49, h * .49, 0, 0, Math.PI * 2); c.fill(); }
     c.drawImage(R.r.domElement, 0, 0); url = R.pic.toDataURL('image/png');
     R.scene.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); });   /* materials are the shared clay cache: kept */
-  } catch (e){ console.warn('fish snapshot failed', id, e); }
-  cache.set(id, url); return url;
+  } catch (e){ console.warn('model snapshot failed', key, e); }
+  cache.set(key, url); return url;
 }
+/* the fish picture (book tiles, catch card, the Fishy Cat's sell rows): the render sits on a soft cream disc so it reads on wood */
+export function fishSnapshot(id){ return modelSnapshot('fish:' + id, () => fishModel(id), { fallback: 'img/items/fish_' + id + '.png' }); }
 
 export class FishBook {
   constructor(game, fishing){
