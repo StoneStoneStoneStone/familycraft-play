@@ -59,15 +59,19 @@ try {
 
   /* ---- Part 2: odd finds (design/fishing/junk/junk.md, Option 1) ---- */
   await p.evaluate(() => { T.one = (spot, rnd, junk) => { const F = T.F(); F.reveal && F.reveal.clear(); F.debugRnd = () => rnd; F.debugJunk = junk; T.rod(30); T.place(spot); F.press(); T.land(); const f = F.fish; T.toBite(); const w = F.window; F.press(); F.reveal && F.reveal.clear(); return { id: f.id, junk: !!f.junk, size: F.shadows.size, w }; }; });
-  /* in the game: the first 3 real bites are animals, then never two odd finds closer than 5 animal bites (debugJunk 0 = junk whenever allowed) */
+  /* in the game: the first 3 real bites are animals; without bait never two odd finds in a row (fix6, owner 2026-12-10: no bait = 25%, junkMinFishBitesBetweenNone 1),
+     with bait never closer than 5 animal bites (debugJunk 0 = junk whenever allowed) */
+  const seqW = await p.evaluate(() => { const F = T.F(), I = window.__g.inv; T.reset(.99); I.add('bait_worm', 20, true); F.stats = { bites: 0, since: null }; F.oddData = {}; const keep = JSON.stringify(F.bookData), out = [];
+    for (let k = 0; k < 10; k++) out.push(T.one(1, .99, 0)); F.bookData = JSON.parse(keep); T.reset(.99); return out.map(o => o.junk ? 'J' : 'A').join(''); });
+  C.junkGapWithBait = seqW === 'AAAJAAAAAJ'; if (!C.junkGapWithBait) console.log('junk seq with bait', seqW);
   const seq = await p.evaluate(() => { const F = T.F(), I = window.__g.inv; T.reset(.99); F.stats = { bites: 0, since: null }; F.oddData = {}; const keep = JSON.stringify(F.bookData), out = [];
     for (let k = 0; k < 10; k++) out.push(T.one(1, .99, 0)); const r = { kinds: out.map(o => o.junk ? 'J' : 'A').join(''), out, stats: F.stats, odd: F.oddBook(), bookJunk: Object.keys(F.bookData).some(id => out.some(o => o.junk && o.id === id)),
       bag: out.filter(o => o.junk).every(o => I.count('junk_' + o.id) >= 1), save: F.save() }; F.bookData = JSON.parse(keep); return r; });
-  C.junkFirst3AndGap = seq.kinds === 'AAAJAAAAAJ'; if (!C.junkFirst3AndGap) console.log('junk seq', seq.kinds);
+  C.junkFirst3AndGap = seq.kinds === 'AAAJAJAJAJ'; if (!C.junkFirst3AndGap) console.log('junk seq', seq.kinds);
   const creek = ['boot', 'underpants', 'sock', 'mug', 'comb'], sizes = { boot: 'L', underpants: 'M', sock: 'S', mug: 'M', comb: 'S' };
   C.junkCreekAndShadow = seq.out.filter(o => o.junk).every(o => creek.includes(o.id) && o.size === sizes[o.id]);
   C.junkWindowEasy = seq.out.filter(o => o.junk).every(o => Math.abs(o.w - .85) < 1e-6);   /* wood rod: max(normal diff-1 window .65, junkWindowMin .85) */
-  C.junkBookApart = !seq.bookJunk && Object.values(seq.odd).reduce((a, b) => a + b, 0) === 2 && seq.bag && seq.save.odd && seq.save.bites === 10 && seq.save.since === 0;
+  C.junkBookApart = !seq.bookJunk && Object.values(seq.odd).reduce((a, b) => a + b, 0) === 4 && seq.bag && seq.save.odd && seq.save.bites === 10 && seq.save.since === 0;
   /* old saves (no odd / bites) load unchanged: empty odd finds, counters from zero */
   C.junkOldSave = await p.evaluate(async () => { const { Fishing } = await import(new URL('engine/rooms/fishing.js', location.href).href), o = Fishing.readSave({ book: { mackerel: 2 }, freeRod: true }), n = Fishing.readSave({ book: {}, odd: { boot: 1 }, bites: 7, since: 2 });
     return JSON.stringify(o) === JSON.stringify({ bookData: { mackerel: 2 }, freeRod: true, oddData: {}, stats: { bites: 0, since: null } }) && n.oddData.boot === 1 && n.stats.bites === 7 && n.stats.since === 2 && JSON.stringify(Fishing.readSave(null).stats) === '{"bites":0,"since":null}'; });
