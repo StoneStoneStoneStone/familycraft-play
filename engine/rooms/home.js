@@ -10,8 +10,10 @@ import { rng, store } from '../core/core.js';
 import { FoxQuest } from './quest-fox.js';
 import { BeaverQuest } from './quest-beaver.js';
 import { RobotsQuest } from './quest-robots.js';
+import { buildRobotYard } from './robot-yard.js';
+import { createYardSound } from './robot-yard-sound.js';
 import { robotSpots } from './island-layout.js';
-import { ISLAND, locked, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
+import { ISLAND, locked, buildTerrain, scatter, buildPier, buildRacePlot, buildWater, buildSites, buildYard, buildCatPads, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
 import { LAYOUT } from './island-layout.js';
 import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
@@ -68,7 +70,7 @@ export default {
     }
     if (!joining && Object.keys(progress.dungeonLoot || {}).length) game.saveSoon();
     // places that wait for their islanders (mole, pangolin, frog sites; the rabbit and turtle arch: its robots stand beside it, see below), the boatyard and the cat shelves: props only, no NPCs yet
-    this.sites = buildSites(game); this.arch = buildTrailArch(game); this.yard = buildYard(game); this.catPads = buildCatPads(game);
+    this.sites = buildSites(game); this.robotYard = buildRobotYard(game); this.yardSound = createYardSound(game.sound); this.robotYard.onPress = () => this.yardSound.press();   /* the robots' tinker yard replaces the trail arch (owner 2026-12-10) */ this.yard = buildYard(game); this.catPads = buildCatPads(game);
     /* the family boat (owner 2026-12-05): built at the yard from planks and rope, moored at the end of the yard's jetty, sails to the skull island */
     this.boatBuilt = !!(saved && saved.boat); this.skull = skullProxy(game); this.buildBoard(game);
     if (this.boatBuilt) this.placeBoat(game);
@@ -163,7 +165,7 @@ export default {
   update(game, dt, t){
     if (this.boatRing && !this.sail) this.boatRing.update(dt); this.updateSail(game, dt); this.trade && this.trade.update(dt);
     if (this.buildBtn){ const Q = game.player.body, near = !this.boatBuilt && !game.net.guest && Math.hypot(Q.x - this.boardAt.x, Q.z - this.boardAt.z) < 2.6 && Math.abs(Q.y - this.boardAt.y) < 1.5; this.buildBtn.hidden = !near; if (near) this.drawBoard(game); }
-    const P = game.player.body; this.fox && this.fox.update(dt, t); this.beaver && this.beaver.update(dt, t); this.robots && this.robots.update(dt, t);
+    const P = game.player.body; this.fox && this.fox.update(dt, t); this.beaver && this.beaver.update(dt, t); this.robots && this.robots.update(dt, t); if (this.robotYard){ this.robotYard.update(dt, t); const B = game.player.body, Y = this.robotYard.center; this.yardSound.update(dt, Math.hypot(B.x - Y.x, B.z - Y.z)); }
     // the pier's rope rails hold: on the deck you cannot step off the sides (the open south end, the boardwalk and the trading boat's gangplank stay free)
     const W = game.world, pz = P.z + W.H0, [qx0, qx1, qz0, qz1] = ISLAND.pier; if (pz > qz0 - .4 && pz < qz1 + .6 && P.y > 2.6){ const gap = !!(this.trade && this.trade.deck) && Math.abs(pz - TRADE_BOAT.plankZ) < .32, a = W.wx(qx0) - .22, b = W.wx(qx1) + .22; if (P.x > a - .5 && P.x < b + .5) P.x = gap ? Math.min(b, P.x) : Math.max(a, Math.min(b, P.x)); }
     // the trading boat's gangplank meets the pier one block up: a little hop, like a step, when walking from the plank towards the pier

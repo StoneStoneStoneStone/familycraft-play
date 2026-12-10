@@ -307,7 +307,7 @@ export function robotSpots() {
   const [bx0, , bz0] = LAYOUT.bridge.approaches[0], foot = LAYOUT.routes.lookout[4], M = LAYOUT.sites.mole;
   const off = (x, z) => dryFlat(x, z) && !isPath(x, z) && ![...Object.values(LAYOUT.sites), ...LAYOUT.bridge.approaches, LAYOUT.bridge.span, LAYOUT.rabbitTurtle.plot, ...Object.values(LAYOUT.hosts).map(h => [h.plot[0] - 2, h.plot[1] + 2, h.plot[2] - 2, h.plot[3] + 2])].some(r => inRect(r, x, z));   /* 2 cells clear of every islander's plot, so a part never hides in Beaver's workshop */
   return {
-    robobit: nearestCell(ax - 2, az - 2, inPlot), turbot: nearestCell(ax + 2, az - 2, inPlot),
+    robobit: [P[0] + 5, P[2] + 3], turbot: [P[0] + 1, P[2] + 3],   // the tinker yard plan (design/npc-coder/scene/lp-yard-topdown.png): TurBot on B4, Robobit on F4
     body: nearestCell(bx0, bz0, (x, z) => off(x, z) && nearWater(x, z)),
     head: nearestCell(foot[0], foot[1], off),
     legs: nearestCell(M[1] + 1, (M[2] + M[3]) >> 1, off)
