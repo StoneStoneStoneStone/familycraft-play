@@ -21,8 +21,11 @@ try {
     let max = 0; for (let x = s.stand[0] - 5; x <= s.stand[0] + 5; x++) for (let z = s.stand[1] - 5; z <= s.stand[1] + 5; z++) if (R.isWater(x, z) && !R.fishBlocked(x, z) && D(x, z) <= r) max = Math.max(max, D(x, z));
     const d = D(...s.cast); return Math.abs(d - max) < 1e-6 && (max < 2 || d >= 2); }); });
   /* (C2): the post stands beside the stand (off the stand cell / pad), on ground at the stand's height, its board facing the stand */
-  C.markerBeside = await p.evaluate(() => { const g = window.__g, W = g.world; return g.room.fishSpots.every(s => { const h = s.i === 0 ? 0 : 1, cheb = Math.max(Math.abs(s.post[0] - s.stand[0]), Math.abs(s.post[1] - s.stand[1])), face = Math.atan2(s.stand[0] - s.post[0], s.stand[1] - s.post[1]);
-    return cheb >= (s.i === 0 ? 2 : h + 1) && cheb <= h + 3 && Math.abs(W.top(...s.post) - W.top(...s.stand)) <= 1.01 && Math.abs(Math.atan2(Math.sin(s.marker.rotation.y - face), Math.cos(s.marker.rotation.y - face))) < 1e-3; }); });
+  C.markerBeside = await p.evaluate(() => { const g = window.__g, W = g.world; return g.room.fishSpots.every(s => { const h = s.i === 0 ? 0 : 1, cheb = Math.max(Math.abs(s.post[0] - s.stand[0]), Math.abs(s.post[1] - s.stand[1])), at = s.at || s.post, face = Math.atan2(s.stand[0] - at[0], s.stand[1] - at[1]);
+    return cheb >= (s.i === 0 ? 1 : h + 1) && cheb <= h + 3 && Math.abs(W.top(...s.post) - W.top(...s.stand)) <= 1.01 && Math.abs(Math.atan2(Math.sin(s.marker.rotation.y - face), Math.cos(s.marker.rotation.y - face))) < 1e-3; }); });
+  /* the signs never stand on a pier bench, seat, pot or lamp (owner 2026-12-10) */
+  C.markerClearOfPier = await p.evaluate(() => { const g = window.__g, P = g.room.pier.userData, pts = [...P.seats, ...P.lamps.map(l => l.position), P.pot, { x: g.world.wx(54.85), z: g.world.wx(90) }, { x: g.world.wx(54.85), z: g.world.wx(93.65) }];
+    return pts.length >= 10 && g.room.fishSpots.every(s => pts.every(q => Math.hypot(s.marker.position.x - q.x, s.marker.position.z - q.z) >= 0.6)); });
   C.habitats = await p.evaluate(() => window.__g.room.fishSpots.map(s => s.habitat).join() === 'sea,creek,pond,mouth,sea');
   await p.evaluate(() => { const g = window.__g, I = g.inv; I.add('rod_wood', 1, true); I.sel = I.slots.findIndex(s => s && s.id === 'rod_wood'); g.bus.emit('inv', { gained: 0, slot: I.sel }); });
   await W(400);

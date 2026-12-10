@@ -239,6 +239,11 @@ export function buildPier(game){
     [-.42, .42].forEach(d => { [gx0 + .05, gx1 - .1].forEach(x => cyl(g, .04, .7, C.oak, x, T.deckY + .33, gz + d, 8)); rope(g, V(gx0 + .05, T.deckY + .66, gz + d), V(gx1 - .1, T.deckY + .66, gz + d), .08, C.cream, .02); });
     rope(g, V(wx(x0) - .3, 3.32, wx(T.cz - 2)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz - 2) + .3), .15, C.cream, .025);
     rope(g, V(wx(x0) - .3, 3.32, wx(T.cz + 3)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz + 3) - .2), .15, C.cream, .025); }
+  /* keep-out boxes in world xz (benches, pot, lamps, rope rails) so nothing else is ever stood on them: the fishing sign picks its spot around these (owner 2026-12-10) */
+  const box4 = (x, z, hx, hz) => ({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz });
+  g.userData.pot = { x: wx(54.95), z: wx(91.8) };
+  g.userData.keepOut = [...[90, 93.65].map(z => box4(wx(54.85), wx(z), .35, .95)), box4(wx(54.95), wx(91.8), .45, .45),
+    ...g.userData.lamps.map(l => box4(l.position.x, l.position.z, .35, .35)), ...[x0, x1].map(x => ({ x0: RX[x] - .08, x1: RX[x] + .08, z0: cz0, z1: cz1 }))];
   game.scene.add(g); return g;
 }
 // Zoomy Fox's plot: a checkered start line, cones, a tyre stack, and the banner that rises when his kart is built. Laid out from his kart cell
