@@ -28,11 +28,6 @@
 #fishBookP .fbFact.hint{opacity:.7}
 #fishBookP .fbN{font-style:normal;font-weight:700;font-size:13px;color:var(--fc-oak-dark)}
 /* catch card: the fish render on the left, the words on the right */
-#fishCard[hidden]{display:none}   /* the catch card hid only in name: display:flex beat the hidden attribute (found in Task 6) */
-#fishCard{display:flex;align-items:center;gap:14px;width:min(86vw,470px)!important;box-sizing:border-box;text-align:left!important}
-#fishCard .fcImg{flex:none;width:clamp(96px,26vw,150px);aspect-ratio:8/5;object-fit:contain;filter:drop-shadow(0 3px 0 rgba(60,30,5,.35))}
-#fishCard .fcTx{flex:1;min-width:0;overflow-wrap:anywhere}
-#fishCard h3{font-family:var(--fc-font-head)}
 /* The Fishy Cat's shop (code name kradok): Shop C "tackle chest" (design/fishing/shop2/shop-C.png + shop2.md, owner pick 2026-12-10).
    One label per thing (Thai first; Mitr for Thai through --fc-font-head's fallback, Fredoka for numbers). 844x390 grid: 66 px header with the cat,
    the title, two bookmark tabs, the coin pill and a round red close; three cards (bait: 142 px stage, name, harder-fish row + owned, 170x50 Buy;
@@ -141,3 +136,70 @@
 #fishBookP .fbT.odd.caught{border-color:var(--fc-berry,#E5484D)}
 #fishBookP .fbQ{font:700 clamp(26px,7vh,44px)/1.25 var(--fc-font-head);color:rgba(122,74,34,.55)}
 #fishBookP .fbJoke{font-weight:700;font-size:clamp(12px,2.3vh,15px);line-height:1.35;color:var(--fc-oak-dark)}
+/* catch reveal, design A "Spotlight" (design/fishing/junk/reveal.md, 2026-12-10): an 844 x 390 board scaled to the screen (catch-reveal.js fit) */
+#catchReveal{position:fixed;inset:0;z-index:60;display:none;overflow:hidden;font-family:'Mitr','Prompt',sans-serif;color:var(--fc-ink);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#catchReveal.on{display:block}
+#catchReveal .crDim{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,rgba(47,120,128,.55),rgba(14,40,48,.9) 70%);animation:crFade .25s ease-out both}
+#catchReveal.odd .crDim{background:radial-gradient(ellipse at 50% 46%,rgba(104,68,36,.78),rgba(36,22,10,.94) 70%)}
+#catchReveal .crFlash{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#A7D8FF,#F5E6D3);opacity:0;animation:crFlash .18s ease-out}
+#catchReveal.out{animation:crOut .15s ease-in forwards}
+@keyframes crFade{from{opacity:0}}@keyframes crFlash{0%{opacity:0}35%{opacity:.75}100%{opacity:0}}@keyframes crOut{to{opacity:0}}
+#catchReveal .crBoard{position:absolute;left:50%;top:50%;width:844px;height:390px;transform-origin:50% 50%}
+#catchReveal .crRays{position:absolute;left:122px;top:-114px;width:600px;height:600px;border-radius:50%;opacity:0;transition:opacity .3s;
+  background:repeating-conic-gradient(from 0deg,rgba(255,246,214,.16) 0 7deg,rgba(255,246,214,0) 7deg 20deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 68%);mask:radial-gradient(circle,#000 18%,transparent 68%);animation:crSpin 40s linear infinite}
+@keyframes crSpin{to{transform:rotate(360deg)}}
+#catchReveal.in .crRays{opacity:1}
+#catchReveal .crStage{position:absolute;left:302px;top:242px;width:240px;height:42px;border-radius:50%;box-sizing:border-box;border:4px solid #B57A4E;background:radial-gradient(ellipse,#FFF3C4 0 30%,#FFC94D 75%);box-shadow:0 0 26px 8px rgba(255,214,120,.45),0 4px 0 #7A4A22;opacity:0;transform:scaleX(.6);transition:opacity .2s,transform .25s cubic-bezier(.3,1.5,.5,1)}
+#catchReveal .crModel{position:absolute;left:312px;top:76px;width:220px;height:220px;opacity:0;transform:translateY(26px) scale(.7);transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+#catchReveal.in .crStage{opacity:1;transform:none}#catchReveal.in .crModel{opacity:1;transform:none}
+#catchReveal .crInfo{position:absolute;left:548px;top:42px;width:274px;opacity:0;transition:opacity .2s}
+#catchReveal.in .crInfo{opacity:1}
+#catchReveal .crBadges{display:flex;gap:6px;height:24px;margin-bottom:4px}
+#catchReveal .crType,#catchReveal .crNew{display:inline-flex;align-items:center;box-sizing:border-box;height:24px;padding:0 10px;border-radius:999px;font:500 12px/18px 'Mitr',sans-serif;border:2px solid var(--fc-ink)}
+#catchReveal .crType{background:#A7D8FF}
+#catchReveal.odd .crType{background:#F5E6D3;border-color:#E5484D;color:#8E2427}
+#catchReveal .crNew{display:none;background:#FFC94D}
+#catchReveal.first .crNew{display:inline-flex}
+#catchReveal.first.in .crNew{background:linear-gradient(105deg,#FFC94D 42%,#FFF6D6 50%,#FFC94D 58%) 100% 0/300% 100% no-repeat;animation:crGlint .6s .1s ease-out both}   /* one glint across NEW! (no moving child, so nothing overflows) */
+@keyframes crGlint{from{background-position:100% 0}to{background-position:0 0}}
+#catchReveal .crTh{margin:0;font:500 28px/36px 'Mitr',sans-serif;color:#FFF8EC;text-shadow:0 2px 0 rgba(30,15,5,.55);padding:4px 0;white-space:nowrap}   /* padding holds Mitr's tall marks inside the box (36 px line) */
+#catchReveal .crEn{margin:0;font:600 16px/21px 'Fredoka',sans-serif;color:#F5E6D3;text-shadow:0 1px 0 rgba(30,15,5,.5)}
+#catchReveal .crCol{position:absolute;left:548px;top:142px;width:274px;display:flex;flex-direction:column;gap:4px}   /* the paper, then the joke just under it, however many lines the fact takes */
+#catchReveal .crPaper{min-height:104px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:7px 10px 7px 14px;border-radius:14px;background:#F5E6D3;border:2px solid var(--fc-ink);box-shadow:0 4px 0 var(--fc-ink);opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s}
+#catchReveal.fact .crPaper{opacity:1;transform:none}
+#catchReveal .crFact{flex:1;min-width:0}
+#catchReveal .crFactTh{margin:0;font:400 14px/22px 'Mitr',sans-serif}
+#catchReveal .crFactEn{margin:2px 0 0;font:500 13px/18px 'Fredoka',sans-serif}
+#catchReveal .crSpeak{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--fc-ink);background:#FFF8EC;box-shadow:0 3px 0 var(--fc-ink);display:grid;place-items:center;padding:0;cursor:pointer}
+#catchReveal .crSpeak[hidden]{display:none}
+#catchReveal .crSpeak svg{width:24px;height:24px}
+#catchReveal .crSpeak:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
+#catchReveal .crJoke{display:none;opacity:0;transition:opacity .2s}
+#catchReveal.odd .crJoke{display:block}#catchReveal.fact .crJoke{opacity:1}
+#catchReveal .crJokeTh{margin:0;font:500 13px/20px 'Mitr',sans-serif;color:#FFF8EC}
+#catchReveal .crJokeEn{margin:0;font:500 12px/16px 'Fredoka',sans-serif;color:#F5E6D3}
+#catchReveal .crCoin{position:absolute;left:22px;top:20px;width:96px;height:38px;box-sizing:border-box;display:flex;align-items:center;gap:3px;padding:0 8px 0 5px;border-radius:999px;background:rgba(58,31,8,.78);border:2px solid #FFC94D;color:#FFC94D;opacity:0;transition:opacity .2s}
+#catchReveal.fact .crCoin{opacity:1}
+#catchReveal .crCoin svg{flex:none;width:24px;height:24px}
+#catchReveal .crCoin b{font:600 22px/26px 'Fredoka',sans-serif;color:#FFF3C4}
+#catchReveal .crCoin span{font:600 10px/14px 'Fredoka',sans-serif;letter-spacing:.04em;color:#FFC94D;white-space:nowrap}
+#catchReveal .crFull{position:absolute;left:22px;top:70px;width:250px;margin:0;display:none;flex-direction:column;padding:6px 10px;border-radius:12px;background:rgba(229,72,77,.92);border:2px solid var(--fc-ink);color:#FFF8EC;font:500 13px/20px 'Mitr',sans-serif}
+#catchReveal .crFull span[lang=en]{font:500 12px/16px 'Fredoka',sans-serif}
+#catchReveal.full .crFull{display:flex}
+#catchReveal .crGo{position:absolute;left:308px;top:329px;width:228px;height:48px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-radius:999px;border:2px solid var(--fc-ink);background:linear-gradient(#FFE08A,#FFC94D);box-shadow:0 4px 0 var(--fc-ink);color:var(--fc-ink);cursor:pointer;transition:opacity .2s,filter .2s}
+#catchReveal .crGo b{font:500 15px/20px 'Mitr',sans-serif}#catchReveal .crGo span{font:500 11px/14px 'Fredoka',sans-serif}
+#catchReveal .crGo:focus{outline:none}#catchReveal .crGo:focus-visible{outline:3px solid #2FB39E;outline-offset:3px}
+#catchReveal .crGo:disabled{opacity:.45;filter:saturate(.4);cursor:default}
+#catchReveal .crGo:not(:disabled):active{transform:translateY(3px);box-shadow:0 1px 0 var(--fc-ink)}
+#catchReveal.ready .crGo{animation:crReady .4s ease-out}
+@keyframes crReady{50%{transform:scale(1.06)}}
+@media (prefers-reduced-motion: reduce){#catchReveal .crRays{animation:none}#catchReveal .crModel,#catchReveal .crStage,#catchReveal .crPaper{transition:opacity .2s;transform:none}#catchReveal .crFlash{animation:none}}
+/* a friend's catch: 128 x 56 over their head, 2 s (catch-reveal.js bubble) */
+.crBubble{position:fixed;left:0;top:0;z-index:12;width:128px;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:5px;padding:4px 8px 4px 5px;border-radius:14px;background:#F5E6D3;border:2px solid #3A1F08;box-shadow:0 3px 0 #3A1F08;transform-origin:0 0;pointer-events:none;color:#3A1F08;opacity:0}
+.crBubble.on{animation:crBub 2s ease-out forwards}
+@keyframes crBub{0%{opacity:0}8%{opacity:1}85%{opacity:1}100%{opacity:0}}
+.crBubble::after{content:'';position:absolute;left:54px;bottom:-9px;width:12px;height:12px;background:#F5E6D3;border-right:2px solid #3A1F08;border-bottom:2px solid #3A1F08;transform:rotate(45deg)}
+.crBubble img{flex:none;width:32px;height:32px;object-fit:contain}
+.crBubble p{margin:0;min-width:0;display:flex;flex-direction:column}
+.crBubble b{font:500 12px/17px 'Mitr',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crBubble span{font:500 10px/14px 'Fredoka',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

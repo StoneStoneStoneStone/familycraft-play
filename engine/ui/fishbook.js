@@ -40,6 +40,9 @@ function setup(){
   const pic = document.createElement('canvas'); pic.width = W; pic.height = H;
   return { r, scene, pic, cam: new THREE.PerspectiveCamera(28, W / H, .05, 50) };
 }
+/* the shared studio (renderer, lights, camera, scratch canvas) for a live render: the catch reveal draws its turning model on it each frame
+   (it adds its model, renders and removes it again, so a cached snapshot taken in between never sees it) */
+export function studio(){ return R = R || setup(); }
 /* one picture of a model, cached under key: m is the model (removed and its geometry disposed after), rot its turn,
    w x h the picture size, disc a soft cream disc behind it, frame(m) an optional Box3 to fit (default: the whole model), fit the margin */
 export function modelSnapshot(key, make, { w = W, h = H, rot = [.22, -.5, 0], disc = true, frame = null, fit = 1.18, fallback = '' } = {}){

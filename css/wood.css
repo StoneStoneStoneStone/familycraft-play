@@ -294,8 +294,3 @@ body.skin-c #knob,#knob{width:47%!important;height:47%!important;margin:-23.5%!i
 #load .ld small{font:700 15px var(--fc-font-head);opacity:.9}
 /* fishing (owner 2026-12-09): the main button pulses while a fish bites; the catch card (cream panel, wood frame from .clay) */
 #act #bMine.bite{animation:fishBite .3s ease-in-out infinite alternate}@keyframes fishBite{to{transform:scale(1.13);filter:drop-shadow(0 0 10px #ffe08a) brightness(1.15)}}
-#fishCard{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:7;width:min(70vw,380px);padding:14px 22px 16px;text-align:center;pointer-events:none}
-#fishCard.in{animation:fishCardIn .34s cubic-bezier(.3,1.6,.5,1)}@keyframes fishCardIn{from{transform:translateX(-50%) scale(.6);opacity:0}}
-#fishCard .new{display:inline-block;margin-bottom:6px;padding:2px 12px;border-radius:12px;background:var(--fc-sun,#ffc94d);color:#5a3414;font-size:14px}
-#fishCard h3{margin:0;font-size:26px;line-height:1.2}#fishCard small{display:block;font-weight:600;opacity:.75;font-size:14px}
-#fishCard p{margin:8px 0 6px;font-weight:600;font-size:15px;line-height:1.4}#fishCard .n{font-style:normal;font-weight:700;font-size:13px;opacity:.8}

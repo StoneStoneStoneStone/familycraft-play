@@ -95,11 +95,65 @@ try {
     return caught.length === 4 && caught.every(e => e.querySelector('img').naturalWidth > 0) && /รองเท้าบูต/.test(d) && /Boot/.test(d) && /อีกข้างไปไหนนะ/.test(d) && /รองเท้าบูตยาง/.test(d)
       && /4\/10/.test(P.querySelector('.fbTabs [data-page="odd"]').textContent) && /\/12/.test(P.querySelector('.fbTabs [data-page="fish"]').textContent); });
   C.oddNoClip = await p.evaluate(() => { const P = document.getElementById('fishBookP'), bad = [];
-    for (const e of P.querySelectorAll('.card *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'IMG') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className + ':' + e.textContent.slice(0, 12)); }
+    for (const e of P.querySelectorAll('.card *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'IMG') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className + ':' + e.textContent.slice(0, 12) + ' ' + e.scrollWidth + '/' + e.clientWidth + ' ' + e.scrollHeight + '/' + e.clientHeight); }
     window.__oddBad = bad; return bad.length === 0; });
   if (!C.oddNoClip) console.log('odd clip', await p.evaluate(() => window.__oddBad));
   await shot('book-oddfinds.jpg');
   C.fishPageBack = await p.evaluate(() => { const P = document.getElementById('fishBookP'); P.querySelector('.fbTabs [data-page="fish"]').click(); const ok = P.querySelectorAll('.fbT').length === 12 && !P.querySelector('.fbGrid.odd'); T.F().bookUI.close(); return ok; });
+
+  /* ---- Part 3: the catch reveal, design A Spotlight (design/fishing/junk/reveal.md) ---- */
+  await p.evaluate(() => { T.tap = () => { const go = T.F().reveal.go; go.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); go.dispatchEvent(new MouseEvent('click', { bubbles: true })); };
+    T.land1 = (spot, rnd, hour, junk = null) => { const g = window.__g, F = T.F(); T.reset(rnd, junk); g.day.set(hour); T.rod(30); T.place(spot); F.press(); T.land(); const f = F.fish; T.toBite(); F.press(); return f; }; });
+  /* a first squid at night: TH + EN names, the animal badge, NEW!, the fact in both languages on the paper, its sell value; the tap is locked for 1 s */
+  const R1 = await p.evaluate(async () => { const F = T.F(), R = F.reveal, el = R.el; delete F.bookData.squid; const f = T.land1(0, 0, 21); const on = el.classList.contains('on') && R.active;
+    R.skip(.5); T.tap(); const locked05 = R.cur && R.cur.out < 0; const kd = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }); R.go.dispatchEvent(kd); const lockedKey = R.cur && R.cur.out < 0;
+    const recast = F.press() === true && F.state === 'idle';   /* no recasting while the reveal is open */
+    R.go.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));   /* held from before the gate opened */
+    R.skip(.6); const ready = !R.go.disabled && el.classList.contains('ready'); R.go.dispatchEvent(new MouseEvent('click', { bubbles: true })); const heldIgnored = R.cur && R.cur.out < 0;
+    const $ = s => el.querySelector(s), vis = s => getComputedStyle($(s)).display !== 'none' && +getComputedStyle($(s)).opacity > .9;
+    await new Promise(r => setTimeout(r, 700));
+    return { id: f.id, on, locked05, lockedKey, recast, ready, heldIgnored, th: $('.crTh').textContent, en: $('.crEn').textContent, type: $('.crType').textContent, newShown: vis('.crNew'),
+      factTh: $('.crFactTh').textContent, factEn: $('.crFactEn').textContent, coin: $('.crCoin b').textContent, sell: f.sell, jokeHidden: getComputedStyle($('.crJoke')).display === 'none', paper: vis('.crPaper'), font: getComputedStyle($('.crTh')).fontFamily }; });
+  C.revealFish = R1.id === 'squid' && R1.on && R1.th === 'หมึกกล้วย' && R1.en === 'Squid' && /สัตว์น้ำ/.test(R1.type) && R1.newShown && /[\u0E00-\u0E7F]/.test(R1.factTh) && /^[\x20-\x7E]+$/.test(R1.factEn) && R1.coin === String(R1.sell) && R1.jokeHidden && R1.paper && /Mitr/.test(R1.font);
+  C.revealTapLocked = R1.locked05 && R1.lockedKey && R1.ready && R1.heldIgnored; C.revealNoRecast = R1.recast;
+  if (!C.revealFish || !C.revealTapLocked) console.log('reveal 1', R1);
+  C.revealNoClip = await p.evaluate(() => { const el = T.F().reveal.el, bad = []; for (const e of el.querySelectorAll('.crBoard *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'CANVAS') continue; const cs = getComputedStyle(e); if (cs.display === 'none') continue;
+      if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className + ':' + e.textContent.slice(0, 12) + ' ' + e.scrollWidth + '/' + e.clientWidth + ' ' + e.scrollHeight + '/' + e.clientHeight); }
+    const r = el.querySelector('.crBoard').getBoundingClientRect(), paper = el.querySelector('.crPaper').getBoundingClientRect(), go = el.querySelector('.crGo').getBoundingClientRect();
+    window.__rbad = bad; return bad.length === 0 && r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1 && paper.bottom <= go.top && Math.abs(r.width - 844) < 2; });
+  if (!C.revealNoClip) console.log('reveal clip', await p.evaluate(() => window.__rbad));
+  C.revealModelDrawn = await p.evaluate(() => { const cv = T.F().reveal.cv, d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 200) n++; return n > 400; });
+  await shot('reveal-fish-new.jpg');
+  /* continue with a fresh press: it closes; the same animal again has no NEW! */
+  C.revealContinue = await p.evaluate(() => { const R = T.F().reveal; T.tap(); R.skip(.2); return !R.active && !R.el.classList.contains('on'); });
+  C.revealNewOnce = await p.evaluate(() => { const R = T.F().reveal; T.land1(0, 0, 21); R.skip(1.1); const shown = getComputedStyle(R.el.querySelector('.crNew')).display !== 'none'; R.clear(); return !shown; });
+  /* two catches in a row queue: the second opens after the first with its own fresh 1 s gate */
+  C.revealQueue = await p.evaluate(async () => { const { FISH, JUNK } = await import(new URL('engine/rooms/fishing-rules.js', location.href).href), R = T.F().reveal; R.clear();
+    R.push({ f: FISH[0], first: false }); R.push({ f: JUNK[1], first: true }); R.push({ f: FISH[0], first: false, key: 'dup' }); const dup = R.push({ f: FISH[0], first: false, key: 'dup' }) === false;
+    R.skip(1.05); T.tap(); R.skip(.2); const second = R.cur && R.cur.f.id === 'underpants' && R.cur.t < .3 && R.go.disabled; R.skip(.5); T.tap(); const locked = R.cur && R.cur.f.id === 'underpants' && R.cur.out < 0;
+    R.skip(.6); T.tap(); R.skip(.2); const third = R.cur && R.cur.f.id === 'mackerel'; R.clear(); return dup && second && locked && third && !R.active; });
+  /* an odd find: the Odd find badge (Berry trim), NEW!, the joke outside the paper, the fact, 1 coin */
+  const R2 = await p.evaluate(async () => { const F = T.F(), R = F.reveal, el = R.el; F.stats = { bites: 5, since: null }; delete F.oddData.boot; const f = T.land1(1, .99, 12, 0); R.skip(1.1); await new Promise(r => setTimeout(r, 700));   /* the CSS fades run on real time */
+    const $ = s => el.querySelector(s), joke = $('.crJoke').getBoundingClientRect(), paper = $('.crPaper').getBoundingClientRect();
+    return { id: f.id, odd: el.classList.contains('odd'), type: $('.crType').textContent, trim: getComputedStyle($('.crType')).borderTopColor, newShown: getComputedStyle($('.crNew')).display !== 'none', jokeTh: $('.crJokeTh').textContent, jokeEn: $('.crJokeEn').textContent,
+      jokeOut: joke.top >= paper.bottom - 1 && joke.height > 20, coin: $('.crCoin b').textContent, th: $('.crTh').textContent, en: $('.crEn').textContent, factEn: $('.crFactEn').textContent }; });
+  C.revealJunk = R2.id === 'boot' && R2.odd && /ของแปลก/.test(R2.type) && R2.trim === 'rgb(229, 72, 77)' && R2.newShown && R2.jokeTh === 'อีกข้างไปไหนนะ?' && /other one/.test(R2.jokeEn) && R2.jokeOut && R2.coin === '1' && R2.th === 'รองเท้าบูต' && R2.en === 'Boot' && /wellies/.test(R2.factEn);
+  if (!C.revealJunk) console.log('reveal junk', R2);
+  C.revealJunkNoClip = await p.evaluate(() => { const el = T.F().reveal.el, bad = []; for (const e of el.querySelectorAll('.crBoard *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'CANVAS' || getComputedStyle(e).display === 'none') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className); } window.__rbad = bad; return bad.length === 0; });
+  if (!C.revealJunkNoClip) console.log('reveal junk clip', await p.evaluate(() => window.__rbad));
+  await shot('reveal-junk-boot.jpg');
+  /* the speaker shows only when the device has a voice; a bag-full catch uses the same screen with the release line */
+  C.revealSpeaker = await p.evaluate(() => { const R = T.F().reveal; return R.el.querySelector('.crSpeak').hidden === (R.voices().length === 0); });
+  /* every odd find and every animal: the paper (and the joke under it) end above Continue, nothing clips */
+  C.revealAllFit = await p.evaluate(async () => { const { FISH, JUNK } = await import(new URL('engine/rooms/fishing-rules.js', location.href).href), R = T.F().reveal, el = R.el, bad = [];
+    for (const f of [...FISH, ...JUNK]){ R.clear(); R.push({ f, first: true }); R.skip(1.05); await new Promise(r => setTimeout(r, 260)); const go = el.querySelector('.crGo').getBoundingClientRect(), P = el.querySelector('.crPaper').getBoundingClientRect(), J = el.querySelector('.crJoke').getBoundingClientRect();
+      const low = f.junk ? J.bottom : P.bottom; if (low > go.top - 2 || J.top < P.bottom - 1 && f.junk) bad.push(f.id + ' ' + Math.round(low) + '/' + Math.round(go.top));
+      for (const e of el.querySelectorAll('.crBoard *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'CANVAS' || getComputedStyle(e).display === 'none') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(f.id + ':' + e.className); } }
+    R.clear(); window.__fitbad = bad; return bad.length === 0; });
+  if (!C.revealAllFit) console.log('reveal fit', await p.evaluate(() => window.__fitbad));
+  C.revealBagFull = await p.evaluate(async () => { const { FISH } = await import(new URL('engine/rooms/fishing-rules.js', location.href).href), R = T.F().reveal; R.clear(); R.push({ f: FISH[0], first: false, full: true }); R.skip(1.1);
+    const ok = getComputedStyle(R.el.querySelector('.crFull')).display !== 'none' && /กระเป๋าเต็ม/.test(R.el.querySelector('.crFull').textContent); R.clear(); return ok; });
+  C.oldCardGone = await p.evaluate(() => !document.getElementById('fishCard') && !('card' in T.F()) && !T.F().showCard && ![...document.styleSheets].some(ss => { try { return [...ss.cssRules].some(r => /fishCard/.test(r.cssText)); } catch (e){ return false; } }));
 } finally {
   console.log(JSON.stringify(C, null, 1)); console.log('errors', errs.slice(0, 5)); await b.close();
 }

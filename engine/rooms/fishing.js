@@ -1,6 +1,6 @@
 // Fishing (owner 2026-12-09): the loop at the island's 5 fishing spots, driven by the home room like FoxQuest / BeaverQuest.
 // idle -> cast (bobber flies castTravel s) -> wait (rollWait: 1-3 false nibbles, a tap scares the fish, bait kept)
-// -> bite (big ring + plop + the main button pulses, open for tapWindow s) -> catch (card, bag, book) or miss (splash).
+// -> bite (big ring + plop + the main button pulses, open for tapWindow s) -> catch (bag, book, then the catch reveal) or miss (splash).
 // Every real bite costs the rod one use and the bait one piece; leaving the spot, switching item or opening a panel reels in for free.
 import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
@@ -10,7 +10,8 @@ import { SEA } from '../physics/body.js';
 import { ROD_POWER, FISH, JUNK, tapWindow, pickCatch, rollWait, shadowSize, hourAfter, junkWindow, junkEligible, countBite } from './fishing-rules.js';
 import { FishShadows } from './fish-shadows.js';
 import { bobber, fishModel, baitModel, hookModel } from './fishing-look.js';
-import { FishBook, fishSnapshot } from '../ui/fishbook.js';
+import { FishBook } from '../ui/fishbook.js';
+import { CatchReveal } from '../ui/catch-reveal.js';
 
 /* the player's rod clips (assets/anim/FC_Fish.glb, keyed in Blender at 24 fps, Task 10): seconds each one-shot runs, and when in the cast the
    rod whips forward and lets the bobber go (frame 5 of FC_Cast); until then the bobber rides on the rod tip */
@@ -30,8 +31,8 @@ function setRigBait(rig, kind){
     rig.add(m); }
 }
 const WORDS = {
-  th: { fish_far: 'เดินไปที่เสาตกปลาก่อนนะ', fish_scared: 'เร็วไปนิด ปลาตกใจหนีไปแล้ว ลองใหม่นะ', fish_miss: 'ช้าไปนิด ปลาว่ายหนีไปแล้ว', fish_full: 'กระเป๋าเต็ม ปล่อยปลากลับน้ำไปแล้ว', fish_new: 'ตัวใหม่ในสมุดปลา!', fish_count: 'จับได้ {n} ตัว', fish_bite: 'กดเลย!' },
-  en: { fish_far: 'Walk to a fishing post first', fish_scared: 'Too early, the fish got scared. Try again', fish_miss: 'Too late, it swam away', fish_full: 'Bag full, so it swam free', fish_new: 'New in your fish book!', fish_count: 'Caught {n}', fish_bite: 'Now!' },
+  th: { fish_far: 'เดินไปที่เสาตกปลาก่อนนะ', fish_scared: 'เร็วไปนิด ปลาตกใจหนีไปแล้ว ลองใหม่นะ', fish_miss: 'ช้าไปนิด ปลาว่ายหนีไปแล้ว', fish_full: 'กระเป๋าเต็ม ปล่อยปลากลับน้ำไปแล้ว', fish_bite: 'กดเลย!' },
+  en: { fish_far: 'Walk to a fishing post first', fish_scared: 'Too early, the fish got scared. Try again', fish_miss: 'Too late, it swam away', fish_full: 'Bag full, so it swam free', fish_bite: 'Now!' },
 };
 
 export class Fishing {
@@ -53,7 +54,8 @@ export class Fishing {
     this.hangLine = new THREE.Mesh(lg, this.line.material); this.hangLine.name = 'hanging line'; this.hangLine.visible = false; this.hangLine.frustumCulled = false; game.scene.add(this.hangLine);
     this.pops = []; this.remotes = new Map(); this.lastCatch = new Map();   /* other players' bobbers, keyed by their net id (Task 7) */
     this.bookUI = new FishBook(game, this);   /* the 4x3 fish book (opened from the bag panel); it counts as an open panel */
-    this.shadows = new FishShadows(game, this);   /* idle fish shadows at every stop, and the one that swims to your bobber (fish-shadows.js) */
+    this.shadows = new FishShadows(game, this);
+    this.reveal = new CatchReveal(game);   /* the full-screen catch reveal (design A Spotlight) and friends' catch bubbles (catch-reveal.js) */   /* idle fish shadows at every stop, and the one that swims to your bobber (fish-shadows.js) */
   }
   /* the player's fishing save: the fish book, the free rod flag, the odd finds landed (by id, the book's Odd finds page) and the bite counters
      (real bites so far + animal bites since the last odd-find bite, junk.md bite rules, per player across sessions). Old saves have no odd/bites: empty + zero */
@@ -77,12 +79,13 @@ export class Fishing {
     return best && best.s;
   }
   rodSlot(){ const I = this.g.inv, s = I.slots[I.sel], it = s && ITEMS[s.id]; return it && it.kind === 'rod' ? s : null; }
-  panelOpen(){ const g = this.g; return !!(g.talking || (g.npcs && g.npcs.talking) || document.querySelector('#set.on, #craftP.on, #bagP.on, #fishBookP.on, #kradokP.on')); }
+  panelOpen(){ const g = this.g; return !!(g.talking || (g.npcs && g.npcs.talking) || document.querySelector('#set.on, #craftP.on, #bagP.on, #fishBookP.on, #kradokP.on, #catchReveal.on')); }
   waterY(x, z){ const h = this.g.room.waterHeight && this.g.room.waterHeight(x, z); return h ?? SEA; }   /* the Sea Pier casts to z=96, outside the grid: sea level there */
 
   /* the main button with a rod: true when fishing handled the press */
   press(){
     const g = this.g, rod = this.rodSlot(); if (!rod) return false;
+    if (this.reveal.active) return true;   /* a catch reveal is open (or queued): no recasting until the child continues */
     if (this.state !== 'idle' && (g.inv.sel !== this.slot || rod.id !== this.rodId)){ this.reelIn(); return true; }   /* a different rod than the one that cast (switched this frame): reel in, no cost */
     if (this.state === 'cast') return true;
     if (this.state === 'wait'){ this.reelIn(); this.say('fish_scared'); g.sound.play('water'); return true; }   /* a nibble or an early tap: the fish is scared, bait and rod untouched */
@@ -115,7 +118,7 @@ export class Fishing {
       if (!rod || I.sel !== this.slot || rod.id !== this.rodId || this.spotHere() !== this.spot || this.panelOpen()) this.reelIn();
     }
     if ((this.state === 'wait' || this.state === 'bite') && !this.g.player.action) this.act('fishwait');   /* rod held out over the water while waiting */
-    this.updateRemotes(dt, t); this.updatePops(dt); this.updateCard(dt); this.step(this.manual ? 0 : dt, t); this.updateHang(t); this.shadows.update(dt, t);
+    this.updateRemotes(dt, t); this.updatePops(dt); this.reveal.update(dt); this.step(this.manual ? 0 : dt, t); this.updateHang(t); this.shadows.update(dt, t);
   }
   /* the bait the next cast puts on the hook: the best one in the bag */
   hookBait(){ const I = this.g.inv; return BAIT_ORDER.find(k => I.count('bait_' + k) > 0) || 'none'; }
@@ -178,7 +181,7 @@ export class Fishing {
     if (caught){
       const D = f.junk ? this.oddData : this.bookData; first = !D[f.id]; D[f.id] = (D[f.id] || 0) + 1;   /* odd finds go to their own page: the fish totals stay separate */
       full = I.add((f.junk ? 'junk_' : 'fish_') + f.id, 1) < 1; if (full) this.say('fish_full', 3000);
-      this.popFish(f.id, at, full); this.showCard(f, first); g.sound.play('star');
+      this.popFish(f.id, at, full); this.reveal.push({ f, first, full }); g.sound.play('star');   /* the reveal shows every landed catch; the bag and book are already updated */
       g.bus.emit('fish_catch', { id: f.id, first, full, junk: !!f.junk }); this.tell('catch', at.x, at.z, f); if (f.diff >= 4) this.cheer(new THREE.Vector3(P.x, P.y + 1.4, P.z), false);
     } else { this.splash(1.2, 10); g.sound.play('water'); this.say('fish_miss'); g.bus.emit('fish_miss', { id: f.id, junk: !!f.junk }); this.tell('miss', at.x, at.z); }
     if (bait !== 'none') I.remove('bait_' + bait, 1);
@@ -208,6 +211,7 @@ export class Fishing {
       const f = (m.j ? JUNK : FISH).find(q => q.id === m.fi); this.dropRemote(id); if (!f) return;
       const now = performance.now(); if (now - (this.lastCatch.get(id) || -1e9) < 1500 || this.pops.length >= 6) return; this.lastCatch.set(id, now);   /* the cooldown intentionally drops a second catch pop from the same sender within 1.5 s (the bobber is still removed); at most 6 pops alive. The animal id travels as `fi` because `f` is the sender on the wire; difficulty comes from our own table */
       this.popFish(f.id, at, true, true); g.bus.emit('fish_remote_pop', { id, fish: f.id, junk: !!f.junk });
+      { const rp = g.net.remotes.get(id), h = rp && rp.pos ? rp.pos : at; this.reveal.bubble(id, f, { x: h.x, y: h.y + 2.25, z: h.z }); }   /* friends see a small bubble over the catcher, never the full screen */
       if (f.diff >= 4){ const rp = g.net.remotes.get(id), c = rp ? rp.pos.clone().add(new THREE.Vector3(0, 1.4, 0)) : at.clone().add(new THREE.Vector3(0, 1.4, 0)); this.cheer(c, true); }
     }
   }
@@ -236,16 +240,4 @@ export class Fishing {
   updatePops(dt){ this.pops = this.pops.filter(p => { p.t += dt; const k = Math.min(1, p.t / .8); p.m.position.lerpVectors(p.a, p.b, k); p.m.position.y += Math.sin(k * Math.PI) * 1.6; p.m.rotation.z = Math.sin(p.t * 18) * .5;
     if (k < 1) return true; p.m.removeFromParent(); p.m.traverse(o => { o.geometry?.dispose(); }); return false; }); }
 
-  /* catch card: name in the player's language (the other language small), the true fact, how many caught; held catchCardHold s */
-  showCard(f, first){
-    const th = i18n.lang === 'th', el = this.card || (this.card = Object.assign(document.createElement('div'), { id: 'fishCard', className: 'clay card' }));
-    el.innerHTML = ''; const add = (host, tag, text, cls) => { const e = document.createElement(tag); e.textContent = text; if (cls) e.className = cls; host.append(e); return e; };
-    const img = document.createElement('img'); img.className = 'fcImg'; img.alt = ''; img.src = fishSnapshot(f.id); img.onerror = () => { img.onerror = null; img.src = 'img/items/fish_' + f.id + '.png'; }; el.append(img);
-    const tx = document.createElement('div'); tx.className = 'fcTx'; el.append(tx);
-    if (first) add(tx, 'b', this.g.t('fish_new'), 'new');
-    add(tx, 'h3', th ? f.th : f.en); add(tx, 'small', th ? f.en : f.th); add(tx, 'p', th ? f.factTh : f.factEn); add(tx, 'i', this.g.t('fish_count', { n: this.bookData[f.id] }), 'n');
-    el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in'); if (!el.parentNode) document.body.append(el);
-    this.cardT = TUNING.fishing.catchCardHold;
-  }
-  updateCard(dt){ if (!this.card || this.card.hidden) return; this.cardT -= dt; if (this.cardT <= 0) this.card.hidden = true; }
 }

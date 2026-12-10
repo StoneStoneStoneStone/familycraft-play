@@ -47,7 +47,7 @@ try {
       F: () => g.room.fishing,
       place(i, dz = 0){ const s = g.room.fishSpots[i], B = g.player.body, x = s.stand[0], z = s.stand[1] + dz; B.x = W.wx(x); B.z = W.wx(z); B.y = W.top(x, z) + .01; B.vx = B.vz = B.vy = 0; },
       rod(d, id = 'rod_wood'){ let k = I.slots.findIndex((s, i) => i < 8 && s && s.id === id); if (k < 0){ k = I.slots.findIndex((s, i) => i < 8 && !s); if (k < 0) k = 7; I.slots[k] = { id, n: 1, d }; } I.slots[k].d = d; I.select(k); return k; },
-      reset(rnd = .99){ const F = g.room.fishing; F.reelIn(); F.manual = true; F.debugRnd = () => rnd; for (const s of I.slots.map((s, i) => s && /^(fish_|bait_)/.test(s.id) ? i : -1).filter(i => i >= 0)) I.slots[s] = null; document.querySelectorAll('#set, #craftP, #bagP').forEach(e => e.classList.remove('on')); g.talking = false; },
+      reset(rnd = .99){ const F = g.room.fishing; F.reelIn(); F.manual = true; F.debugRnd = () => rnd; F.reveal.clear(); for (const s of I.slots.map((s, i) => s && /^(fish_|bait_)/.test(s.id) ? i : -1).filter(i => i >= 0)) I.slots[s] = null; document.querySelectorAll('#set, #craftP, #bagP').forEach(e => e.classList.remove('on')); g.talking = false; },
       toBite(){ const F = g.room.fishing; F.skip(F.state === 'cast' ? .4 : 0); F.skip(F.wait - F.t + .05); return F.state; },
       d(){ const s = I.slots[I.sel]; return s && s.d; },
       hint(){ return document.getElementById('hint').textContent; },
@@ -63,7 +63,7 @@ try {
   if (C.catchInWindow){ await p.evaluate(() => { const g = window.__g; g.cam.yaw = -Math.PI / 2; g.cam.pitch = 1.05; }); await W(1200);   /* from the pier's west side, looking down: ring, bobber, line and the rod in hand */
     await p.screenshot({ path: new URL('./out/fishing-bite-ring.jpg', import.meta.url).pathname, type: 'jpeg', quality: 85 }); }
   C.catchInWindow = C.catchInWindow && await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv; F.skip(.3); F.press();
-    return I.count('fish_mackerel') === 1 && F.book().mackerel === 1 && T.d() === 35 && F.state === 'idle' && !document.getElementById('bMine').classList.contains('bite') && !F.card.hidden && F.card.textContent.includes('ปลาทู') && window.__ev.length === 1 && window.__ev[0].id === 'mackerel'; });
+    return I.count('fish_mackerel') === 1 && F.book().mackerel === 1 && T.d() === 35 && F.state === 'idle' && !document.getElementById('bMine').classList.contains('bite') && F.reveal.active && F.reveal.el.classList.contains('on') && F.reveal.el.textContent.includes('ปลาทู') && window.__ev.length === 1 && window.__ev[0].id === 'mackerel'; });
   if (C.catchInWindow){ await W(400); await p.screenshot({ path: new URL('./out/fishing-catch-card.jpg', import.meta.url).pathname, type: 'jpeg', quality: 85 }); }
   C.missLate = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv; T.reset(); T.rod(20); T.place(0); I.add('bait_worm', 2, true); F.press(); T.toBite(); F.skip(F.window + .1);
     return F.state === 'idle' && I.count('fish_mackerel') === 0 && I.count('bait_worm') === 1 && T.d() === 19 && T.hint() === g.t('fish_miss'); });
@@ -144,11 +144,11 @@ try {
     document.querySelector('#fishBookP .fbX').click(); return shown && open && !document.getElementById('fishBookP').classList.contains('on'); });
   /* the catch card shows the same render, name, the new badge, the fact and the count */
   C.catchCardImg = await p.evaluate(async () => { const g = window.__g, F = T.F(); T.reset(); F.bookData = {}; T.rod(30); T.place(0); F.press(); T.toBite(); F.press(); await new Promise(r => setTimeout(r, 700));
-    const c = F.card, img = c.querySelector('img'); return !c.hidden && !!img && /^data:image\/png/.test(img.src) && img.naturalWidth > 0 && c.textContent.includes('ปลาทู') && c.textContent.includes(g.t('fish_new')) && c.textContent.includes('1') && c.querySelector('p').textContent.length > 10; });
+    const c = F.reveal.el, cv = c.querySelector('canvas.crModel'); F.reveal.skip(1); return c.classList.contains('on') && !!cv && cv.width > 0 && c.textContent.includes('ปลาทู') && c.textContent.includes('NEW!') && getComputedStyle(c.querySelector('.crNew')).display !== 'none' && c.querySelector('.crFactTh').textContent.length > 10; });   /* final3: the catch reveal replaced the catch card */
   await W(300); await p.screenshot({ path: OUT('catch-card.jpg'), type: 'jpeg', quality: 88 });
-  C.cardInside844 = await p.evaluate(() => { const c = window.__g.room.fishing.card, r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && [...c.querySelectorAll('*')].every(e => e.scrollWidth <= e.clientWidth + 1); });
+  C.cardInside844 = await p.evaluate(() => { const c = window.__g.room.fishing.reveal.el.querySelector('.crBoard'), r = c.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1; });
   await vp(1180, 560);
-  await p.evaluate(rb => { const F = T.F(); F.bookData = JSON.parse(rb); F.card.hidden = true; T.reset(); }, realBook);
+  await p.evaluate(rb => { const F = T.F(); F.bookData = JSON.parse(rb); F.reveal.clear(); T.reset(); }, realBook);
   /* ---- Task 6, reworked 2026-12-10: the Fishy Cat (code name kradok). Each day his stall stands at a waterside stop beside one fishing spot's post
      (fishy-stop.js planStop: stall - cat - post - child along the water), never on a walkway, prop, pier, berth, boat or boardwalk; day 0 is never the trade-boat pier ---- */
   await p.waitForFunction(() => window.__g.room.kradok && window.__g.room.kradokShop, { timeout: 30000 });
@@ -305,7 +305,7 @@ try {
   await p.evaluate(() => { K.s().close(); T.reset(); }); await p.setViewport({ width: 1180, height: 560, deviceScaleFactor: 1.5 });
   /* him and his stall at a waterside stop, in the game view */
   await p.evaluate(() => { const g = window.__g, k = K.k(), i = k.stops[Math.min(2, k.stops.length - 1)], s = g.room.fishSpots[i]; k.place(i); k.hold = 99; const W = g.world, B = g.player.body, [x, z] = s.stand; B.x = W.wx(x); B.z = W.wx(z); B.y = W.top(x, z) + .01; g.player.model.visible = false;
-    g.cam.pitch = .45; const F = T.F(); if (F.card) F.card.hidden = true; });
+    g.cam.pitch = .45; const F = T.F(); F.reveal.clear(); });
   { let best = 0, bestD = 9; for (let j = 0; j < 16; j++){ const yaw = j * Math.PI / 8, d = await p.evaluate(async yaw => { const g = window.__g; g.cam.yaw = yaw; await new Promise(r => setTimeout(r, 250)); const v = K.k().npc.prop.position.clone().project(g.camera), u = K.k().npc.p.clone().project(g.camera); return v.z > 1 || u.z > 1 ? 9 : Math.abs(v.x) + Math.abs(v.y + .15) + Math.abs(u.x) + Math.abs(u.y + .15); }, yaw); if (d < bestD){ bestD = d; best = yaw; } }
     await p.evaluate(yaw => { window.__g.cam.yaw = yaw; }, best); }
   await W(1500); await p.screenshot({ path: kOut('fishy-stall.jpg'), type: 'jpeg', quality: 88 });
