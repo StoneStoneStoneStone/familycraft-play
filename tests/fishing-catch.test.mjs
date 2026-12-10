@@ -102,7 +102,11 @@ try {
     for (const e of P.querySelectorAll('.card *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'IMG') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className + ':' + e.textContent.slice(0, 12) + ' ' + e.scrollWidth + '/' + e.clientWidth + ' ' + e.scrollHeight + '/' + e.clientHeight); }
     window.__oddBad = bad; return bad.length === 0; });
   if (!C.oddNoClip) console.log('odd clip', await p.evaluate(() => window.__oddBad));
-  await shot('book-oddfinds.jpg');
+  await shot('book-oddfinds.jpg'); await shot('premium-book-oddfinds.jpg', 90);
+  /* premium A: found odd finds show the painted clay icon on the cream item card; one Leaf ring marks the selected one (no Berry borders on every find) */
+  C.premiumOddBook = await p.evaluate(() => { const P = document.getElementById('fishBookP'), caught = [...P.querySelectorAll('.fbT.caught')], cs = e => getComputedStyle(e);
+    return caught.every(e => /img\/fishing\/items\/junk_/.test(e.querySelector('img').src) && /fishing_item_card_9s\.png/.test(cs(e).borderImageSource)) && caught.filter(e => cs(e).outlineStyle !== 'none').length === 1
+      && /fishing_oak_frame_9s\.png/.test(cs(P.querySelector('.card')).borderImageSource) && /fishing_book_paper\.jpg/.test(cs(P.querySelector('.card')).backgroundImage); });
   C.fishPageBack = await p.evaluate(() => { const P = document.getElementById('fishBookP'); P.querySelector('.fbTabs [data-page="fish"]').click(); const ok = P.querySelectorAll('.fbT').length === 12 && !P.querySelector('.fbGrid.odd'); T.F().bookUI.close(); return ok; });
 
   /* ---- Part 3: the catch reveal, design A Spotlight (design/fishing/junk/reveal.md) ---- */
@@ -121,13 +125,24 @@ try {
   C.revealFish = R1.id === 'squid' && R1.on && R1.th === 'หมึกกล้วย' && R1.en === 'Squid' && /สัตว์น้ำ/.test(R1.type) && R1.newShown && /[\u0E00-\u0E7F]/.test(R1.factTh) && /^[\x20-\x7E]+$/.test(R1.factEn) && R1.coin === String(R1.sell) && R1.jokeHidden && R1.paper && /Mitr/.test(R1.font);
   C.revealTapLocked = R1.locked05 && R1.lockedKey && R1.ready && R1.heldIgnored; C.revealNoRecast = R1.recast;
   if (!C.revealFish || !C.revealTapLocked) console.log('reveal 1', R1);
-  C.revealNoClip = await p.evaluate(() => { const el = T.F().reveal.el, bad = []; for (const e of el.querySelectorAll('.crBoard *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'CANVAS') continue; const cs = getComputedStyle(e); if (cs.display === 'none') continue;
+  C.revealNoClip = await p.evaluate(() => { const el = T.F().reveal.el, bad = []; for (const e of el.querySelectorAll('.crBoard *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'CANVAS' || e.closest('.crScene')) continue; const cs = getComputedStyle(e); if (cs.display === 'none') continue;
       if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className + ':' + e.textContent.slice(0, 12) + ' ' + e.scrollWidth + '/' + e.clientWidth + ' ' + e.scrollHeight + '/' + e.clientHeight); }
     const r = el.querySelector('.crBoard').getBoundingClientRect(), paper = el.querySelector('.crPaper').getBoundingClientRect(), go = el.querySelector('.crGo').getBoundingClientRect();
     window.__rbad = bad; return bad.length === 0 && r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1 && paper.bottom <= go.top && Math.abs(r.width - 844) < 2; });
   if (!C.revealNoClip) console.log('reveal clip', await p.evaluate(() => window.__rbad));
   C.revealModelDrawn = await p.evaluate(() => { const cv = T.F().reveal.cv, d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 200) n++; return n > 400; });
-  await shot('reveal-fish-new.jpg');
+  await shot('reveal-fish-new.jpg'); await shot('premium-reveal-fish-new.jpg', 90);
+  /* premium (owner pick "A mixed with B"): B in the centre (the live model standing on the lit pedestal, rays turning behind with a screen blend, the glow on top),
+     A around it (oak frame, teal wash, painted type plate, NEW! ribbon, oak-and-cream plaque) */
+  C.revealPremium = await p.evaluate(() => { const el = T.F().reveal.el, $ = s => el.querySelector(s), cs = (s, k) => getComputedStyle($(s))[k];
+    const ped = $('.crStage'), rays = $('.crRays'), glow = $('.crGlow'), imgs = [ped, rays, glow].every(i => i.tagName === 'IMG' && i.naturalWidth > 0);
+    const cv = $('.crModel'), d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let low = -1; for (let y = cv.height - 1; y >= 0 && low < 0; y--) for (let x = 0; x < cv.width; x += 2) if (d[(y * cv.width + x) * 4 + 3] > 128){ low = y; break; }
+    const cr = cv.getBoundingClientRect(), pr = ped.getBoundingClientRect(), bottom = cr.top + low / cv.height * cr.height, stands = low > 0 && bottom >= pr.top - pr.height * .2 && bottom <= pr.top + pr.height * .4;
+    window.__stand = { bottom, pedTop: pr.top, pedH: pr.height };
+    return imgs && /reveal_pedestal/.test(ped.src) && /reveal_rays/.test(rays.src) && /reveal_glow/.test(glow.src) && cs('.crRays', 'mixBlendMode') === 'screen' && cs('.crRays', 'animationName') === 'crSpin'
+      && /fishing_oak_frame_9s\.png/.test(cs('.crBoard', 'borderImageSource')) && /fishing_reveal_animal\.jpg/.test(cs('.crBoard', 'backgroundImage')) && /fishing_badge_animal\.png/.test(cs('.crType', 'backgroundImage'))
+      && /fishing_badge_new\.png/.test(cs('.crNew', 'backgroundImage')) && /fishing_reveal_plaque_9s\.png/.test(cs('.crPlaque', 'borderImageSource')) && /fishing_coin\.png/.test($('.crCoin img').src) && stands; });
+  if (!C.revealPremium) console.log('reveal premium', await p.evaluate(() => window.__stand));
   /* continue with a fresh press: it closes; the same animal again has no NEW! */
   C.revealContinue = await p.evaluate(() => { const R = T.F().reveal; T.tap(); R.skip(.2); return !R.active && !R.el.classList.contains('on'); });
   C.revealNewOnce = await p.evaluate(() => { const R = T.F().reveal; T.land1(0, 0, 21); R.skip(1.1); const shown = getComputedStyle(R.el.querySelector('.crNew')).display !== 'none'; R.clear(); return !shown; });
@@ -136,16 +151,16 @@ try {
     R.push({ f: FISH[0], first: false }); R.push({ f: JUNK[1], first: true }); R.push({ f: FISH[0], first: false, key: 'dup' }); const dup = R.push({ f: FISH[0], first: false, key: 'dup' }) === false;
     R.skip(1.05); T.tap(); R.skip(.2); const second = R.cur && R.cur.f.id === 'underpants' && R.cur.t < .3 && R.go.disabled; R.skip(.5); T.tap(); const locked = R.cur && R.cur.f.id === 'underpants' && R.cur.out < 0;
     R.skip(.6); T.tap(); R.skip(.2); const third = R.cur && R.cur.f.id === 'mackerel'; R.clear(); return dup && second && locked && third && !R.active; });
-  /* an odd find: the Odd find badge (Berry trim), NEW!, the joke outside the paper, the fact, 1 coin */
+  /* an odd find: the painted Odd find plate (Berry, shell stamp) on the warm riverbed wash, NEW!, the joke under the name, the fact, 1 coin */
   const R2 = await p.evaluate(async () => { const F = T.F(), R = F.reveal, el = R.el; F.stats = { bites: 5, since: null }; delete F.oddData.boot; const f = T.land1(1, .99, 12, 0); R.skip(1.1); await new Promise(r => setTimeout(r, 700));   /* the CSS fades run on real time */
     const $ = s => el.querySelector(s), joke = $('.crJoke').getBoundingClientRect(), paper = $('.crPaper').getBoundingClientRect();
-    return { id: f.id, odd: el.classList.contains('odd'), type: $('.crType').textContent, trim: getComputedStyle($('.crType')).borderTopColor, newShown: getComputedStyle($('.crNew')).display !== 'none', jokeTh: $('.crJokeTh').textContent, jokeEn: $('.crJokeEn').textContent,
-      jokeOut: joke.top >= paper.bottom - 1 && joke.height > 20, coin: $('.crCoin b').textContent, th: $('.crTh').textContent, en: $('.crEn').textContent, factEn: $('.crFactEn').textContent, jokeFont: getComputedStyle($('.crJokeTh')).fontSize + '/' + getComputedStyle($('.crJokeEn')).fontSize }; });
-  C.revealJunk = R2.id === 'boot' && R2.odd && /ของแปลก/.test(R2.type) && R2.trim === 'rgb(229, 72, 77)' && R2.newShown && R2.jokeTh === 'อีกข้างไปไหนนะ?' && /other one/.test(R2.jokeEn) && R2.jokeOut && R2.coin === '1' && R2.th === 'รองเท้าบูต' && R2.en === 'Boot' && /wellies/.test(R2.factEn) && R2.jokeFont === '14px/13px';   /* fix4: the joke back at the reveal.md fact sizes */
+    return { id: f.id, odd: el.classList.contains('odd'), type: $('.crType').textContent, trim: getComputedStyle($('.crType')).backgroundImage, newShown: getComputedStyle($('.crNew')).display !== 'none', jokeTh: $('.crJokeTh').textContent, jokeEn: $('.crJokeEn').textContent,
+      jokeFirst: joke.bottom <= paper.top + 1 && joke.top >= el.querySelector('.crEn').getBoundingClientRect().bottom - 1 && joke.height > 20, bg: getComputedStyle($('.crBoard')).backgroundImage, coin: $('.crCoin b').textContent, th: $('.crTh').textContent, en: $('.crEn').textContent, factEn: $('.crFactEn').textContent, jokeFont: getComputedStyle($('.crJokeTh')).fontSize + '/' + getComputedStyle($('.crJokeEn')).fontSize }; });
+  C.revealJunk = R2.id === 'boot' && R2.odd && /ของแปลก/.test(R2.type) && /fishing_badge_odd_find\.png/.test(R2.trim) && /fishing_reveal_odd_find\.jpg/.test(R2.bg) && R2.newShown && R2.jokeTh === 'อีกข้างไปไหนนะ?' && /other one/.test(R2.jokeEn) && R2.jokeFirst && R2.coin === '1' && R2.th === 'รองเท้าบูต' && R2.en === 'Boot' && /wellies/.test(R2.factEn) && R2.jokeFont === '14px/13px';   /* fix4: the joke back at the reveal.md fact sizes; premium: the joke reads first, right under the name, the fact below it */
   if (!C.revealJunk) console.log('reveal junk', R2);
-  C.revealJunkNoClip = await p.evaluate(() => { const el = T.F().reveal.el, bad = []; for (const e of el.querySelectorAll('.crBoard *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'CANVAS' || getComputedStyle(e).display === 'none') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className); } window.__rbad = bad; return bad.length === 0; });
+  C.revealJunkNoClip = await p.evaluate(() => { const el = T.F().reveal.el, bad = []; for (const e of el.querySelectorAll('.crBoard *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'CANVAS' || e.closest('.crScene') || getComputedStyle(e).display === 'none') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className); } window.__rbad = bad; return bad.length === 0; });
   if (!C.revealJunkNoClip) console.log('reveal junk clip', await p.evaluate(() => window.__rbad));
-  await shot('reveal-junk-boot.jpg');
+  await shot('reveal-junk-boot.jpg'); await shot('premium-reveal-junk.jpg', 90);
   /* fix4: the coin pill's word follows the language: ขายได้ in Thai mode, SELL in English mode (and back) */
   C.revealSellWord = await p.evaluate(async () => { const { i18n } = await import(new URL('engine/core/i18n.js', location.href).href), w = T.F().reveal.el.querySelector('.crCoin span'), was = i18n.lang;
     i18n.set('th'); const th = w.textContent, thLang = w.lang; i18n.set('en'); const en = w.textContent; i18n.set(was); return th === 'ขายได้' && thLang === 'th' && en === 'SELL' && !/SELL/.test(th); });
@@ -156,11 +171,12 @@ try {
   await p.evaluate(() => T.F().reveal.clear());
   /* the speaker shows only when the device has a voice; a bag-full catch uses the same screen with the release line */
   C.revealSpeaker = await p.evaluate(() => { const R = T.F().reveal; return R.el.querySelector('.crSpeak').hidden === (R.voices().length === 0); });
-  /* every odd find and every animal: the paper (and the joke under it) end above Continue, nothing clips */
+  /* every odd find and every animal: the joke (odd finds) sits above the paper, the paper ends above Continue inside the plaque, nothing clips
+     (the stage .crScene clips its light art on purpose: the rays are bigger than the wash) */
   C.revealAllFit = await p.evaluate(async () => { const { FISH, JUNK } = await import(new URL('engine/rooms/fishing-rules.js', location.href).href), R = T.F().reveal, el = R.el, bad = [];
     for (const f of [...FISH, ...JUNK]){ R.clear(); R.push({ f, first: true }); R.skip(1.05); await new Promise(r => setTimeout(r, 260)); const go = el.querySelector('.crGo').getBoundingClientRect(), P = el.querySelector('.crPaper').getBoundingClientRect(), J = el.querySelector('.crJoke').getBoundingClientRect();
-      const low = f.junk ? J.bottom : P.bottom; if (low > go.top - 2 || J.top < P.bottom - 1 && f.junk) bad.push(f.id + ' ' + Math.round(low) + '/' + Math.round(go.top));
-      for (const e of el.querySelectorAll('.crBoard *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'CANVAS' || getComputedStyle(e).display === 'none') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(f.id + ':' + e.className); } }
+      const Q = el.querySelector('.crPlaque').getBoundingClientRect(); if (P.bottom > go.top - 2 || go.bottom > Q.bottom - 8 || f.junk && J.bottom > P.top + 1) bad.push(f.id + ' ' + Math.round(P.bottom) + '/' + Math.round(go.top));
+      for (const e of el.querySelectorAll('.crBoard *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'CANVAS' || e.closest('.crScene') || getComputedStyle(e).display === 'none') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(f.id + ':' + e.className); } }
     R.clear(); window.__fitbad = bad; return bad.length === 0; });
   if (!C.revealAllFit) console.log('reveal fit', await p.evaluate(() => window.__fitbad));
   C.revealBagFull = await p.evaluate(async () => { const { FISH } = await import(new URL('engine/rooms/fishing-rules.js', location.href).href), R = T.F().reveal; R.clear(); R.push({ f: FISH[0], first: false, full: true }); R.skip(1.1);

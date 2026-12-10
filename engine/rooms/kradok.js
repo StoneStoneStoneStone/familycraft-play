@@ -7,8 +7,10 @@
 //   He rests beside the post and now and then steps past his basket and back; he never steps on water, the pier, berth, trade boat or the stall.
 // KradokShop: his talk cards (the first talk gives one free wood rod, once per player) and his panel (Shop C "tackle chest", design/fishing/shop2/shop-C.png + shop2.md, owner pick 2026-12-10):
 //   one label per thing in the player's language (Thai first; no second-language line), big pictures, big coins, chunky clay buttons.
-//   Buy bait: 3 cards (the 3D bait on a coloured stage, name, a harder-fish icon row, how many you own, Buy with the price).
-//   Sell (ขายของ, fish and odd finds): 3 cards per page (render, xN badge, name, a Sell-one button with the price per fish), page arrows past 3 kinds, one Sell-all button for every page.
+//   Premium look (owner pick "A mixed with B", 2026-12-10, design/fishing/premium/option-A.png): the oak frame, the cream inset, cream item cards with the
+//   painted clay icon big on a water wash, the count chip and the painted coin (img/fishing, engine/ui/fish-icons.js); the clay buttons and tabs stay Shop C.
+//   Buy bait: 3 cards (the bait icon on the water wash, name, a harder-fish icon row, how many you own, Buy with the price).
+//   Sell (ขายของ, fish and odd finds): 3 cards per page (icon, xN chip, name, a Sell-one button with the price per fish), page arrows past 3 kinds, one Sell-all button for every page.
 //   The panel counts as an open panel for fishing (fishing.js panelOpen), so a line in the water reels in for free.
 //   Trading is for a player on their own island: a guest's bag is never saved, so for guests the buttons are off (with a line) and there is no free rod.
 import * as THREE from 'three';
@@ -19,11 +21,11 @@ import { FISH, BAIT, JUNK } from './fishing-rules.js';
 /* everything the cat buys, in book order: the twelve animals, then the odd finds (junk_<id>, 1 coin each; design/fishing/junk/junk.md) */
 const SELLS = [...FISH, ...JUNK], itemOf = f => (f.junk ? 'junk_' : 'fish_') + f.id;
 import { LAYOUT, isWater, isPath, topAt } from './island-layout.js';
-import { kradokModel, basketStall, baitModel, backBasket, fishModel } from './fishing-look.js';
+import { kradokModel, basketStall, backBasket } from './fishing-look.js';
 import { moveAt, findRoute, walkPlan } from './fishy-stop.js';
 /* islanders' plots and buildings he walks round (a walkway through one is fine) */
 const PLOTS = [...Object.values(LAYOUT.hosts).flatMap(h => [h.plot, h.floor]), ...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot, LAYOUT.yard.slip];
-import { modelSnapshot } from '../ui/fishbook.js';
+import { iconUrl, coinImg } from '../ui/fish-icons.js';
 
 const WORDS = {
   th: { kr_title: 'ร้านเหมียวฟิชชี่', kr_bait: 'ซื้อเหยื่อ', kr_sell: 'ขายของ', kr_x: 'ปิด', kr_buy: 'ซื้อ', kr_have: 'มี {n}', kr_hard: 'ปลาตัวยาก', kr_one: 'ขาย', kr_each: '/ ตัว', kr_each_junk: '/ ชิ้น', kr_all: 'ขายหมด',
@@ -51,15 +53,12 @@ export const KRADOK = {
 };
 export const KRADOK_PROPS = { basketStall };
 const KINDS = ['worm', 'shrimp', 'glow'];
-const COIN = '<svg class="kCoin" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17" r="12" fill="#E5A92E"/><circle cx="16" cy="15.5" r="12" fill="#FFC94D" stroke="#3A1F08" stroke-width="2"/><circle cx="16" cy="15.5" r="8" fill="none" stroke="#F5A623" stroke-width="2"/><path d="M16 10.5l1.6 3.3 3.6.5-2.6 2.5.6 3.6-3.2-1.7-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill="#FFF3C4"/></svg>';
+const COIN = coinImg();   /* the painted Sun coin (premium A, img/fishing/fishing_coin.png) */
 /* the "harder fish" row: 4 small drawn fish, filled = round(chance x 5) (worm .30 = 2, shrimp .55 = 3, glow .80 = 4); no text label (Shop C) */
 const FISH_ICON = 'M0 5c2.4-4 9.4-4.8 12.8 0C9.4 9.8 2.4 9 0 5zM12.4 5 17 1.2v7.6z';
 const meter = chance => { const on = Math.max(0, Math.min(4, Math.round(chance * 5 + 1e-9))); let s = '<svg class="kMeter" viewBox="0 0 88 12" aria-hidden="true">';
   for (let i = 0; i < 4; i++) s += `<path class="${i < on ? 'on' : 'off'}" transform="translate(${1.5 + i * 22} 1)" d="${FISH_ICON}" fill="${i < on ? '#FFC94D' : '#F5E6D3'}" stroke="#3A1F08" stroke-width="1.5" stroke-linejoin="round"/>`; return s + '</svg>'; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-/* the 3D bait and fish on a clear background (the card's stage shows through), big enough for a 2x phone screen */
-export const baitPic = k => modelSnapshot('bait:' + k, () => { const g = baitModel(k); g.scale.setScalar(4); return g; }, { w: 384, h: 224, rot: [.5, -.55, .12], disc: false, fit: .84, fallback: 'img/items/bait_' + k + '.png' });
-export const fishPic = id => modelSnapshot('fishshop:' + id, () => fishModel(id), { w: 384, h: 224, rot: [.16, -.42, 0], disc: false, fit: JUNK.some(j => j.id === id) ? 1.12 : .86,   /* odd finds are tall: framed whole */ fallback: 'img/items/' + (JUNK.some(j => j.id === id) ? 'junk_' : 'fish_') + id + '.png' });
 /* his head for the shop header: the bust when there is one, else the picture baked from his 3D model (img/npc/kradok/face.png, tools/bake-kradok-face.mjs;
    fix6, final review 2 M6: no second copy of the 1.5 MB model is loaded for it any more) */
 export function headPic(){ return Promise.resolve(KRADOK.bust || KRADOK.face); }
@@ -244,7 +243,7 @@ export class KradokShop {
   kinds(){ return SELLS.filter(f => this.g.inv.count(itemOf(f)) > 0); }
   pages(){ return Math.max(1, Math.ceil(this.kinds().length / 3)); }
   turn(d){ const p = Math.max(0, Math.min(this.pages() - 1, this.page + d)); if (p === this.page) return; this.page = p; this.g.sound.play('pop'); this.draw(); }
-  say(s){ const m = this.el.querySelector('.kMsg'); m.textContent = s || ''; m.classList.toggle('on', !!s); clearTimeout(this.sayT); if (s && !this.guest) this.sayT = setTimeout(() => m.classList.remove('on'), 2600); }   /* a pill over the bottom edge that fades; the guest line stays */
+  say(s, item){ const m = this.el.querySelector('.kMsg'); m.textContent = s || ''; if (s && item) m.insertAdjacentHTML('afterbegin', `<img class="kMsgIc" src="${iconUrl(item)}" alt="" draggable="false">`); m.classList.toggle('on', !!s); clearTimeout(this.sayT); if (s && !this.guest) this.sayT = setTimeout(() => m.classList.remove('on'), 2600); }   /* a pill over the bottom edge that fades; the guest line stays */
   purse(){ this.el.querySelector('.kPurse').innerHTML = COIN + '<b>' + this.g.coins.get() + '</b>'; }
   pop(e, at){ const q = typeof at === 'string' ? this.el.querySelector(at) : at; if (!q) return; q.classList.remove(e); void q.offsetWidth; q.classList.add(e); }
   draw(){
@@ -253,11 +252,11 @@ export class KradokShop {
     el.querySelectorAll('.kTabs button').forEach(b => { b.querySelector('span').textContent = this.t('kr_' + b.dataset.tab); b.classList.toggle('on', b.dataset.tab === this.cur); });
     this.list.innerHTML = ''; this.list.className = 'kList ' + this.cur; this.foot.innerHTML = ''; el.querySelector('.kCard').dataset.tab = this.cur;
     const btn = (host, cls, html, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'kBtn ' + cls; b.innerHTML = html; b.onclick = fn; b.disabled = this.guest; host.append(b); return b; };
-    const pic = (src, fb) => { const i = document.createElement('img'); i.className = 'kPic'; i.alt = ''; i.draggable = false; i.onerror = () => { i.onerror = null; i.src = fb; }; i.src = src; return i; };
-    const stage = (host, n, img) => { const s = document.createElement('div'); s.className = 'kStage ' + ['sky', 'sun', 'leaf'][n % 3]; s.append(img); host.append(s); return s; };
-    if (this.cur === 'bait'){   /* three cards: the 3D bait on a stage, its name, the harder-fish row and how many you own, Buy with the price (grey with no lip when coins are short) */
-      KINDS.forEach((k, n) => { const B = BAIT[k], price = Math.max(0, Math.round(TUNING.fishing[B.priceKey] || 0)), e = document.createElement('div'); e.className = 'kItem kBait'; e.dataset.id = k;
-        stage(e, n, pic(baitPic(k), 'img/items/' + B.item + '.png'));
+    const pic = item => { const i = document.createElement('img'); i.className = 'kPic'; i.alt = ''; i.draggable = false; i.src = iconUrl(item); return i; };   /* the clay icon, cut to its visible box: contain fills the stage */
+    const stage = (host, img) => { const s = document.createElement('div'); s.className = 'kStage'; s.append(img); host.append(s); return s; };
+    if (this.cur === 'bait'){   /* three cards: the bait icon on the water wash, its name, the harder-fish row and how many you own, Buy with the price (grey with no lip when coins are short) */
+      KINDS.forEach(k => { const B = BAIT[k], price = Math.max(0, Math.round(TUNING.fishing[B.priceKey] || 0)), e = document.createElement('div'); e.className = 'kItem kBait'; e.dataset.id = k;
+        stage(e, pic(B.item));
         e.insertAdjacentHTML('beforeend', `<b class="kName${this.t('bait_' + k).length > 13 ? ' long' : ''}">${esc(this.t('bait_' + k))}</b><div class="kInfo" title="${esc(this.t('kr_hard'))}">${meter(TUNING.fishing[B.chanceKey])}<i class="kHave">${esc(this.t('kr_have', { n: I.count(B.item) }))}</i></div>`);
         const b = btn(e, 'kBuy', `<span class="kLbl">${esc(this.t('kr_buy'))}</span>${COIN}<span class="kNum">${price}</span>`, () => { if (b.classList.contains('poor')) this.pop('kNo', b); this.buy(k); });
         b.classList.toggle('poor', !this.guest && coins < price); b.setAttribute('aria-disabled', String(this.guest || coins < price)); this.list.append(e); });
@@ -268,8 +267,8 @@ export class KradokShop {
       const e = document.createElement('div'); e.className = 'kEmpty'; e.innerHTML = `<span class="kEmptyFace"></span><p><b>${esc(this.t('kr_none'))}</b><span>${esc(this.t('kr_none2'))}</span></p>`;
       const f = this.face.cloneNode(); f.hidden = false; f.className = 'kPic'; f.onerror = () => { f.src = KRADOK.mapIcon; }; f.src = this.face.hidden || !this.face.src ? KRADOK.mapIcon : this.face.src; e.firstChild.append(f);
       this.list.append(e); this.list.classList.add('none'); return; }
-    all.slice(this.page * 3, this.page * 3 + 3).forEach((f, n) => { const c = I.count(itemOf(f)), e = document.createElement('div'); e.className = 'kItem kFish' + (f.junk ? ' kJunk' : ''); e.dataset.id = f.id;
-      stage(e, n, pic(fishPic(f.id), 'img/items/' + itemOf(f) + '.png')).insertAdjacentHTML('beforeend', `<i class="kQty">×${c}</i>`);
+    all.slice(this.page * 3, this.page * 3 + 3).forEach(f => { const c = I.count(itemOf(f)), e = document.createElement('div'); e.className = 'kItem kFish' + (f.junk ? ' kJunk' : ''); e.dataset.id = f.id;
+      stage(e, pic(itemOf(f))).insertAdjacentHTML('beforeend', `<i class="kQty">×${c}</i>`);
       e.insertAdjacentHTML('beforeend', `<b class="kName${(i18n.lang === 'th' ? f.th : f.en).length > 13 ? ' long' : ''}">${esc(i18n.lang === 'th' ? f.th : f.en)}</b>`);
       btn(e, 'kOne', `<span class="kLbl">${esc(this.t('kr_one'))}</span>${COIN}<span class="kNum">${f.sell}</span><span class="kEach">${esc(this.t(f.junk ? 'kr_each_junk' : 'kr_each'))}</span>`, ev => { ev.stopPropagation(); if (!this.swiped) this.sell(f.id, 1); });
       e.onclick = () => { if (!this.swiped) this.sell(f.id, 1); };   /* the whole card sells one too */
@@ -287,7 +286,7 @@ export class KradokShop {
     this.busy = true; const paid = price <= 0 || g.coins.spend(price, 'kradok_' + kind); this.busy = false;   /* no redraw from the coins event: the shaking button stays */
     if (!paid){ this.say(this.t('kr_short', { n: price - g.coins.get() })); g.sound.play('no'); this.pop('short', '.kPurse'); return false; }
     this.busy = true; I.add(B.item, 1); this.busy = false; g.sound.play('pop'); g.track('kradok_buy', { bait: kind, price, coins: g.coins.get() });
-    if (this.isOpen){ this.draw(); this.say(this.t('kr_got', { x: this.t('bait_' + kind) })); } return true;
+    if (this.isOpen){ this.draw(); this.say(this.t('kr_got', { x: this.t('bait_' + kind) }), B.item); } return true;
   }
   /* sell n of a fish or an odd find (id 'squid', 'fish_squid', 'boot' or 'junk_boot'): never more than the bag holds; returns how many were sold */
   sell(id, n = 1){
@@ -295,7 +294,7 @@ export class KradokShop {
     n = Math.min(Math.floor(n) || 0, I.count(itemOf(f))); if (n <= 0) return 0;
     const coins = n * f.sell; this.busy = true; I.remove(itemOf(f), n); g.bus.emit('inv', { gained: -n, slot: -1 }); if (coins > 0) g.coins.add(coins, 'kradok_sell'); this.busy = false;
     g.sound.play('star'); g.track('kradok_sell', { fish: id, n, coins, junk: !!f.junk }); g.saveSoon();
-    if (this.isOpen){ this.draw(); this.say(this.t('kr_sold', { n: coins })); this.pop('pop', '.kPurse'); } return n;
+    if (this.isOpen){ this.draw(); this.say(this.t('kr_sold', { n: coins }), itemOf(f)); this.pop('pop', '.kPurse'); } return n;
   }
   /* sell every fish in the bag (all pages) in one go: one coin payout, one telemetry line per kind; returns the coins */
   sellAll(){

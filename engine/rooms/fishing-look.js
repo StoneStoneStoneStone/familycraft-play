@@ -2,15 +2,14 @@
 // Task 9 (2026-12-10): the real low-poly models come from models/fish.glb, rods.glb and fish-props.glb (built by tools/fishing_lowpoly.py,
 // vertex-coloured, one named root per model). They load once; until they arrive (or if a file fails) the stand-ins below are used.
 // spotMarker / bobber / rodModel / baitModel / hookModel / basketStall return a group whose stand-in is swapped for the model in place when it lands;
-// fishModel(id) stays synchronous (the fish book renders it at once): a model copy when loaded, else the stand-in. onFishModels(cb) runs when they land.
+// fishModel(id) stays synchronous (the catch reveal renders it at once): a model copy when loaded, else the stand-in.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clay } from '../fx/materials.js';
 import { boot } from '../core/boot.js';
 import { JUNK } from './fishing-rules.js';
 
-const LIB = {}, waiting = [], readyCbs = []; let loaded = false;
-export function onFishModels(cb){ if (loaded) cb(); else readyCbs.push(cb); }
+const LIB = {}, waiting = []; let loaded = false;
 /* loaded after the island is playing (boot.later, like the other optional models; final review I7): the stand-ins and the swapIn wait list cover the gap */
 boot.later().then(() => { const L = new GLTFLoader(), files = { fish: 'fish.glb', rods: 'rods.glb', props: 'fish-props.glb', junk: 'junk.glb' }; let left = 4;
   for (const [k, f] of Object.entries(files)) L.load(new URL('../../models/' + f, import.meta.url).href, gl => {
@@ -18,7 +17,7 @@ boot.later().then(() => { const L = new GLTFLoader(), files = { fish: 'fish.glb'
     gl.scene.traverse(o => { if (o.isMesh){ o.material = vc; o.castShadow = true; o.receiveShadow = true; } }); LIB[k] = gl.scene;
     if (--left === 0) settle();
   }, undefined, e => { console.warn('fishing model failed', f, e); if (--left === 0) settle(); }); });
-function settle(){ loaded = true; waiting.splice(0).forEach(f => f()); readyCbs.splice(0).forEach(f => f()); }
+function settle(){ loaded = true; waiting.splice(0).forEach(f => f()); }
 /* a copy of one named model root, own geometry (callers dispose what they drop), placed at the origin */
 function part(lib, name){
   const src = LIB[lib] && LIB[lib].getObjectByName(name); if (!src) return null;

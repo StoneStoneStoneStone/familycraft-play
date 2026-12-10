@@ -1,57 +1,57 @@
-/* Fish book + catch card (owner 2026-12-10). Wood frame, cream panel, Fredoka/Mitr/Prompt, locked palette. Landscape phones: 844x390 up. */
+/* Fish book (owner 2026-12-10) in the premium look (owner pick "A mixed with B", 2026-12-10, design/fishing/premium/option-A.png): the painted oak frame
+   (9-slice), the cream paper page, found entries on the cream item card with the clay icon, the selected one ringed in Leaf; undiscovered = a soft debossed
+   paper slot with the place and a drawn sun / moon (animals) or a ? (odd finds). Mitr for Thai, Fredoka for numbers. Landscape phones: 844x390 up. */
 #fishBookP{position:fixed;inset:0;z-index:8;display:none;place-items:center;background:rgba(40,22,8,.55);font-family:var(--fc-font-body);color:var(--fc-bark)}
 #fishBookP.on{display:grid}
-#fishBookP .card{box-sizing:border-box;width:min(96vw,880px);height:min(94vh,600px);display:flex;flex-direction:column;gap:6px;padding:10px 14px 12px;border:4px solid var(--fc-bark);border-radius:16px;
-  background:linear-gradient(var(--fc-paper),var(--fc-cream));box-shadow:0 0 0 5px var(--fc-oak),0 0 0 8px var(--fc-ink),0 14px 24px rgba(40,20,5,.45),inset 0 3px 7px rgba(90,50,15,.25)}
+#fishBookP .card{box-sizing:border-box;width:min(97vw,900px);height:min(96vh,600px);display:flex;flex-direction:column;gap:6px;padding:0 6px 2px;border:26px solid transparent;
+  border-image:url(../img/fishing/fishing_oak_frame_9s.png) 48 / 26px stretch;background:url(../img/fishing/fishing_book_paper.jpg) center/cover padding-box;filter:drop-shadow(0 12px 16px rgba(40,20,5,.45))}
 #fishBookP .fbHead{display:flex;align-items:center;gap:12px;flex:none;min-height:34px}
 #fishBookP h2{margin:0;font:700 clamp(20px,3.4vh,28px)/1.1 var(--fc-font-head);color:var(--fc-bark)}
-#fishBookP .fbProg{flex:1;font:700 14px var(--fc-font-head);color:var(--fc-oak-dark)}
+#fishBookP .fbProg{flex:1;visibility:hidden}   /* a spacer: each tab carries its own count once (audit: the total showed twice) */
 #fishBookP .fbX{flex:none;border:2px solid var(--fc-ink);border-radius:14px;background:linear-gradient(#fff3d6,#edd3a0);color:var(--fc-bark);font:700 15px var(--fc-font-head);padding:4px 16px;min-height:32px;box-shadow:0 3px 0 var(--fc-ink);cursor:pointer}
 #fishBookP .fbX:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
 #fishBookP .fbGrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:6px}
-#fishBookP .fbT{box-sizing:border-box;position:relative;min-width:0;min-height:0;display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:12px;font:inherit;color:inherit;text-align:left;overflow:hidden;cursor:pointer}
-#fishBookP .fbT.caught{background:linear-gradient(#fffdf6,#f6e7c9);border:3px solid var(--fc-oak);box-shadow:0 3px 0 var(--fc-oak-dark)}
-#fishBookP .fbT.caught.on{border-color:var(--fc-sun);box-shadow:0 0 0 2px var(--fc-ink),0 3px 0 var(--fc-oak-dark)}
-#fishBookP .fbT.blank{background:rgba(181,122,78,.14);border:3px dashed rgba(122,74,34,.45);cursor:default}
-#fishBookP .fbImg{flex:none;height:92%;max-width:56%;aspect-ratio:8/5;object-fit:contain;pointer-events:none}
+#fishBookP .fbT{box-sizing:border-box;position:relative;min-width:0;min-height:0;display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:12px;font:inherit;color:inherit;text-align:left;overflow:hidden;cursor:pointer}
+#fishBookP .fbT.caught{border:9px solid transparent;border-image:url(../img/fishing/fishing_item_card_9s.png) 24 fill / 9px stretch;background:none;border-radius:0;filter:drop-shadow(0 2px 0 rgba(122,74,34,.35))}
+#fishBookP .fbT.caught.on{outline:3px solid var(--fc-leaf);outline-offset:-4px;border-radius:12px;filter:drop-shadow(0 0 4px rgba(107,175,93,.65)) drop-shadow(0 2px 0 rgba(122,74,34,.35))}   /* one clear selection: a Leaf ring */
+#fishBookP .fbT.blank{background:rgba(181,122,78,.12);border:2px solid rgba(122,74,34,.22);box-shadow:inset 0 2px 5px rgba(90,50,15,.22),inset 0 -1px 0 rgba(255,255,255,.55);cursor:default}   /* a soft debossed paper slot */
+#fishBookP .fbImg{flex:none;height:94%;max-width:52%;aspect-ratio:8/5;object-fit:contain;pointer-events:none;filter:drop-shadow(0 2px 1px rgba(58,31,8,.25))}
 #fishBookP .fbTx{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;overflow-wrap:anywhere;line-height:1.3;padding:3px 0}
 #fishBookP .fbTx b{font:700 clamp(12px,2.4vh,16px)/1.3 var(--fc-font-head)}
-#fishBookP .fbTx i{font-style:normal;font-weight:700;font-size:clamp(11px,2vh,14px);color:var(--fc-oak-dark)}
+#fishBookP .fbTx i{font-style:normal;font-weight:700;font-size:clamp(11px,2vh,14px);color:var(--fc-teal-dark,#1E7F70)}
 #fishBookP .fbT.blank .fbTx{align-items:flex-start;opacity:.85}
 #fishBookP .fbT.blank .fbTx b{font-size:clamp(12px,2.3vh,15px)}
 #fishBookP .fbT .fbIc{flex:none;height:clamp(16px,3.6vh,24px);width:auto}
-#fishBookP .fbT.caught .fbIc{position:absolute;right:5px;top:3px;height:clamp(13px,2.8vh,18px)}
-#fishBookP .fbT.blank .fbIc{height:clamp(22px,5.4vh,34px);margin-left:2px}
-#fishBookP .fbDetail{flex:none;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:6px 12px;border-radius:12px;background:rgba(255,255,255,.7);border:2px solid var(--fc-oak);min-height:clamp(40px,11vh,64px);overflow-wrap:anywhere}
+#fishBookP .fbT.caught .fbIc{position:absolute;right:1px;top:0;height:clamp(13px,2.8vh,18px)}
+#fishBookP .fbT.blank .fbIc{height:clamp(22px,5.4vh,34px);margin-left:2px;opacity:.85}
+#fishBookP .fbDetail{flex:none;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:0 8px;border:10px solid transparent;border-image:url(../img/fishing/fishing_cream_panel_9s.png) 24 fill / 10px stretch;min-height:clamp(44px,12vh,68px);overflow-wrap:anywhere}
 #fishBookP .fbName{font:700 clamp(14px,2.6vh,18px)/1.2 var(--fc-font-head)}
 #fishBookP .fbFact{flex:1 1 60%;min-width:0;font-weight:600;font-size:clamp(12px,2.3vh,15px);line-height:1.35}
 #fishBookP .fbFact.hint{opacity:.7}
 #fishBookP .fbN{font-style:normal;font-weight:700;font-size:13px;color:var(--fc-oak-dark)}
-/* catch card: the fish render on the left, the words on the right */
-/* The Fishy Cat's shop (code name kradok): Shop C "tackle chest" (design/fishing/shop2/shop-C.png + shop2.md, owner pick 2026-12-10).
-   One label per thing (Thai first; Mitr for Thai through --fc-font-head's fallback, Fredoka for numbers). 844x390 grid: 66 px header with the cat,
-   the title, two bookmark tabs, the coin pill and a round red close; three cards (bait: 142 px stage, name, harder-fish row + owned, 170x50 Buy;
-   fish: stage with the xN badge, name, Sell-one with the price per fish); sell footer: page arrows + "1 / 2" and the 260x52 Sell-all.
-   Buttons are glossy clay like img/ui/btn-*.png: ink outline, top highlight, darker bottom lip; pressed sinks 3 px and loses the lip; short of coins = grey, no lip. */
+/* The Fishy Cat's shop (code name kradok): Shop C "tackle chest" layout (design/fishing/shop2/shop-C.png + shop2.md) in the premium look
+   (owner pick "A mixed with B", 2026-12-10, design/fishing/premium/option-A.png): the painted oak frame (9-slice), wood behind the header, a cream inset
+   behind the cards, cream item cards with the clay icon big on the water wash, the count chip and the painted coin (img/fishing). Thai in Mitr
+   (--fc-font-head's fallback), numbers in Fredoka, no baked text. Buttons and tabs stay the Shop C glossy clay (like img/ui/btn-*.png): ink outline,
+   top highlight, darker bottom lip; pressed sinks 3 px and loses the lip; short of coins = grey, no lip. */
 #kradokP{position:fixed;inset:0;z-index:8;display:none;place-items:center;background:rgba(40,22,8,.55);font-family:var(--fc-font-head);color:var(--fc-ink);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 #kradokP.on{display:grid}
-#kradokP .kCard{position:relative;box-sizing:border-box;width:min(100vw,900px);height:min(100vh,430px);display:grid;grid-template-rows:66px minmax(0,1fr) auto;row-gap:12px;
-  padding:12px max(20px,env(safe-area-inset-right)) 18px max(20px,env(safe-area-inset-left));border:4px solid var(--fc-ink);border-radius:26px;background:var(--fc-wood);
-  box-shadow:inset 0 0 0 3px rgba(255,214,160,.45),inset 0 -6px 0 rgba(90,50,15,.35),0 10px 24px rgba(30,15,4,.45)}
-#kradokP .kCard::before,#kradokP .kCard::after{content:"";position:absolute;top:9px;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#FFF1B8,#E5A92E 55%,#8F5A14);border:1.5px solid var(--fc-ink)}   /* brass pins in the top corners */
-#kradokP .kCard::before{left:12px}#kradokP .kCard::after{right:12px}
-#kradokP .kCard[data-tab=sell]{row-gap:10px}
+#kradokP .kCard{position:relative;box-sizing:border-box;width:min(100vw,900px);height:min(100vh,430px);display:grid;grid-template-rows:64px minmax(0,1fr) auto;row-gap:8px;
+  padding:2px max(8px,calc(env(safe-area-inset-right) - 22px)) 8px max(8px,calc(env(safe-area-inset-left) - 22px));border:22px solid transparent;border-image:url(../img/fishing/fishing_oak_frame_9s.png) 48 / 22px stretch;
+  background:var(--fc-wood) padding-box;filter:drop-shadow(0 10px 14px rgba(30,15,4,.45))}
+#kradokP .kCard::after{content:"";position:absolute;left:2px;right:2px;top:68px;bottom:2px;border:12px solid transparent;border-image:url(../img/fishing/fishing_cream_panel_9s.png) 24 fill / 12px stretch;pointer-events:none}   /* the cream inset behind the cards and the footer */
+#kradokP .kHead,#kradokP .kList,#kradokP .kFoot{position:relative;z-index:1}
 #kradokP .kCard[data-tab=bait] .kFoot,#kradokP .kFoot:empty{display:none}
 /* header */
 #kradokP .kHead{display:flex;align-items:center;gap:10px;min-width:0}
-#kradokP .kFaceBox{flex:none;width:68px;height:68px;border-radius:50%;box-sizing:border-box;border:3px solid var(--fc-ink);background:radial-gradient(circle at 50% 38%,#D8EEFF,var(--fc-sky) 70%);box-shadow:0 3px 0 rgba(58,31,8,.55);overflow:hidden}
+#kradokP .kFaceBox{flex:none;width:68px;height:68px;margin:-6px 0 -2px -10px;border-radius:50%;box-sizing:border-box;border:3px solid var(--fc-ink);background:radial-gradient(circle at 50% 38%,#D8EEFF,var(--fc-sky) 70%);box-shadow:0 0 0 3px var(--fc-oak-light),0 3px 0 3px rgba(58,31,8,.55);overflow:hidden}
 #kradokP .kFace{display:block;width:100%;height:100%;object-fit:cover}
 #kradokP .kFace[hidden]{display:none}
-#kradokP h2{flex:none;margin:0;font:600 26px/34px var(--fc-font-head);color:var(--fc-paper);white-space:nowrap;text-shadow:0 2px 0 var(--fc-ink),2px 0 0 var(--fc-ink),-2px 0 0 var(--fc-ink),0 -2px 0 var(--fc-ink),0 4px 0 rgba(58,31,8,.5)}
-#kradokP .kTabs{flex:none;display:flex;align-items:flex-start;gap:8px;align-self:flex-end;height:58px;margin:0 auto 0 22px}   /* room for the sunk tab inside the header */
-#kradokP .kPurse{flex:none;display:flex;align-items:center;gap:6px;height:48px;box-sizing:border-box;background:linear-gradient(#FFFDF7,var(--fc-cream));border:3px solid var(--fc-ink);border-radius:var(--fc-r-pill);padding:0 16px 0 7px;
-  font:600 26px/1.25 'Fredoka',var(--fc-font-head);box-shadow:inset 0 -3px 0 rgba(122,74,34,.18),0 3px 0 rgba(58,31,8,.55)}
-#kradokP .kPurse .kCoin{width:28px;height:28px}
+#kradokP h2{flex:none;margin:0;font:600 24px/32px var(--fc-font-head);color:var(--fc-paper);white-space:nowrap;text-shadow:0 2px 0 var(--fc-ink),2px 0 0 var(--fc-ink),-2px 0 0 var(--fc-ink),0 -2px 0 var(--fc-ink),0 4px 0 rgba(58,31,8,.5)}
+#kradokP .kTabs{flex:none;display:flex;align-items:flex-start;gap:8px;align-self:flex-end;height:56px;margin:0 auto 0 14px}   /* room for the sunk tab inside the header */
+#kradokP .kPurse{flex:none;display:flex;align-items:center;gap:6px;height:48px;box-sizing:border-box;border:8px solid transparent;border-image:url(../img/fishing/fishing_badge_count_9s.png) 24 fill / 12px stretch;padding:0 8px 0 0;
+  font:600 26px/1 'Fredoka',var(--fc-font-head);filter:drop-shadow(0 3px 0 rgba(58,31,8,.55))}
+#kradokP .kPurse .kCoin{width:30px;height:30px;margin-left:-2px}#kradokP .kPurse b{font:inherit;line-height:32px}
 #kradokP .kPurse.short{animation:kNo .4s}#kradokP .kPurse.pop{animation:kPop .45s cubic-bezier(.3,1.6,.5,1)}
 @keyframes kNo{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}@keyframes kPop{40%{transform:scale(1.15)}}
 @keyframes kNoB{0%,100%{transform:translate(0,3px)}20%{transform:translate(-7px,3px)}45%{transform:translate(6px,3px)}70%{transform:translate(-4px,3px)}}
@@ -66,7 +66,7 @@
 #kradokP .kBtn:disabled img,#kradokP .kBtn:disabled .kCoin,#kradokP .kBtn.poor .kCoin{filter:grayscale(1);opacity:.55}
 #kradokP .kBtn.poor.kNo{animation:kNoB .38s}
 #kradokP .kBtn .kNum{font-family:'Fredoka',var(--fc-font-head);font-weight:600}
-#kradokP .kCoin{width:22px;height:22px;flex:none}
+#kradokP .kCoin{width:24px;height:24px;flex:none;position:relative;object-fit:contain;pointer-events:none}
 #kradokP .kTabs button{width:118px;height:50px;min-height:50px;padding:0 8px;gap:5px;font-size:17px;border-radius:14px 14px 10px 10px;background:linear-gradient(180deg,#FFFDF7,var(--fc-cream) 55%,#E7D0B0);box-shadow:inset 0 3px 0 rgba(255,255,255,.7),inset 0 -4px 0 rgba(122,74,34,.18),0 5px 0 var(--fc-ink)}
 #kradokP .kTabs button img{width:26px;height:26px;flex:none}
 #kradokP .kTabs button.on{background:linear-gradient(180deg,#FFE58C 0%,#FFC94D 46%,#F2AC2C 100%);transform:translateY(3px);box-shadow:inset 0 3px 0 rgba(255,255,255,.55),inset 0 -3px 0 rgba(150,82,8,.3),0 2px 0 var(--fc-ink)}
@@ -74,54 +74,46 @@
 #kradokP .kX{flex:none;width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;background:radial-gradient(circle at 50% 30%,#FF8A8D,#E5484D 55%,#C3323A)}
 #kradokP .kX::before{left:9px;right:9px;top:4px;height:36%}
 #kradokP .kX img{width:28px;height:28px;position:relative}
-/* the cards */
-#kradokP .kList{min-height:0;display:flex;justify-content:center;align-items:stretch;gap:12px;touch-action:pan-y}
-#kradokP .kItem{flex:0 0 calc((100% - 24px) / 3);min-width:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:4px;padding:5px 5px 10px;
-  border:3px solid var(--fc-ink);border-radius:16px;background:linear-gradient(#FFFDF7,#F7EBDA);box-shadow:inset 0 -3px 0 rgba(122,74,34,.12),0 5px 0 rgba(58,31,8,.5)}
-#kradokP .kStage{position:relative;align-self:stretch;flex:1 1 0;min-height:56px;border-radius:11px;overflow:hidden;box-shadow:inset 0 0 0 2px rgba(58,31,8,.12)}
-#kradokP .kStage.sky,#kradokP .kStage.leaf{background:
-  radial-gradient(ellipse 15% 11% at 12% 26%,#fff 62%,transparent 66%),radial-gradient(ellipse 11% 9% at 21% 22%,#fff 60%,transparent 66%),
-  radial-gradient(ellipse 13% 9% at 86% 18%,rgba(255,255,255,.9) 60%,transparent 66%),
-  radial-gradient(circle at 2% 104%,#6BAF5D 0 15%,#3F7F3A 15.5% 17%,transparent 17.5%),radial-gradient(circle at 12% 108%,#7DC46B 0 12%,#3F7F3A 12.5% 14%,transparent 14.5%),
-  radial-gradient(circle at 98% 104%,#6BAF5D 0 15%,#3F7F3A 15.5% 17%,transparent 17.5%),radial-gradient(circle at 89% 109%,#7DC46B 0 11%,#3F7F3A 11.5% 13%,transparent 13.5%),
-  linear-gradient(#6DBDF3,#A7D8FF 62%,#C9E8FF)}
-#kradokP .kStage.leaf{background-blend-mode:normal}
-#kradokP .kStage.sun{background:radial-gradient(circle at 50% 58%,rgba(255,248,214,.9) 0 18%,transparent 46%),repeating-conic-gradient(from 4deg at 50% 58%,rgba(255,240,180,.75) 0 7deg,transparent 7deg 20deg),radial-gradient(circle at 50% 58%,#FFE07A,#FFC94D 58%,#F5AE2E)}
-#kradokP .kStage::before{content:"";position:absolute;left:50%;top:0;width:46px;height:9px;transform:translateX(-50%);border:2px solid var(--fc-ink);border-top:0;border-radius:0 0 8px 8px;background:var(--fc-leaf);z-index:2}   /* the ribbon clip on the stage */
-#kradokP .kStage.sun::before{background:#F08A3C}#kradokP .kStage.leaf::before{background:var(--fc-sky-dark)}
-#kradokP .kStage::after{content:"";position:absolute;left:24%;right:24%;bottom:7%;height:13%;border-radius:50%;background:radial-gradient(closest-side,rgba(40,20,5,.32),rgba(40,20,5,0))}   /* contact shadow */
-#kradokP .kPic{position:absolute;inset:4% 2% 3%;width:96%;height:93%;object-fit:contain;z-index:1;pointer-events:none;display:block}
-#kradokP .kName{display:block;max-width:100%;font:600 24px/34px var(--fc-font-head);text-align:center;white-space:nowrap;overflow:hidden;color:var(--fc-ink)}
+/* the cards: the cream item card (9-slice), the clay icon big on the water wash, the count chip in its own pocket */
+#kradokP .kList{min-height:0;display:flex;justify-content:center;align-items:stretch;gap:10px;padding:0 4px;touch-action:pan-y}
+#kradokP .kItem{flex:0 0 calc((100% - 28px) / 3);min-width:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 0 4px;
+  border:10px solid transparent;border-image:url(../img/fishing/fishing_item_card_9s.png) 24 fill / 10px stretch;filter:drop-shadow(0 3px 0 rgba(58,31,8,.35))}
+#kradokP .kStage{position:relative;align-self:stretch;flex:1 1 0;min-height:56px;border-radius:9px;overflow:hidden;background:url(../img/fishing/fishing_shop_card_water.jpg) center/cover;box-shadow:inset 0 0 0 2px rgba(58,31,8,.16),inset 0 -10px 14px rgba(20,70,90,.18)}
+#kradokP .kPic{position:absolute;inset:9% 7% 7%;width:86%;height:84%;object-fit:contain;z-index:1;pointer-events:none;display:block;filter:drop-shadow(0 4px 3px rgba(16,54,70,.35))}
+#kradokP .kName{display:block;max-width:100%;font:600 23px/32px var(--fc-font-head);text-align:center;white-space:nowrap;overflow:hidden;color:var(--fc-ink)}
 #kradokP .kName.long{font-size:19px}
-#kradokP .kInfo{display:flex;align-items:center;justify-content:center;gap:12px;height:24px;margin-top:-4px}
-#kradokP .kMeter{width:100px;height:auto;flex:none}
-#kradokP .kHave{font:500 17px/22px var(--fc-font-head);font-style:normal;color:var(--fc-bark);white-space:nowrap}
-#kradokP .kBuy{width:min(170px,92%);height:50px;margin-top:2px;font-size:19px}
-#kradokP .kBuy .kCoin{width:26px;height:26px}#kradokP .kBuy .kNum{font-size:26px}
+#kradokP .kInfo{display:flex;align-items:center;justify-content:center;gap:12px;height:22px;margin-top:-4px}
+#kradokP .kMeter{width:96px;height:auto;flex:none}
+#kradokP .kHave{font:500 16px/22px var(--fc-font-head);font-style:normal;color:var(--fc-oak-dark);white-space:nowrap}
+#kradokP .kBuy{width:min(170px,92%);height:48px;margin-top:2px;font-size:19px}
+#kradokP .kBuy .kCoin{width:28px;height:28px}#kradokP .kBuy .kNum{font-size:26px}
 /* sell */
-#kradokP .kFish{cursor:pointer;padding-bottom:12px}
-#kradokP .kQty{position:absolute;top:6px;right:6px;z-index:2;font:600 21px/1 'Fredoka',var(--fc-font-head);font-style:normal;padding:4px 9px 5px;border:2.5px solid var(--fc-ink);border-radius:12px;background:var(--fc-paper);box-shadow:0 2px 0 rgba(58,31,8,.5)}
+#kradokP .kFish{cursor:pointer}
+#kradokP .kQty{position:absolute;top:5px;right:5px;z-index:2;min-width:44px;height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:7px solid transparent;border-image:url(../img/fishing/fishing_badge_count_9s.png) 24 fill / 10px stretch;
+  padding:0 2px;font:600 20px/22px 'Fredoka',var(--fc-font-head);font-style:normal;color:var(--fc-ink);filter:drop-shadow(0 2px 0 rgba(58,31,8,.45))}
 #kradokP .kFish .kName{margin-top:-2px}
 #kradokP .kOne{min-height:46px;height:46px;width:min(206px,94%);margin-top:-2px;padding:0 12px;gap:5px;background:linear-gradient(180deg,#FFFFFF,#F7EAD6 55%,#E6CDAA);box-shadow:inset 0 3px 0 rgba(255,255,255,.8),inset 0 -4px 0 rgba(122,74,34,.2),0 5px 0 var(--fc-ink),0 8px 10px rgba(30,15,4,.25)}
 #kradokP .kOne .kLbl{font-size:17px}#kradokP .kOne .kNum{font-size:25px}#kradokP .kOne .kEach{font:500 15px/1.25 var(--fc-font-head);color:var(--fc-bark)}
-#kradokP .kFoot{display:flex;align-items:center;gap:12px;min-height:56px}
-#kradokP .kPager{display:flex;align-items:center;gap:10px;height:56px}
+#kradokP .kOne .kCoin{width:26px;height:26px}
+#kradokP .kFoot{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 6px}
+#kradokP .kPager{display:flex;align-items:center;gap:10px;height:54px}
 #kradokP .kArrow{width:48px;height:48px;padding:0;border-radius:14px;background:linear-gradient(180deg,#FFFFFF,#F7EAD6 55%,#E6CDAA)}
 #kradokP .kArrow img{width:28px;height:28px;position:relative}#kradokP .kPrev img{transform:scaleX(-1)}
-#kradokP .kPage{min-width:58px;text-align:center;font:600 23px/1.25 'Fredoka',var(--fc-font-head);color:var(--fc-paper);text-shadow:0 2px 0 var(--fc-ink),1.5px 0 0 var(--fc-ink),-1.5px 0 0 var(--fc-ink),0 -1.5px 0 var(--fc-ink)}
+#kradokP .kPage{min-width:58px;text-align:center;font:600 23px/1.25 'Fredoka',var(--fc-font-head);color:var(--fc-bark)}
 #kradokP .kSellAll{margin-left:auto;width:260px;height:52px;font-size:21px;gap:8px;background:linear-gradient(180deg,#A6E08F 0%,#6BAF5D 50%,#4F9443 100%);box-shadow:inset 0 3px 0 rgba(255,255,255,.5),inset 0 -4px 0 rgba(30,70,20,.3),0 5px 0 var(--fc-ink),0 8px 10px rgba(30,15,4,.3)}
-#kradokP .kSellAll .kCoin{width:28px;height:28px}#kradokP .kSellAll .kNum{font-size:30px}
-/* nothing to sell: the cat says so */
+#kradokP .kSellAll .kCoin{width:32px;height:32px}#kradokP .kSellAll .kNum{font-size:30px}
+/* nothing to sell: the cat's face and his line in the painted speech bubble, on the cream inset */
 #kradokP .kList.none{align-items:center;gap:22px}
-#kradokP .kEmpty{display:flex;align-items:center;gap:22px;max-width:640px}
-#kradokP .kEmptyFace{position:relative;flex:none;width:150px;height:150px;border-radius:50%;border:4px solid var(--fc-ink);background:radial-gradient(circle at 50% 38%,#D8EEFF,var(--fc-sky) 70%);overflow:hidden;box-shadow:0 5px 0 rgba(58,31,8,.5)}
-#kradokP .kEmptyFace .kPic{inset:0;width:100%;height:100%;object-fit:cover}
-#kradokP .kEmpty p{position:relative;display:flex;flex-direction:column;margin:0;padding:16px 26px;border:3px solid var(--fc-ink);border-radius:22px;background:var(--fc-paper);font:500 22px/1.5 var(--fc-font-head);color:var(--fc-ink);text-wrap:pretty;box-shadow:0 5px 0 rgba(58,31,8,.5)}
-#kradokP .kEmpty p b{font:600 26px/1.4 var(--fc-font-head)}#kradokP .kEmpty p span{white-space:nowrap}
-#kradokP .kEmpty p::before{content:"";position:absolute;left:-15px;top:50%;width:22px;height:22px;margin-top:-11px;background:var(--fc-paper);border-left:3px solid var(--fc-ink);border-bottom:3px solid var(--fc-ink);transform:rotate(45deg);border-radius:0 0 0 4px}
-/* a short line in a pill over the top of the cards, fades out (a guest's line stays) */
-#kradokP .kMsg{position:absolute;left:50%;top:84px;transform:translateX(-50%);max-width:80%;box-sizing:border-box;padding:6px 18px;border:3px solid var(--fc-paper);border-radius:var(--fc-r-pill);background:rgba(58,31,8,.92);font:600 17px/1.3 var(--fc-font-head);color:var(--fc-paper);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;transition:opacity .2s;z-index:4;box-shadow:0 4px 0 rgba(58,31,8,.5)}
+#kradokP .kEmpty{display:flex;align-items:center;gap:30px;max-width:660px}
+#kradokP .kEmptyFace{position:relative;flex:none;width:150px;height:150px;border-radius:50%;border:4px solid var(--fc-ink);background:radial-gradient(circle at 50% 38%,#D8EEFF,var(--fc-sky) 70%);overflow:hidden;box-shadow:0 0 0 4px var(--fc-oak-light),0 5px 0 4px rgba(58,31,8,.45)}
+#kradokP .kEmptyFace .kPic{inset:0;width:100%;height:100%;object-fit:cover;filter:none}
+#kradokP .kEmpty p{position:relative;display:flex;flex-direction:column;margin:0;padding:8px 18px;border:14px solid transparent;border-image:url(../img/fishing/fishing_bubble_9s.png) 24 fill / 14px stretch;font:500 21px/1.5 var(--fc-font-head);color:var(--fc-bark);text-wrap:pretty;filter:drop-shadow(0 4px 0 rgba(58,31,8,.3))}
+#kradokP .kEmpty p b{font:600 27px/1.4 var(--fc-font-head);color:var(--fc-ink)}#kradokP .kEmpty p span{white-space:nowrap}
+#kradokP .kEmpty p::before{content:"";position:absolute;left:-35px;top:50%;width:24px;height:42px;margin-top:-21px;background:url(../img/fishing/fishing_bubble_tail.png) center/contain no-repeat;transform:scaleX(-1)}   /* the painted tail, turned to the cat */
+/* a short line in a pill over the top of the cards, with the item's icon, fades out (a guest's line stays) */
+#kradokP .kMsg{position:absolute;left:50%;top:62px;transform:translateX(-50%);max-width:80%;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:4px 18px;border:3px solid var(--fc-paper);border-radius:var(--fc-r-pill);background:rgba(58,31,8,.92);font:600 17px/1.3 var(--fc-font-head);color:var(--fc-paper);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;pointer-events:none;transition:opacity .2s;z-index:4;box-shadow:0 4px 0 rgba(58,31,8,.5)}
 #kradokP .kMsg.on{opacity:1}
+#kradokP .kMsg .kMsgIc{flex:none;width:34px;height:26px;object-fit:contain}
 /* fish book pages (2026-12-10): the animals / odd finds tabs in the header, and the 5 x 2 Odd finds page */
 #fishBookP .fbTabs{flex:none;display:flex;gap:6px}
 #fishBookP .fbTabs button{display:flex;align-items:baseline;gap:6px;border:2px solid var(--fc-oak);border-radius:12px;background:rgba(255,255,255,.55);color:var(--fc-oak-dark);font:700 14px/1.25 var(--fc-font-head);padding:4px 12px;min-height:32px;cursor:pointer}
@@ -130,77 +122,98 @@
 #fishBookP .card[data-page="odd"] .fbProg{visibility:hidden}
 #fishBookP .fbGrid.odd{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
 #fishBookP .fbT.odd{flex-direction:column;justify-content:center;gap:2px;text-align:center;padding:4px}
-#fishBookP .fbT.odd .fbImg{height:62%;max-width:92%;width:auto}
+#fishBookP .fbT.odd .fbImg{height:58%;max-width:92%;width:auto;aspect-ratio:auto}
 #fishBookP .fbT.odd .fbTx{flex:none;align-items:center;padding:0}
 #fishBookP .fbT.odd.blank .fbTx{align-items:center}
-#fishBookP .fbT.odd.caught{border-color:var(--fc-berry,#E5484D)}
 #fishBookP .fbQ{font:700 clamp(26px,7vh,44px)/1.25 var(--fc-font-head);color:rgba(122,74,34,.55)}
 #fishBookP .fbJoke{font-weight:700;font-size:clamp(12px,2.3vh,15px);line-height:1.35;color:var(--fc-oak-dark)}
-/* catch reveal, design A "Spotlight" (design/fishing/junk/reveal.md, 2026-12-10): an 844 x 390 board scaled to the screen (catch-reveal.js fit) */
+/* catch reveal (catch-reveal.js): an 844 x 390 board scaled to the screen. Premium look, owner pick "A mixed with B" (2026-12-10, design/fishing/premium):
+   the centre is B, the live model turning over the lit oak pedestal with the soft rays behind (slow turn, screen blend) and the warm glow on its top;
+   around it everything is A: the oak frame (9-slice), the teal wash (animal) or the warm riverbed wash (odd find), the painted type plate, the NEW! ribbon,
+   the oak-and-cream plaque (9-slice) holding the Thai name, the English word, the joke, the fact with the speaker and Continue, the painted coin.
+   Positions below are in the board's padding box (804 x 350, inside the 20 px frame). */
 #catchReveal{position:fixed;inset:0;z-index:60;display:none;overflow:hidden;font-family:'Mitr','Prompt',sans-serif;color:var(--fc-ink);user-select:none;-webkit-user-select:none;touch-action:manipulation}
 #catchReveal.on{display:block}
-#catchReveal .crDim{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 46%,rgba(47,120,128,.55),rgba(14,40,48,.9) 70%);animation:crFade .25s ease-out both}
-#catchReveal.odd .crDim{background:radial-gradient(ellipse at 50% 46%,rgba(104,68,36,.78),rgba(36,22,10,.94) 70%)}
+#catchReveal .crDim{position:absolute;inset:0;background:rgba(24,14,5,.82);animation:crFade .25s ease-out both}
 #catchReveal .crFlash{position:absolute;inset:0;pointer-events:none;background:linear-gradient(#A7D8FF,#F5E6D3);opacity:0;animation:crFlash .18s ease-out}
 #catchReveal.out{animation:crOut .15s ease-in forwards}
 @keyframes crFade{from{opacity:0}}@keyframes crFlash{0%{opacity:0}35%{opacity:.75}100%{opacity:0}}@keyframes crOut{to{opacity:0}}
-#catchReveal .crBoard{position:absolute;left:50%;top:50%;width:844px;height:390px;transform-origin:50% 50%}
-#catchReveal .crRays{position:absolute;left:122px;top:-114px;width:600px;height:600px;border-radius:50%;opacity:0;transition:opacity .3s;
-  background:repeating-conic-gradient(from 0deg,rgba(255,246,214,.16) 0 7deg,rgba(255,246,214,0) 7deg 20deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 68%);mask:radial-gradient(circle,#000 18%,transparent 68%);animation:crSpin 40s linear infinite}
-@keyframes crSpin{to{transform:rotate(360deg)}}
+#catchReveal .crBoard{position:absolute;left:50%;top:50%;width:844px;height:390px;box-sizing:border-box;border:20px solid transparent;border-image:url(../img/fishing/fishing_oak_frame_9s.png) 48 / 20px stretch;
+  background:url(../img/fishing/fishing_reveal_animal.jpg) center/cover padding-box;transform-origin:50% 50%;animation:crFade .25s ease-out both}
+#catchReveal.odd .crBoard{background-image:url(../img/fishing/fishing_reveal_odd_find.jpg)}
+/* the stage: rays, pedestal, glow and the live model, clipped to the wash */
+#catchReveal .crScene{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#catchReveal .crRays{position:absolute;left:-24px;top:-130px;width:560px;height:560px;mix-blend-mode:screen;opacity:0;transition:opacity .35s;animation:crSpin 60s linear infinite}
+#catchReveal.odd .crRays{filter:sepia(.5) saturate(1.3)}
 #catchReveal.in .crRays{opacity:1}
-#catchReveal .crStage{position:absolute;left:302px;top:242px;width:240px;height:42px;border-radius:50%;box-sizing:border-box;border:4px solid #B57A4E;background:radial-gradient(ellipse,#FFF3C4 0 30%,#FFC94D 75%);box-shadow:0 0 26px 8px rgba(255,214,120,.45),0 4px 0 #7A4A22;opacity:0;transform:scaleX(.6);transition:opacity .2s,transform .25s cubic-bezier(.3,1.5,.5,1)}
-#catchReveal .crModel{position:absolute;left:312px;top:76px;width:220px;height:220px;opacity:0;transform:translateY(26px) scale(.7);transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+@keyframes crSpin{to{transform:rotate(360deg)}}
+#catchReveal .crStage{position:absolute;left:111px;top:210px;width:290px;height:136px;opacity:0;transform:translateY(18px);transition:opacity .2s,transform .3s cubic-bezier(.3,1.5,.5,1);filter:drop-shadow(0 8px 8px rgba(10,30,36,.4))}
+#catchReveal.odd .crStage{filter:drop-shadow(0 8px 8px rgba(60,36,12,.4))}
+#catchReveal .crGlow{position:absolute;left:131px;top:176px;width:250px;height:125px;mix-blend-mode:screen;opacity:0;transition:opacity .3s}
+#catchReveal.in .crGlow{opacity:1;animation:crPulse 2.4s ease-in-out .3s infinite}
+@keyframes crPulse{50%{opacity:.7}}
+#catchReveal .crModel{position:absolute;left:96px;top:0;width:320px;height:320px;opacity:0;transform:translateY(26px) scale(.7);transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1);filter:drop-shadow(0 10px 6px rgba(10,30,36,.35))}
 #catchReveal.in .crStage{opacity:1;transform:none}#catchReveal.in .crModel{opacity:1;transform:none}
-#catchReveal .crInfo{position:absolute;left:548px;top:42px;width:274px;opacity:0;transition:opacity .2s}
-#catchReveal.in .crInfo{opacity:1}
-#catchReveal .crBadges{display:flex;gap:6px;height:24px;margin-bottom:4px}
-#catchReveal .crType,#catchReveal .crNew{display:inline-flex;align-items:center;box-sizing:border-box;height:24px;padding:0 10px;border-radius:999px;font:500 12px/18px 'Mitr',sans-serif;border:2px solid var(--fc-ink)}
-#catchReveal .crType{background:#A7D8FF}
-#catchReveal.odd .crType{background:#F5E6D3;border-color:#E5484D;color:#8E2427}
-#catchReveal .crNew{display:none;background:#FFC94D}
-#catchReveal.first .crNew{display:inline-flex}
-#catchReveal.first.in .crNew{background:linear-gradient(105deg,#FFC94D 42%,#FFF6D6 50%,#FFC94D 58%) 100% 0/300% 100% no-repeat;animation:crGlint .6s .1s ease-out both}   /* one glint across NEW! (no moving child, so nothing overflows) */
-@keyframes crGlint{from{background-position:100% 0}to{background-position:0 0}}
-#catchReveal .crTh{margin:0;font:500 28px/36px 'Mitr',sans-serif;color:#FFF8EC;text-shadow:0 2px 0 rgba(30,15,5,.55);padding:4px 0;white-space:nowrap}   /* padding holds Mitr's tall marks inside the box (36 px line) */
-#catchReveal .crEn{margin:0;font:600 16px/21px 'Fredoka',sans-serif;color:#F5E6D3;text-shadow:0 1px 0 rgba(30,15,5,.5)}
-#catchReveal .crCol{position:absolute;left:548px;top:142px;width:274px;display:flex;flex-direction:column;gap:4px}   /* the paper, then the joke just under it, however many lines the fact takes */
-#catchReveal .crPaper{min-height:104px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:5px 10px 5px 14px;border-radius:14px;background:#F5E6D3;border:2px solid var(--fc-ink);box-shadow:0 4px 0 var(--fc-ink);opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s}
-#catchReveal.fact .crPaper{opacity:1;transform:none}
-#catchReveal .crFact{flex:1;min-width:0}
-#catchReveal .crFactTh{margin:0;font:400 14px/22px 'Mitr',sans-serif}
-#catchReveal .crFactEn{margin:2px 0 0;font:500 13px/18px 'Fredoka',sans-serif}
-#catchReveal .crSpeak{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--fc-ink);background:#FFF8EC;box-shadow:0 3px 0 var(--fc-ink);display:grid;place-items:center;padding:0;cursor:pointer}
-#catchReveal .crSpeak[hidden]{display:none}
-#catchReveal .crSpeak svg{width:24px;height:24px}
-#catchReveal .crSpeak:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
-#catchReveal .crJoke{display:none;opacity:0;transition:opacity .2s}
-#catchReveal.odd .crJoke{display:block}#catchReveal.fact .crJoke{opacity:1}
-#catchReveal .crJokeTh{margin:0;font:500 14px/22px 'Mitr',sans-serif;color:#FFF8EC}   /* the reveal.md fact sizes (fix4: back from 13/20 + 12/16 now the facts are one short line) */
-#catchReveal .crJokeEn{margin:0;font:500 13px/18px 'Fredoka',sans-serif;color:#F5E6D3}
-#catchReveal .crCoin{position:absolute;left:22px;top:20px;min-width:96px;height:38px;box-sizing:border-box;display:flex;align-items:center;gap:3px;padding:0 8px 0 5px;border-radius:999px;background:rgba(58,31,8,.78);border:2px solid #FFC94D;color:#FFC94D;opacity:0;transition:opacity .2s}
+/* the painted type plate (fish stamp on teal, shell stamp on Berry) with live words on the plate */
+#catchReveal .crType{position:absolute;left:4px;top:2px;width:164px;height:82px;margin:0;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:6px 12px 2px 50px;
+  background:url(../img/fishing/fishing_badge_animal.png) center/contain no-repeat;color:#FFF8EC;text-shadow:0 1px 0 rgba(20,40,36,.7);opacity:0;transition:opacity .2s}
+#catchReveal.odd .crType{background-image:url(../img/fishing/fishing_badge_odd_find.png);text-shadow:0 1px 0 rgba(90,20,22,.7)}
+#catchReveal .crType b{font:500 14px/21px 'Mitr',sans-serif;white-space:nowrap}
+#catchReveal .crType span{font:600 11px/13px 'Fredoka',sans-serif;letter-spacing:.02em;white-space:nowrap}
+#catchReveal.in .crType{opacity:1}
+/* the sell value: the painted coin on the cream count chip, bottom left */
+#catchReveal .crCoin{position:absolute;left:6px;top:300px;height:42px;box-sizing:border-box;display:flex;align-items:center;gap:3px;padding:0 4px 0 0;border:8px solid transparent;border-image:url(../img/fishing/fishing_badge_count_9s.png) 24 fill / 12px stretch;filter:drop-shadow(0 3px 0 rgba(30,15,4,.4));opacity:0;transition:opacity .2s}
 #catchReveal.fact .crCoin{opacity:1}
-#catchReveal .crCoin svg{flex:none;width:24px;height:24px}
-#catchReveal .crCoin b{font:600 22px/26px 'Fredoka',sans-serif;color:#FFF3C4}
-#catchReveal .crCoin span{font:600 10px/14px 'Fredoka',sans-serif;letter-spacing:.04em;color:#FFC94D;white-space:nowrap}
+#catchReveal .crCoinIc{flex:none;width:28px;height:28px;margin-left:-3px}
+#catchReveal .crCoin b{font:600 22px/26px 'Fredoka',sans-serif;color:var(--fc-ink)}
+#catchReveal .crCoin span{font:600 10px/14px 'Fredoka',sans-serif;letter-spacing:.04em;color:var(--fc-oak-dark);white-space:nowrap}
 #catchReveal .crCoin span[lang=th]{font:500 12px/18px 'Mitr',sans-serif;letter-spacing:0;padding:2px 0}   /* ขายได้: Mitr with room for the marks */
-#catchReveal .crFull{position:absolute;left:22px;top:70px;width:250px;margin:0;display:none;flex-direction:column;padding:6px 10px;border-radius:12px;background:rgba(229,72,77,.92);border:2px solid var(--fc-ink);color:#FFF8EC;font:500 13px/20px 'Mitr',sans-serif}
+#catchReveal .crFull{position:absolute;left:8px;top:90px;width:230px;margin:0;display:none;flex-direction:column;padding:6px 10px;border-radius:12px;background:rgba(229,72,77,.94);border:2px solid var(--fc-ink);color:#FFF8EC;font:500 13px/20px 'Mitr',sans-serif;box-shadow:0 3px 0 var(--fc-ink)}
 #catchReveal .crFull span[lang=en]{font:500 12px/16px 'Fredoka',sans-serif}
 #catchReveal.full .crFull{display:flex}
-#catchReveal .crGo{position:absolute;left:308px;top:329px;width:228px;height:48px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-radius:999px;border:2px solid var(--fc-ink);background:linear-gradient(#FFE08A,#FFC94D);box-shadow:0 4px 0 var(--fc-ink);color:var(--fc-ink);cursor:pointer;transition:opacity .2s,filter .2s}
-#catchReveal .crGo b{font:500 15px/20px 'Mitr',sans-serif}#catchReveal .crGo span{font:500 11px/14px 'Fredoka',sans-serif}
+/* the plaque: oak-and-cream 9-slice, the NEW! ribbon pinned over its top edge, the words, the fact on a lighter inset, Continue at the bottom */
+#catchReveal .crPlaque{position:absolute;left:478px;top:14px;width:318px;height:328px;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:22px 6px 4px;
+  border:18px solid transparent;border-image:url(../img/fishing/fishing_reveal_plaque_9s.png) 40 fill / 18px stretch;filter:drop-shadow(0 6px 8px rgba(20,12,4,.4));opacity:0;transform:translateX(16px);transition:opacity .2s,transform .25s ease-out}
+#catchReveal.in .crPlaque{opacity:1;transform:none}
+#catchReveal .crNew{position:absolute;left:50%;top:-50px;width:156px;height:78px;margin:0 0 0 -78px;display:none;flex-direction:column;align-items:center;justify-content:center;padding-bottom:6px;box-sizing:border-box;background:url(../img/fishing/fishing_badge_new.png) center/contain no-repeat;z-index:2}
+#catchReveal.first .crNew{display:flex}
+#catchReveal.first.in .crNew{animation:crRibbon .35s .05s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes crRibbon{from{transform:scale(.4) rotate(-8deg);opacity:0}}
+#catchReveal .crNew b{font:600 18px/26px 'Mitr',sans-serif;color:var(--fc-ink)}
+#catchReveal .crNew span{font:600 10px/11px 'Fredoka',sans-serif;letter-spacing:.06em;color:#7A4A12}
+#catchReveal .crInfo{display:flex;flex-direction:column;align-items:center;text-align:center}
+#catchReveal .crTh{margin:0;font:500 30px/46px 'Mitr',sans-serif;color:var(--fc-ink);padding:2px 0 0;white-space:nowrap}   /* padding holds Mitr's tall marks inside the box */
+#catchReveal .crEn{margin:0;font:600 17px/21px 'Fredoka',sans-serif;color:var(--fc-oak-dark)}
+#catchReveal .crJoke{display:none;text-align:center;padding:0 4px}
+#catchReveal.odd .crJoke{display:block}
+#catchReveal .crJokeTh{margin:0;font:500 14px/20px 'Mitr',sans-serif;color:#B7343A}   /* the joke reads first, right under the name (audit: the joke lands from the plaque) */
+#catchReveal .crJokeEn{margin:0;font:500 13px/16px 'Fredoka',sans-serif;color:#9A3A3E}
+#catchReveal .crPaper{display:flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;border-radius:12px;background:rgba(255,251,242,.78);box-shadow:inset 0 1px 3px rgba(122,74,34,.28),0 1px 0 rgba(255,255,255,.7);opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}
+#catchReveal.fact .crPaper{opacity:1;transform:none}
+#catchReveal .crFact{flex:1;min-width:0}
+#catchReveal .crFactTh{margin:0;font:400 13px/20px 'Mitr',sans-serif}
+#catchReveal .crFactEn{margin:1px 0 0;font:500 12px/16px 'Fredoka',sans-serif;color:var(--fc-bark)}
+#catchReveal .crSpeak{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid var(--fc-ink);background:#FFF8EC;box-shadow:0 3px 0 var(--fc-ink);display:grid;place-items:center;padding:0;cursor:pointer;pointer-events:auto}
+#catchReveal .crSpeak[hidden]{display:none}
+#catchReveal .crSpeak svg{width:22px;height:22px}
+#catchReveal .crSpeak:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
+/* Continue: the Shop C yellow clay button, at the plaque's foot */
+#catchReveal .crGo{position:relative;flex:none;margin:auto auto 2px;width:220px;height:48px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-radius:16px;border:3px solid var(--fc-ink);
+  background:linear-gradient(180deg,#FFE58C 0%,#FFC94D 46%,#F2AC2C 100%);box-shadow:inset 0 3px 0 rgba(255,255,255,.6),inset 0 -4px 0 rgba(150,82,8,.3),0 4px 0 var(--fc-ink);color:var(--fc-ink);cursor:pointer;transition:opacity .2s,filter .2s}
+#catchReveal .crGo b{font:500 16px/22px 'Mitr',sans-serif}#catchReveal .crGo span{font:600 11px/13px 'Fredoka',sans-serif}
 #catchReveal .crGo:focus{outline:none}#catchReveal .crGo:focus-visible{outline:3px solid #2FB39E;outline-offset:3px}
-#catchReveal .crGo:disabled{opacity:.45;filter:saturate(.4);cursor:default}
-#catchReveal .crGo:not(:disabled):active{transform:translateY(3px);box-shadow:0 1px 0 var(--fc-ink)}
+#catchReveal .crGo:disabled{opacity:.5;filter:saturate(.4);cursor:default}
+#catchReveal .crGo:not(:disabled):active{transform:translateY(3px);box-shadow:inset 0 3px 0 rgba(255,255,255,.45),0 1px 0 var(--fc-ink)}
 #catchReveal.ready .crGo{animation:crReady .4s ease-out}
 @keyframes crReady{50%{transform:scale(1.06)}}
-@media (prefers-reduced-motion: reduce){#catchReveal .crRays{animation:none}#catchReveal .crModel,#catchReveal .crStage,#catchReveal .crPaper{transition:opacity .2s;transform:none}#catchReveal .crFlash{animation:none}}
-/* a friend's catch: 128 x 56 over their head, 2 s (catch-reveal.js bubble) */
-.crBubble{position:fixed;left:0;top:0;z-index:12;width:128px;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:5px;padding:4px 8px 4px 5px;border-radius:14px;background:#F5E6D3;border:2px solid #3A1F08;box-shadow:0 3px 0 #3A1F08;transform-origin:0 0;pointer-events:none;color:#3A1F08;opacity:0}
+@media (prefers-reduced-motion: reduce){#catchReveal .crRays,#catchReveal.in .crGlow{animation:none}#catchReveal .crModel,#catchReveal .crStage,#catchReveal .crPaper,#catchReveal .crPlaque{transition:opacity .2s;transform:none}#catchReveal .crFlash{animation:none}}
+/* a friend's catch: the painted cream bubble (9-slice) with the clay icon, 128 x 56 over their head, 2 s (catch-reveal.js bubble); the painted tail points down */
+.crBubble{position:fixed;left:0;top:0;z-index:12;width:128px;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:0 2px 0 0;border:8px solid transparent;border-image:url(../img/fishing/fishing_bubble_9s.png) 24 fill / 8px stretch;
+  filter:drop-shadow(0 2px 0 rgba(58,31,8,.45));transform-origin:0 0;pointer-events:none;color:#3A1F08;opacity:0}
 .crBubble.on{animation:crBub 2s ease-out forwards}
 @keyframes crBub{0%{opacity:0}8%{opacity:1}85%{opacity:1}100%{opacity:0}}
-.crBubble::after{content:'';position:absolute;left:54px;bottom:-9px;width:12px;height:12px;background:#F5E6D3;border-right:2px solid #3A1F08;border-bottom:2px solid #3A1F08;transform:rotate(45deg)}
-.crBubble img{flex:none;width:32px;height:32px;object-fit:contain}
+.crBubble::after{content:'';position:absolute;left:42px;bottom:-22px;width:14px;height:24px;background:url(../img/fishing/fishing_bubble_tail.png) center/contain no-repeat;transform:rotate(90deg)}
+.crBubble img{flex:none;width:40px;height:34px;object-fit:contain;margin-left:-2px}
 .crBubble p{margin:0;min-width:0;display:flex;flex-direction:column}
 .crBubble b{font:500 12px/17px 'Mitr',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.crBubble span{font:500 10px/14px 'Fredoka',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crBubble span{font:500 10px/13px 'Fredoka',sans-serif;color:#7A4A22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

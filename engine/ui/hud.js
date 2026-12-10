@@ -42,7 +42,8 @@ const PAINTED = new Set(['apple', 'axe', 'bed', 'can', 'carrot', 'copper', 'diam
 PAINTED.add('bone_bud_bone').add('sword_bone');
 for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat) PAINTED.add(id);   /* material tier icons, including the watering cans (owner 2026-12-05) */
 for (const [id, it] of Object.entries(ITEMS)) if (it.fish || it.bait || it.junk) PAINTED.add(id);   /* fishing (2026-12-10): the painted fish and bait icons (rods come in through line + mat above) */
-export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(`../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
+const FISHING = new Set(Object.entries(ITEMS).filter(([, it]) => it.fish || it.bait || it.junk).map(([id]) => id));   /* premium pass (2026-12-10): the bag shows the same clay icon as the shop and the book (img/fishing/items) */
+export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(FISHING.has(id) ? `../../img/fishing/items/${id}.png` : `../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
 
 export class Hud {
   constructor(game){

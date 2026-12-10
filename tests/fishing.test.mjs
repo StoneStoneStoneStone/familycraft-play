@@ -124,15 +124,22 @@ try {
     return [...P.querySelectorAll('.fbT')].every(e => e.classList.contains('blank') && e.querySelector('svg.fbIc') && e.textContent.includes(L[e.dataset.h]) && !/[\u{1F300}-\u{1FAFF}☀-➿]/u.test(e.textContent) && !e.querySelector('img')); });
   C.bookEmptyNoClip = (await noClip()).ok;
   await vp(844, 390); await W(500); C.noClipEmpty844 = (await noClip()).ok; await p.screenshot({ path: OUT('book-empty.jpg'), type: 'jpeg', quality: 88 });
-  /* five caught, one of them a night animal: the fish render (offscreen snapshot) shows, a tap opens the true fact */
+  /* five caught, one of them a night animal: the painted clay icon (premium A, img/fishing/items) shows, a tap opens the true fact */
   await p.evaluate(() => { const F = T.F(); F.bookData = { mackerel: 3, puffer: 1, squid: 2, tilapia: 7, eel: 1 }; F.bookUI.draw(); });
   await W(400);
   C.caughtShowsFact = await p.evaluate(async () => { const P = document.getElementById('fishBookP'), { FISH } = await import(new URL('engine/rooms/fishing-rules.js', location.href).href), f = FISH.find(x => x.id === 'squid'), caught = [...P.querySelectorAll('.fbT.caught')];
     const tile = P.querySelector('.fbT[data-id="squid"]'); tile.click(); const d = P.querySelector('.fbDetail');
-    return caught.length === 5 && P.querySelectorAll('.fbT.blank').length === 7 && caught.every(e => /^data:image\/png/.test(e.querySelector('img').src) && e.querySelector('img').naturalWidth > 0) && d.textContent.includes(f.factTh) && d.textContent.includes('หมึกกล้วย') && tile.textContent.includes('2 ตัว') && !/×/.test(P.textContent) && !!tile.querySelector('svg.fbIc'); });
-  C.noClip844 = (await noClip()).ok; await p.screenshot({ path: OUT('book.jpg'), type: 'jpeg', quality: 88 });
+    return caught.length === 5 && P.querySelectorAll('.fbT.blank').length === 7 && caught.every(e => /img\/fishing\/items\/fish_[a-z]+\.png$/.test(e.querySelector('img').src) && e.querySelector('img').naturalWidth > 0) && d.textContent.includes(f.factTh) && d.textContent.includes('หมึกกล้วย') && tile.textContent.includes('2 ตัว') && !/×/.test(P.textContent) && !!tile.querySelector('svg.fbIc'); });
+  C.noClip844 = (await noClip()).ok; await p.screenshot({ path: OUT('book.jpg'), type: 'jpeg', quality: 88 }); await p.screenshot({ path: OUT('premium-book-animals.jpg'), type: 'jpeg', quality: 90 });
   await p.evaluate(() => { document.querySelector('#fishBookP .fbT[data-id="eel"]').click(); }); await W(150); C.noClipFact844 = (await noClip()).ok;
-  C.snapshotOnce = await p.evaluate(async () => { const m = await import(new URL('engine/ui/fishbook.js', location.href).href); return m.fishSnapshot('squid') === m.fishSnapshot('squid') && m.fishSnapshot('squid').startsWith('data:image/png'); });
+  /* premium pass (2026-12-10): one painted icon per animal, odd find and bait, all present (cut to the visible box, so a long fish is wider than tall),
+     the same file in the bag (hud iconOf) as in the shop and the book; the old model snapshots are gone */
+  C.premiumIcons = await p.evaluate(async () => { const { FISH, JUNK } = await import(new URL('engine/rooms/fishing-rules.js', location.href).href), { iconUrl } = await import(new URL('engine/ui/fish-icons.js', location.href).href),
+      { iconOf } = await import(new URL('engine/ui/hud.js', location.href).href), fb = await import(new URL('engine/ui/fishbook.js', location.href).href);
+    const ids = [...FISH.map(f => 'fish_' + f.id), ...JUNK.map(j => 'junk_' + j.id), 'bait_worm', 'bait_shrimp', 'bait_glow'];
+    const load = id => new Promise(r => { const i = new Image(); i.onload = () => r([i.naturalWidth, i.naturalHeight]); i.onerror = () => r([0, 0]); i.src = iconUrl(id); });
+    const sz = await Promise.all(ids.map(load)), long = ['fish_catfish', 'fish_snakehead', 'fish_mullet', 'fish_eel', 'fish_mudskipper'].every(id => { const [w, h] = sz[ids.indexOf(id)]; return w > h * 1.5; });
+    return ids.length === 25 && sz.every(([w, h]) => w >= 120 && h >= 60) && long && ids.every(id => iconOf(id).includes('img/fishing/items/' + id + '.png')) && !('fishSnapshot' in fb) && !('modelSnapshot' in fb); });
   await vp(1180, 560); await W(500); C.noClip1180 = (await noClip()).ok; await p.screenshot({ path: OUT('book-1180.jpg'), type: 'jpeg', quality: 88 });
   await lang('en'); await vp(844, 390); await W(400); C.noClipEn844 = (await noClip()).ok && await p.evaluate(() => document.querySelector('#fishBookP .fbT[data-id="squid"]').textContent.includes('Squid')); await lang('th');
   /* the book counts as an open panel: opening it mid-bite reels in at no cost, and a cast is refused while it is open */
@@ -261,7 +268,7 @@ try {
   await p.evaluate(() => { const g = window.__g, I = g.inv; T.reset(); g.coins.n = 23; g.coins.save(); I.add('bait_worm', 3, true); I.add('fish_squid', 2, true); I.add('fish_mackerel', 4, true); I.add('fish_tilapia', 1, true); I.add('fish_mudcrab', 1, true); I.add('fish_eel', 2, true); K.s().open('bait'); });
   await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2 }); await W(600);
   C.baitTab = await p.evaluate(() => { const P = document.getElementById('kradokP'), it = [...P.querySelectorAll('.kItem.kBait')], f = P.querySelector('.kFace');
-    return it.length === 3 && it.every(e => { const im = e.querySelector('.kStage img.kPic'), b = e.querySelector('.kBuy'); return im && (/^data:image\/png/.test(im.src) || /img\/items\/bait_/.test(im.src)) && im.naturalWidth > 0 && e.querySelector('svg.kMeter') && b && b.getBoundingClientRect().height >= 48; }) && !/[\u{1F300}-\u{1FAFF}☀-➿]/u.test(P.textContent)
+    return it.length === 3 && it.every(e => { const im = e.querySelector('.kStage img.kPic'), b = e.querySelector('.kBuy'); return im && /img\/fishing\/items\/bait_/.test(im.src) && im.naturalWidth > 0 && e.querySelector('svg.kMeter') && b && b.getBoundingClientRect().height >= 48; }) && !/[\u{1F300}-\u{1FAFF}☀-➿]/u.test(P.textContent)
       && it.map(e => e.querySelectorAll('svg.kMeter .on').length).join() === '2,3,4' && P.textContent.includes('ร้านเหมียวฟิชชี่') && !/Fishy Cat|Buy|Own|Harder|Sell/.test(P.textContent) && !/กระดก|Kradok/.test(P.textContent)
       && [...P.querySelectorAll('.kTabs img')].every(i => i.naturalWidth > 0) && P.querySelector('.kX img').naturalWidth > 0 && P.querySelector('.kX').getBoundingClientRect().height >= 48
       && !!f && !f.hidden && f.naturalWidth > 0 && P.querySelector('.kPurse').textContent.includes('23'); });
@@ -269,7 +276,12 @@ try {
   C.shopFacePng = await p.evaluate(() => { const f = document.querySelector('#kradokP .kFace'); return /img\/npc\/kradok\/face\.png$/.test(f.src) && f.naturalWidth === 256 && f.naturalHeight === 256; }) && catGlb === 1;
   if (!C.shopFacePng) console.log('cat glb requests', catGlb);
   await p.screenshot({ path: kOut('fix6-shop-header.jpg'), type: 'jpeg', quality: 90 });
-  const nb = await kNoClip(); C.panelNoClip = nb.ok; if (!nb.ok) console.log('bait 844', nb); await p.screenshot({ path: kOut('shop2-bait.jpg'), type: 'jpeg', quality: 88 });
+  const nb = await kNoClip(); C.panelNoClip = nb.ok; if (!nb.ok) console.log('bait 844', nb); await p.screenshot({ path: kOut('shop2-bait.jpg'), type: 'jpeg', quality: 88 }); await p.screenshot({ path: kOut('premium-shop-bait.jpg'), type: 'jpeg', quality: 90 });
+  /* premium A (owner pick 2026-12-10): the painted oak frame and cream inset, cream item cards, the clay icon on the water wash, the painted coin and count chips */
+  C.premiumShop = await p.evaluate(() => { const P = document.getElementById('kradokP'), cs = (e, k) => getComputedStyle(e)[k], card = P.querySelector('.kCard');
+    return /fishing_oak_frame_9s\.png/.test(cs(card, 'borderImageSource')) && /fishing_cream_panel_9s\.png/.test(getComputedStyle(card, '::after').borderImageSource)
+      && [...P.querySelectorAll('.kItem')].every(e => /fishing_item_card_9s\.png/.test(cs(e, 'borderImageSource')) && /fishing_shop_card_water\.jpg/.test(cs(e.querySelector('.kStage'), 'backgroundImage')))
+      && [...P.querySelectorAll('.kCoin')].every(i => i.tagName === 'IMG' && /fishing_coin\.png/.test(i.src) && i.naturalWidth > 0) && /fishing_badge_count_9s\.png/.test(cs(P.querySelector('.kPurse'), 'borderImageSource')); });
   /* pressed: the button sinks 3 px and loses its lip (pointerdown, as on a touch screen) */
   C.buyPressed = await p.evaluate(async () => { const b = document.querySelector('#kradokP .kBuy'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     await new Promise(r => setTimeout(r, 200)); const cs = getComputedStyle(b); return b.classList.contains('down') && /,\s*3\)$/.test(cs.transform) && !/ 5px 0px/.test(cs.boxShadow); });
@@ -290,19 +302,22 @@ try {
   C.sellTabLabel = await p.evaluate(async () => { const { i18n } = await import(new URL('engine/core/i18n.js', location.href).href), lab = () => document.querySelector('#kradokP .kTabs button[data-tab="sell"] span').textContent, was = i18n.lang;
     i18n.set('th'); const th = lab(); i18n.set('en'); const en = lab(); i18n.set(was); return th === 'ขายของ' && en === 'Sell' && !/ขายปลา/.test(document.getElementById('kradokP').textContent); });
   await p.screenshot({ path: kOut('fix6-sell-tab.jpg'), type: 'jpeg', quality: 90 });
-  const ns = await kNoClip(); C.panelNoClip = C.panelNoClip && ns.ok; if (!ns.ok) console.log('sell 844', ns); await p.screenshot({ path: kOut('shop2-sell.jpg'), type: 'jpeg', quality: 88 });
+  const ns = await kNoClip(); C.panelNoClip = C.panelNoClip && ns.ok; if (!ns.ok) console.log('sell 844', ns); await p.screenshot({ path: kOut('shop2-sell.jpg'), type: 'jpeg', quality: 88 }); await p.screenshot({ path: kOut('premium-shop-sell.jpg'), type: 'jpeg', quality: 90 });
+  /* the clay icon is cut to its visible box, so a long animal fills most of the stage width (not a small strip in a square file) */
+  C.premiumLongFish = await p.evaluate(() => { const P = document.getElementById('kradokP'), sq = P.querySelector('.kItem[data-id="squid"] .kPic'), st = sq.closest('.kStage').getBoundingClientRect(), r = sq.getBoundingClientRect();
+    const k = Math.min(r.width / sq.naturalWidth, r.height / sq.naturalHeight), shown = sq.naturalWidth * k; return /fish_squid\.png$/.test(sq.src) && shown >= st.width * .6 && P.querySelector('.kItem[data-id="squid"] .kQty').getBoundingClientRect().height >= 30; });
   /* page 2 by the arrow, back by a swipe */
   await p.evaluate(() => document.querySelector('#kradokP .kNext').click()); await W(400);
   C.sellPage2 = await p.evaluate(() => { const P = document.getElementById('kradokP'); return [...P.querySelectorAll('.kItem.kFish')].map(e => e.dataset.id).join() === 'eel,mudcrab' && P.querySelector('.kPage').textContent === '2 / 2' && P.querySelector('.kNext').disabled; });
-  const n2p = await kNoClip(); C.panelNoClip = C.panelNoClip && n2p.ok; if (!n2p.ok) console.log('sell p2', n2p); await p.screenshot({ path: kOut('shop2-sell-page2.jpg'), type: 'jpeg', quality: 88 });
+  const n2p = await kNoClip(); C.panelNoClip = C.panelNoClip && n2p.ok; if (!n2p.ok) console.log('sell p2', n2p); await p.screenshot({ path: kOut('shop2-sell-page2.jpg'), type: 'jpeg', quality: 88 }); await p.screenshot({ path: kOut('premium-shop-sell-p2.jpg'), type: 'jpeg', quality: 90 });
   C.sellSwipe = await p.evaluate(() => { const L = document.querySelector('#kradokP .kList'), g = window.__g, n = g.inv.count('fish_eel'); L.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 200 })); L.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 330 }));
     return K.s().page === 0 && g.inv.count('fish_eel') === n; });
   /* tapping a card's own button sells one, tapping the card sells one, Sell all empties every page; then the cat's empty line, no grid */
-  C.sellButtons = await p.evaluate(() => { const g = window.__g, I = g.inv, P = document.getElementById('kradokP'), c0 = g.coins.get(); K.s().swiped = false; P.querySelector('.kItem[data-id="mackerel"] .kOne').click(); const one = I.count('fish_mackerel') === 3 && g.coins.get() === c0 + 1;
+  C.sellButtons = await p.evaluate(() => { const g = window.__g, I = g.inv, P = document.getElementById('kradokP'), c0 = g.coins.get(); K.s().swiped = false; P.querySelector('.kItem[data-id="mackerel"] .kOne').click(); const one = I.count('fish_mackerel') === 3 && g.coins.get() === c0 + 1 && !!P.querySelector('.kMsg img.kMsgIc[src*="fishing/items/fish_mackerel.png"]');   /* the sell toast shows the icon */
     P.querySelector('.kItem[data-id="mackerel"]').click(); const card = I.count('fish_mackerel') === 2 && g.coins.get() === c0 + 2;
     P.querySelector('.kSellAll').click(); const all = ['mackerel', 'squid', 'tilapia', 'eel', 'mudcrab'].every(f => I.count('fish_' + f) === 0) && g.coins.get() === c0 + 48 && P.querySelector('.kPurse').textContent.includes(String(c0 + 48));
     return one && card && all && !P.querySelector('.kItem') && !P.querySelector('.kSellAll') && !!P.querySelector('.kEmpty img.kPic') && /ยังไม่มีปลา/.test(P.querySelector('.kEmpty').textContent); });
-  const ne0 = await kNoClip(); C.panelNoClip = C.panelNoClip && ne0.ok; if (!ne0.ok) console.log('empty', ne0); await W(300); await p.screenshot({ path: kOut('shop2-empty.jpg'), type: 'jpeg', quality: 88 });
+  const ne0 = await kNoClip(); C.panelNoClip = C.panelNoClip && ne0.ok; if (!ne0.ok) console.log('empty', ne0); await W(300); await p.screenshot({ path: kOut('shop2-empty.jpg'), type: 'jpeg', quality: 88 }); await p.screenshot({ path: kOut('premium-shop-empty.jpg'), type: 'jpeg', quality: 90 });
   await p.evaluate(() => { const I = window.__g.inv; for (const [f, n] of [['squid', 2], ['tilapia', 1], ['mudcrab', 1], ['eel', 2]]) I.add('fish_' + f, n, true); });
   await p.evaluate(() => { window.__g.inv.add('fish_mackerel', 4, true); K.s().tab('bait'); });
   await p.setViewport({ width: 1180, height: 560, deviceScaleFactor: 1.5 }); await W(600);
