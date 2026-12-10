@@ -98,16 +98,26 @@ export function buildRobotYard(game){
   box(g, cols, .24, .3, metal(C.roofD), (left + right) / 2, y0 + wallH + .1, back + .15); box(g, .3, .24, wingLen, metal(C.roofD), right - .15, y0 + wallH + .1, back + wingLen / 2);
   [[left + .8, back + .5], [right - .5, back + 1.0]].forEach(([x, z], i) => { const br = box(g, .14, .14, .9, metal(C.roofD), x, y0 + wallH - .25, z); br.rotation.x = i ? 0 : -.6; });
   // awning: a sloped striped roof over row 1 and the wing, with a scalloped front lip
-  // roof (owner 2026-12-10: steel instead of canvas, blue tones, a computer-lab look): ribbed blue-steel sheets, a steel lip with a running cyan light strip
-  const awn = (len, depth, x, z, rotY) => { const a = new THREE.Group(); a.position.set(x, y0 + wallH + .25, z); a.rotation.y = rotY;
-    const t = roofTex(Math.round(len / .25)), m = new THREE.MeshStandardMaterial({ map: t, roughness: .6 }), side = mat(C.roofD);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(len, .1, depth), [side, side, m, mat(C.roofU), side, side]); roof.rotation.x = .3; roof.position.set(0, -depth * .15, depth / 2); roof.castShadow = true; a.add(roof);
-    const lipY = -depth * .3 - .06, lipZ = depth * .96;
-    box(a, len + .06, .16, .1, mat(C.roofD), 0, lipY, lipZ);
-    const strip = glow(C.cyan, .8); const s = box(a, len - .1, .04, .03, strip, 0, lipY - .02, lipZ + .06); s.castShadow = false; anim.roofStrips.push(strip);
-    for (let i = 0; i <= Math.round(len); i++) cyl(a, .035, .03, C.rivet, -len / 2 + .05 + i * (len - .1) / Math.round(len), lipY + .04, lipZ + .06, 6).rotation.x = Math.PI / 2;
-    g.add(a); };
-  awn(cols, 1.5, (left + right) / 2, back, 0); awn(2.6, 1.3, right, back + 1.85, -Math.PI / 2);
+  // roof (owner 2026-12-10): flat blue-steel slab over the L, no slope, laid as two pieces that meet without overlapping at the corner;
+  // solar panels on top; a steel lip with a running cyan light strip on the open edges
+  const roofY = y0 + wallH + .22, roofT = .14, backD = 1.6, wingW = 1.4;
+  const slab = (w, d, x, z) => { box(g, w, roofT, d, [mat(C.roofD), mat(C.roofD), new THREE.MeshStandardMaterial({ map: roofTex(Math.round(w / .25)), roughness: .6 }), mat(C.roofU), mat(C.roofD), mat(C.roofD)], x, roofY, z); };
+  slab(cols, backD, (left + right) / 2, back + backD / 2);
+  slab(wingW, wingLen + .2 - backD, right - wingW / 2, back + backD + (wingLen + .2 - backD) / 2);
+  const lip = (w, d, x, z, along) => { box(g, w, .16, d, mat(C.roofD), x, roofY - .05, z); const m = glow(C.cyan, .8);
+    const e = box(g, along === 'x' ? w - .1 : .03, .04, along === 'x' ? .03 : d - .1, m, x + (along === 'x' ? 0 : -d / 2 - .02 - .01), roofY - .08, z + (along === 'x' ? d / 2 + .02 : 0)); e.castShadow = false; anim.roofStrips.push(m); };
+  lip(cols - wingW, .1, left + (cols - wingW) / 2, back + backD + .05, 'x');               // front edge of the back run
+  lip(wingW, .1, right - wingW / 2, back + wingLen + .25, 'x');                         // front edge of the wing
+  { const m = glow(C.cyan, .8), z0w = back + backD, z1w = back + wingLen + .2; box(g, .1, .16, z1w - z0w, mat(C.roofD), right - wingW - .05, roofY - .05, (z0w + z1w) / 2);
+    const e = box(g, .03, .04, z1w - z0w - .1, m, right - wingW - .12, roofY - .08, (z0w + z1w) / 2); e.castShadow = false; anim.roofStrips.push(m); }   // west edge of the wing
+  // solar panels: dark blue cells in a silver frame, flat on short feet
+  const solarT = canvasTex(128, 192, (x, w, h) => { x.fillStyle = '#C9D2DA'; x.fillRect(0, 0, w, h); x.fillStyle = '#173A6B'; x.fillRect(6, 6, w - 12, h - 12);
+    x.strokeStyle = '#5E86B8'; x.lineWidth = 2; for (let i = 1; i < 4; i++){ x.beginPath(); x.moveTo(6 + i * (w - 12) / 4, 6); x.lineTo(6 + i * (w - 12) / 4, h - 6); x.stroke(); } for (let j = 1; j < 6; j++){ x.beginPath(); x.moveTo(6, 6 + j * (h - 12) / 6); x.lineTo(w - 6, 6 + j * (h - 12) / 6); x.stroke(); }
+    const gr = x.createLinearGradient(0, 0, w, h); gr.addColorStop(0, 'rgba(255,255,255,.25)'); gr.addColorStop(.4, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(6, 6, w - 12, h - 12); });
+  const solarM = new THREE.MeshStandardMaterial({ map: solarT, roughness: .35 });
+  const panel = (x, z) => { box(g, .8, .05, 1.15, [mat('#C9D2DA'), mat('#C9D2DA'), solarM, mat('#C9D2DA'), mat('#C9D2DA'), mat('#C9D2DA')], x, roofY + roofT / 2 + .1, z); box(g, .7, .08, .08, metal(C.steelD), x, roofY + roofT / 2 + .04, z); };
+  for (let i = 0; i < 5; i++) panel(left + .55 + i * .92, back + backD / 2);
+  panel(right - wingW / 2, back + backD + .7);
   // lanterns under the awning
   [[left + 2, back + .55], [left + 4.6, back + .55]].forEach(([x, z]) => { cyl(g, .015, .35, C.ink, x, y0 + wallH - .05, z, 4); box(g, .2, .26, .2, C.ink, x, y0 + wallH - .35, z); box(g, .15, .2, .15, glow(C.lamp, 1.6), x, y0 + wallH - .35, z); const pl = new THREE.PointLight(C.lamp, .6, 3.2, 2); pl.position.set(x, y0 + wallH - .5, z + .2); g.add(pl); });
   // conduit pipes from the west post down into the deck, and over the server cabinets
@@ -188,7 +198,7 @@ export function buildRobotYard(game){
   anim.belt0 = { x: cvx - .55, x1: px - .1, y: y0 + .57, z: cvz };
 
   // ---- dish on the roof over the L corner ----
-  const dish = new THREE.Group(); dish.position.set(right - .45, y0 + wallH + .25, back + .4); g.add(dish);
+  const dish = new THREE.Group(); dish.position.set(right - .7, y0 + wallH + .29, back + .8); g.add(dish);
   box(dish, .36, .16, .36, metal(C.steelD), 0, .08, 0); cyl(dish, .06, .4, metal(C.steelL), 0, .35, 0, 8);
   const head = new THREE.Group(); head.position.y = .58; dish.add(head);
   const bowl = new THREE.Mesh(new THREE.SphereGeometry(.42, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), mat(C.cream, { side: THREE.DoubleSide })); bowl.rotation.x = -Math.PI / 2 - .5; bowl.castShadow = true; head.add(bowl);
