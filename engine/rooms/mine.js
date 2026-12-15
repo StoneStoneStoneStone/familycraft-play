@@ -4,7 +4,7 @@
 // blocks dug today stay dug (kept per date on this device), so walking out and back in does not refill the coal.
 // The family brings the home bag; what they gain here is staged for the next home load (mine-bag.js, the home's dungeonLoot path).
 import * as THREE from 'three';
-import { BLOCK } from '../world/voxel.js';
+import { BLOCK, BLOCKS } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
 import { store } from '../core/core.js';
 import { TUNING } from '../data/tuning.js';
@@ -15,13 +15,13 @@ import { islandSign } from './home-island.js';
 import { mineLayout, bangkokDate, MINE } from './mine-layout.js';
 import { mineGains } from './mine-bag.js';
 
-const RING_BACK = 'mine-ladder-return', MINED = 'fc-mine-mined-', BAT = 'coalbat';
+const RING_BACK = 'mine-ladder-return', MINED = 'fc-mine-mined-', LIT = 'fc-mine-lights-', BAT = 'coalbat';
 const C = { oak: '#B57A4E', oakL: '#E0A86C', iron: '#4A4F55', sun: '#FFC94D', glow: '#FFB347', cave: '#2A211C' };
 const homeBag = () => { const inv = store.get(HOME_SAVE)?.inv; return Array.isArray(inv) && inv.some(s => s && s.n > 0) ? inv : { sword: 1, pickaxe: 1 }; };
 
 export default {
   id: 'mine', persist: false, size: MINE.size, height: MINE.height,
-  rules: { build: false, harvest: true, damage: true },
+  rules: { build: true, harvest: true, damage: true, place: 'light' },   /* dig anything; only lights (torch, lantern...) can be set down */
   words: {
     th: { mine_hint: 'ขุดหินกับถ่าน เดินตามทางลงไปชั้น 2', mine_lantern: 'ถึงตะเกียงแล้ว ถ้าล้มจะกลับมาที่นี่', mine_floor2: 'ชั้น 2', mine_back: 'กลับบ้าน' },
     en: { mine_hint: 'Dig stone and coal. Follow the way down to floor 2', mine_lantern: 'Lantern reached. If you fall, you come back here', mine_floor2: 'Floor 2', mine_back: 'Back home' }
@@ -35,9 +35,14 @@ export default {
     const ids = { stone: BLOCK.stone, coal_ore: BLOCK.coal_ore, pebble_bed: BLOCK.pebble_bed, bedrock: BLOCK.bedrock };
     for (let y = 0; y < L.height; y++) for (let z = 0; z < L.size; z++) for (let x = 0; x < L.size; x++){ const c = L.cellAt(x, y, z); if (c !== 'air') W.set(x, y, z, ids[c]); }
     /* what was dug today stays dug; older days are forgotten */
-    for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (k && k.startsWith(MINED) && k !== MINED + date) localStorage.removeItem(k); }
+    for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (k && (k.startsWith(MINED) || k.startsWith(LIT)) && !k.endsWith(date)) localStorage.removeItem(k); }
     this.mined = store.get(MINED + date, []); for (const k of this.mined){ const [x, y, z] = k.split(',').map(Number); if (W.get(x, y, z) !== BLOCK.bedrock) W.set(x, y, z, 0); }
-    this.off?.(); this.off = game.bus.on('block_break', e => { if (game.room !== this || game.net.guest) return; this.mined.push(e.x + ',' + e.y + ',' + e.z); store.set(MINED + date, this.mined); });
+    /* the lights the family set down today stay where they were put (game.js builds them from these cells and faces) */
+    this.lit = store.get(LIT + date, []); this.lightFaces = {};
+    for (const [x, y, z, b, n] of this.lit) if (!W.get(x, y, z)){ W.set(x, y, z, b); this.lightFaces[x + ',' + y + ',' + z] = n; }
+    this.off?.(); this.off = game.bus.on('block_break', e => { if (game.room !== this || game.net.guest) return; this.mined.push(e.x + ',' + e.y + ',' + e.z); store.set(MINED + date, this.mined);
+      const before = this.lit.length; this.lit = this.lit.filter(([x, y, z]) => x !== e.x || y !== e.y || z !== e.z); if (this.lit.length !== before) store.set(LIT + date, this.lit); });
+    this.offPlace?.(); this.offPlace = game.bus.on('block_place', e => { if (game.room !== this || game.net.guest || !BLOCKS[e.b]?.light) return; this.lit.push([e.x, e.y, e.z, e.b, e.n || [0, 1, 0]]); store.set(LIT + date, this.lit); });
     /* a cave: no sun, warm low fill, dark background; the lanterns carry the light */
     game.sun.visible = false; game.water.visible = false;
     game.hemi.color.set('#FFE2B8'); game.hemi.groundColor.set('#3A2A20'); game.hemi.intensity = T.mineFill;
@@ -45,7 +50,7 @@ export default {
     game.scene.background.set(C.cave); game.scene.fog.color.set(C.cave); game.scene.fog.near = 14; game.scene.fog.far = 34;
     this.group = new THREE.Group(); game.scene.add(this.group);
     const at = ([x, z], y) => new THREE.Vector3(W.wx(x), y, W.wx(z));
-    this.lanterns = L.floors.flatMap(f => f.lanterns.map(c => { const p = at(c, f.y); this.lantern(p); return { p, f: f.n, lit: false }; }));
+    this.lanterns = L.floors.flatMap(f => f.lanterns.map((c, i) => { const p = at(c, f.y); this.lantern(p); return { p, f: f.n, lit: f.n === 1 && i === 0 }; }));   /* F1's entry lantern is where we start: already lit, no toast over the welcome hint */
     /* the ladder home at F1's entry, with its ring; arriving players stand in it, so it waits until they step out once */
     const F1 = L.floors[0], [ex, ez] = F1.entry;
     /* against the nearest wall from the entry: walk each way until the floor ends */
@@ -93,5 +98,5 @@ export default {
     for (const l of this.lanterns){ if (Math.abs(P.y - l.p.y) > 1.5 || Math.hypot(P.x - l.p.x, P.z - l.p.z) > 1.6) continue;
       if (this.spawn[0] !== l.p.x || this.spawn[1] !== l.p.z){ this.spawn = [l.p.x, l.p.z]; if (!l.lit){ l.lit = true; game.hud.say(game.t('mine_lantern'), 2500); game.sound.play?.('star'); } } }
   },
-  leaveRoom(){ removeEventListener('pagehide', this.onHide); this.off?.(); this.offInv?.(); }
+  leaveRoom(){ removeEventListener('pagehide', this.onHide); this.off?.(); this.offPlace?.(); this.offInv?.(); }
 };

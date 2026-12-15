@@ -48,7 +48,7 @@ export class Player {
     const g = this.g, W = g.world, inp = g.input, cam = g.camera; let t = null;
     if (g.cam.mode === 'first'){ ray.setFromCamera(v2.set(0, 0), cam); t = W.raycast(ray.ray.origin, ray.ray.direction, REACH + 1); }
     else if (inp.hover){ ray.setFromCamera(v2.set(inp.hover.x / innerWidth * 2 - 1, -inp.hover.y / innerHeight * 2 + 1), cam); t = W.raycast(ray.ray.origin, ray.ray.direction, 40); if (t && !this.inReach(t)) t = null; }
-    if (!t && this.tapped && this.inReach(this.tapped) && W.solid(this.tapped.x, this.tapped.y, this.tapped.z)) t = this.tapped;
+    if (!t && this.tapped && this.inReach(this.tapped) && (W.solid(this.tapped.x, this.tapped.y, this.tapped.z) || W.lit(this.tapped.x, this.tapped.y, this.tapped.z))) t = this.tapped;
     if (!t && g.cam.mode !== 'first' && !inp.hover){ const d = new THREE.Vector3(Math.sin(this.face), -this.body.h * .85, Math.cos(this.face)).normalize(); t = W.raycast(this.eye(), d, 3); }   /* no pointer: look at the ground one cell ahead, whatever the character's height (a fixed angle overshot the reach of the taller son, so the hoe and shovel did nothing, 2026-12-04) */
     if (t && !this.inReach(t)) t = null;
     this.target = t;
@@ -137,7 +137,7 @@ export class Player {
     if (!this.inReach(t) || W.get(t.x, t.y, t.z) !== t.b) return;   /* the block it was swung at moved away or changed: a miss */
     if (W.lock && W.lock(t.x, t.z)){ this.bonk(t); this.lockedSay(); return; }
     const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } return; }
-    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (b && b.solid && b.hard === Infinity) return this.bonk(t, b); if (!b || !b.solid) return;
+    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (b && b.solid && b.hard === Infinity) return this.bonk(t, b); if (!b || !(b.solid || b.light)) return;   /* a placed light is picked up like a block */
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / digSpeed(it, bb) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
     const time = need(b), right = !!it.tool && it.tool === b.tool; this.mineT += cyc * n; this.crackUntil = performance.now() + C.crackHold * 1000;
@@ -203,7 +203,7 @@ export class Player {
     /* swords dig too, very slowly (owner 2026-12-10; was fight-only from 2026-11-22); other weapons still only fight */
     const held = g.inv.item; if (held.melee && !held.tool && held.kind !== 'sword'){ if (!this.noDigT || performance.now() - this.noDigT > 900){ this.noDigT = performance.now(); g.sound.play('no'); } this.stopDig(); return; }
     const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } this.mining = false; return; }
-    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity){ if (b && b.solid) this.bonk(t, b); this.stopDig(); return; }
+    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !(b.solid || b.light) || b.hard === Infinity){ if (b && b.solid) this.bonk(t, b); this.stopDig(); return; }
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const J = TUNING.juice;
     const it = g.inv.item, right = !!it.tool && it.tool === b.tool, time = b.hard / digSpeed(it, b) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
@@ -247,17 +247,19 @@ export class Player {
     if (it.food){ if (this.action || (this.hp >= this.maxHp && !it.food.buff)) return this.nope(g.inv.sel); this.action = { type: 'eat', t: 0, dur: .9, at: .62, food: it }; g.sound.play('eat'); return; }
     if (it.place === undefined) return this.nope(g.inv.sel);
     const W = g.world, t = this.target; if (!g.rules.build || !t) return this.nope();
+    if (g.rules.place === 'light' && !it.light) return this.nope();
+    if (W.lit(t.x, t.y, t.z)) return this.nope();   /* nothing is built against a placed light */   /* the mine: dig anything, but only lights can be set down */
     const B = this.body, inBody = (x, y, z) => Math.abs(B.x - W.wx(x)) < .5 + B.r && Math.abs(B.z - W.wx(z)) < .5 + B.r && y < B.y + B.h && y + 1 > B.y;
     let x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
     // aiming at the side of a block at your feet would build into yourself: build on top of it instead
     if (inBody(x, y, z) && t.n[1] === 0 && !W.solid(t.x, t.y + 1, t.z) && !inBody(t.x, t.y + 1, t.z)){ x = t.x; y = t.y + 1; z = t.z; }
-    if (!W.inside(x, y, z) || W.solid(x, y, z) || y < 1 || inBody(x, y, z)) return this.nope();
+    if (!W.inside(x, y, z) || W.get(x, y, z) || y < 1 || inBody(x, y, z)) return this.nope();   /* only into empty cells (a placed light is not solid but is taken) */
     if (W.lock && W.lock(x, z)){ this.lockedSay(); return this.nope(); }
     const bx = W.wx(x), bz = W.wx(z);
     for (const m of g.mobs.list) if (!m.dead && Math.abs(m.body.x - bx) < .5 + m.body.r && Math.abs(m.body.z - bz) < .5 + m.body.r && y < m.body.y + m.body.h && y + 1 > m.body.y) return this.nope();
     g.inv.takeSel(); W.set(x, y, z, it.place); g.deco.clear(x, z);
     g.particles.burst(W.center(x, y, z), { color: tint(BLOCKS[it.place].id), n: 6, speed: 1.5, up: 1.5 }); g.sound.play('place'); this.swing = .25;
-    g.track('block_place', { block: BLOCKS[it.place].id, x, y, z }); g.bus.emit('block_place', { x, y, z, b: it.place });
+    g.track('block_place', { block: BLOCKS[it.place].id, x, y, z }); g.bus.emit('block_place', { x, y, z, b: it.place, n: [x - t.x, y - t.y, z - t.z] });   /* n: which side of its neighbour it sits on (a torch on a wall faces out) */
   }
   farmUse(it, t){
     if (it.farm === 'water') return this.waterStrike(0, t);

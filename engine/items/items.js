@@ -41,7 +41,12 @@ export const ITEMS = {
   straw:   { icon: 'straw', stack: 64 },   // shaken out of the scarecrow in the corn field; craft it into hay bales
   hay:     { place: BLOCK.hay, stack: 64 },   // a hay bale block: build with it, tap it to sit, two side by side make a bed
   rope:    { icon: 'rope', stack: 64 },   // for Uncle Beaver's workshop roof; twisted from leaves
-  plan_beaver: { icon: 'plan', stack: 1, quest: true }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
+  plan_beaver: { icon: 'plan', stack: 1, quest: true },
+  // lights to carry into the mine and set down (owner 2026-12-15); light: true = may be placed even where building is off (the mine)
+  torch:    { place: BLOCK.torch,    light: true, stack: 64 },
+  lantern:  { place: BLOCK.lantern,  light: true, stack: 16 },
+  campfire: { place: BLOCK.campfire, light: true, stack: 8 },
+  candle:   { place: BLOCK.candle,   light: true, stack: 32 }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
 };
 // Crafting: what you put in -> what you get. Shown in the craft panel in this order.
 export const RECIPES = [
@@ -54,6 +59,11 @@ export const RECIPES = [
   { out: 'hoe',     n: 1, need: { planks: 2, stone: 1 } },
   { out: 'can',     n: 1, need: { planks: 3 } },   /* the wooden can; its other tiers are added below */
   { out: 'rope',    n: 2, need: { leaves: 3 } },
+  // lights (recipes approved by the owner 2026-12-15)
+  { out: 'torch',    n: 4, need: { coal_ore: 1, planks: 1 } },
+  { out: 'lantern',  n: 1, need: { iron: 1, torch: 1 } },
+  { out: 'campfire', n: 1, need: { log: 3, coal_ore: 1 } },
+  { out: 'candle',   n: 1, need: { gel: 1, planks: 1 } },
   { out: 'hay',     n: 1, get need(){ return { straw: Math.max(1, TUNING.zone.hayStraw | 0) }; } }   /* read when shown (tuning.js loads after this file) */   /* a hay bale from the scarecrow's straw (owner 2026-12-09) */
 ];
 // Swords by material (owner 2026-11-27): one chunky short-sword shape, recoloured per material; better material = harder hit, lasts longer.

@@ -42,7 +42,13 @@ export const BLOCKS = [
   { id: 'coal_ore', solid: true, tool: 'pickaxe', hard: 5, drop: 'coal_ore', needs: 'pickaxe', tex: 'coal_ore', terrain: true },
   { id: 'lava',     solid: true, tool: 'none',    hard: Infinity, drop: null, terrain: true },
   // a hay bale (owner 2026-12-09): crafted from the straw the scarecrow sheds; a block to build with, sit on (tap it), or two side by side make a bed
-  { id: 'hay',      solid: true, tool: 'any',     hard: .6, drop: 'hay', tex: ['hay_side', 'hay_side', 'hay_top', 'hay_top', 'hay_side', 'hay_side'] }   /* no picture: an unseen floor you stand on; the flowing liquid on it is drawn by engine/world/lava.js */
+  { id: 'hay',      solid: true, tool: 'any',     hard: .6, drop: 'hay', tex: ['hay_side', 'hay_side', 'hay_top', 'hay_top', 'hay_side', 'hay_side'] }   /* no picture: an unseen floor you stand on; the flowing liquid on it is drawn by engine/world/lava.js */,
+  // placeable lights (owner 2026-12-15): not solid (walk through them), never drawn as a cube (engine/world/lights.js draws them and their glow),
+  // but the aim ray still finds them so a tap picks them back up
+  { id: 'torch',    solid: false, light: true, tool: 'any', hard: .15, drop: 'torch' },
+  { id: 'lantern',  solid: false, light: true, tool: 'any', hard: .3,  drop: 'lantern' },
+  { id: 'campfire', solid: false, light: true, tool: 'any', hard: .5,  drop: 'campfire' },
+  { id: 'candle',   solid: false, light: true, tool: 'any', hard: .15, drop: 'candle' }
 ];
 export const BLOCK = Object.fromEntries(BLOCKS.map((b, i) => [b.id, i]));
 
@@ -155,6 +161,7 @@ export class VoxelWorld {
     const mats = this.proxyMats[key] || (this.proxyMats[key] = src.material.map(m => { const c = m.clone(); c.emissive = new THREE.Color('#fff2d6'); c.emissiveIntensity = 0; return c; }));
     const m = new THREE.Mesh(b === BLOCK.leaves ? this.geos.square : this.geos.round, mats); m.castShadow = m.receiveShadow = true; m.position.copy(this.center(x, y, z)); return m; }
   solid(x, y, z){ return !!(BLOCKS[this.get(x, y, z)] || {}).solid; }
+  lit(x, y, z){ return !!(BLOCKS[this.get(x, y, z)] || {}).light; }   /* a placed light (torch, lantern...) */
   cellOf(px, py, pz){ return [Math.round(px + this.H0), Math.floor(py), Math.round(pz + this.H0)]; }
   wx(i){ return i - this.H0; }
   center(x, y, z){ return new THREE.Vector3(this.wx(x), y + .5, this.wx(z)); }
@@ -181,7 +188,7 @@ export class VoxelWorld {
     let tx = sx > 0 ? (x + 1 - o.x) * tdx : sx < 0 ? (o.x - x) * tdx : Infinity, ty = sy > 0 ? (y + 1 - o.y) * tdy : sy < 0 ? (o.y - y) * tdy : Infinity, tz = sz > 0 ? (z + 1 - o.z) * tdz : sz < 0 ? (o.z - z) * tdz : Infinity;
     let n = [0, 0, 0], t = 0;
     for (let i = 0; i < 64 && t <= maxDist; i++){
-      if (this.solid(x, y, z)) return { x, y, z, n, t };
+      if (this.solid(x, y, z) || this.lit(x, y, z)) return { x, y, z, n, t };
       if (tx < ty && tx < tz){ x += sx; t = tx; tx += tdx; n = [-sx, 0, 0]; } else if (ty < tz){ y += sy; t = ty; ty += tdy; n = [0, -sy, 0]; } else { z += sz; t = tz; tz += tdz; n = [0, 0, -sz]; }
     }
     return null;
@@ -192,7 +199,7 @@ export class VoxelWorld {
     const renderBlock = this.renderBlock || ((x, y, z) => this.get(x, y, z));
     for (let y = 0; y < H; y++) for (let z = 0; z < N; z++) for (let x = 0; x < N; x++){
       const b = renderBlock(x, y, z); if (!b || !this.nv[b] || this.idx(x, y, z) === this.hiddenIdx) continue;
-      const leafy = b2 => !b2 || b2 === BLOCK.leaves || b2 === BLOCK.lava;   // lava is drawn as a liquid, so the rock round it must show
+      const leafy = b2 => !b2 || b2 === BLOCK.leaves || b2 === BLOCK.lava || BLOCKS[b2].light;   // lava is drawn as a liquid, so the rock round it must show
       const open = leafy(renderBlock(x + 1, y, z)) || leafy(renderBlock(x - 1, y, z)) || leafy(renderBlock(x, y + 1, z)) || leafy(renderBlock(x, y, z + 1)) || leafy(renderBlock(x, y, z - 1)) || (y > 0 && leafy(renderBlock(x, y - 1, z)));
       if (!open) continue;
       const h = hash(x, y, z), key = b + '_' + (this.nv[b] > 1 ? h & 3 : 0), m = this.meshes[key];
