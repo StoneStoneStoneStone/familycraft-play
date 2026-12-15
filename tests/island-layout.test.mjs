@@ -185,3 +185,15 @@ test('sitesAreLevel', () => {
     assert.equal(tops.size, 1, `${id} tops ${[...tops]}`);
   }
 });
+
+test('minePadLockedAndWalkable', () => {
+  const M = LAYOUT.mine; assert.ok(M, 'LAYOUT.mine');
+  const step = (a, b) => Math.abs(columnAt(...a).top - columnAt(...b).top) <= 1;
+  for (let z = M.pad[2]; z <= M.pad[3]; z++) for (let x = M.pad[0]; x <= M.pad[1]; x++) {
+    assert.equal(columnAt(x, z).surface, 'grass', `pad ${x},${z}`); assert.ok(locked(x, z), `pad ${x},${z} locked`);
+    if (x < M.pad[1]) assert.ok(step([x, z], [x + 1, z])); if (z < M.pad[3]) assert.ok(step([x, z], [x, z + 1])); }
+  for (let z = M.trail[2]; z <= M.trail[3] + 1; z++) assert.ok(step([47, z - 1], [47, z]), `trail step at z${z}`);
+  for (let z = M.trail[2]; z <= M.trail[3]; z++) for (let x = M.trail[0]; x <= M.trail[1]; x++) { assert.equal(columnAt(x, z).surface, 'packed_trail'); assert.ok(locked(x, z)); }
+  assert.ok(isPath(M.trail[0], M.trail[3] + 1), 'the trail meets the Long Way');
+});
+test('minePadNextToBuffyLot', () => { assert.equal(LAYOUT.mine.pad[0], 46); assert.ok(!treeCells().some(([x, z]) => x >= 46 && x <= 49 && z >= 28 && z <= 33), 'no tree on the pad or trail'); });

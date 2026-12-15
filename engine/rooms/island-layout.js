@@ -97,6 +97,8 @@ export const LAYOUT = {
   // The volcano: a cone north of the lookout, a crater of lava on top and a lava stream down its south-east flank into a little pool; coal on the flanks.
   volcano: { peak: [32, 14], crater: 1.6, rim: 3, stream: [[33, 16], [33, 18], [36, 18], [36, 21], [38, 21], [38, 23]], pool: [38, 39, 23, 24],
              coal: [[26, 16], [27, 20], [39, 11], [41, 16]], lair: [28, 31, 17, 20] },
+  // the mine portal (owner pick D7A 2026-12-10, design/mine): a flat grass pad beside Uncle Buffy's lot (x40-45 z27-30) with the timber arch, and a short trail down to the Long Way at z34
+  mine: { pad: [46, 49, 28, 31], trail: [47, 48, 32, 33], arch: [47.5, 28], ring: [47.5, 29.2] },   /* pad clear of the beach row z27; the arch stands on the level row z28 (top 4), its ring on the level row z29 (top 5) */
   // the corn field (owner 2026-12-09, kept simple): a fence round it with a gate north and south, the scarecrow training dummy in a clearing
   // in the middle (it stands where four cells meet: scarecrow is the cell north-west of that point), and north-south rows of corn all
   // round it, one row every 3 cells (two-cell aisles to walk and fight in). Free corn for anyone; the corn critters live in the aisles.
@@ -177,7 +179,8 @@ export const PROTECTED = [
   ...Object.values(LAYOUT.hosts).flatMap(h => [h.plot, h.floor]),
   ...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot,
   LAYOUT.bridge.span, ...LAYOUT.bridge.approaches,
-  ...wetRects, LAYOUT.yard.slip, ...LAYOUT.catPads.map(padRect)
+  ...wetRects, LAYOUT.yard.slip, ...LAYOUT.catPads.map(padRect),
+  LAYOUT.mine.pad, LAYOUT.mine.trail
 ];
 { const busy = (x, z) => PROTECTED.some(r => inRect(r, x, z)), w = LAYOUT.shallow.widen, add = new Set();
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
@@ -327,6 +330,8 @@ const KIND = new Array(N);
     for (let z = pz - 6; z <= pz + 14; z++) for (let x = px - 6; x <= px + 12; x++) { const i = idx(x, z); if (!LAVA[i]) continue;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = idx(x + dx, z + dz); if (!LAVA[j] && TOP[j] < TOP[i]) TOP[j] = TOP[i]; } }
     for (const [x, z] of V.coal) COAL[idx(x, z)] = 1; }
+  // the mine portal: the pad keeps the hill's gentle natural slope (the coast rule wants 1-block steps this close to the beach); its trail is path
+  { const r = LAYOUT.mine.trail; for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) PATH[idx(x, z)] = 1; }
   // the upper creek is knee deep (bed 4, water 4.6) and steps down 3, 2 to the old bed just above Beaver's bridge
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) { if (KIND[idx(x, z)] !== 'creek') continue; const s0 = LAYOUT.bridge.span[2];
     TOP[idx(x, z)] = z < s0 - 4 ? LAYOUT.shallow.bed : z < s0 - 3 ? 3 : z < s0 - 2 ? 2 : 1; }

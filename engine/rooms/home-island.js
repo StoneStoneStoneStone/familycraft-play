@@ -398,3 +398,37 @@ export function skullProxy(game){
   const outline = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#FFF8EC', side: THREE.BackSide })); outline.scale.set(6.2, 2.95, 5.2); outline.position.z = -1.2; g.add(outline);
   g.traverse(o => { if (o.isMesh) o.raycast = () => {}; }); g.name = 'skull island far away'; game.scene.add(g); return g;
 }
+
+// The mine portal (owner pick D7A 2026-12-10, design/mine/img/entrance-a.jpg): a timber mine mouth set into a pile of dark boulders beside
+// Uncle Buffy's lot. Oak posts leaning in a little, a heavy lintel and a gable of planks, a board 'เหมือง / Mine', two warm lanterns on iron
+// brackets, a dark opening, a stone step, and a coal cart on the east side. Faces south (+z), towards the trail. Returns the group (y = ground).
+export function buildMinePortal(game){
+  const W = game.world, [ax, az] = LAYOUT.mine.arch, x = Math.floor(ax), z = Math.floor(az);
+  const g = new THREE.Group(); g.position.set(W.wx(ax - .5) + .5, W.top(x, z), W.wx(z) + .2); g.name = 'Mine portal';
+  const rock = '#5E5650', rockL = '#6E655E', iron = '#4A4F55';
+  /* the hillside: big rounded boulders behind and beside the mouth */
+  [[-2.2, .7, -1.1, 1.1], [2.3, .75, -1.0, 1.15], [-1.1, 1.2, -1.6, 1.25], [1.2, 1.3, -1.7, 1.3], [0, 1.9, -1.9, 1.35], [-2.6, .35, .1, .6], [2.9, .3, .2, .55]].forEach(([bx, by, bz, r], i) => {
+    const b = new THREE.Mesh(new RoundedBoxGeometry(r * 1.6, r * 1.3, r * 1.4, 3, r * .35), mat(i % 2 ? rockL : rock)); b.position.set(bx, by, bz); b.rotation.y = i * .7; b.castShadow = b.receiveShadow = true; g.add(b); });
+  /* the dark mouth and the stone step */
+  const mouth = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.15), new THREE.MeshBasicMaterial({ color: '#1E1712' })); mouth.position.set(0, 1.08, -.18); g.add(mouth);
+  box(g, 2.2, .14, .7, rockL, 0, .07, .2);
+  /* posts leaning in, cross braces, lintel and the gable planks */
+  [-1, 1].forEach(s => { const p = box(g, .32, 2.6, .34, C.oak, s * 1.12, 1.3, 0); p.rotation.z = s * .05; box(g, .44, .3, .44, rock, s * 1.14, .15, 0);
+    const br = box(g, .16, .9, .18, C.oakL, s * .82, 2.05, .06); br.rotation.z = s * .75; box(g, .2, .2, .08, iron, s * 1.12, 2.35, .19); });
+  box(g, 2.9, .34, .42, C.oakL, 0, 2.66, 0); box(g, 3.1, .12, .48, C.bark, 0, 2.86, 0);
+  [-1, 1].forEach(s => { const r = box(g, 2.0, .26, .5, C.oak, s * .78, 3.25, -.02); r.rotation.z = -s * .5; });
+  const b = board(['เหมือง', 'Mine'], 1.1, .62, { bg: C.oakL, fg: C.ink }); b.position.set(0, 3.12, .27); g.add(b);
+  box(g, 1.18, .7, .06, C.bark, 0, 3.12, .23);
+  /* two lanterns on iron brackets, glowing warm, and one small light between them */
+  const glow = new THREE.MeshStandardMaterial({ color: C.sun, emissive: '#FFB347', emissiveIntensity: 1.6, roughness: .5 });
+  [-1, 1].forEach(s => { box(g, .08, .08, .42, iron, s * 1.12, 1.95, .3); const l = new THREE.Group(); l.position.set(s * 1.12, 1.62, .5); g.add(l);
+    box(l, .26, .06, .26, iron, 0, .2, 0); box(l, .26, .06, .26, iron, 0, -.2, 0); const c = new THREE.Mesh(new THREE.BoxGeometry(.2, .34, .2), glow); l.add(c); });
+  const light = new THREE.PointLight('#FFB347', 1.4, 6, 1.6); light.position.set(0, 1.8, .9); g.add(light);
+  /* the coal cart on the east side, on two short rails */
+  const cart = new THREE.Group(); cart.position.set(2.15, 0, .75); cart.rotation.y = -.25; g.add(cart);
+  [-.28, .28].forEach(rz => box(cart, 1.5, .06, .08, iron, 0, .03, rz));
+  box(cart, 1.0, .5, .66, C.oak, 0, .55, 0); box(cart, 1.06, .08, .72, iron, 0, .82, 0); box(cart, 1.06, .08, .72, iron, 0, .32, 0);
+  [-.32, .32].forEach(wx => [-.36, .36].forEach(wz => { const w = cyl(cart, .17, .08, iron, wx, .2, wz, 14); w.rotation.x = Math.PI / 2; }));
+  [[-.2, .95, -.1], [.15, .98, .1], [.05, 1.08, -.05], [-.05, .93, .18], [.3, .93, -.15]].forEach(([cx, cy, cz], i) => { const c = new THREE.Mesh(new RoundedBoxGeometry(.24, .2, .22, 2, .05), mat('#2E2A27')); c.position.set(cx, cy, cz); c.rotation.set(i, i * .6, 0); cart.add(c); });
+  game.scene.add(g); return g;
+}
