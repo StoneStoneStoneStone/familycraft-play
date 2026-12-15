@@ -40,7 +40,9 @@ test('starts one ambient bed, picks a random first drip, and fades out on depart
   const audio = new DungeonAudio(room);
   audio.update(.1);
   assert.equal(audio.drip, 3.9);
+  room.boss = { hp: 1, maxHp: 40, reset(){} };
   audio.update(.1);
+  assert.equal(audio.bed.wind.gain.value, 0);
   assert.deepEqual(starts, [3, 3, 3]);
   assert.deepEqual(calls, ['pickup']);
   sound.on = false;

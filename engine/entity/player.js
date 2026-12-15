@@ -335,6 +335,7 @@ export class Player {
   nope(slot){ this.g.sound.play('no'); this.g.hud.shake(slot); }
 
   update(dt, t, impactPaused = false){
+    if (this.g.room.boss?.talk?.paused) return;
     const g = this.g, inp = g.input, b = this.body, first = g.cam.mode === 'first';
     const stats = playerStats(), maxSp = maxStamina(TUNING.player.stamina, stats.sta) + (this.buff?.id === 'energy' ? TUNING.crops.buff.energyStamina : 0);
     if (maxSp !== this.maxSp){ this.maxSp = maxSp; this.sp = Math.min(this.sp, maxSp); g.hud.stamina(this.sp, maxSp); }

@@ -2,6 +2,7 @@
 // One versioned document in localStorage 'fc-profiles'. Coins and owned items stay shared by the whole device (owner pick A),
 // so a profile only keeps its own look, what it wears and its new-item badges. Old keys fc-avatar / fc-wear stay written for the
 // rest of the game and for recovery.
+import { isSchoolYear } from '../core/school-year.js';
 import { store } from '../core/core.js';
 import { WARDROBE, owned } from './wardrobe.js';
 
@@ -29,7 +30,7 @@ export function cleanName(s){
 function cleanProfile(p){
   if (!p || typeof p !== 'object' || !ROLES[p.role]) return null;
   const hats = hatIds(), wear = {}; if (p.wear && hats.has(p.wear.hat)) wear.hat = p.wear.hat;
-  return { id: typeof p.id === 'string' && p.id ? p.id : uid(), role: p.role, name: cleanName(p.name), look: { baseId: ROLES[p.role].base() }, wear, voice: null, created: typeof p.created === 'string' ? p.created : new Date().toISOString() };
+  return { id: typeof p.id === 'string' && p.id ? p.id : uid(), role: p.role, name: cleanName(p.name), ...((p.role === 'son' || p.role === 'daughter') && isSchoolYear(p.year) ? { year: p.year } : {}), look: { baseId: ROLES[p.role].base() }, wear, voice: null, created: typeof p.created === 'string' ? p.created : new Date().toISOString() };
 }
 export function clean(doc){
   const out = { version: 1, activeId: null, profiles: [], unseenByProfile: {} };

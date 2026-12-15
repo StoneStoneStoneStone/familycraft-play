@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { registerHooks } from 'node:module';
-import { BossAuraParticles, auraAttack } from '../engine/rooms/dungeon/boss-aura-logic.js';
+import { BossAuraParticles, auraAttack, smokeRearShift } from '../engine/rooms/dungeon/boss-aura-logic.js';
 
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve){
@@ -28,13 +28,13 @@ test('idle pools recycle at the configured counts and lifetimes', () => {
   }
 });
 
-test('smoke and ember edges stay below the waist at every age', () => {
+test('smoke and ember edges stay below the height limit at every age', () => {
   for (const random of [0, .5, 1]){
     const aura = make(random);
     for (let i = 0; i < 240; i++){
       aura.step(.02, true, false);
       for (const pool of [aura.smoke, aura.embers]) for (const p of pool){
-        assert.ok(p.y + p.size / Math.SQRT2 <= .4 + Number.EPSILON);
+        assert.ok(p.y + p.size / Math.SQRT2 <= tuning.auraWaist + Number.EPSILON);
       }
     }
   }
@@ -61,4 +61,47 @@ test('fight smoke stays visible through attack and clears on defeat', () => {
   for (const state of ['telegraph', 'bone', 'boneReturn', 'spin', 'dizzy', 'summon'])
     assert.equal(auraAttack(state), true);
   for (const state of ['chase', 'hold']) assert.equal(auraAttack(state), false);
+});
+
+test('fight smoke stays below the knees, outside the body, and lightly translucent', () => {
+  const aura = make(.5);
+  const height = 1.6, bodyHalfWidth = .76;
+  aura.step(0, true, false, height, bodyHalfWidth);
+  for (const puff of aura.smoke){
+    assert.ok(puff.radius * height >= bodyHalfWidth + .15);
+    assert.ok(puff.opacity <= .16);
+    assert.ok((puff.y + puff.size / Math.SQRT2) * height <= .275);
+  }
+});
+
+test('rear placement clears the whole quad while preserving lateral drift', () => {
+  const puff = { x: -.55, z: .23, size: .1 };
+  assert.equal(smokeRearShift(puff, 1, 0, .45), 0);
+  assert.equal(smokeRearShift(puff, -1, 0, .45), 1.1);
+  const larger = { ...puff, size: .19 };
+  const shift = smokeRearShift(larger, 1, 0, .45);
+  assert.ok(shift > 0);
+  assert.ok(larger.x - shift + larger.size / Math.SQRT2 <= -.45 + Number.EPSILON);
+});
+
+test('the wide Bone Bud model retains visible rear smoke after three fight seconds', () => {
+  let seed = 29;
+  const aura = new BossAuraParticles(tuning, () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  });
+  const height = 7.744, bodyHalfWidth = 3.69;
+  const clearance = (bodyHalfWidth + tuning.auraBodyGap) / height;
+  for (let i = 0; i < 180; i++) aura.step(1 / 60, true, true, height, bodyHalfWidth);
+  const visible = aura.smoke.filter(puff => puff.opacity > 0);
+  assert.ok(visible.length > 0);
+  for (let side = 0; side < 36; side++){
+    const angle = side * Math.PI / 18, x = Math.cos(angle), z = Math.sin(angle);
+    for (const puff of visible){
+      const shift = smokeRearShift(puff, x, z, clearance);
+      const depth = (puff.x - x * shift) * x + (puff.z - z * shift) * z;
+      assert.ok(depth + puff.size / Math.SQRT2 <= -clearance + Number.EPSILON,
+        'smoke crosses the rear boundary at camera bearing ' + angle);
+    }
+  }
 });

@@ -160,6 +160,7 @@ export class Mobs {
       let m = R.find(o => o.dead); if (m){ m.spawn = [x, z]; this.place(m); } else { m = this.add(x, z, { kind: kinds[Math.random() * kinds.length | 0] || 'spiky' }); if (!m) return; m.raider = true; }
       m.home = [P.x, P.z]; m.angry = 0; m.chasing = false; g.particles.burst(new THREE.Vector3(m.body.x, m.body.y + .3, m.body.z), { color: '#cfe0ff', n: 12, speed: 2.5 }); return; } }
   update(dt){
+    if (this.g.room.boss?.talk?.paused) return;
     const P = this.g.player.body, guest = this.g.net && this.g.net.guest, T = TUNING.mob, night = this.g.day && this.g.day.on ? this.g.day.night : 0;
     if (!guest && this.g.day && this.g.day.on) this.raid(dt, night, P);
     for (const m of this.list){
