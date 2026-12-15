@@ -3,6 +3,7 @@ import { TUNING } from '../data/tuning.js';
 // tested without a browser); this file lays them into the voxel world and builds the props. Cells are (x, z); north is -z.
 // Yaw: 0 = +z (south), PI = north, PI / 2 = east.
 import * as THREE from 'three';
+import { propInto } from '../world/props.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BLOCK } from '../world/voxel.js';
@@ -413,22 +414,26 @@ export function buildMinePortal(game){
   const mouth = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.15), new THREE.MeshBasicMaterial({ color: '#1E1712' })); mouth.position.set(0, 1.08, -.18); g.add(mouth);
   box(g, 2.2, .14, .7, rockL, 0, .07, .2);
   /* posts leaning in, cross braces, lintel and the gable planks */
-  [-1, 1].forEach(s => { const p = box(g, .32, 2.6, .34, C.oak, s * 1.12, 1.3, 0); p.rotation.z = s * .05; box(g, .44, .3, .44, rock, s * 1.14, .15, 0);
-    const br = box(g, .16, .9, .18, C.oakL, s * .82, 2.05, .06); br.rotation.z = s * .75; box(g, .2, .2, .08, iron, s * 1.12, 2.35, .19); });
-  box(g, 2.9, .34, .42, C.oakL, 0, 2.66, 0); box(g, 3.1, .12, .48, C.bark, 0, 2.86, 0);
-  [-1, 1].forEach(s => { const r = box(g, 2.0, .26, .5, C.oak, s * .78, 3.25, -.02); r.rotation.z = -s * .5; });
-  const b = board(['เหมือง', 'Mine'], 1.1, .62, { bg: C.oakL, fg: C.ink }); b.position.set(0, 3.12, .27); g.add(b);
-  box(g, 1.18, .7, .06, C.bark, 0, 3.12, .23);
+  /* the built timbers (t) show until the sculpt of the owner's design (models/prop-portal.glb from design/mine/img/portal-a.png) has loaded */
+  const t = new THREE.Group(); t.name = 'built timbers'; g.add(t);
+  [-1, 1].forEach(s => { const p = box(t, .32, 2.6, .34, C.oak, s * 1.12, 1.3, 0); p.rotation.z = s * .05; box(t, .44, .3, .44, rock, s * 1.14, .15, 0);
+    const br = box(t, .16, .9, .18, C.oakL, s * .82, 2.05, .06); br.rotation.z = s * .75; box(t, .2, .2, .08, iron, s * 1.12, 2.35, .19); });
+  box(t, 2.9, .34, .42, C.oakL, 0, 2.66, 0); box(t, 3.1, .12, .48, C.bark, 0, 2.86, 0);
+  [-1, 1].forEach(s => { const r = box(t, 2.0, .26, .5, C.oak, s * .78, 3.25, -.02); r.rotation.z = -s * .5; });
+  const b = board(['เหมือง', 'Mine'], 1.1, .62, { bg: C.oakL, fg: C.ink }); b.position.set(0, 3.12, .27); t.add(b);
+  box(t, 1.18, .7, .06, C.bark, 0, 3.12, .23);
   /* two lanterns on iron brackets, glowing warm, and one small light between them */
   const glow = new THREE.MeshStandardMaterial({ color: C.sun, emissive: '#FFB347', emissiveIntensity: 1.6, roughness: .5 });
-  [-1, 1].forEach(s => { box(g, .08, .08, .42, iron, s * 1.12, 1.95, .3); const l = new THREE.Group(); l.position.set(s * 1.12, 1.62, .5); g.add(l);
+  [-1, 1].forEach(s => { box(t, .08, .08, .42, iron, s * 1.12, 1.95, .3); const l = new THREE.Group(); l.position.set(s * 1.12, 1.62, .5); t.add(l);
     box(l, .26, .06, .26, iron, 0, .2, 0); box(l, .26, .06, .26, iron, 0, -.2, 0); const c = new THREE.Mesh(new THREE.BoxGeometry(.2, .34, .2), glow); l.add(c); });
   const light = new THREE.PointLight('#FFB347', 1.4, 6, 1.6); light.position.set(0, 1.8, .9); g.add(light);
   /* the coal cart on the east side, on two short rails */
-  const cart = new THREE.Group(); cart.position.set(2.15, 0, .75); cart.rotation.y = -.25; g.add(cart);
-  [-.28, .28].forEach(rz => box(cart, 1.5, .06, .08, iron, 0, .03, rz));
+  const cartAt = new THREE.Group(); cartAt.position.set(2.15, 0, .75); cartAt.rotation.y = -.25; g.add(cartAt); const cart = new THREE.Group(); cartAt.add(cart);
+  [-.28, .28].forEach(rz => box(cartAt, 1.5, .06, .08, iron, 0, .03, rz));   /* the rails stay under the sculpted cart */
   box(cart, 1.0, .5, .66, C.oak, 0, .55, 0); box(cart, 1.06, .08, .72, iron, 0, .82, 0); box(cart, 1.06, .08, .72, iron, 0, .32, 0);
   [-.32, .32].forEach(wx => [-.36, .36].forEach(wz => { const w = cyl(cart, .17, .08, iron, wx, .2, wz, 14); w.rotation.x = Math.PI / 2; }));
   [[-.2, .95, -.1], [.15, .98, .1], [.05, 1.08, -.05], [-.05, .93, .18], [.3, .93, -.15]].forEach(([cx, cy, cz], i) => { const c = new THREE.Mesh(new RoundedBoxGeometry(.24, .2, .22, 2, .05), mat('#2E2A27')); c.position.set(cx, cy, cz); c.rotation.set(i, i * .6, 0); cart.add(c); });
+  propInto(g, 'prop-portal', { axis: 'y', size: 3.6, stand: t, glow: .25 });
+  propInto(cartAt, 'prop-cart', { axis: 'x', size: 1.2, stand: cart });
   game.scene.add(g); return g;
 }
