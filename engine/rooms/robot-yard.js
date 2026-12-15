@@ -80,10 +80,10 @@ export function buildRobotYard(game){
   box(g, cols + .12, .06, rows + .12, metal(C.steelD), (left + right) / 2, y0 - .02, (back + front) / 2).castShadow = false;
   // seam route (lowpoly.md: the line between C and D down the yard, and the line between rows 4 and 5 across it, plus the back edge of the walk)
   const seamRoute = [];
-  for (let r = 1; r < rows; r++) seamRoute.push({ x: left + 3, z: back + r + .5, along: 'z' });
-  for (let c = 0; c < cols; c++) seamRoute.push({ x: left + c + .5, z: back + 4, along: 'x' });
-  for (let c = 1; c < 5; c++) seamRoute.push({ x: left + c + .5, z: back + 2, along: 'x' });
-  seamRoute.forEach((s, i) => { const m = glow(C.cyan, .4); const e = box(g, s.along === 'x' ? .96 : .07, .02, s.along === 'x' ? .07 : .96, m, s.x, y0 + .025, s.z); e.castShadow = false; anim.seams.push({ m, i }); });
+  for (let r = 1; r < rows; r++) seamRoute.push({ x: left + 3, z: back + r + .5, along: 'z', line: 0 });
+  for (let c = 0; c < cols; c++) seamRoute.push({ x: left + c + .5, z: back + 4, along: 'x', line: 1 });
+  for (let c = 1; c < 5; c++) seamRoute.push({ x: left + c + .5, z: back + 2, along: 'x', line: 2 });
+  seamRoute.forEach((s, i) => { const m = glow(C.cyan, .4); const e = box(g, s.along === 'x' ? .96 : .07, .02, s.along === 'x' ? .07 : .96, m, s.x, y0 + .025, s.z); e.castShadow = false; anim.seams.push({ m, i, line: s.line, glow: 0 }); });
 
   // ---- the L-shaped hut: back wall along row 1, east wing along column G rows 1-3 ----
   const wallH = 2.5, wallT = .35;
@@ -211,16 +211,27 @@ export function buildRobotYard(game){
   for (let c = 0; c < cols; c++) solid.push([c, 0]);
   solid.push([6, 1], [6, 2], [0, 1], [1, 1], [2, 1], [5, 1], [5, 2], [1, 2], [4, 3], [5, 4], [6, 4]);
   for (const [c, r] of solid){ const x = x0 + c, z = z0 + r; for (let y = y0; y < y0 + 2; y++){ const i = W.idx(x, y, z); if (!W.cells[i]) W.cells[i] = BLOCK.boat_deck; } }
+  // entry steps (owner 2026-12-15 check: the deck stands about two blocks above the path): steel treads at D6's front, one block per step, invisible solid blocks underneath
+  { const ex = x0 + 3; let z = P[3] + 1;
+    for (let k = 1; k <= 3; k++, z++){ const top = y0 - k; if (W.top(ex, z) >= top || top < 1) break;
+      for (let dx = -1; dx <= 1; dx++){ const x = ex + dx; if (W.top(x, z) >= top) continue;   // a cell that is already that high keeps its own block
+        for (let y = W.top(x, z); y < top; y++) W.cells[W.idx(x, y, z)] = BLOCK.boat_deck;
+        box(g, 1, 1, 1, new THREE.MeshStandardMaterial({ map: plateTex(1, 1, '#A3ABB2', '#6E777F'), roughness: .6 }), W.wx(x), top - .5, W.wx(z)); }
+      const m = glow(C.cyan, .5); box(g, 2.9, .03, .05, m, W.wx(ex), top + .01, W.wx(z) + .47).castShadow = false; anim.roofStrips.push(m); } }
   W.dirty = true;
 
   // ---- motion ----
   const T = () => TUNING.robotYard;
-  let pressT = 0, hit = false;
+  let pressT = 0, hit = false; const runners = [0, 1, 2].map(i => ({ seg: null, pos: 0, speed: 1, wait: i * .7 }));
   return { group: g, anim, solidCells: solid.map(([c, r]) => [x0 + c, z0 + r]), center: new THREE.Vector3((left + right) / 2, y0 + 1, (back + front) / 2),
     update(dt, t){
       const cfg = T();
       anim.roofStrips.forEach((m, i) => m.emissiveIntensity = .6 + .5 * (.5 + .5 * Math.sin(t * 2.2 + i * 1.3)));
-      for (const s of anim.seams){ const p = ((t * cfg.seamSpeed - s.i * .5) % (anim.seams.length * .5) + anim.seams.length * .5) % (anim.seams.length * .5); s.m.emissiveIntensity = .35 + Math.max(0, 1 - Math.abs(p - 1)) * 2.4; }
+      // owner 2026-12-15: light runs randomly: a few sparks each pick a random seam line and direction, run along it, then pick again
+      for (const s of anim.seams) s.glow = Math.max(0, s.glow - dt * 3.5);
+      for (const r of runners){ if (!r.seg || r.pos >= r.seg.length + 1){ r.wait -= dt; if (r.wait > 0) continue; const ln = Math.floor(Math.random() * 3); r.seg = anim.seams.filter(s => s.line === ln); if (Math.random() < .5) r.seg = r.seg.slice().reverse(); r.pos = 0; r.speed = cfg.seamSpeed * (.6 + Math.random() * .9); r.wait = .2 + Math.random() * 1.2; }
+        r.pos += dt * r.speed; const k = Math.floor(r.pos); if (r.seg[k]) r.seg[k].glow = 1; }
+      for (const s of anim.seams) s.m.emissiveIntensity = .35 + s.glow * 2.4;
       for (const gg of anim.gears) gg.m.rotation.z += gg.w * dt;
       // the three buttons run like a tiny program: up, right, up, then a rest
       const step = Math.floor(t / cfg.buttonBeat) % 5;
