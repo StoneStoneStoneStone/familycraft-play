@@ -1,3 +1,4 @@
+import { isSchoolYear } from '../core/school-year.js';
 import { receiveReward } from '../ui/reward.js';
 // Play together: two (or more) devices on one island through a 4-letter room code.
 // The device that makes the room is the host: its island is the shared world, and it runs the critters.
@@ -184,7 +185,9 @@ export class Net {
         }
       case 'snap': if (!this.host && m.room === g.room.id){ clearTimeout(this.joinTimer); g.applySnapshot(m); this.peer(m.f); this.hour(m.hr); } break;
       case 'st': if (!this.host && m.f === this.hostId) this.hour(m.hr);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
-        this.peer(m.f).set({ x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till'].includes(m.a) ? m.a : null, at: num(m.at), lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16) }); break;
+        this.peer(m.f).set({ x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till'].includes(m.a) ? m.a : null, at: num(m.at), lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16), year: isSchoolYear(m.year) ? m.year : null });
+        if (m.bq) this.bossAnswer(m.f, int(m.bq.seq), int(m.bq.choice));
+        break;
       case 'blk': { const x = int(m.x), y = int(m.y), z = int(m.z), b = int(m.b); if (W.inside(x, y, z) && b >= 0 && b < BLOCKS.length && BLOCKS[b].id !== 'bedrock'){ W.set(x, y, z, b); g.deco.clear(x, z); g.bus.emit(b ? 'block_place' : 'block_break', { x, y, z, b, remote: true }); } break; }
       case 'drop': if (typeof m.id === 'string' && ITEMS[m.id] && typeof m.uid === 'string') g.drops.spawn(m.id, num(m.x), num(m.y), num(m.z), { uid: m.uid, n: Math.max(1, Math.min(64, int(m.n))), remote: true }); break;
       case 'took': g.drops.remove(String(m.uid)); break;
@@ -226,11 +229,12 @@ export class Net {
         if (!this.host && m.f === this.hostId) g.room.boss?.receivePose({
           x: num(m.x), z: num(m.z), fa: num(m.fa), hp: num(m.hp), max: num(m.max),
           st: m.st, first: m.first === true, mv: m.mv, brain: m.brain, gate: !!m.gate, walk: !!m.walk,
-          cheer: int(m.cheer),
+          cheer: int(m.cheer), dialogue: m.dialogue, quizCoins: Math.max(0, int(m.quizCoins)),
           tele: m.tele && { x: num(m.tele.x), z: num(m.tele.z), face: num(m.tele.face) },
           minions: Array.isArray(m.minions) ? m.minions.filter(Array.isArray).map(p => [num(p[0]), num(p[1]), typeof p[2] === 'string' ? p[2] : null]) : []
         });
         break;
+      case 'bquiz': this.bossAnswer(m.f, int(m.seq), int(m.choice)); break;
       case 'bhit':
         if (this.host && !this.remotes.get(m.f)?.balloon && this.remotes.has(m.f)){
           const boss = g.room.boss, from = { x: num(m.x), z: num(m.z) };
@@ -306,6 +310,9 @@ export class Net {
       case 'bye': { const r = this.remotes.get(m.f); if (r){ r.remove(); this.remotes.delete(m.f); } if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); break; }
     }
   }
+  bossAnswer(id, seq, choice){
+    if (this.host && this.remotes.has(id)) this.g.room.boss?.talk?.answer(seq, choice);
+  }
   // the host's island clock is the shared one: guests take its hour from snap and from every host st message
   hour(h){ const d = this.g.day; h = Number(h); if (!d || !Number.isFinite(h)) return; d.sync(((h % 24) + 24) % 24); }
   snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, boat: g.room.boatBuilt ? 1 : 0, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
@@ -313,7 +320,7 @@ export class Net {
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */
     if ((this.sendT -= dt) <= 0){ this.sendT = .1; const a = P.action;
-      this.send({ k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, ...(a && a.id ? { sw: { i: a.id, c: a.clip, p: a.pose, tl: a.tool, ph: +a.phase.toFixed(3), d: a.dur, cp: a.contactPhase, s0: a.clipStart, sc: a.clipContact, se: a.clipEnd } } : {}), h: a && a.id ? a.itemId : this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name(), ...(this.host && this.g.day ? { hr: +this.g.day.h.toFixed(3) } : {}) }); }
+      this.send({ k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, ...(a && a.id ? { sw: { i: a.id, c: a.clip, p: a.pose, tl: a.tool, ph: +a.phase.toFixed(3), d: a.dur, cp: a.contactPhase, s0: a.clipStart, sc: a.clipContact, se: a.clipEnd } } : {}), h: a && a.id ? a.itemId : this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name(), year: this.g.profile?.year, bq: this.g.room.boss?.talk?.pendingAnswer, ...(this.host && this.g.day ? { hr: +this.g.day.h.toFixed(3) } : {}) }); }
     if (this.host && this.remotes.size && (this.mobT -= dt) <= 0){ this.mobT = .1; this.send({ k: 'mobs', l: this.g.mobs.list.map(m => [+m.body.x.toFixed(2), +m.body.y.toFixed(2), +m.body.z.toFixed(2), +m.g.rotation.y.toFixed(2), m.dead ? 1 : 0, ...(m.raider ? [m.kind] : [])]) }); }
     for (const [id, r] of this.remotes){
       r.update(dt, t);

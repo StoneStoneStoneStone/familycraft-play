@@ -1,3 +1,4 @@
+import { BossTalk } from './boss-talk.js';
 import { BossAura } from './boss-aura.js';
 import { auraAttack } from './boss-aura-logic.js';
 import { cue, vibrate } from './audio.js';
@@ -103,6 +104,8 @@ export class DungeonBoss {
     for (let i = 0; i < 3; i++) this.stars.add(new THREE.Mesh(geometry, material));
     room.group.add(this.model, this.back, this.shadow, this.bone, this.stars);
     this.aura = new BossAura(room.group, TUNING.bossAura);
+    this.aura.camera = this.g.camera;
+    this.talk = new BossTalk(this);
     this.ui = bossUI(() => this.finishIntro(this.g.clock.elapsedTime));
     room.ringStart = t => {
       if (room.fight !== 'wait') return;
@@ -131,6 +134,7 @@ export class DungeonBoss {
     this.model.updateWorldMatrix(true, true);
     const bounds = new THREE.Box3().setFromObject(this.figure, true);
     this.auraHeight = bounds.max.y - bounds.min.y;
+    this.aura.bodyHalfWidth = Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) / 2;
     this.eyes = new Set();
     this.flashMaterials = new Map();
     model.scene.traverse(o => {
@@ -220,10 +224,8 @@ export class DungeonBoss {
     this.gate(false);
     this.introAt = t;
     room.fight = 'intro';
-    this.ui.intro.hidden = false;
-    this.ui.intro.removeAttribute('data-card');
-    this.ui.intro.focus({ preventScroll: true });
     this.play('intro');
+    void this.talk.start();
   }
 
   finishIntro(t){
@@ -305,6 +307,7 @@ export class DungeonBoss {
   }
 
   reset(reentryIds){
+    this.talk.reset();
     this.aura.clear();
     this.brain = new BossBrain(this.T, Math.random, this.party().filter(p => this.inRoom(p)).length);
     this.brain.state = 'chase';
@@ -330,12 +333,15 @@ export class DungeonBoss {
     }
     return { k: 'boss', x: this.x, z: this.z, fa: this.face, hp: this.brain.hp, max: this.brain.maxHp,
       st: this.room.fight, first: this.room.rewardFirst, mv: this.brain.move, brain: this.brain.state, gate: this.room.bigDoor.open,
+      dialogue: this.talk.scene || { seq: this.talk.seq, kind: 'none' }, quizCoins: this.room.quizCoins,
       walk: this.walking, tele, cheer: this.cheerCount, minions: this.minions.map(m => [m.body.x, m.body.z, m.bossTarget?.id ?? null]) };
   }
 
   receivePose(pose){
     const { room, g } = this;
     if (!['wait', 'ring', 'intro', 'on', 'won'].includes(pose.st)) return;
+    this.talk.receive(pose.dialogue);
+    room.quizCoins = pose.quizCoins;
     if (['intro', 'chase', 'telegraph', 'bone', 'boneReturn', 'spin', 'dizzy', 'summon', 'hold', 'sulk', 'dead'].includes(pose.brain))
       this.brain.state = pose.brain;
     this.brain.maxHp = Math.max(1, pose.max);
@@ -346,7 +352,7 @@ export class DungeonBoss {
     if (pose.st !== room.fight){
       if (pose.st === 'intro' && this.hostPose){
         if (!this.inRoom(g.player.body)) g.player.spawn(this.center.x, this.center.z - this.V.runeRadius);
-        this.ui.intro.hidden = false;
+        this.ui.intro.hidden = true;
         this.ui.intro.removeAttribute('data-card');
         this.introAt = g.clock.elapsedTime;
       } else this.ui.intro.hidden = true;
@@ -390,7 +396,7 @@ export class DungeonBoss {
   }
 
   receiveAttack(move, x, z, face, pass, seq){
-    if (this.room.fight !== 'on' || !['bone', 'spin'].includes(move)) return;
+    if (this.room.fight !== 'on' || this.talk.paused || !['bone', 'spin'].includes(move)) return;
     if (seq > 0){
       if (seq <= (this.attackReceived ?? 0)) return;
       this.attackReceived = seq;
@@ -414,7 +420,7 @@ export class DungeonBoss {
   }
 
   hitFrom(amount, from, who, bonus = 1, charged = who === 'me' && this.g.player.action?.level > 0){
-    if (this.room.fight !== 'on' || this.reentry || this.brain.hp <= 0 || !(amount > 0)) return { dmg: 0, back: false };
+    if (this.room.fight !== 'on' || this.talk.paused || this.reentry || this.brain.hp <= 0 || !(amount > 0)) return { dmg: 0, back: false };
     const back = this.brain.state === 'dizzy' && isBackHit(this, from, this.T.backDeg);
     if (this.g.net.guest){
       this.g.net.send({ k: 'bhit', dmg: amount, x: from.x, z: from.z, b: bonus, charged });
@@ -435,12 +441,15 @@ export class DungeonBoss {
     const party = this.party();
     for (const event of this.brain.hurt(dmg)) this.handle(event, party);
     this.updateHp();
+    if (this.brain.hp > 0) this.talk.hit(this.g.clock.elapsedTime);
+    else if (this.talk.bag) this.talk.zero();
     return { dmg, back };
   }
 
   handle(event, party){
     const { g, room, T } = this;
     if (event.type === 'tele'){
+      this.talk.cancelLine();
       this.clearTelegraph();
       const spin = event.move === 'spin';
       cue(g, spin ? 'spinWarn' : event.pass === 2 ? 'returnWarn' : 'throwWarn');
@@ -539,6 +548,12 @@ export class DungeonBoss {
 
   update(dt, t){
     const { room, T, V } = this, party = this.party();
+    this.talk.tick(t);
+    if (this.talk.paused){
+      this.walking = false;
+      this.draw(dt, t, false);
+      return;
+    }
     if (this.g.net.guest){
       const pose = this.hostPose;
       if (pose){
@@ -547,7 +562,6 @@ export class DungeonBoss {
         this.z = THREE.MathUtils.lerp(this.z, pose.z, mix);
         const turn = pose.fa - this.face;
         this.face += Math.atan2(Math.sin(turn), Math.cos(turn)) * mix;
-        if (room.fight === 'intro' && t - this.introAt >= V.introSec * .5) this.ui.intro.setAttribute('data-card', '');
         if (room.fight === 'on' && this.brain.hp > 0 && this.separatePlayer() && T.touchDmg > 0)
           this.g.player.hurt(T.touchDmg, 'boss_touch', this);
       }
@@ -560,10 +574,6 @@ export class DungeonBoss {
       if (room.bigDoor.open && party.some(insideRune)) room.ringStart(t);
     } else if (room.fight === 'ring'){
       if (party.every(insideRune) || t - this.ringAt >= TUNING.dungeon.ringSec) this.startIntro(t);
-    } else if (room.fight === 'intro'){
-      const elapsed = t - this.introAt;
-      if (elapsed >= V.introSec * .5) this.ui.intro.setAttribute('data-card', '');
-      if (elapsed >= V.introSec) this.finishIntro(t);
     } else if (room.fight === 'on'){
       if (this.reentry){
         const returning = this.reentryIds ? party.filter(p => this.reentryIds.has(p.id)) : party;

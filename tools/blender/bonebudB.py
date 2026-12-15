@@ -86,7 +86,7 @@ def cut(mesh, pivot, normal, near):
                           plane_co=pivot, plane_no=normal)
 
 
-def make_segments(mesh, pivots, neck, texture, samples):
+def make_segments(mesh, pivots, neck, samples):
     uv = mesh.loops.layers.uv.active
     cap_uv = min(samples, key=lambda s: (s[0] - Vector((-.27, -.08, .058))).length)[1].copy()
     # Jaw tips descend below the neck on the front. The inclined plane follows
@@ -131,9 +131,6 @@ def make_segments(mesh, pivots, neck, texture, samples):
             name = "upperleg" if p.z >= pivots[f"lowerleg.{side}"].z else "lowerleg" if p.z >= pivots[f"foot.{side}"].z else "foot"
             name += "." + side
         face[labels] = names.index(name)
-        red, green, blue = texture.get(centre_uv(face, uv))
-        if name == "head" and .36 < p.z < .50 and p.y < -.24 and .075 < abs(p.x) < .23 and red > .82 and green > .59 and blue < .53:
-            face.material_index = 1
 
     # Let contiguous pieces vote away small fragments created where a local
     # cutting plane grazes an adjacent joint or the edges of the ribs.
@@ -242,10 +239,12 @@ def fit(rig, body, scale, bottom):
     shader = body.active_material.node_tree.nodes.get("Principled BSDF")
     image = next(node for node in body.active_material.node_tree.nodes if node.type == "TEX_IMAGE")
     body.active_material.name = "Bone Bud B"
-    eyes = body.active_material.copy()
-    eyes.name = "Orange eyes"
+    eyes = bpy.data.materials.new("Orange eyes")
+    eyes.use_nodes = True
     eye_shader = eyes.node_tree.nodes.get(shader.name)
-    eye_shader.inputs["Emission Color"].default_value = (1, .323143, .027321, 1)
+    gold = (1, .584078, .074214, 1)  # #FFC94D in linear RGB
+    eye_shader.inputs["Base Color"].default_value = gold
+    eye_shader.inputs["Emission Color"].default_value = gold
     eye_shader.inputs["Emission Strength"].default_value = 1
     body.data.materials.append(eyes)
 
@@ -262,7 +261,7 @@ def fit(rig, body, scale, bottom):
         for joint in ("upperarm", "lowerarm", "wrist"):
             point = pivots[f"{joint}.{side}"]
             print(f"Painted arm landmark {joint}.{side} {tuple(round(c, 4) for c in point)}", flush=True)
-    mesh, names, labels = make_segments(mesh, pivots, neck, texture, samples)
+    mesh, names, labels = make_segments(mesh, pivots, neck, samples)
     # Rotate the source A-pose into the stock T-pose before binding. Move the
     # corresponding pivot positions with the sculpt, while leaving rig axes intact.
     rotations = {}
@@ -296,6 +295,18 @@ def fit(rig, body, scale, bottom):
             vert[deform][groups[name]] = 1
         vert.co.z -= bottom
         vert.co *= scale
+    # The sculpted sockets are slightly asymmetric. Add round cores over the
+    # painted highlights and bind them rigidly to the same head as the sockets.
+    for x, y, z in ((-.137, -.296, .405), (.139, -.287, .399)):
+        center = Vector((x, y, z - bottom)) * scale
+        sphere = bmesh.ops.create_uvsphere(mesh, u_segments=24, v_segments=16, radius=.049 * scale)
+        for vert in sphere["verts"]:
+            vert.co += center
+            vert[deform][groups["head"]] = 1
+            for face in vert.link_faces:
+                face.material_index = 1
+                face.smooth = True
+        print(f"Eye core {tuple(round(c, 4) for c in center)}", flush=True)
     bmesh.ops.recalc_face_normals(mesh, faces=list(mesh.faces))
     mesh.to_mesh(body.data)
     mesh.free()
@@ -401,6 +412,10 @@ def main():
     scale = height / (max(v.co.z for v in body.data.vertices) - bottom)
     print(f"Legacy height {height:.6f}, source ground {bottom:.6f}, scale {scale:.6f}", flush=True)
     fit(rig, body, scale, bottom)
+    for slot in body.material_slots:   # glTF omits metallicFactor when it is 1, and three.js then renders the boss black
+        bsdf = next(n for n in slot.material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        for link in list(bsdf.inputs["Metallic"].links): slot.material.node_tree.links.remove(link)
+        bsdf.inputs["Metallic"].default_value = 0.0
     activate(body)
     rig.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(DEST), export_format="GLB", use_selection=True,

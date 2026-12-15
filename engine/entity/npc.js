@@ -149,7 +149,7 @@ export class Npcs {
     this.btn = { hidden: true };   // the on-screen Talk button is gone (owner, 2026-11-26): tap the islander or the bubble over their head
     // a tap or click on an islander's body talks to them; it is checked before the world gets the press
     game.canvas.addEventListener('pointerdown', e => { const n = this.hit(e.clientX, e.clientY); if (!n || this.talking) return; e.stopImmediatePropagation(); e.preventDefault(); this.tryTalk(n); }, true);
-    addEventListener('keydown', e => { if (e.code === 'KeyE' && this.near && !this.talking && !(e.target.closest && e.target.closest('input,textarea'))) this.talk(this.near); if (e.code === 'Escape' && this.talking && !this.frameEl) this.end(); });
+    addEventListener('keydown', e => { if (e.code === 'KeyE' && this.near && !this.talking && !(e.target.closest && e.target.closest('input,textarea'))) this.talk(this.near); if (e.code === 'Escape' && this.talking && !this.frameEl && !this.talking.fixedDialogue) this.end(); });
     addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return; if (e.data.type === 'fc-race-result') this.result = e.data; if (e.data.type === 'fc-game-back') this.closeGame();
       if (e.data.type === 'fc-bridge-result' && this.onBridge) this.onBridge(e.data);   // paid by the island's beaver quest, never from msg.coins, and kept apart from the fox's race result
       if (e.data.type === 'fc-track' && typeof e.data.e === 'string') this.g.track(e.data.e, e.data.d || {}); });
@@ -200,6 +200,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   // called after the follow camera has moved: while talking, lift the camera to a side view that holds both faces
   frame(dt){
     const n = this.talking; if (!n) return; const g = this.g, P = g.player.body, cam = g.camera;
+    if (n.fixedDialogue) return;
     const mid = new THREE.Vector3((P.x + n.p.x) / 2, (P.y + n.p.y) / 2 + 1.15, (P.z + n.p.z) / 2), dx = n.p.x - P.x, dz = n.p.z - P.z, d = Math.hypot(dx, dz) || 1;
     const side = new THREE.Vector3(-dz / d, 0, dx / d); if (!this.side){ const a = mid.clone().addScaledVector(side, 4), b = mid.clone().addScaledVector(side, -4), ha = g.world.lineHit(mid, a), hb = g.world.lineHit(mid, b);
       this.side = (ha === null) !== (hb === null) ? (ha === null ? 1 : -1) : a.distanceToSquared(this.cam0) < b.distanceToSquared(this.cam0) ? 1 : -1; }   // the side with a clear view, else the nearer one
@@ -216,6 +217,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     this.cam0 = g.camera.position.clone(); this.camP = g.camera.position.clone(); this.camAt = new THREE.Vector3(g.player.body.x, g.player.body.y + 1, g.player.body.z);
     this.pick = { s: 0, l: 0 }; document.body.classList.add('talking'); g.music && g.music.theme && g.music.theme(TALK_SONGS[n.def.id]);   // the islander's own song while you talk g.player.mineUp && g.player.mineUp(); g.sound.play('pop'); g.track('npc_talk', { npc: n.def.id });
     const d = this.dlg = el('div', 'npc-dlg', `<img class="bust" alt=""><div class="card"><b class="who"></b><p class="line"></p><small class="note"></small><div class="pick"></div><div class="row"><button class="later"></button><button class="next"></button></div></div>`);
+    if (n.showCard) d.className = 'bonebud-dialogue';
     d.querySelector('.who').textContent = n.def[i18n.lang]; d.querySelector('.later').textContent = this.w(n, 'later'); d.querySelector('.later').onclick = () => { const c = this.cards && this.cards[this.ci]; this.end(); c && c.onLater && c.onLater(); };
     d.querySelector('.next').onclick = () => this.next(); document.body.appendChild(d); this.show();
   }
@@ -232,17 +234,42 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     this.voice(line[1]); const txt = line[2]; let k = 0; this.fitLine(p, txt); this.full = txt;
     this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; } }, 28);
   }
+  typeCard(p, c){
+    clearInterval(this.tw); const txt = this.full = c.text; let k = 0; this.fitLine(p, txt); this.note = c.note || '';
+    this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; this.dlg.querySelector('.note').textContent = this.note; } }, 24);
+  }
   showCard(){
     const n = this.talking, d = this.dlg, c = this.cards[this.ci], last = this.ci === this.cards.length - 1, p = d.querySelector('.line');
+    if (n.showCard) return n.showCard(this, c, last);
     d.querySelector('.bust').src = c.bust || n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png'); d.querySelector('.who').textContent = c.who || n.def[i18n.lang];   /* c.who / c.bust: another speaker on this card (the robots answer each other) */ d.classList.remove('picking'); d.querySelector('.pick').innerHTML = ''; d.querySelector('.note').textContent = '';
     d.querySelector('.next').textContent = last ? (c.ok || this.w(n, 'close')) : this.w(n, 'next'); const lt = d.querySelector('.later'); lt.style.visibility = last && c.later ? '' : 'hidden'; if (c.later) lt.textContent = c.later;
-    clearInterval(this.tw); this.voice(c.voice ? c.voice + '-' + i18n.lang : null); const txt = this.full = c.text; let k = 0; this.fitLine(p, txt); this.note = c.note || '';
-    this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; d.querySelector('.note').textContent = this.note; } }, 24);
+    this.voice(c.voice ? c.voice + '-' + i18n.lang : null);
+    this.typeCard(p, c);
+    const required = c.choices?.some(choice => choice.choose) || false;
+    d.classList.toggle('npc-answers', !!c.choices);
+    d.classList.toggle('npc-answer-required', required);
+    if (!c.choices) return;
+    const pick = d.querySelector('.pick'), opts = el('div', 'opts');
+    for (const choice of c.choices){
+      const item = el(choice.choose ? 'button' : 'div', 'opt' + (choice.correct ? ' on' : ''));
+      if (choice.icon) item.innerHTML = choice.icon;
+      const label = document.createElement('span');
+      label.textContent = choice.label;
+      item.append(label);
+      if (choice.choose){
+        item.type = 'button';
+        item.onclick = () => choice.choose();
+      }
+      opts.append(item);
+    }
+    pick.append(opts);
+
   }
   // the panel is sized to the whole line before the typewriter starts: no empty band, and no jump while the words appear
   fitLine(p, txt){ p.style.minHeight = '0'; p.textContent = txt; p.style.minHeight = p.offsetHeight + 'px'; p.textContent = ''; }
   voice(clip){ if (this.audio){ this.audio.pause(); this.audio = null; } if (!clip || !this.g.sound.on) return; const a = this.audio = new Audio(this.talking.def.voice + clip + '.mp3'); a.volume = .95; a.play().catch(() => {}); }
   next(){
+    if (this.dlg?.classList.contains('npc-answer-required')) return;
     if (this.tw){ clearInterval(this.tw); this.tw = null; this.dlg.querySelector('.line').textContent = this.full; if (this.cards) this.dlg.querySelector('.note').textContent = this.note; return; }   // first tap finishes the line
     if (this.cards){ this.g.sound.play('pop'); const c = this.cards[this.ci]; if (this.ci < this.cards.length - 1){ this.ci++; return this.showCard(); }
       const more = c.onOk && c.onOk(); if (more && more.length){ this.cards = more; this.ci = 0; return this.showCard(); } return this.end(); }
@@ -264,5 +291,5 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     g.hud.say(this.w(n, won ? 'won' : 'lost') + ' · ' + this.w(n, 'right', { a: r.right, b: r.total }), 5000); g.sound.play(won ? 'star' : 'pop');
     if (won) g.particles.burst(new THREE.Vector3(n.p.x, n.p.y + 1.6, n.p.z), { color: '#ffc94d', shape: 'star', n: 16, speed: 3 });
   }
-  end(){ this.voice(null); clearInterval(this.tw); if (this.dlg){ this.dlg.remove(); this.dlg = null; } this.talking = null; this.g.talking = false; document.body.classList.remove('talking'); this.g.music && this.g.music.theme && this.g.music.theme(null); this.g.cam.inited = false; }
+  end(){ this.stopSpeaker?.(); this.stopSpeaker = null; if (this.talking?.fixedDialogue && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); this.voice(null); clearInterval(this.tw); if (this.dlg){ this.dlg.remove(); this.dlg = null; } this.talking = null; this.g.talking = false; document.body.classList.remove('talking'); this.g.music && this.g.music.theme && this.g.music.theme(null); this.g.cam.inited = false; }
 }
