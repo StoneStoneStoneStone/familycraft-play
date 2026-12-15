@@ -16,15 +16,15 @@ try {
   C.markers = await p.evaluate(() => { const g = window.__g, S = g.room.fishSpots, W = g.world; return S.length === 5 && S.every(s => s.signs && s.signs.length === (s.i ? 1 : 2) && s.marker === s.signs[0] && s.signs.every(m => m.parent === g.scene && m.visible && Math.abs(m.position.x - W.wx(s.stand[0])) <= 6 && Math.abs(m.position.z - W.wx(s.stand[1])) <= 2)); });
   C.castCellWater = await p.evaluate(() => { const g = window.__g, R = g.room, r = 2.5, half = i => 0; return R.fishSpots.every(s => { const dx = Math.max(Math.abs(s.cast[0] - s.stand[0]) - half(s.i), 0), dz = Math.max(Math.abs(s.cast[1] - s.stand[1]) - half(s.i), 0); return R.isWater(s.cast[0], s.cast[1]) && Math.hypot(dx, dz) <= r && typeof s.habitat === 'string'; }); });
   /* isWater calls the pier deck and the trade boat's berth 'sea': check the cast cells by hand against the real rectangles */
-  C.castNotBlocked = await p.evaluate(() => { const R = window.__g.room, inR = (c, [x0, x1, z0, z1]) => c[0] >= x0 && c[0] <= x1 && c[1] >= z0 && c[1] <= z1; return R.fishSpots.every(s => !inR(s.cast, [52, 55, 88, 95]) && !inR(s.cast, [56, 59, 89, 93]) && !inR(s.cast, [46, 51, 88, 95]) && !inR(s.cast, [54, 55, 82, 87])); });
+  C.castNotBlocked = await p.evaluate(() => { const R = window.__g.room, inR = (c, [x0, x1, z0, z1]) => c[0] >= x0 && c[0] <= x1 && c[1] >= z0 && c[1] <= z1; return R.fishSpots.every(s => !inR(s.cast, [52, 55, 96, 103]) && !inR(s.cast, [56, 59, 97, 101]) && !inR(s.cast, [46, 51, 96, 103]) && !inR(s.cast, [54, 55, 90, 95])); });
   /* stops-brief 2026-12-10: stop 1 is on the beach jetty (deck y=1, casting east), not the arrival pier */
-  C.jettyStand = await p.evaluate(() => { const g = window.__g, s = g.room.fishSpots[0], W = g.world; return s.stand.join() === '73,95' && s.post.join() === '72,95' && s.cast[0] > 73 && s.cast[1] === 95 && Math.abs(s.marker.position.y - 1) < .01 && W.top(73, 95) === 1 && W.top(70, 94) === 1; });
+  C.jettyStand = await p.evaluate(() => { const g = window.__g, s = g.room.fishSpots[0], W = g.world; return s.stand.join() === '73,103' && s.post.join() === '72,103' && s.cast[0] > 73 && s.cast[1] === 103 && Math.abs(s.marker.position.y - 1) < .01 && W.top(73, 103) === 1 && W.top(70, 102) === 1; });
   /* the arrival pier keeps no fishing sign or spot: no marker, stand, post, cast or pad on the pier, berth or trade boat */
-  C.pierClean = await p.evaluate(() => { const g = window.__g, R = g.room, W = g.world, inR = (c, [x0, x1, z0, z1]) => c[0] >= x0 && c[0] <= x1 && c[1] >= z0 && c[1] <= z1, bad = [[52, 55, 88, 95], [56, 59, 89, 93], [46, 51, 88, 95]];
+  C.pierClean = await p.evaluate(() => { const g = window.__g, R = g.room, W = g.world, inR = (c, [x0, x1, z0, z1]) => c[0] >= x0 && c[0] <= x1 && c[1] >= z0 && c[1] <= z1, bad = [[52, 55, 96, 103], [56, 59, 97, 101], [46, 51, 96, 103]];
     return R.fishSpots.every(s => [s.stand, s.post, s.cast, s.pad, [Math.round(s.marker.position.x + W.H0), Math.round(s.marker.position.z + W.H0)]].every(c => !bad.some(r => inR(c, r)))); });
   /* jetty and platform decks: protected from digging/building, and the jetty deck walkable (solid at y=0, clear above) */
   C.decksProtected = await p.evaluate(() => { const g = window.__g, W = g.world, L = g.room.fishJetty.userData.bounds; let ok = !!L;
-    for (let x = 68; x <= 73; x++) for (let z = 93; z <= 95; z++) ok = ok && W.lock(x, z) && W.solid(x, 0, z) && !W.solid(x, 1, z) && !W.solid(x, 2, z);
+    for (let x = 68; x <= 73; x++) for (let z = 101; z <= 103; z++) ok = ok && W.lock(x, z) && W.solid(x, 0, z) && !W.solid(x, 1, z) && !W.solid(x, 2, z);
     for (const p of g.room.platforms.filter(Boolean)) ok = ok && !!p.parent; return ok; });
   /* fix round 1 (C1): the cast cell is the farthest unblocked water cell within castRange, so it is 2+ cells out wherever the water allows */
   C.castFar = await p.evaluate(() => { const g = window.__g, R = g.room, r = 2.5; return R.fishSpots.every(s => { const h = 0, D = (x, z) => Math.hypot(Math.max(Math.abs(x - s.stand[0]) - h, 0), Math.max(Math.abs(z - s.stand[1]) - h, 0));
@@ -35,13 +35,13 @@ try {
   C.markerBeside = await p.evaluate(() => { const g = window.__g, W = g.world, J = g.room.fishJetty.userData.bounds, cell = m => [Math.round(m.position.x + W.H0), Math.round(m.position.z + W.H0)];
     return g0().room.fishSpots.every(s => s.signs.every(m => { const c = cell(m), b = new THREE_Box(m); if (Math.abs(m.position.y - (s.top + (s.i ? .05 : 0))) > .01 || b.h < .6 || b.h > .8) return false;
       if (c[0] === s.stand[0] && c[1] === s.stand[1]) return false;
-      if (s.i === 0) return (m.position.x < J.x0 || m.position.x > J.x1) && c[1] === 94 && c[0] >= 68 && c[0] <= 73;
+      if (s.i === 0) return (m.position.x < J.x0 || m.position.x > J.x1) && c[1] === 102 && c[0] >= 68 && c[0] <= 73;
       const [x0, x1, z0, z1] = s.deck; return c[0] >= x0 && c[0] <= x1 && c[1] >= z0 && c[1] <= z1 && g.room.isWater(c[0], c[1]) && Math.abs(Math.atan2(Math.sin(m.rotation.y - Math.atan2(s.out[0], s.out[1])), Math.cos(m.rotation.y - Math.atan2(s.out[0], s.out[1])))) < 1e-3; }));
     function THREE_Box(m){ let y0 = 1e9, y1 = -1e9; m.updateMatrixWorld(true); m.traverse(o => { if (o.isMesh){ o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld); y0 = Math.min(y0, bb.min.y); y1 = Math.max(y1, bb.max.y); } }); return { h: y1 - y0 }; } });
   /* fix7: no rope rail on the beach jetty (posts and ropes gone), the lantern stays */
   C.jettyNoRail = await p.evaluate(() => { const J = window.__g.room.fishJetty, loose = J.children.filter(o => o.isMesh && !o.isInstancedMesh).length; let lamp = 0; J.traverse(o => { if (/lantern/.test(o.name)) lamp++; }); return loose === 0 && lamp >= 1;   /* rail posts and rope spans were plain meshes straight on the jetty group */ });
   /* the signs never stand on a pier bench, seat, pot or lamp (owner 2026-12-10) */
-  C.markerClearOfPier = await p.evaluate(() => { const g = window.__g, P = g.room.pier.userData, pts = [...P.seats, ...P.lamps.map(l => l.position), P.pot, { x: g.world.wx(54.85), z: g.world.wx(90) }, { x: g.world.wx(54.85), z: g.world.wx(93.65) }];
+  C.markerClearOfPier = await p.evaluate(() => { const g = window.__g, P = g.room.pier.userData, pts = [...P.seats, ...P.lamps.map(l => l.position), P.pot, { x: g.world.wx(54.85), z: g.world.wx(98) }, { x: g.world.wx(54.85), z: g.world.wx(101.65) }];
     return pts.length >= 10 && g.room.fishSpots.every(s => pts.every(q => Math.hypot(s.marker.position.x - q.x, s.marker.position.z - q.z) >= 0.6)); });
   C.habitats = await p.evaluate(() => window.__g.room.fishSpots.map(s => s.habitat).join() === 'sea,creek,pond,mouth,sea');
   await p.evaluate(() => { const g = window.__g, I = g.inv; I.add('rod_wood', 1, true); I.sel = I.slots.findIndex(s => s && s.id === 'rod_wood'); g.bus.emit('inv', { gained: 0, slot: I.sel }); });
@@ -177,15 +177,15 @@ try {
     return k.pad === k.stopFor(g.day.d) && !!P && stall[0] === P.stall[0] && stall[1] === P.stall[1] && n.def.th === 'เหมียวฟิชชี่' && n.def.en === 'Fishy Cat' && n.prop.name === 'basket stall'
       && (n.tag.textContent === '' || (n.tag.textContent.includes('เหมียวฟิชชี่') && !/กระดก|Kradok/.test(n.tag.textContent))); });   /* the tag is filled only while on screen: the name itself is checked above */
   /* day 0 (a new island) is not the Sea Pier: the stall is far from the trade boat */
-  C.day0NotBoat = await p.evaluate(() => { const k = K.k(); return k.stops.length === 5 && k.stops.every(i => { const P = k.plans[i]; return !!P && Math.min(...[P.stall, P.rest].map(c => K.cheb(c, [48, 91]))) > 10; }); });
+  C.day0NotBoat = await p.evaluate(() => { const k = K.k(); return k.stops.length === 5 && k.stops.every(i => { const P = k.plans[i]; return !!P && Math.min(...[P.stall, P.rest].map(c => K.cheb(c, [48, 99]))) > 10; }); });
   /* he waits at his rest spot (and walks to a second spot when there is one), never on water, the berth, the trade boat or the stall's cell */
   C.dryLoop = await p.evaluate(() => { const g = window.__g, k = K.k(), n = k.npc, B = g.player.body, keep = [B.x, B.z]; B.x += 40; let wet = 0, paused = 0;
-    for (let s = 0; s < 600; s++){ k.update(.05); const c = K.cell(n.p), onJ = c[0] >= 68 && c[0] <= 73 && c[1] >= 93 && c[1] <= 95; if (!K.dry(c) && !onJ) wet++; if (k.wait > 0) paused++; }
+    for (let s = 0; s < 600; s++){ k.update(.05); const c = K.cell(n.p), onJ = c[0] >= 68 && c[0] <= 73 && c[1] >= 101 && c[1] <= 103; if (!K.dry(c) && !onJ) wet++; if (k.wait > 0) paused++; }
     B.x = keep[0]; B.z = keep[1]; return wet === 0 && paused > 100 && Math.abs(k.pauseSec - 3) < 1e-6; });
   /* every planned stop: stall and rest spot within 1 cell of open water, off walkways and keep-out props, not the post or the child's cells; 200 s of walking stays dry */
   C.allPadsDry = await p.evaluate(() => { const g = window.__g, R = g.room, k = K.k(), n = k.npc, B = g.player.body, keep = [B.x, B.z], bad = [], env = k.env(); B.x += 60;
     if (k.stops.length < 3) bad.push('stops ' + k.stops);
-    for (const i of k.stops){ const P = k.plans[i], s = R.fishSpots[i], half = 0, onJ = c => i === 0 && c[0] >= 68 && c[0] <= 73 && c[1] >= 93 && c[1] <= 95; k.place(i);
+    for (const i of k.stops){ const P = k.plans[i], s = R.fishSpots[i], half = 0, onJ = c => i === 0 && c[0] >= 68 && c[0] <= 73 && c[1] >= 101 && c[1] <= 103; k.place(i);
       for (const c of [P.stall, P.rest]) if (!onJ(c) && (!K.byWater(c) || !K.dry(c) || env.keep(c[0], c[1])) || env.path(c[0], c[1]) || (c[0] === s.post[0] && c[1] === s.post[1]) || K.cheb(c, s.stand) <= half) bad.push(i + ' cell ' + c);
       if (K.cheb(P.rest, s.post) > 5 || K.cheb(P.stall, P.rest) > 2) bad.push(i + ' far ' + P.rest);
       let wet = 0, onStall = 0; for (let t = 0; t < 4000; t++){ k.update(.05); const c = K.cell(n.p); if (!K.dry(c) && !onJ(c)) wet++; if (c[0] === k.stall[0] && c[1] === k.stall[1]) onStall++; }
@@ -350,12 +350,12 @@ try {
     for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++){ const x = s.stand[0] + dx, z = s.stand[1] + dz; if (R.stopRing.has(x + ',' + z)) n++; else if (!R.isWater(x, z) && !W.lock(x, z)) free++; }
     return n <= 12 && free > 0; }); });
   await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2 });
-  await p.evaluate(() => { const g = window.__g, W = g.world, B = g.player.body, k = K.k(); k.place(2); k.hold = 99; B.x = W.wx(65); B.z = W.wx(53); B.y = W.top(65, 53) + .01; B.vx = B.vz = B.vy = 0; g.player.model.visible = true; g.cam.pitch = .95; T.F().reveal.clear(); });
+  await p.evaluate(() => { const g = window.__g, W = g.world, B = g.player.body, k = K.k(); k.place(2); k.hold = 99; B.x = W.wx(65); B.z = W.wx(61); B.y = W.top(65, 61) + .01; B.vx = B.vz = B.vy = 0; g.player.model.visible = true; g.cam.pitch = .95; T.F().reveal.clear(); });
   { let best = 0, bestD = 9; for (let j = 0; j < 16; j++){ const yaw = j * Math.PI / 8, d = await p.evaluate(async yaw => { const g = window.__g, W = g.world; g.cam.yaw = yaw; await new Promise(r => setTimeout(r, 200));
-      const v = K.k().npc.p.clone().project(g.camera), c = new (g.camera.position.constructor)(W.wx(66), W.top(66, 53), W.wx(53)).project(g.camera); return v.z > 1 || c.z > 1 ? 9 : Math.abs(v.x + c.x) / 2 + Math.abs((v.y + c.y) / 2 + .05); }, yaw); if (d < bestD){ bestD = d; best = yaw; } }
+      const v = K.k().npc.p.clone().project(g.camera), c = new (g.camera.position.constructor)(W.wx(66), W.top(66, 61), W.wx(61)).project(g.camera); return v.z > 1 || c.z > 1 ? 9 : Math.abs(v.x + c.x) / 2 + Math.abs((v.y + c.y) / 2 + .05); }, yaw); if (d < bestD){ bestD = d; best = yaw; } }
     await p.evaluate(yaw => { window.__g.cam.yaw = yaw; }, best); await W(900); }
-  C.ringRefuse = await p.evaluate(() => { const g = window.__g, R = g.room, W = g.world, P = g.player, B = P.body, I = g.inv, x = 66, z = 53, top = W.top(x, z);
-    B.x = W.wx(65); B.z = W.wx(53); B.y = W.top(65, 53) + .01; B.vx = B.vz = B.vy = 0;
+  C.ringRefuse = await p.evaluate(() => { const g = window.__g, R = g.room, W = g.world, P = g.player, B = P.body, I = g.inv, x = 66, z = 61, top = W.top(x, z);
+    B.x = W.wx(65); B.z = W.wx(61); B.y = W.top(65, 61) + .01; B.vx = B.vz = B.vy = 0;
     let k = I.slots.findIndex((s, i) => i < 8 && s && s.id === 'planks'); if (k < 0){ k = I.slots.findIndex((s, i) => i < 8 && !s); if (k < 0) k = 7; I.slots[k] = { id: 'planks', n: 8 }; } I.select(k);
     const said = [], say = g.hud.say; g.hud.say = function(t, ms){ said.push(t); return say.call(this, t, ms); };
     const t = () => ({ x, y: top - 1, z, n: [0, 1, 0], b: W.get(x, top - 1, z) }), b0 = W.get(x, top - 1, z);
@@ -379,14 +379,14 @@ try {
   await p.reload({ waitUntil: 'networkidle0', timeout: 90000 }); await ready();
   C.oldSaveLoads = await p.evaluate(() => { const g = window.__g, F = g.room.fishing; return !!F && Object.keys(F.book()).length === 0 && F.save().freeRod === false && F.state === 'idle'; });
   /* final review 2, I1: a save from before the jetty and platforms keeps a player's builds and holes on deck cells (never deleted, still diggable); the rest of each deck is laid and locked */
-  const deckCells = () => { const out = [], L = [[68, 73, 93, 95], [39, 40, 49, 50], [65, 66, 51, 52], [31, 32, 73, 74], [87, 88, 69, 70]]; L.forEach(([x0, x1, z0, z1], k) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) out.push([x, z, k]); }); return out; };
+  const deckCells = () => { const out = [], L = [[68, 73, 101, 103], [39, 40, 57, 58], [65, 66, 59, 60], [31, 32, 81, 82], [87, 88, 77, 78]]; L.forEach(([x0, x1, z0, z1], k) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) out.push([x, z, k]); }); return out; };
   C.allDecksLocked = await p.evaluate(cells => cells.every(([x, z]) => window.__g.world.lock(x, z)), deckCells());
   const old = await p.evaluate(async () => { const g = window.__g, W = g.world, { BLOCK } = await import(new URL('engine/world/voxel.js', location.href).href), R = g.room, lk = W.lock; W.lock = null;
     const land = i => { const P = R.platforms[i] && R.fishSpots.find(s => s.i === i), d = P.deck, out = []; for (let x = d[0]; x <= d[1]; x++) for (let z = d[2]; z <= d[3]; z++) if (!R.isWater(x, z)) out.push([x, z]); return out; };
     const wet = i => { const d = R.fishSpots.find(s => s.i === i).deck; for (let x = d[0]; x <= d[1]; x++) for (let z = d[2]; z <= d[3]; z++) if (R.isWater(x, z)) return [x, z]; };
-    W.set(69, 1, 94, BLOCK.stone); W.set(69, 2, 94, BLOCK.stone);   /* a hut wall built on the sand/sea before the jetty */
-    W.set(70, 0, 93, BLOCK.planks);                                  /* a sea floor build where the deck block now goes */
-    W.set(68, 0, 95, 0);                                             /* an untouched cell from before the jetty: no deck block yet */
+    W.set(69, 1, 102, BLOCK.stone); W.set(69, 2, 102, BLOCK.stone);   /* a hut wall built on the sand/sea before the jetty */
+    W.set(70, 0, 101, BLOCK.planks);                                  /* a sea floor build where the deck block now goes */
+    W.set(68, 0, 103, 0);                                             /* an untouched cell from before the jetty: no deck block yet */
     const [hx, hz] = land(2)[0], ht = W.top(hx, hz); W.set(hx, ht - 1, hz, 0);   /* a hole dug in the pond bank */
     const [bx, bz] = land(3)[0], bt = W.top(bx, bz); W.set(bx, bt, bz, BLOCK.planks);   /* a block on the river-mouth bank */
     const [sx, sz] = wet(4), sy = R.fishSpots.find(s => s.i === 4).top - 1; W.set(sx, sy, sz, BLOCK.stone);   /* a sea build where the outer-beach deck block goes */
@@ -396,10 +396,10 @@ try {
       ring: { stall: [qx, qt, qz], lane: [ln[0], lt, ln[1]], plans: s2.plans.map(P => [P.stall, P.rest]) } }; });
   await p.reload({ waitUntil: 'networkidle0', timeout: 90000 }); await ready();
   C.oldSaveBuildsKept = await p.evaluate(o => { const W = window.__g.world, B = o.B;
-    return W.get(69, 1, 94) === B.stone && W.get(69, 2, 94) === B.stone && W.get(70, 0, 93) === B.planks && !W.get(...o.hole) && W.get(...o.bank) === B.planks && W.get(...o.sea) === B.stone; }, old);
-  C.oldSaveBuildsFree = await p.evaluate(o => { const W = window.__g.world; return [[69, 94], [70, 93], [o.hole[0], o.hole[2]], [o.bank[0], o.bank[2]], [o.sea[0], o.sea[2]]].every(([x, z]) => !W.lock(x, z)); }, old);
-  C.oldSaveRestLocked = await p.evaluate((o, cells) => { const W = window.__g.world, skip = [[69, 94], [70, 93], [o.hole[0], o.hole[2]], [o.bank[0], o.bank[2]], [o.sea[0], o.sea[2]]].map(c => c.join());
-    return W.get(68, 0, 95) === o.B.deck && cells.filter(([x, z]) => !skip.includes(x + ',' + z)).every(([x, z]) => W.lock(x, z)); }, old, deckCells());
+    return W.get(69, 1, 102) === B.stone && W.get(69, 2, 102) === B.stone && W.get(70, 0, 101) === B.planks && !W.get(...o.hole) && W.get(...o.bank) === B.planks && W.get(...o.sea) === B.stone; }, old);
+  C.oldSaveBuildsFree = await p.evaluate(o => { const W = window.__g.world; return [[69, 102], [70, 101], [o.hole[0], o.hole[2]], [o.bank[0], o.bank[2]], [o.sea[0], o.sea[2]]].every(([x, z]) => !W.lock(x, z)); }, old);
+  C.oldSaveRestLocked = await p.evaluate((o, cells) => { const W = window.__g.world, skip = [[69, 102], [70, 101], [o.hole[0], o.hole[2]], [o.bank[0], o.bank[2]], [o.sea[0], o.sea[2]]].map(c => c.join());
+    return W.get(68, 0, 103) === o.B.deck && cells.filter(([x, z]) => !skip.includes(x + ',' + z)).every(([x, z]) => W.lock(x, z)); }, old, deckCells());
   /* fix6: the blocks from before the ring are kept and free to dig (no "can't build" line, the dig starts); the stall takes the pond stop's first fallback (the same on every machine);
      every other ring cell stays locked */
   await p.waitForFunction(() => window.__g.room.kradok, { timeout: 30000 });
@@ -412,7 +412,7 @@ try {
     const ok = P.stall.join() === want[0].join() && P.rest.join() === want[1].join() && st.join() === want[0].join() && [P.stall, P.rest].every(c => E.dry(...c) && !E.keep(...c) && !E.path(...c));
     k.place(k.stopFor(g.day.d)); return ok; }, old);
   C.ringRestLocked = await p.evaluate(o => { const R = window.__g.room, W = window.__g.world, skip = [o.ring.stall, o.ring.lane].map(c => c[0] + ',' + c[2]);
-    return [...R.stopRing].filter(k => !skip.includes(k)).every(k => { const [x, z] = k.split(',').map(Number); return W.lock(x, z) || [[69, 94], [70, 93], [o.hole[0], o.hole[2]], [o.bank[0], o.bank[2]], [o.sea[0], o.sea[2]]].some(c => c.join() === k); }); }, old);
+    return [...R.stopRing].filter(k => !skip.includes(k)).every(k => { const [x, z] = k.split(',').map(Number); return W.lock(x, z) || [[69, 102], [70, 101], [o.hole[0], o.hole[2]], [o.bank[0], o.bank[2]], [o.sea[0], o.sea[2]]].some(c => c.join() === k); }); }, old);
 } finally {
   console.log(JSON.stringify(C, null, 1)); console.log('errors', errs.slice(0, 5)); await b.close();
 }
