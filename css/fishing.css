@@ -175,39 +175,56 @@
 #catchReveal .crFull{position:absolute;left:8px;top:90px;width:230px;margin:0;display:none;flex-direction:column;padding:6px 10px;border-radius:12px;background:rgba(229,72,77,.94);border:2px solid var(--fc-ink);color:#FFF8EC;font:500 13px/20px 'Mitr',sans-serif;box-shadow:0 3px 0 var(--fc-ink)}
 #catchReveal .crFull span[lang=en]{font:500 12px/16px 'Fredoka',sans-serif}
 #catchReveal.full .crFull{display:flex}
-/* the plaque: oak-and-cream 9-slice, the NEW! ribbon pinned over its top edge, the words, the fact on a lighter inset, Continue at the bottom */
-#catchReveal .crPlaque{position:absolute;left:478px;top:14px;width:318px;height:328px;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:22px 6px 4px;
+/* the right side, Panel A "Collector's Plaque" (fix8, owner pick, design/fishing/premium/reveal-panel/reveal-panel.md). Every piece sits at the sheet's px box:
+   plaque content box origin = screen (511, 54), so a piece at screen (x, y) is at (x - 511, y - 54) */
+#catchReveal .crPlaque{position:absolute;left:473px;top:16px;width:322px;height:325px;box-sizing:border-box;padding:0;
   border:18px solid transparent;border-image:url(../img/fishing/fishing_reveal_plaque_9s.png) 40 fill / 18px stretch;filter:drop-shadow(0 6px 8px rgba(20,12,4,.4));opacity:0;transform:translateX(16px);transition:opacity .2s,transform .25s ease-out}
 #catchReveal.in .crPlaque{opacity:1;transform:none}
-#catchReveal .crNew{position:absolute;left:50%;top:-50px;width:156px;height:78px;margin:0 0 0 -78px;display:none;flex-direction:column;align-items:center;justify-content:center;padding-bottom:6px;box-sizing:border-box;background:url(../img/fishing/fishing_badge_new.png) center/contain no-repeat;z-index:2}
+#catchReveal .crPlaque > *{position:absolute;box-sizing:border-box}
+/* NEW!: a small Sun ribbon over the plaque's top edge, both words on one line (124 x 35) */
+#catchReveal .crNew{left:81px;top:-28px;width:124px;height:35px;margin:0;display:none;flex-direction:row;align-items:center;justify-content:center;gap:6px;padding:0 0 1px;z-index:2;
+  background:linear-gradient(180deg,#FFE58C 0%,#FFC94D 52%,#F0A92A 100%);border-top:2px solid #B9781C;border-bottom:2px solid #9A5E12;clip-path:polygon(0 0,100% 0,92% 50%,100% 100%,0 100%,8% 50%)}
 #catchReveal.first .crNew{display:flex}
 #catchReveal.first.in .crNew{animation:crRibbon .35s .05s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes crRibbon{from{transform:scale(.4) rotate(-8deg);opacity:0}}
-#catchReveal .crNew b{font:600 18px/26px 'Mitr',sans-serif;color:var(--fc-ink)}
-#catchReveal .crNew span{font:600 10px/11px 'Fredoka',sans-serif;letter-spacing:.06em;color:#7A4A12}
-#catchReveal .crInfo{display:flex;flex-direction:column;align-items:center;text-align:center}
-#catchReveal .crTh{margin:0;font:500 30px/46px 'Mitr',sans-serif;color:var(--fc-ink);padding:2px 0 0;white-space:nowrap}   /* padding holds Mitr's tall marks inside the box */
-#catchReveal .crEn{margin:0;font:600 17px/21px 'Fredoka',sans-serif;color:var(--fc-oak-dark)}
-#catchReveal .crJoke{display:none;text-align:center;padding:0 4px}
-#catchReveal.odd .crJoke{display:block}
-#catchReveal .crJokeTh{margin:0;font:500 14px/20px 'Mitr',sans-serif;color:#B7343A}   /* the joke reads first, right under the name (audit: the joke lands from the plaque) */
-#catchReveal .crJokeEn{margin:0;font:500 13px/16px 'Fredoka',sans-serif;color:#9A3A3E}
-#catchReveal .crPaper{display:flex;align-items:center;gap:6px;padding:5px 6px 5px 10px;border-radius:12px;background:rgba(255,251,242,.78);box-shadow:inset 0 1px 3px rgba(122,74,34,.28),0 1px 0 rgba(255,255,255,.7);opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}
+#catchReveal .crNew b{font:600 15px/20px 'Mitr',sans-serif;color:var(--fc-ink);white-space:nowrap}
+#catchReveal .crNew span{font:600 11px/14px 'Fredoka',sans-serif;letter-spacing:.04em;color:#6B3A0C;white-space:nowrap}
+/* the carved name plaque: oak posts left and right, a cream face, Thai big with the English under it */
+#catchReveal .crInfo{left:1px;top:12px;width:284px;height:83px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:10px;border:3px solid #6B3A16;
+  background:linear-gradient(90deg,#9A6440 0,#C98C58 5px,#B57A4E 13px,#8A5530 16px,#FBEFDD 16px,#F3E1C9 calc(100% - 16px),#8A5530 calc(100% - 16px),#B57A4E calc(100% - 13px),#C98C58 calc(100% - 5px),#9A6440 100%);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.35),inset 0 -4px 0 rgba(122,74,34,.28),0 3px 0 #5A3214}
+#catchReveal .crTh{margin:0;font:500 29px/39px 'Mitr',sans-serif;color:var(--fc-ink);white-space:nowrap;padding:4px 0 3px}   /* padding holds Mitr's tall marks inside the box */
+#catchReveal .crEn{margin:0;font:600 17px/20px 'Fredoka',sans-serif;color:#8A5530;white-space:nowrap}
+/* the joke: a small cream speech tag, its tail pointing back toward the catch */
+/* the middle: joke tag and fact paper, centred between the name plaque (bottom 95) and the footer (top 245) */
+#catchReveal .crMid{left:0;top:101px;width:286px;height:138px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
+#catchReveal .crJoke{position:relative;flex:none;width:188px;min-height:43px;box-sizing:border-box;margin-left:-38px;display:none;flex-direction:column;justify-content:center;text-align:center;padding:3px 8px;border-radius:12px;background:#FFF6EA;border:2px solid #E3B7A4;box-shadow:0 2px 0 rgba(122,74,34,.25)}
+#catchReveal .crJoke::before{content:'';position:absolute;left:-9px;bottom:9px;width:14px;height:12px;background:#FFF6EA;border-left:2px solid #E3B7A4;border-bottom:2px solid #E3B7A4;transform:skewY(-28deg);border-radius:0 0 0 4px}
+#catchReveal.odd .crJoke{display:flex}
+#catchReveal .crJokeTh{margin:0;font:500 13px/19px 'Mitr',sans-serif;color:#B7343A;text-wrap:balance}
+#catchReveal .crJokeEn{margin:0;font:500 12px/15px 'Fredoka',sans-serif;color:#9A3A3E;text-wrap:balance}
+/* the fact on the pinned paper (painted sprite, 270 x 76, stretched in the middle if a fact needs two lines); higher when there is no joke */
+#catchReveal .crPaper{flex:none;width:270px;min-height:76px;box-sizing:border-box;display:flex;align-items:center;padding:6px 16px 6px 12px;border:6px solid transparent;border-image:url(../img/fishing/fishing_pinned_fact_paper.png) 24 fill / 24px stretch;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s}
 #catchReveal.fact .crPaper{opacity:1;transform:none}
 #catchReveal .crFact{flex:1;min-width:0}
-#catchReveal .crFactTh{margin:0;font:400 13px/20px 'Mitr',sans-serif}
-#catchReveal .crFactEn{margin:1px 0 0;font:500 12px/16px 'Fredoka',sans-serif;color:var(--fc-bark)}
-#catchReveal .crSpeak{flex:none;width:40px;height:40px;border-radius:50%;border:2px solid var(--fc-ink);background:#FFF8EC;box-shadow:0 3px 0 var(--fc-ink);display:grid;place-items:center;padding:0;cursor:pointer;pointer-events:auto}
+#catchReveal .crFactTh{margin:0;font:500 14px/20px 'Mitr',sans-serif;color:var(--fc-ink);text-wrap:balance}
+#catchReveal .crFactEn{margin:1px 0 0;font:500 13px/16px 'Fredoka',sans-serif;color:#6B3A16;text-wrap:balance}
+#catchReveal.tight .crFactTh{font-size:13px;line-height:18px}#catchReveal.tight .crFactEn{font-size:12px;line-height:14px}#catchReveal.tight .crJokeTh{line-height:17px}#catchReveal.tight .crJokeEn{font-size:11px;line-height:13px}
+#catchReveal.tighter .crFactTh{font-size:12px;line-height:17px}#catchReveal.tighter .crFactEn{font-size:11px;line-height:13px}#catchReveal.tighter .crMid{gap:4px}#catchReveal.tighter .crPaper{padding-top:3px;padding-bottom:3px}
+/* the footer: a round teal clay Listen beside a wide Sun Continue (centred alone when there is no voice) */
+#catchReveal .crSpeak{left:10px;top:245px;width:44px;height:44px;border-radius:50%;border:3px solid var(--fc-ink);background:linear-gradient(180deg,#5FD3BE 0%,#2FB39E 55%,#1E8A79 100%);
+  box-shadow:inset 0 3px 0 rgba(255,255,255,.45),inset 0 -3px 0 rgba(10,60,52,.3),0 3px 0 var(--fc-ink);display:grid;place-items:center;padding:0;cursor:pointer;pointer-events:auto}
 #catchReveal .crSpeak[hidden]{display:none}
-#catchReveal .crSpeak svg{width:22px;height:22px}
-#catchReveal .crSpeak:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
-/* Continue: the Shop C yellow clay button, at the plaque's foot */
-#catchReveal .crGo{position:relative;flex:none;margin:auto auto 2px;width:220px;height:48px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-radius:16px;border:3px solid var(--fc-ink);
-  background:linear-gradient(180deg,#FFE58C 0%,#FFC94D 46%,#F2AC2C 100%);box-shadow:inset 0 3px 0 rgba(255,255,255,.6),inset 0 -4px 0 rgba(150,82,8,.3),0 4px 0 var(--fc-ink);color:var(--fc-ink);cursor:pointer;transition:opacity .2s,filter .2s}
-#catchReveal .crGo b{font:500 16px/22px 'Mitr',sans-serif}#catchReveal .crGo span{font:600 11px/13px 'Fredoka',sans-serif}
-#catchReveal .crGo:focus{outline:none}#catchReveal .crGo:focus-visible{outline:3px solid #2FB39E;outline-offset:3px}
-#catchReveal .crGo:disabled{opacity:.5;filter:saturate(.4);cursor:default}
-#catchReveal .crGo:not(:disabled):active{transform:translateY(3px);box-shadow:inset 0 3px 0 rgba(255,255,255,.45),0 1px 0 var(--fc-ink)}
+#catchReveal .crSpeak svg{width:23px;height:23px}#catchReveal .crSpeak svg path:first-child{fill:#FFF6E8}#catchReveal .crSpeak svg path:last-child{stroke:#FFF6E8}
+#catchReveal .crSpeak:active{transform:translateY(2px);box-shadow:inset 0 3px 0 rgba(255,255,255,.45),0 1px 0 var(--fc-ink)}
+#catchReveal .crSpeak:focus{outline:none}#catchReveal .crSpeak:focus-visible{box-shadow:inset 0 0 0 2px rgba(255,255,255,.7),inset 0 0 0 3.5px rgba(58,31,8,.7),0 3px 0 var(--fc-ink)}
+#catchReveal .crGo{left:61px;top:245px;width:216px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border-radius:14px;border:3px solid var(--fc-ink);
+  background:linear-gradient(180deg,#FFE58C 0%,#FFC94D 50%,#F2AC2C 100%);box-shadow:inset 0 3px 0 rgba(255,255,255,.6),inset 0 -4px 0 rgba(150,82,8,.35),0 3px 0 var(--fc-ink);color:var(--fc-ink);cursor:pointer;transition:opacity .2s,filter .2s}
+#catchReveal .crSpeak[hidden] + .crGo{left:35px}
+#catchReveal .crGo b{font:500 15px/20px 'Mitr',sans-serif}#catchReveal .crGo span{font:600 12px/14px 'Fredoka',sans-serif}
+#catchReveal .crGo:focus{outline:none}#catchReveal .crGo:focus-visible{box-shadow:inset 0 3px 0 rgba(255,255,255,.85),inset 0 0 0 2px rgba(255,246,200,.6),inset 0 -4px 0 rgba(150,82,8,.35),0 3px 0 var(--fc-ink)}   /* no teal ring: a brighter inner bevel only */
+#catchReveal .crGo:disabled{opacity:.55;filter:saturate(.4);cursor:default}
+#catchReveal .crGo:not(:disabled):active{transform:translateY(2px);box-shadow:inset 0 3px 0 rgba(255,255,255,.45),0 1px 0 var(--fc-ink)}
 #catchReveal.ready .crGo{animation:crReady .4s ease-out}
 @keyframes crReady{50%{transform:scale(1.06)}}
 @media (prefers-reduced-motion: reduce){#catchReveal .crRays,#catchReveal.in .crGlow,#catchReveal .crIcon{animation:none}#catchReveal .crIconBox,#catchReveal .crStage,#catchReveal .crPaper,#catchReveal .crPlaque{transition:opacity .2s;transform:none}#catchReveal .crFlash{animation:none}}
