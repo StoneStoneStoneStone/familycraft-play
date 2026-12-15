@@ -133,7 +133,7 @@ export class Game {
     this.player.update(dt, t, impactPaused);   /* a swing that has landed holds its contact pose through the freeze frame */ this.net.update(dt, t); this.drops.update(dt, t); this.mobs.update(dt); this.farm.update(dt, t);
     this.room.update && this.room.update(this, dt, t); this.npcs.update(dt, t);
     this.world.rebuild(); this.particles.update(dt); this.floaters.update(dt); this.minimap && this.minimap.update(dt);
-    this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;
+    this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.hud.headTag(); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;
     this.room.boss?.camera?.(this.camera, t);
     this.room.positionChests?.();
     this.day.update(dt); this.ambience.update(dt); const p = this.player.body, D = this.day.dir; this.day.follow(this.camera, p); this.sun.position.set(p.x + D.x * 27, D.y * 27, p.z + D.z * 27); this.sun.target.position.set(p.x, 0, p.z);

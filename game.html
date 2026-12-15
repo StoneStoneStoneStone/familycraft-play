@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="css/reward.css">
 <link rel="stylesheet" href="css/vault.css">
 <link rel="stylesheet" href="css/dressing-room.css">
+<link rel="stylesheet" href="css/tags.css">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
 <script>/* Start-up speed (2026-12-02): fetch the player's own character right away, in parallel with the scripts,
    instead of after the island is built. Same address and request type as the game's loader, so the browser reuses it. */
@@ -132,6 +133,7 @@
   <small data-t="soundL">เสียง</small>
   <div class="seg tight"><button id="sOn" data-t="on">เปิด</button><button id="sOff" data-t="off">ปิด</button></div>
   <label><input type="checkbox" id="vibrationSetting" checked> สั่นเมื่อโดนโจมตี / Combat vibration</label>
+  <label><input type="checkbox" id="headNameSetting" checked> ชื่อเหนือหัว / Name above head</label>
   <div class="vol"><input type="range" id="sVol" min="0" max="100" step="5" aria-label="sound volume"><b id="sVolN"></b></div>
   <small data-t="music">เพลง</small>
   <div class="seg tight"><button id="mOn" data-t="on">เปิด</button><button id="mOff" data-t="off">ปิด</button></div>
