@@ -90,12 +90,6 @@ function critterSkin(kind, col){ if (SKINS[kind]) return SKINS[kind];
   } else if (kind === 'jelly'){   // glossy jelly: little bubbles and a soft inner glow
     const gr = x.createRadialGradient(64, 50, 8, 64, 64, 90); gr.addColorStop(0, shadeHex(col, .12)); gr.addColorStop(1, shadeHex(col, -.06)); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 16; i++){ const cx = R() * 128, cy = R() * 128, r = 2 + R() * 5; x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = 1.2; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.stroke(); x.fillStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); y.fillStyle = '#a0a0a0'; y.beginPath(); y.arc(cx, cy, r, 0, 7); y.fill(); }
-  } else if (kind === 'coalbat'){   // a lump of coal: flat angular facets a shade lighter or darker, and a few tiny glints
-    for (let i = 0; i < 26; i++){ const cx = R() * 128, cy = R() * 128, r = 8 + R() * 14, k = (R() - .5) * .5, n = 5 + Math.floor(R() * 3);
-      x.fillStyle = k > 0 ? `rgba(190,180,170,${k * .3})` : `rgba(0,0,0,${-k * .5})`; y.fillStyle = k > 0 ? '#9a9a9a' : '#666666'; x.beginPath(); y.beginPath();
-      for (let j = 0; j < n; j++){ const a = j / n * 6.283 + R() * .5, rr = r * (.7 + R() * .3); x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); y.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
-      x.fill(); y.fill(); }
-    for (let i = 0; i < 18; i++){ x.fillStyle = `rgba(255,236,200,${.25 + R() * .3})`; x.fillRect(R() * 128, R() * 128, 1.5, 1.5); }
   } else {   // fluffy snow: soft clumps
     for (let i = 0; i < 70; i++){ const cx = R() * 128, cy = R() * 128, r = 3 + R() * 7; x.fillStyle = `rgba(255,255,255,${.15 + R() * .25})`; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); y.fillStyle = `rgba(255,255,255,${.3 + R() * .4})`; y.beginPath(); y.arc(cx, cy, r, 0, 7); y.fill(); }
   }

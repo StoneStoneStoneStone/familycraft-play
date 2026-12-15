@@ -2,9 +2,11 @@
 // block id (not solid, not drawn as a cube); this draws each one and its glow. Only the few lights nearest the player get a real light source
 // (a fixed pool, so the scene's light count never changes and nothing recompiles); the rest still glow through their emissive flames.
 // A light whose wall or floor is dug away drops back out as an item. Which side each light sits on is kept (save() / the saved faces).
-// The looks below are the working version: they are redone from the owner's pick of design/mine/img/lights-a|b.png.
+// Looks: the owner picked design/mine/img/lights-a.png (2026-12-16). Each light is sculpted from that sheet the proven way (tools/gen3d.py +
+// paint3d.py) into models/light-<kind>.glb; the simple built shapes below show until it has loaded (or if it is missing).
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BLOCK, BLOCKS } from './voxel.js';
 import { clay } from '../fx/materials.js';
 import { TUNING } from '../data/tuning.js';
@@ -46,6 +48,16 @@ const LOOKS = {
     const f = flame(.55); f.position.y = .25; g.add(saucer, wax, f); return g; }
 };
 
+// the sculpted look, sized to the built one: [axis, size]. Bright flame colours in the paint glow a little (emissive from the same picture)
+const SIZE = { torch: ['y', .56], lantern: ['y', .5], campfire: ['x', .8], candle: ['y', .36] }, MODEL = {};
+const sculpt = kind => MODEL[kind] || (MODEL[kind] = new Promise(res => new GLTFLoader().load(new URL(`../../models/light-${kind}.glb`, import.meta.url).href, gl => res(gl.scene), undefined, () => res(null))));
+function dress(look, kind, src){ const m = src.clone(true), box = new THREE.Box3().setFromObject(m), s = box.getSize(new THREE.Vector3()), [ax, want] = SIZE[kind], k = want / s[ax];
+  m.scale.setScalar(k); m.position.set(-(box.min.x + s.x / 2) * k, -box.min.y * k, -(box.min.z + s.z / 2) * k);
+  m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; const M = o.material = o.material.clone(); M.metalness = 0; M.roughness = Math.max(.45, M.roughness ?? .7);
+    if (M.map){ M.emissiveMap = M.map; M.emissive = new THREE.Color('#FFB050'); M.emissiveIntensity = .35; } });
+  for (const c of [...look.children]) if (!c.userData.flame) look.remove(c); else c.visible = false;   /* the built flame stays, hidden, so the flicker code still finds it */
+  look.add(m); }
+
 export class Lights {
   constructor(game, faces = {}){
     this.g = game; this.list = new Map(); this.group = new THREE.Group(); this.group.name = 'Placed lights'; game.scene.add(this.group); this.t = 0;
@@ -63,7 +75,8 @@ export class Lights {
     holder.traverse(o => { if (o.isMesh) o.castShadow = !o.userData.flame; });
     this.group.add(holder);
     const at = new THREE.Vector3(); holder.updateMatrixWorld(true); mesh.getWorldPosition(at); at.y += kind === 'campfire' ? .4 : .5;
-    this.list.set(key(x, y, z), { x, y, z, b, kind, n: Array.isArray(n) ? n : [0, 1, 0], on: m.on, holder, at, seed: Math.random() * 9 });
+    const entry = { x, y, z, b, kind, n: Array.isArray(n) ? n : [0, 1, 0], on: m.on, holder, at, seed: Math.random() * 9 }; this.list.set(key(x, y, z), entry);
+    sculpt(kind).then(src => { if (src && this.list.get(key(x, y, z)) === entry) dress(mesh, kind, src); });
   }
   remove(x, y, z){ const k = key(x, y, z), l = this.list.get(k); if (!l) return; l.holder.removeFromParent(); this.list.delete(k); }
   // a block was dug: any light that sat on it falls off and pops out as its item

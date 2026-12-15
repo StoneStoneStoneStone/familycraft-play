@@ -64,7 +64,7 @@ export default {
     const sc = [Math.round(sp.x + W.H0), Math.round(sp.z + W.H0)], run = yaw => { const dx = -Math.round(Math.sin(yaw)), dz = -Math.round(Math.cos(yaw)); let n = 0; while (n < 8 && L.surface(sc[0] + dx * (n + 1), sc[1] + dz * (n + 1)) === F1.y) n++; return n; };
     this.spawn = [sp.x, sp.z]; this.spawnFace = [0, Math.PI / 2, Math.PI, -Math.PI / 2].reduce((a, b) => run(b) > run(a) ? b : a);
     Object.assign(game.cam, { yaw: this.spawnFace, pitch: 1, dist: 10, cur: 10 });
-    /* Coal Bats (a stand-in kind until the bat's look lands) */
+    /* Coal Bats (sculpted from design/mine/img/critters.jpg) */
     for (const f of L.floors) for (const [x, z] of f.bats) game.mobs.add(x, z, { kind: BAT, respawn: Infinity });
     /* the bag: what we started with, and the gains staged for home a moment after each change and on the way out */
     this.startBag = JSON.parse(JSON.stringify(homeBag()));
