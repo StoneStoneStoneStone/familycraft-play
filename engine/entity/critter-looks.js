@@ -2,6 +2,29 @@
 // big low-set eyes, a distinct top outline. Data only: each part is { n: name, s: shape, d: [x, y, z] size, c: [x, y, z] centre, r: corner radius, t: cone top diameter, col }.
 // Regenerate from the spec rather than editing numbers here.
 export const CRITTER_LOOKS = {
+ coalbat: {   // the mine's floor 1-2 critter (owner picks 2026-12-10, design/mine/coalbat, drawn by Codex from design/mine/img/critters.jpg; wings widened on review so it reads as a bat)
+  en: 'Coal Bat', th: 'ค้างคาวถ่าน',
+  parts: [
+   { n: "Body", s: 'rbox', d: [.5, .46, .46], c: [0, .23, 0], r: .1, col: '#3A1F08' },
+   { n: "Left wing ridge", s: 'rbox', d: [.3, .07, .2], c: [-.37, .33, -.02], r: .033, col: '#B57A4E' },
+   { n: "Left wing tip", s: 'rbox', d: [.13, .06, .15], c: [-.5, .37, -.03], r: .028, col: '#C98A5A' },
+   { n: "Left wing lobe", s: 'ell', d: [.24, .1, .19], c: [-.34, .27, -.04], col: '#B57A4E' },
+   { n: "Left ear", s: 'rbox', d: [.126, .15, .13], c: [-.159, .492, .016], r: .049, col: '#3A1F08' },
+   { n: "Left eye", s: 'ell', d: [.178, .174, .08], c: [-.116, .236, .238], col: '#FFF8EC' },
+   { n: "Left pupil", s: 'ell', d: [.112, .11, .038], c: [-.104, .239, .274], col: '#3A1F08' },
+   { n: "Left glint", s: 'ell', d: [.034, .034, .02], c: [-.123, .258, .29], col: '#FFF8EC' },
+   { n: "Right wing ridge", s: 'rbox', d: [.3, .07, .2], c: [.37, .33, -.02], r: .033, col: '#B57A4E' },
+   { n: "Right wing tip", s: 'rbox', d: [.13, .06, .15], c: [.5, .37, -.03], r: .028, col: '#C98A5A' },
+   { n: "Right wing lobe", s: 'ell', d: [.24, .1, .19], c: [.34, .27, -.04], col: '#B57A4E' },
+   { n: "Right ear", s: 'rbox', d: [.126, .15, .13], c: [.159, .492, .016], r: .049, col: '#3A1F08' },
+   { n: "Right eye", s: 'ell', d: [.178, .174, .08], c: [.116, .236, .238], col: '#FFF8EC' },
+   { n: "Right pupil", s: 'ell', d: [.112, .11, .038], c: [.128, .239, .274], col: '#3A1F08' },
+   { n: "Right glint", s: 'ell', d: [.034, .034, .02], c: [.109, .258, .29], col: '#FFF8EC' },
+   { n: "Brow", s: 'rbox', d: [.125, .042, .048], c: [.112, .359, .228], r: .019, col: '#F5E6D3' },
+   { n: "Nose", s: 'rbox', d: [.094, .074, .078], c: [0, .17, .253], r: .026, col: '#FFC94D' },
+   { n: "Mouth", s: 'ell', d: [.08, .026, .024], c: [.018, .102, .231], col: '#F5E6D3' }
+  ]
+ },
  bonelet: {
   en: 'Bonelet', th: 'กระดูกจิ๋ว',
   parts: [

@@ -15,7 +15,7 @@ import { islandSign } from './home-island.js';
 import { mineLayout, bangkokDate, MINE } from './mine-layout.js';
 import { mineGains } from './mine-bag.js';
 
-const RING_BACK = 'mine-ladder-return', MINED = 'fc-mine-mined-', BAT = 'moss';   /* the Coal Bat's kind; moss stands in until its look lands */
+const RING_BACK = 'mine-ladder-return', MINED = 'fc-mine-mined-', BAT = 'coalbat';
 const C = { oak: '#B57A4E', oakL: '#E0A86C', iron: '#4A4F55', sun: '#FFC94D', glow: '#FFB347', cave: '#2A211C' };
 const homeBag = () => { const inv = store.get(HOME_SAVE)?.inv; return Array.isArray(inv) && inv.some(s => s && s.n > 0) ? inv : { sword: 1, pickaxe: 1 }; };
 

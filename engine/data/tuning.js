@@ -12,7 +12,7 @@ export function gearWeaponDefaults(id){
   return { shovel: 1, axe: 2, pickaxe: 2, hoe: 1, sword: 2, sword_stone: 3, sword_iron: 4, sword_copper: 5, sword_silver: 6, sword_gold: 7, sword_diamond: 9, sword_bone: 3 }[id];
 }
 export function gearMobDefaults(kind){
-  const [hp, speed] = { bonelet: [1, 1.8], jelly: [2, 2.2], beetle: [3, 1.6], spiky: [4, 1.7], moss: [3, 1.8], frost: [3, 2.0] }[kind];
+  const [hp, speed] = { bonelet: [1, 1.8], jelly: [2, 2.2], beetle: [3, 1.6], spiky: [4, 1.7], moss: [3, 1.8], frost: [3, 2.0], coalbat: [2, 2.0] }[kind];
   return { hp, speed };
 }
 
