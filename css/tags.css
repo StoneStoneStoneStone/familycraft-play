@@ -40,7 +40,7 @@ body.talking .headtag{display:none!important}
 /* the warp cube's tag (engine/rooms/home.js on main: button.npc-tag.warp-tag, crest <i> + <span>) gets the same torn paper in the cube's teal */
 button.npc-tag.warp-tag{--c:#1E9FB5}
 button.npc-tag.warp-tag{gap:0}
-/* the crest sits bigger on a round cream disc, tucked onto the left end of the paper (owner 2026-12-16) */
-button.npc-tag.warp-tag>i{position:relative;z-index:1;width:42px!important;height:42px!important;margin-right:-12px;border:2.5px solid var(--fc-ink)!important;border-radius:50%!important;
-  background-color:var(--fc-paper)!important;background-size:108%!important;box-shadow:0 2px 0 var(--fc-ink)!important;animation:none!important}
-button.npc-tag.warp-tag>span{padding-left:19px}
+/* the crest itself is bigger and tucked onto the left end of the paper, no extra disc (owner 2026-12-16) */
+button.npc-tag.warp-tag>i{position:relative;z-index:2;width:68px!important;height:68px!important;margin-right:-26px;margin-left:-10px;border:0!important;border-radius:0!important;
+  background-color:transparent!important;background-size:contain!important;box-shadow:none!important;animation:none!important;filter:drop-shadow(0 2px 0 rgba(40,20,5,.45))}
+button.npc-tag.warp-tag>span{padding-left:21px;z-index:1}
