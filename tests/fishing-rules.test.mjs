@@ -162,11 +162,11 @@ test('planStop: no water edge on dry land near the stand (the pier deck) gives n
 /* the real stops (owner 2026-12-10, stops-brief.md): stop 1 on the beach jetty, stops 2-5 on their 2x2 platforms. Node copy of the room's cell rules */
 const L = await import(new URL('../engine/rooms/island-layout.js', import.meta.url).href);
 const { moveAt, stopIndex, findRoute, DAWN } = await import(new URL('../engine/rooms/fishy-stop.js', import.meta.url).href);
-const inR = ([x0, x1, z0, z1], x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1, BOAT = [46, 51, 88, 95];
+const inR = ([x0, x1, z0, z1], x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1, BOAT = [46, 51, 96, 103];
 const DECKS = [L.LAYOUT.jetty.deck, ...L.LAYOUT.platforms.filter(Boolean).map(p => p.deck)];
 const blocked = (x, z) => inR(L.LAYOUT.pier, x, z) || inR(L.LAYOUT.berth, x, z) || inR(BOAT, x, z) || L.LAYOUT.boardwalk.some(r => inR(r, x, z)) || DECKS.some(r => inR(r, x, z));
 const bankTop = p => { let t = 1; for (let x = p.deck[0]; x <= p.deck[1]; x++) for (let z = p.deck[2]; z <= p.deck[3]; z++) if (!L.isWater(x, z)) t = Math.max(t, L.columnAt(x, z).top); return t; };
-const CAST = [[75, 95], [42, 50], [65, 49], [29, 74], [90, 70]];   /* as the room picks them (home.js buildFishSpots, checked in the browser test) */
+const CAST = [[75, 103], [42, 58], [65, 57], [29, 82], [90, 78]];   /* as the room picks them (home.js buildFishSpots, checked in the browser test) */
 const SPOTS = [0, 1, 2, 3, 4].map(i => { const P = i ? L.LAYOUT.platforms[i] : L.LAYOUT.jetty; return { i, stand: P.stand, post: P.post, pad: L.LAYOUT.catPads[i], cast: CAST[i], top: i ? bankTop(P) : 1 }; });
 const ENV = { dry: (x, z) => !L.isWater(x, z) && !blocked(x, z), water: (x, z) => L.isWater(x, z) && !blocked(x, z), top: (x, z) => L.topAt(x, z), path: L.isPath, keep: () => false };
 const PLANS = SPOTS.map(s => s.i === 0 ? { stall: L.LAYOUT.jetty.stall, rest: L.LAYOUT.jetty.cat } : planStop(s, ENV));
@@ -178,7 +178,7 @@ test('every stop has its stall - cat - post - child on distinct cells, none on w
       if (i) assert.ok(ENV.dry(...c), 'dry land beside the platform ' + c); else assert.ok(inR(L.LAYOUT.jetty.deck, ...c), 'on the jetty ' + c); }
     if (i){ const d = L.LAYOUT.platforms[i].deck; assert.ok(inR(d, ...s.stand) && inR(d, ...s.post), 'child and post on the platform'); assert.ok(!L.isWater(...s.post), 'the post on the land-side corner'); assert.ok(L.isWater(...s.stand), 'the child out over the water'); }
   });
-  const J = L.LAYOUT.jetty; assert.deepEqual([J.stall, J.cat, J.post, J.stand].map(c => c[1]), [95, 95, 95, 95], 'the jetty line runs along its south edge');
+  const J = L.LAYOUT.jetty; assert.deepEqual([J.stall, J.cat, J.post, J.stand].map(c => c[1]), [103, 103, 103, 103], 'the jetty line runs along its south edge');
   assert.ok(J.stall[0] < J.cat[0] && J.cat[0] < J.post[0] && J.post[0] < J.stand[0], 'west to east: stall, cat, post, child (casting east)');
 });
 
@@ -192,7 +192,7 @@ test('the jetty: deck cells are sea-side sand at y=1 entered from the beach, pro
   for (let x = x0; x <= x1; x++){ for (let z = z0; z <= z1; z++){ assert.ok(L.locked(x, z), 'protected ' + x + ',' + z); assert.ok(!blocked(x, z) || inR(L.LAYOUT.jetty.deck, x, z)); assert.ok(!inR(L.LAYOUT.pier, x, z) && !inR(L.LAYOUT.berth, x, z), 'not the pier'); }
     assert.ok(!L.isWater(x, z0 - 1) && L.topAt(x, z0 - 1) <= 2, 'the beach plaza meets the whole north edge at ' + x); }
   for (const p of L.LAYOUT.platforms.filter(Boolean)) for (let x = p.deck[0]; x <= p.deck[1]; x++) for (let z = p.deck[2]; z <= p.deck[3]; z++) assert.ok(L.locked(x, z), 'platform protected ' + x + ',' + z);
-  assert.ok(inR(L.LAYOUT.jetty.deck, ...L.LAYOUT.catPads[0]) || Math.max(...L.LAYOUT.catPads[0].map((v, k) => Math.abs(v - [70, 94][k]))) <= 2, 'stop 1 pad sits on the jetty');
+  assert.ok(inR(L.LAYOUT.jetty.deck, ...L.LAYOUT.catPads[0]) || Math.max(...L.LAYOUT.catPads[0].map((v, k) => Math.abs(v - [70, 102][k]))) <= 2, 'stop 1 pad sits on the jetty');
 });
 
 test('no fishing stop is left on the arrival pier: no pad, stand, post or stall on the pier, berth or trade boat', () => {
@@ -229,7 +229,8 @@ test('stop-ring: plans come from the layout alone (same every time), fallbacks i
   const env = SR.layoutEnv(blocked), shade = SR.treeShade(), outOf = i => { const P = L.LAYOUT.platforms[i], wet = [];
     for (let x = P.deck[0]; x <= P.deck[1]; x++) for (let z = P.deck[2]; z <= P.deck[3]; z++) if (L.isWater(x, z)) wet.push([x, z]);
     return [Math.sign(wet.reduce((a, c) => a + c[0], 0) / wet.length - (P.deck[0] + P.deck[1]) / 2), Math.sign(wet.reduce((a, c) => a + c[1], 0) / wet.length - (P.deck[2] + P.deck[3]) / 2)]; };
-  const want = { 1: [[39, 47], [39, 48]], 2: [[68, 52], [67, 52]], 3: [[33, 72], [32, 72]], 4: [[86, 68], [87, 68]] };
+  /* stop 2 (creek platform) moved one cell west: main v6 widened the upper creek (merge 2026-12-11) */
+  const want = { 1: [[38, 56], [39, 56]], 2: [[68, 60], [67, 60]], 3: [[33, 80], [32, 80]], 4: [[86, 76], [87, 76]] };
   for (const i of [1, 2, 3, 4]){ const s = { ...SPOTS[i], out: outOf(i), deck: L.LAYOUT.platforms[i].deck }, a = SR.stopPlans(s, env), b = SR.stopPlans(s, SR.layoutEnv(blocked));
     assert.deepEqual(a, b, 'deterministic ' + i); assert.ok(a.length >= 2, 'a fallback at stop ' + (i + 1)); assert.deepEqual([a[0].stall, a[0].rest], want[i], 'the plan the game has always used at stop ' + (i + 1));
     const seen = new Set(); a.forEach(P => { for (const c of [P.stall, P.rest]){ assert.ok(!shade.has(c.join()) && !L.isPath(...c) && env.dry(...c), 'stop ' + (i + 1) + ' cell ' + c); }
@@ -238,9 +239,9 @@ test('stop-ring: plans come from the layout alone (same every time), fallbacks i
     assert.ok(ring.size >= 6 && ring.size <= 12, 'a tight ring at stop ' + (i + 1) + ': ' + ring.size);
     for (const c of [a[0].stall, a[0].rest, s.stand, s.post]) assert.ok(ring.has(c.join()), 'ring holds ' + c); }
   const J = SR.jettyPlans(); assert.deepEqual([J[0].stall, J[0].rest], [L.LAYOUT.jetty.stall, L.LAYOUT.jetty.cat]); assert.ok(J.length >= 2 && J.every(P => inR(L.LAYOUT.jetty.deck, ...P.stall) && inR(L.LAYOUT.jetty.deck, ...P.rest)));
-  assert.equal(SR.jettyPlans((x, z) => x === 69 && z === 94).length, 2, 'a fallback on a prop cell (lamp, rail) is dropped');
-  const jr = SR.stopRing({ i: 0, stand: L.LAYOUT.jetty.stand, post: L.LAYOUT.jetty.post }, J[0], [75, 95], env);
-  assert.deepEqual([...jr].sort(), ['69,95', '70,95', '72,95', '73,95', '74,95', '75,95'], 'the jetty ring: stall, cat, post, child and the cast lane east');
+  assert.equal(SR.jettyPlans((x, z) => x === 69 && z === 102).length, 2, 'a fallback on a prop cell (lamp, rail) is dropped');
+  const jr = SR.stopRing({ i: 0, stand: L.LAYOUT.jetty.stand, post: L.LAYOUT.jetty.post }, J[0], [75, 103], env);
+  assert.deepEqual([...jr].sort(), ['69,103', '70,103', '72,103', '73,103', '74,103', '75,103'], 'the jetty ring: stall, cat, post, child and the cast lane east');
 });
 
 test('the cat is called เหมียวฟิชชี่ / Fishy Cat everywhere a player or parent reads it (owner 2026-12-10)', async () => {
