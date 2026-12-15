@@ -7,9 +7,13 @@
 //   food:  { heal }        -> the use button eats it
 // Inventory: 6 hotbar slots + 24 bag slots, each { id, n } or null.
 import { BLOCK } from '../world/voxel.js';
-import { TUNING } from '../data/tuning.js';
+import { TUNING, gearWeaponDefaults } from '../data/tuning.js';
 import { cards } from '../data/cards.js';
 import { ROD_POWER, FISH, JUNK } from '../rooms/fishing-rules.js';
+
+function cropFood(id, buff){
+  return { get heal(){ return TUNING.crops.heal[id]; }, set heal(n){ TUNING.crops.heal[id] = n; }, buff };
+}
 
 export const ITEMS = {
   hand:    { icon: 'hand' },
@@ -17,17 +21,26 @@ export const ITEMS = {
   log:     { place: BLOCK.log,    stack: 64 }, planks: { place: BLOCK.planks, stack: 64 }, leaves: { place: BLOCK.leaves, stack: 64 },
   sand:    { place: BLOCK.sand,   stack: 64 }, brick: { place: BLOCK.brick, stack: 64 }, gold: { place: BLOCK.gold, stack: 64 },
   packed_trail: { place: BLOCK.packed_trail, stack: 64 }, ochre_clay: { place: BLOCK.ochre_clay, stack: 64 }, moss_turf: { place: BLOCK.moss_turf, stack: 64 }, pebble_bed: { place: BLOCK.pebble_bed, stack: 64 },
-  basalt:  { place: BLOCK.basalt, stack: 64 }, shell_limestone: { place: BLOCK.shell_limestone, stack: 64 }, chalk_sand: { place: BLOCK.chalk_sand, stack: 64 }, ripple_sand: { place: BLOCK.ripple_sand, stack: 64 },
+  basalt:  { place: BLOCK.basalt, stack: 64 }, coal_ore: { place: BLOCK.coal_ore, stack: 64 }, shell_limestone: { place: BLOCK.shell_limestone, stack: 64 }, chalk_sand: { place: BLOCK.chalk_sand, stack: 64 }, ripple_sand: { place: BLOCK.ripple_sand, stack: 64 },
+  coin:    { stack: 64 },
   apple:   { icon: 'apple', food: { heal: 2 }, stack: 16 },
-  shovel:  { icon: 'shovel',  tool: 'shovel',  melee: { dmg: 1, reach: 1.5 }, stack: 1, dur: 120 },
-  axe:     { icon: 'axe',     tool: 'axe',     melee: { dmg: 2, reach: 1.5 }, stack: 1, dur: 120 },
-  pickaxe: { icon: 'pickaxe', tool: 'pickaxe', melee: { dmg: 2, reach: 1.5 }, stack: 1, dur: 120 },
+  shovel:  { icon: 'shovel',  tool: 'shovel',  melee: { dmg: gearWeaponDefaults('shovel'), reach: 1.5 }, stack: 1, dur: 120 },
+  axe:     { icon: 'axe',     tool: 'axe',     melee: { dmg: gearWeaponDefaults('axe'), reach: 1.5 }, stack: 1, dur: 120 },
+  pickaxe: { icon: 'pickaxe', tool: 'pickaxe', melee: { dmg: gearWeaponDefaults('pickaxe'), reach: 1.5 }, stack: 1, dur: 120 },
   bed:     { place: BLOCK.bed, stack: 1 },
-  hoe:     { icon: 'hoe',     tool: 'hoe',     melee: { dmg: 1, reach: 1.5 }, stack: 1, farm: 'till', dur: 80 },
+  hoe:     { icon: 'hoe',     tool: 'hoe',     melee: { dmg: gearWeaponDefaults('hoe'), reach: 1.5 }, stack: 1, farm: 'till', dur: 80 },
   can:     { icon: 'can',     stack: 1, farm: 'water', dur: 150 },
   seeds:   { icon: 'seeds',   stack: 64, farm: 'plant', crop: 'carrot' },
-  carrot:  { icon: 'carrot',  food: { heal: 3 }, stack: 32 },
+  seeds_waterspinach: { icon: 'seeds_waterspinach', stack: 64, farm: 'plant', crop: 'waterspinach' },
+  seeds_tomato: { icon: 'seeds_tomato', stack: 64, farm: 'plant', crop: 'tomato' },
+  seeds_corn: { icon: 'seeds_corn', stack: 64, farm: 'plant', crop: 'corn' },
+  carrot: { icon: 'carrot', food: cropFood('carrot', 'nightEyes'), stack: 32 },
+  waterspinach: { icon: 'waterspinach', food: cropFood('waterspinach', 'swim'), stack: 32 },
+  tomato: { icon: 'tomato', food: cropFood('tomato', 'guard'), stack: 32 },
+  corn: { icon: 'corn', food: cropFood('corn', 'energy'), stack: 32 },
   gel:     { icon: 'gel', stack: 64 },
+  straw:   { icon: 'straw', stack: 64 },   // shaken out of the scarecrow in the corn field; craft it into hay bales
+  hay:     { place: BLOCK.hay, stack: 64 },   // a hay bale block: build with it, tap it to sit, two side by side make a bed
   rope:    { icon: 'rope', stack: 64 },   // for Uncle Beaver's workshop roof; twisted from leaves
   plan_beaver: { icon: 'plan', stack: 1, quest: true }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
 };
@@ -41,7 +54,8 @@ export const RECIPES = [
   { out: 'brick',   n: 4, need: { stone: 2, sand: 2 } },
   { out: 'hoe',     n: 1, need: { planks: 2, stone: 1 } },
   { out: 'can',     n: 1, need: { planks: 3 } },   /* the wooden can; its other tiers are added below */
-  { out: 'rope',    n: 2, need: { leaves: 3 } }
+  { out: 'rope',    n: 2, need: { leaves: 3 } },
+  { out: 'hay',     n: 1, get need(){ return { straw: Math.max(1, TUNING.zone.hayStraw | 0) }; } }   /* read when shown (tuning.js loads after this file) */   /* a hay bale from the scarecrow's straw (owner 2026-12-09) */
 ];
 // Swords by material (owner 2026-11-27): one chunky short-sword shape, recoloured per material; better material = harder hit, lasts longer.
 // The first sword is wood (id 'sword', so old saves keep it). Iron, copper, silver and diamond are set up here but are not found in the world yet,
@@ -56,18 +70,18 @@ export const MATS = {
   diamond: { th: 'เพชร',   en: 'Diamond', blade: '#A6EEF5', guard: '#53C3D6', grip: '#3A2E6B', wrap: '#8E6BD8', metal: .15 }
 };
 export const SWORDS = [   // [material, item id, damage, uses, recipe]
-  ['wood',    'sword',         2,  60, { planks: 2 }],
-  ['stone',   'sword_stone',   3, 100, { planks: 1, stone: 2 }],
-  ['iron',    'sword_iron',    4, 160, { planks: 1, iron: 2 }],
-  ['copper',  'sword_copper',  5, 200, { planks: 1, copper: 2 }],
-  ['silver',  'sword_silver',  6, 260, { planks: 1, silver: 2 }],
-  ['gold',    'sword_gold',    7, 320, { planks: 1, gold: 2 }],
-  ['diamond', 'sword_diamond', 9, 500, { planks: 1, diamond: 2 }]
+  ['wood',    'sword',         gearWeaponDefaults('sword'),  60, { planks: 2 }],
+  ['stone',   'sword_stone',   gearWeaponDefaults('sword_stone'), 100, { planks: 1, stone: 2 }],
+  ['iron',    'sword_iron',    gearWeaponDefaults('sword_iron'), 160, { planks: 1, iron: 2 }],
+  ['copper',  'sword_copper',  gearWeaponDefaults('sword_copper'), 200, { planks: 1, copper: 2 }],
+  ['silver',  'sword_silver',  gearWeaponDefaults('sword_silver'), 260, { planks: 1, silver: 2 }],
+  ['gold',    'sword_gold',    gearWeaponDefaults('sword_gold'), 320, { planks: 1, gold: 2 }],
+  ['diamond', 'sword_diamond', gearWeaponDefaults('sword_diamond'), 500, { planks: 1, diamond: 2 }]
 ];
 for (const m of ['iron', 'copper', 'silver', 'diamond']) ITEMS[m] = { icon: 'ore', mat: m, stack: 64, rare: true, look: BLOCK[m + '_ore'] };   // dug from ore blocks; shown as a small ore block
 SWORDS.forEach(([mat, id, dmg, dur, need], i) => { ITEMS[id] = { icon: id, kind: 'sword', line: 'sword', mat, melee: { dmg, reach: 1.5 }, stack: 1, dur }; RECIPES.splice(4 + i, 0, { out: id, n: 1, need }); });
 ITEMS.bone_bud_bone = { icon: 'bone_bud_bone', kind: 'mat', stack: 64 };
-ITEMS.sword_bone = { icon: 'sword_bone', kind: 'sword', mat: 'bone', melee: { dmg: 3, reach: 1.5 }, stack: 1, dur: 140, get backBonus(){ return TUNING.items.swordBoneBackBonus; } };
+ITEMS.sword_bone = { icon: 'sword_bone', kind: 'sword', mat: 'bone', melee: { dmg: gearWeaponDefaults('sword_bone'), reach: 1.5 }, stack: 1, dur: 140, get backBonus(){ return TUNING.items.swordBoneBackBonus; } };
 const boneSwordRecipe = { out: 'sword_bone', n: 1, need: { bone_bud_bone: 6, planks: 1 }, needsCard: 'bonebud' };
 RECIPES.push(boneSwordRecipe);
 
@@ -99,7 +113,7 @@ for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.k
 for (const { id } of FISH) ITEMS['fish_' + id] = { icon: 'fish_' + id, fish: id, stack: 16 };
 for (const { id } of JUNK) ITEMS['junk_' + id] = { icon: 'junk_' + id, junk: id, kind: 'junk', stack: 16 };   /* odd finds (2026-12-10): only sold to the Fishy Cat, 1 coin each */
 for (const k of ['worm', 'shrimp', 'glow']) ITEMS['bait_' + k] = { icon: 'bait_' + k, bait: k, stack: 32 };
-export const ALIAS = { can_wood: 'can' };   // ids that were renamed: saves made 2026-12-05..08 hold can_wood, which is now 'can'
+export const ALIAS = { can_wood: 'can', corn_seeds: 'seeds_corn' };   // ids that were renamed: saves made 2026-12-05..08 hold can_wood, which is now 'can'; the web island v6 build (2026-12-09) gave corn_seeds, merged into seeds_corn 2026-12-10
 export const toolTier = it => (it && (it.tool || it.kind === 'sword' || it.kind === 'rod') && it.mat) || 'wood';   // material of a held tool, sword or rod; anything else counts as wood
 for (const [id, it] of Object.entries(ITEMS)){ it.id = id; if (it.place !== undefined) it.icon = 'block'; }
 export const HOTBAR = 8, BAG = 22;   // 8 shortcut slots (owner 2026-11-27); 30 slots in all, so older saves still fit
@@ -113,6 +127,7 @@ export class Inventory {
   get item(){ const s = this.slots[this.sel]; return s ? ITEMS[s.id] : ITEMS.hand; }
   count(id){ return this.slots.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0); }
   add(id, n = 1, quiet = false){
+    if (id === 'coin') return this.collectCoins?.(n) ?? 0;
     const it = ITEMS[id]; if (!it) return 0; const max = it.stack || 1; let left = n, first = -1;
     for (let i = 0; i < this.slots.length && left; i++){ const s = this.slots[i]; if (s && s.id === id && s.n < max){ const k = Math.min(left, max - s.n); s.n += k; left -= k; if (first < 0) first = i; } }
     for (let i = 0; i < this.slots.length && left; i++) if (!this.slots[i]){ const k = Math.min(left, max); this.slots[i] = { id, n: k, ...(it.dur ? { d: it.dur } : {}) }; left -= k; if (first < 0) first = i; }

@@ -154,3 +154,50 @@ body:has(#reward[open]) :is(#joy, #act, .btn, #swap, .hud, .mm-root) { visibilit
   .reward-current .reward-item, .burst .reward-current, .burst::before { animation: none; }
   .reward-burst-chest { display: none; }
 }
+
+.vault-ui #reward {
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  font: 500 16px/1.35 var(--vault-font);
+}
+.vault-ui .reward-sheet {
+  width: min(100%, var(--vault-reward-width));
+  height: var(--vault-reward-height);
+  padding: 10px var(--vault-modal-padding);
+  scrollbar-gutter: stable both-edges;
+}
+.vault-ui .reward-sheet:has(.reward-summary) { height: auto; min-height: min(var(--vault-reward-height), 100%); }
+.vault-ui .reward-sheet::before { top: 3px; }
+.vault-ui .reward-sheet h2 {
+  min-height: var(--vault-reward-header);
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.35;
+}
+.vault-ui .reward-stage .reward-current { padding: 0 0 8px; }
+.vault-ui .reward-current .reward-icon {
+  width: var(--vault-reward-stage);
+  height: var(--vault-reward-stage);
+  background: radial-gradient(circle, var(--vault-sun), transparent 70%);
+}
+.vault-ui .reward-current .reward-icon > :is(img, svg) { width: 82%; height: 82%; }
+.vault-ui .reward-current .reward-item { font-size: 18px; }
+.vault-ui :is(.reward-item small, .reward-family-row, .reward-hint) { font-size: 16px; }
+.vault-ui .vault-quantity {
+  display: inline-block;
+  margin-inline-end: 4px;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: var(--vault-sun);
+  font-variant-numeric: tabular-nums;
+}
+.vault-ui .reward-next { min-height: var(--vault-action-height); }
+.vault-ui .reward-next:has(.reward-chest) {
+  min-height: var(--vault-reward-stage);
+  background: radial-gradient(ellipse at center, var(--vault-sun), transparent 70%);
+}
+.vault-ui .reward-family-row { background: var(--vault-cream); }
+
+.vault-ui .reward-summary .reward-item { flex: 1 1 100px; }

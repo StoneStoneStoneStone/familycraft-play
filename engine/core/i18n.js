@@ -9,6 +9,8 @@ const WORDS = {
 };
 Object.assign(WORDS.th, { bone_bud_bone: 'กระดูกโบนบัด', sword_bone: 'ดาบกระดูก' });
 Object.assign(WORDS.en, { bone_bud_bone: 'Bone Bud bone', sword_bone: 'Bone Sword' });
+Object.assign(WORDS.th, { coin: 'เหรียญ' });
+Object.assign(WORDS.en, { coin: 'Coin' });
 Object.assign(WORDS.th, { apple: 'แอปเปิล', sword_stone: 'ดาบหิน' });
 Object.assign(WORDS.en, { apple: 'Apple', sword_stone: 'Stone sword' });
 let lang = store.get('fc-lang', 'th'); if (lang !== 'th' && lang !== 'en') lang = 'th';

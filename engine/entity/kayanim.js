@@ -26,7 +26,8 @@ export function kayLibrary(base = new URL('../../assets/free/anim/', import.meta
     const ok = gls.filter(Boolean), clips = {}, add = gl => gl && gl.animations.forEach(c => { clips[c.name] = clips[c.name] || c; }); ok.forEach(add);
     boot.later().then(() => LATER.forEach(f => get(f).then(add)));
     /* our own charge-swing clips (tools/fc_charge_anim.py), made on the same skeleton: rotations only, plus the hips' height */
-    loader.load(new URL('../../assets/anim/FC_Charge.glb', import.meta.url).href, gl => gl.animations.forEach(c => { c.tracks = c.tracks.filter(t => t.name.endsWith('.quaternion') || /^hips\.position$/.test(t.name)); clips[c.name] = c; }), undefined, () => {});
+    for (const f of ['FC_Charge', 'FC_Chop', 'FC_ChopAxe', 'FC_Hoe', 'FC_Shovel'])   /* FC_Chop / FC_ChopAxe: the pickaxe and axe chop down onto the top front edge of the block (Blender keys, owner 2026-12-10) */
+      loader.load(new URL(`../../assets/anim/${f}.glb`, import.meta.url).href, gl => gl.animations.forEach(c => { c.tracks = c.tracks.filter(t => t.name.endsWith('.quaternion') || /^hips\.position$/.test(t.name)); clips[c.name] = c; }), undefined, () => {});
     /* the fishing clips (Task 10, keyed in Blender on the same rig, rod held as the game holds it): FC_Cast, FC_FishWait (loop), FC_Reel, FC_HoldUp */
     loader.load(new URL('../../assets/anim/FC_Fish.glb', import.meta.url).href, gl => gl.animations.forEach(c => { c.tracks = c.tracks.filter(t => t.name.endsWith('.quaternion') || /^hips\.position$/.test(t.name)); clips[c.name] = c; }), undefined, e => console.warn('FC_Fish.glb did not load: the rod clips fall back to the idle pose', e));
     return { scene: ok[0].scene, clips }; })); }

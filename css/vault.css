@@ -1,0 +1,108 @@
+/* Hearthstone Vault hardware shared by HUD plates and modal frames. */
+.vault-ui {
+  --vault-oak: #B57A4E;
+  --vault-cream: #F5E6D3;
+  --vault-ink: #3A1F08;
+  --vault-brass: #A96D32;
+  --vault-sun: #FFC94D;
+  --vault-berry: #E5484D;
+  --vault-leaf: #6BAF5D;
+  --vault-font: "Fredoka", "Mitr", system-ui, sans-serif;
+  --vault-light: var(--vault-cream);
+  --vault-pin: radial-gradient(circle at 36% 30%, var(--vault-cream), var(--vault-sun) 27%, var(--vault-brass) 51%, var(--vault-ink) 68%, transparent 72%);
+  --vault-frame-bg:
+    var(--vault-pin) left 3px top 3px / 10px 10px no-repeat,
+    var(--vault-pin) right 3px top 3px / 10px 10px no-repeat,
+    var(--vault-pin) left 3px bottom 3px / 10px 10px no-repeat,
+    var(--vault-pin) right 3px bottom 3px / 10px 10px no-repeat,
+    linear-gradient(var(--vault-light), var(--vault-light)) center / calc(100% - 20px) calc(100% - 12px) no-repeat,
+    linear-gradient(170deg, var(--vault-sun), var(--vault-oak) 26%, var(--vault-oak) 70%, var(--vault-brass));
+  --vault-frame-shadow: inset 0 1px var(--vault-cream), inset 0 -2px var(--vault-brass), 0 3px var(--vault-ink), 0 7px 14px #3A1F0873;
+}
+.vault-ui .vault-frame, .vault-ui #bossbar.vault-frame {
+  box-sizing: border-box;
+  border: 2px solid var(--vault-ink);
+  border-radius: 13px;
+  background: var(--vault-frame-bg);
+  box-shadow: var(--vault-frame-shadow);
+}
+.vault-ui .vault-frame::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: -7px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 1px solid var(--vault-ink);
+  background: linear-gradient(135deg, var(--vault-cream), var(--vault-sun) 32%, var(--vault-gem, var(--vault-brass)) 34%);
+  box-shadow: inset 0 0 0 2px var(--vault-sun), 1px 1px var(--vault-ink);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.vault-icon { display: block; width: 100%; height: 100%; }
+.vault-ui .vault-frame:focus-visible, .vault-ui :is(.explore-dialog, #reward) button:focus-visible {
+  outline: 2px solid var(--vault-cream);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--vault-ink);
+}
+.vault-ui :is(.explore-dialog, #reward)::backdrop { background: #3A1F087A; }
+.vault-ui .vault-toast:not([data-kind]),
+.vault-ui :is(#bossbar, #dungeon-key-slot)[hidden] { display: none; }
+
+html body.vault-ui #hint#hint {
+  display: grid !important;
+  grid-template-columns: var(--vault-emblem) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--vault-emblem-gap);
+  left: 50% !important;
+  top: calc(var(--vault-edge-inset) + env(safe-area-inset-top)) !important;
+  width: var(--vault-sign-width);
+  max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 32px) !important;
+  min-height: var(--vault-sign-height);
+  padding: 0 14px !important;
+  box-sizing: border-box;
+  border: 2px solid var(--vault-ink) !important;
+  border-image: none !important;
+  border-radius: 13px !important;
+  background: var(--vault-frame-bg) !important;
+  box-shadow: var(--vault-frame-shadow) !important;
+  font: 600 18px/1.35 var(--vault-font) !important;
+  text-align: start;
+}
+html body.vault-ui #hint#hint::before {
+  display: block;
+  top: -7px;
+  left: calc(50% - 6px);
+  height: 12px;
+  width: 12px;
+  border-radius: 0;
+  background: linear-gradient(135deg, var(--vault-cream), var(--vault-sun) 32%, var(--vault-brass) 34%);
+}
+html body.vault-ui #hint#hint::after { display: none; }
+html body.vault-ui #hint#hint .hTxt { display: block; overflow: visible; text-wrap: wrap; }
+html body.vault-ui #hint#hint.hasIcon .vault-sign-icon { visibility: hidden; }
+html body.vault-ui #hint#hint:empty,
+html body.vault-ui #hint#hint[style*="opacity: 0"] { display: none !important; }
+body.vault-ui:has(#bossbar:not([hidden])) #hint#hint { visibility: hidden; }
+
+.vault-toast {
+  position: fixed;
+  z-index: 8;
+  inset: min(var(--vault-toast-center), 64dvh) auto auto 50%;
+  translate: -50% -50%;
+  display: grid;
+  grid-template-columns: var(--vault-emblem) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--vault-emblem-gap);
+  width: var(--vault-toast-width);
+  min-height: var(--vault-toast-height);
+  max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 32px);
+  padding: 0 14px;
+  font: 600 18px/1.35 var(--vault-font);
+  color: var(--vault-ink);
+  pointer-events: none;
+}
+.vault-toast[data-kind="dunKey"] .vault-icon { filter: drop-shadow(0 0 6px var(--vault-sun)); }
+.vault-ui:has(dialog[open], #bossIntro:not([hidden])) :is(.vault-toast, .explore-hud) { visibility: hidden; }

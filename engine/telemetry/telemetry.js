@@ -34,6 +34,10 @@ export const EVENTS = {
   kradok_sell:    'sold fish to Fishy Cat (เหมียวฟิชชี่) (d: fish, n, coins)',
   kradok_free_rod:'Fishy Cat (เหมียวฟิชชี่) gave the free wood rod, once per player (d: none)',
   fish:           'fishing step (d: ev cast|bite|catch|miss|reveal|reveal_done|reveal_speak, id, rod, bait, window, spot; reveal: id, junk, first; reveal_done: ms open)',
+  trade_open:     "opened Boss Otter's shop on the trading boat (d: day)",
+  trade_sell:     'sold crops to Boss Otter (d: id, n, coins)',
+  trade_buy:      "bought one of the day's items from Boss Otter (d: id, price)",
+  trade_order_done: "finished the trading boat's family order (d: day, together)",
   // quest mini-games (sub-games shell)
   level_start:    'a quest level began (d: room, level, age band)',
   level_complete: 'a quest level was finished (d: room, level, stars, seconds, hints)',

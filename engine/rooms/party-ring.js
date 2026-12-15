@@ -1,6 +1,7 @@
 // Party ring: a gold circle on the ground where the family gathers before going somewhere together (the dungeon arch, the boat).
 // When every player in the room stands inside, onGo runs. A player alone inside for TUNING.dungeon.goFirstSec gets a "go first" button.
 // Guests never start a trip (the host leads), and a player who just came back through this ring must step out once before it works again.
+import { cue } from './dungeon/audio.js';
 import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
 
@@ -21,6 +22,17 @@ export function partyRing(game, { x, y, z, radius, returnedKey = null, label = '
     returned: !!returnedKey && sessionStorage.getItem(returnedKey) === '1',
     inside(p){ return !!p && Math.abs(p.y - R.y) < 1 && Math.hypot(p.x - R.x, p.z - R.z) <= R.radius; },
     update(dt){
+      if (returnedKey){
+        const inside = [game.player.body, ...Array.from(game.net.remotes.values(), r => r.s)]
+          .filter(p => R.inside(p));
+        if (!R.returned && R.inside(game.player.body)){
+          if (!R.wasInside) cue(game, 'ring');
+          const added = inside.length - (R.readyCount ?? 0);
+          for (let i = 0; i < added; i++) cue(game, 'ready', i + Number(!R.wasInside));
+          R.wasInside = true;
+          R.readyCount = inside.length;
+        } else { R.wasInside = false; R.readyCount = 0; }
+      }
       const { net } = game, local = R.inside(game.player.body);
       if (!local && R.returned){ R.returned = false; if (returnedKey) sessionStorage.removeItem(returnedKey); }
       if (!local || R.returned || net.guest || net.status === 'connecting' || (R.awaitParty && !net.on) || net.traveling || net.leavingRoom){

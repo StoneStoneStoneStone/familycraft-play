@@ -33,8 +33,8 @@ const FACE = { O1: 'grin', O2: 'wow', A1: 'grin', T1: 'grin', T2: 'wow', T3: 'gr
 
 export class FoxQuest {
   // npc: the entry from Npcs.add (its prop is the kart, built with named parts); plot: the scene from buildRacePlot (has the banner)
-  constructor(game, npc, plot, saved, spots){
-    this.g = game; this.npc = npc; this.banner = plot.userData.banner; this.spots = spots; this.kart = npc.prop; npc.quest = this;
+  constructor(game, npc, plot, saved, spots, lap){
+    this.g = game; this.lap = lap ? lapPath(game.world, lap) : null; this.lapS = 0; this.kartY = npc.prop.position.y; this.npc = npc; this.banner = plot.userData.banner; this.spots = spots; this.kart = npc.prop; npc.quest = this;
     this.s = Object.assign({ stage: 0, accepted: false, t0: 0, won: false, apples: false }, saved || {});   // stage: 0..2 = next part to fit, 3 = kart built
     this.ghost = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .34, depthWrite: false, roughness: 1 });
     this.glow = new THREE.MeshStandardMaterial({ color: '#FFC94D', emissive: '#ffb300', emissiveIntensity: .5, transparent: true, opacity: .5, depthWrite: false });
@@ -75,13 +75,21 @@ export class FoxQuest {
       if (!s.apples){ s.apples = true; const n = TUNING.fox.rewardApples; g.inv.add('apple', n); cards[cards.length - 1].note = this.w('apples', { n }); } }
     this.refresh(); g.saveSoon(); g.save && g.save(); g.npcs.say(this.npc, cards);
   }
-  // the race came back: the first win gives the plan Beaver will need for his place
+  // the race came back: remember the first win (free order, owner 2026-12-09: no plan for Beaver any more, he asks for help himself)
   result(r){ const s = this.s, first = r.place === 1 && !s.won; this.g.track('fox_race_finished', { subject: r.theme, difficulty: r.level, result: r.place === 1 ? 'win' : 'loss', race_duration_s: r.seconds, first_win_reward_granted: first });
-    if (!first) return null; s.won = true; this.g.inv.add('plan_beaver', 1); /* the plan is a real item in the bag; before it was only a message, so nothing arrived */ this.refresh(); this.g.saveSoon(); return [this.card('W1', { note: this.w('plan') })]; }
+    if (!first) return null; s.won = true; this.refresh(); this.g.saveSoon(); return null; }
+  // once built, the kart drives laps of the painted oval by itself (owner 2026-12-09: "make it run on its own, it looks alive")
+  drive(dt, t){ const L = this.lap, K = this.kart; if (!L) return;
+    if (!this.lapOn){ this.lapOn = true; this.lapS = L.near(K.position.x, K.position.z); }
+    const curve = L.curve(this.lapS), v = TUNING.fox.lapSpeed * (1 - curve * .35); this.lapS = (this.lapS + v * dt) % L.len;
+    const p = L.at(this.lapS), q = L.at((this.lapS + .25) % L.len), dx = q.x - p.x, dz = q.z - p.z;
+    K.position.set(p.x, this.kartY + Math.abs(Math.sin(t * 13)) * .025, p.z); K.rotation.set(0, Math.atan2(-dx, -dz), curve * .12);   // nose is the -z end; lean into the bend
+  }
   nearKart(){ const P = this.g.player.body, K = this.kart.position; return Math.hypot(P.x - K.x, P.z - K.z) < TUNING.fox.deliveryRange; }
   update(dt, t){
     const g = this.g, s = this.s, P = g.player.body, K = this.kart.position, p = this.part();
-    if (this.pop > 0){ this.pop -= dt; const k = 1 + Math.sin(Math.max(0, this.pop) / .45 * Math.PI) * .12; this.kart.scale.setScalar(.6 * k); }
+    if (this.pop > 0){ this.pop -= dt; const k = 1 + Math.sin(Math.max(0, this.pop) / .45 * Math.PI) * .12; this.kart.scale.setScalar(TUNING.fox.kartScale * k); }
+    if (s.stage >= 3 && !(this.pop > 0)) this.drive(dt, t);
     if (s.accepted && p){ this.glow.opacity = .38 + Math.sin(t * 4) * .16; }
     const up = s.stage >= 3 ? 1 : 0; this.rise += (up - this.rise) * Math.min(1, dt * 2.2); this.banner.position.y = this.bannerY - (1 - this.rise) * 3.4; this.banner.visible = this.rise > .02;
     // "Fit part" button near the kart
@@ -96,4 +104,20 @@ export class FoxQuest {
     this.mark.visible = !!at; if (at){ this.mark.position.set(at[0], at[1] + Math.sin(t * 4) * .14, at[2]); this.mark.rotation.y = t * 2; }
   }
   save(){ return { ...this.s }; }
+}
+
+// the oval's centre line, clockwise seen from above (down the east straight first, like the painted arrows), sampled every 5 cm
+function lapPath(W, [cx, cz, hx, hz, r]){
+  const pts = [], seg = (fn, len) => { const n = Math.max(2, Math.ceil(len / .05)); for (let i = 0; i < n; i++) pts.push(fn(i / n)); }, ax = hx - r, az = hz - r, arc = (ox, oz, a0) => seg(k => [ox + r * Math.cos(a0 + k * Math.PI / 2), oz + r * Math.sin(a0 + k * Math.PI / 2), 1], r * Math.PI / 2);
+  seg(k => [cx + hx, cz - az + k * 2 * az, 0], 2 * az); arc(cx + ax, cz + az, 0);
+  seg(k => [cx + ax - k * 2 * ax, cz + hz, 0], 2 * ax); arc(cx - ax, cz + az, Math.PI / 2);
+  seg(k => [cx - hx, cz + az - k * 2 * az, 0], 2 * az); arc(cx - ax, cz - az, Math.PI);
+  seg(k => [cx - ax + k * 2 * ax, cz - hz, 0], 2 * ax); arc(cx + ax, cz - az, Math.PI * 1.5);
+  const P = pts.map(([x, z, c]) => ({ x: W.wx(x), z: W.wx(z), c })), cum = [0];
+  for (let i = 1; i <= P.length; i++){ const a = P[i - 1], b = P[i % P.length]; cum.push(cum[i - 1] + Math.hypot(b.x - a.x, b.z - a.z)); }
+  const len = cum[P.length], idx = s => { let lo = 0, hi = P.length; while (hi - lo > 1){ const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; } return lo; };
+  return { len,
+    at(s){ const i = idx(s), a = P[i], b = P[(i + 1) % P.length], k = (s - cum[i]) / Math.max(1e-6, cum[i + 1] - cum[i]); return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k }; },
+    curve(s){ let c = 0; for (const d of [-.4, -.2, 0, .2, .4]) c += P[idx(((s + d) % len + len) % len)].c; return c / 5; },   // eases in and out of the bends
+    near(x, z){ let best = 0, bd = 1e9; P.forEach((p, i) => { const d = Math.hypot(p.x - x, p.z - z); if (d < bd){ bd = d; best = cum[i]; } }); return best; } };
 }

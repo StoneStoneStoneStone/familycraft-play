@@ -4,7 +4,10 @@ import { ITEMS, HOTBAR, RECIPES } from '../items/items.js';
 import { cards } from '../data/cards.js';
 import { BLOCKS, blockMaterials } from '../world/voxel.js';
 import { i18n } from '../core/i18n.js';
+import { vaultIcon } from '../rooms/dungeon/vault-ui.js';
 import { store } from '../core/core.js';
+import { profiles, profilesOn, ROLES } from '../data/profiles.js';
+import { gemIcon } from './dressing-room.js';
 
 const SVG = {
   plan: '<svg viewBox="0 0 32 32"><path d="M6 5h16l4 4v18H6Z" fill="#A7D8FF" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M10 21v-7l6-4 6 4v7Z" fill="none" stroke="#FFF8EC" stroke-width="2" stroke-linejoin="round"/><path d="M14 21v-4h4v4" fill="none" stroke="#FFF8EC" stroke-width="2"/></svg>',
@@ -15,14 +18,30 @@ const SVG = {
   shovel: '<svg viewBox="0 0 32 32"><path d="M6 27 18 15" stroke="#5a3414" stroke-width="5" stroke-linecap="round"/><path d="M6 27 18 15" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M17 11.5 21.5 7c2-2 5-.6 5.5.9.5 1.5 1.9 3.5-.1 5.5L22.5 18Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>',
   axe: '<svg viewBox="0 0 32 32"><path d="M7 28 21 10" stroke="#5a3414" stroke-width="5" stroke-linecap="round"/><path d="M7 28 21 10" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M17.5 6.5C20 3 26 3 28.5 7.5L22.5 14 16 9.5Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>',
   rope: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="17" rx="10" ry="8" fill="none" stroke="#5a3414" stroke-width="6"/><ellipse cx="16" cy="17" rx="10" ry="8" fill="none" stroke="#d9b27a" stroke-width="3.5"/><ellipse cx="16" cy="17" rx="5" ry="3.6" fill="none" stroke="#5a3414" stroke-width="4.5"/><ellipse cx="16" cy="17" rx="5" ry="3.6" fill="none" stroke="#e8c690" stroke-width="2.4"/><path d="M24 22l4 5" stroke="#5a3414" stroke-width="4" stroke-linecap="round"/><path d="M24 22l4 5" stroke="#d9b27a" stroke-width="2" stroke-linecap="round"/></svg>',
+  straw: '<svg viewBox="0 0 32 32"><g stroke-linecap="round"><path d="M9 27L14 6M13 27l3-22M17 27l1-21M21 27l-1-21M24 26l-3-20" stroke="#7a4a08" stroke-width="4.2"/><path d="M9 27L14 6M13 27l3-22M17 27l1-21M21 27l-1-21M24 26l-3-20" stroke="#f2c14e" stroke-width="2.4"/></g><path d="M8 17h17" stroke="#5a3414" stroke-width="4.6" stroke-linecap="round"/><path d="M8 17h17" stroke="#b57a4e" stroke-width="2.6" stroke-linecap="round"/></svg>',
   gel: '<svg viewBox="0 0 32 32"><path d="M16 6c5 5 10 9 10 14a10 10 0 0 1-20 0c0-5 5-9 10-14Z" fill="#7fd7ff" stroke="#1f5d80" stroke-width="2" stroke-linejoin="round"/><path d="M11 19a5 5 0 0 1 3-5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>',
   hoe: '<svg viewBox="0 0 32 32"><path d="M7 28 21 12" stroke="#5a3414" stroke-width="5" stroke-linecap="round"/><path d="M7 28 21 12" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M17 8.5 25.5 4.5 28 9l-5 3.5-5.5-1.5Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>',
   can: '<svg viewBox="0 0 32 32"><path d="M8 13h13v12a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3Z" fill="#7fb3d9" stroke="#2a4a66" stroke-width="2" stroke-linejoin="round"/><path d="M21 16 29 9" stroke="#2a4a66" stroke-width="3.4" stroke-linecap="round"/><path d="M11 13a4 4 0 0 1 7 0" fill="none" stroke="#2a4a66" stroke-width="2.4"/><path d="M27 6.5l3-1M28.5 9.5l2.5.8" stroke="#7fd7ff" stroke-width="2" stroke-linecap="round"/></svg>',
   seeds: '<svg viewBox="0 0 32 32"><path d="M9 11c0-3 3-4 7-4s7 1 7 4l2 14a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3Z" fill="#e9c98a" stroke="#6b4a12" stroke-width="2" stroke-linejoin="round"/><path d="M11 11h10" stroke="#6b4a12" stroke-width="2"/><circle cx="14" cy="19" r="1.6" fill="#6b4a12"/><circle cx="18.5" cy="21.5" r="1.6" fill="#6b4a12"/><circle cx="16" cy="24.5" r="1.6" fill="#6b4a12"/><path d="M16 7c-1-3 1-5 4-5-1 2-1 4-4 5Z" fill="#4fcf5e" stroke="#1f6a2c" stroke-width="1.2"/></svg>',
+  corn: '<svg viewBox="0 0 32 32"><path d="M17 5c4 1 6 5 5 11l-2 9c-1 3-4 3-5 0l-2-9c-1-6 1-10 4-11Z" fill="#ffc94d" stroke="#7a4a08" stroke-width="2" stroke-linejoin="round"/><path d="M15 10h5M14.5 14h6.5M15 18h5.5M16 22h3.5M17.5 7v17" stroke="#d9952a" stroke-width="1.4" stroke-linecap="round"/><path d="M13 27c-4-2-6-7-5-12 2 3 4 6 6 8M22 27c3-2 5-6 4-10-2 2-3 5-5 7" fill="#6baf5d" stroke="#2f6e28" stroke-width="1.8" stroke-linejoin="round"/></svg>',
   carrot: '<svg viewBox="0 0 32 32"><path d="M20 9c3 0 5 2 4 5L11 28c-1 1-3 0-2-2l7-14c1-2 2-3 4-3Z" fill="#ff8a2a" stroke="#7a3a08" stroke-width="2" stroke-linejoin="round"/><path d="M14 19l2 1M12.5 23l2 1M17 14.5l2 1" stroke="#7a3a08" stroke-width="1.6" stroke-linecap="round"/><path d="M21 8c-1-3 0-5 2-6M23 9c1-3 4-4 6-3M22.5 8.5C24 6 27 6 28 8" fill="none" stroke="#2f9a3c" stroke-width="2.4" stroke-linecap="round"/></svg>',
   pickaxe: '<svg viewBox="0 0 32 32"><path d="M7 28 21 12" stroke="#5a3414" stroke-width="5" stroke-linecap="round"/><path d="M7 28 21 12" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M6.5 9C12 3 21 2 28 6c-3-.5-7 .2-10.5 3.2L23 15c-3-1-6.5-4-7.5-5.5C12.5 8 9 8.2 6.5 9Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>'
 };
 const BOLT = '<svg viewBox="0 0 24 24"><path d="M13.5 2 5 13.5h6L9.5 22 19 9.5h-6.2Z"/></svg>';
+const BUFF_ICON = {
+  swim: '<path d="M3 12q3-4 6 0t6 0 6 0M3 17q3-4 6 0t6 0 6 0" fill="none" stroke="#a6e9ff" stroke-width="2.5" stroke-linecap="round"/><path d="M12 2c1 2 3 4 3 6a3 3 0 1 1-6 0c0-2 2-4 3-6Z" fill="#65cfff"/>',
+  nightEyes: '<path d="M2 12q10-13 20 0-10 13-20 0Z" fill="#dbd0ff" stroke="#4b3975" stroke-width="1.5"/><circle cx="12" cy="12" r="4.5" fill="#6651a5"/><circle cx="13" cy="10.5" r="1.5" fill="#fff"/>',
+  guard: '<path d="M12 2 21 5v6c0 5-4 9-9 11-5-2-9-6-9-11V5Z" fill="#ee7662" stroke="#742d29" stroke-width="1.5"/><path d="m8 12 3 3 5-6" fill="none" stroke="#fff4d9" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  energy: '<path d="m13.5 2-8.5 11h6l-1.5 9L19 9.5h-6Z" fill="#ffe47a" stroke="#975215" stroke-width="1.5" stroke-linejoin="round"/>'
+};
+i18n.add({
+  th: { buff_swim: 'ว่ายน้ำปลอดภัย', buff_nightEyes: 'มองไกลในความมืด', buff_guard: 'เกราะป้องกัน', buff_energy: 'พลังงานเพิ่ม', buff_until: '{buff} · ถึงพระอาทิตย์ขึ้น',
+    seeds: 'เมล็ดแครอท', crop_days: '{crop} ใช้เวลาปลูกประมาณ {days} วันในชีวิตจริง', did_you_know: 'รู้ไหม?', waterspinach: 'ผักบุ้ง', carrot: 'แครอท', tomato: 'มะเขือเทศ', corn: 'ข้าวโพด',
+    seeds_waterspinach: 'เมล็ดผักบุ้ง', seeds_tomato: 'เมล็ดมะเขือเทศ', seeds_corn: 'เมล็ดข้าวโพด' },
+  en: { buff_swim: 'Safe swimming', buff_nightEyes: 'Night vision', buff_guard: 'Guard', buff_energy: 'Extra stamina', buff_until: '{buff} · Until sunrise',
+    seeds: 'Carrot seeds', crop_days: '{crop} takes about {days} days to grow in real life.', did_you_know: 'Did you know?', waterspinach: 'Water spinach', carrot: 'Carrot', tomato: 'Tomato', corn: 'Corn',
+    seeds_waterspinach: 'Water spinach seeds', seeds_tomato: 'Tomato seeds', seeds_corn: 'Corn seeds' }
+});
 const HEART = '<svg viewBox="0 0 24 24"><path d="M12 21C5 15.5 2.5 12 2.5 8.5 2.5 5.5 4.8 3.5 7.3 3.5c1.9 0 3.6 1 4.7 2.7C13.1 4.5 14.8 3.5 16.7 3.5c2.5 0 4.8 2 4.8 5C21.5 12 19 15.5 12 21Z"/><path class="sh" d="M6 8.5c0-1.5 1-2.5 2.2-2.6"/></svg>';
 const $ = id => document.getElementById(id);
 
@@ -40,10 +59,11 @@ function cube(blockId){
 // painted item pictures (owner 2026-11-27: the drawn icons looked cheap); items without one keep their drawn icon or block cube
 const PAINTED = new Set(['apple', 'axe', 'bed', 'can', 'carrot', 'copper', 'diamond', 'gel', 'hoe', 'iron', 'log', 'pickaxe', 'plan_beaver', 'planks', 'rope', 'seeds', 'shovel', 'silver', 'sword', 'sword_copper', 'sword_diamond', 'sword_gold', 'sword_iron', 'sword_silver', 'sword_stone']);   /* every item icon drawn by GPT (owner 2026-11-27), cut by tools/iconcut.py */
 PAINTED.add('bone_bud_bone').add('sword_bone');
+for (const id of ['waterspinach', 'tomato', 'corn', 'seeds_waterspinach', 'seeds_tomato', 'seeds_corn']) PAINTED.add(id);
 for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat) PAINTED.add(id);   /* material tier icons, including the watering cans (owner 2026-12-05) */
 for (const [id, it] of Object.entries(ITEMS)) if (it.fish || it.bait || it.junk) PAINTED.add(id);   /* fishing (2026-12-10): the painted fish and bait icons (rods come in through line + mat above) */
 const FISHING = new Set(Object.entries(ITEMS).filter(([, it]) => it.fish || it.bait || it.junk).map(([id]) => id));   /* premium pass (2026-12-10): the bag shows the same clay icon as the shop and the book (img/fishing/items) */
-export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(FISHING.has(id) ? `../../img/fishing/items/${id}.png` : `../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
+export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(FISHING.has(id) ? `../../img/fishing/items/${id}.png` : `../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' || ITEMS[id]?.crop || ITEMS[id]?.food?.buff ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
 
 export class Hud {
   constructor(game){
@@ -52,6 +72,10 @@ export class Hud {
     for (let i = 0; i < HOTBAR; i++){ const d = document.createElement('div'); d.className = 'slot'; d.onclick = () => game.inv.select(i); this.bar.appendChild(d); }
     const bagBtn = document.createElement('div'); bagBtn.className = 'slot bagbtn'; bagBtn.id = 'bBag'; bagBtn.innerHTML = '<svg viewBox="0 0 32 32"><path d="M8 11h16l1.5 16h-19Z" fill="#c98a52" stroke="#4a2a0e" stroke-width="2" stroke-linejoin="round"/><path d="M12 11V9a4 4 0 0 1 8 0v2" fill="none" stroke="#4a2a0e" stroke-width="2.2"/><path d="M11 17h10" stroke="#ffd76b" stroke-width="2.4" stroke-linecap="round"/></svg>';
     bagBtn.onclick = () => this.bag(true); bagBtn.hidden = true; bagBtn.style.display = 'none'; this.bar.appendChild(bagBtn);   // the bag now opens from the round button beside the main one
+    const vitals = document.createElement('div'); vitals.className = 'heartRow';
+    this.heartsEl.replaceWith(vitals); vitals.append(this.heartsEl);
+    this.buffEl = document.createElement('span'); this.buffEl.className = 'foodBuff';
+    this.buffEl.hidden = true; this.buffEl.setAttribute('role', 'img'); vitals.append(this.buffEl);
     this.heartsEl.innerHTML = HEART.repeat(5); $('stam').innerHTML = '<i></i><u></u>';
     if (!document.getElementById('hdefs')) document.body.insertAdjacentHTML('beforeend', '<svg id="hdefs" width="0" height="0" style="position:absolute"><defs><linearGradient id="halfHeart"><stop offset=".5" stop-color="#ff3f4d"/><stop offset=".5" stop-color="#5a3a2a"/></linearGradient></defs></svg>');
     const cr = document.createElement('div'); cr.className = 'slot bagbtn'; cr.id = 'bCraft'; cr.innerHTML = '<svg viewBox="0 0 32 32"><path d="M6 26 17 15" stroke="#4a2a0e" stroke-width="5" stroke-linecap="round"/><path d="M6 26 17 15" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M14.5 8.5 20 3l9 9-5.5 5.5Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>'; cr.onclick = () => this.craft(true); this.bar.appendChild(cr);
@@ -59,11 +83,15 @@ export class Hud {
     const setP = $('set'); $('gear').onclick = () => setP.classList.add('on'); $('setX').onclick = () => setP.classList.remove('on');
     setP.addEventListener('pointerdown', e => { if (e.target === setP) setP.classList.remove('on'); });
     $('lTh').onclick = () => { i18n.set('th'); game.track('setting_change', { key: 'lang', value: 'th' }); }; $('lEn').onclick = () => { i18n.set('en'); game.track('setting_change', { key: 'lang', value: 'en' }); };
+    const vibration = $('vibrationSetting');
+    vibration.checked = store.get('fc-vibration', true);
+    vibration.onchange = () => store.set('fc-vibration', vibration.checked);
     $('sOn').onclick = () => { game.sound.set(true); this.syncSet(); }; $('sOff').onclick = () => { game.sound.set(false); this.syncSet(); };
     document.querySelectorAll('#skins button').forEach(b => b.onclick = () => this.skin(b.dataset.s));
     this.skin((location.search.match(/skin=([abc])/) || [])[1] || store.get('fc-skin', 'c'));
-    i18n.onChange(() => { this.syncSet(); this.who(); });
-    $('who').onclick = () => game.nextAvatar();
+    i18n.onChange(() => { this.syncSet(); this.who(); this.buff(); });
+    const dressOn = profilesOn(), db = $('dressBtn'); db.hidden = !dressOn; const sw = document.querySelector('#who .swap'); if (sw) sw.hidden = dressOn; db.onclick = e => { e.stopPropagation(); game.openDress && game.openDress(); };   /* the dressing room opens from the player card (owner pick A) */
+    $('who').onclick = () => dressOn ? game.openDress && game.openDress() : game.nextAvatar();
     $('bView').onclick = () => game.toggleView();
     $('craftX').onclick = () => this.craft(false); $('craftP').addEventListener('pointerdown', e => { if (e.target === $('craftP')) this.craft(false); });
     /* volume sliders (owner 2026-12-05): music and sound effects separately; 0-100 on screen, 0-1 saved */
@@ -73,7 +101,7 @@ export class Hud {
     /* Graphics: art style (Classic / Soft painted) and quality; engine/fx/softlook.js applies them at once and saves them */
     document.querySelectorAll('#gfxStyle button').forEach(b => b.onclick = () => { if (!game.look) return; game.look.setStyle(b.dataset.v); this.syncSet(); game.track('setting_change', { key: 'gfx_style', value: b.dataset.v }); });
     document.querySelectorAll('#gfxQ button').forEach(b => b.onclick = () => { if (!game.look) return; game.look.setQuality(b.dataset.v); this.syncSet(); game.track('setting_change', { key: 'gfx_quality', value: b.dataset.v }); });
-    $('bagX').onclick = () => this.bag(false); $('bagP').addEventListener('pointerdown', e => { if (e.target === $('bagP')) this.bag(false); });
+    $('bagX').onclick = () => this.bag(false); $('bagXT').onclick = () => this.bag(false); $('bagP').addEventListener('pointerdown', e => { if (e.target === $('bagP')) this.bag(false); });
     this.slots(); this.syncSet(); this.view(game.cam ? game.cam.mode : 'third');
   }
   skin(k){ document.body.classList.remove('skin-a', 'skin-b', 'skin-c'); document.body.classList.add('skin-' + k); store.set('fc-skin', k); document.querySelectorAll('#skins button').forEach(b => b.classList.toggle('on', b.dataset.s === k)); }
@@ -92,7 +120,16 @@ export class Hud {
     this.mainUses = ['water', 'sprout', 'apple', 'box', 'rod'].includes(kind);   // these act once per press (place, plant, water, eat, cast the rod); the rest dig or hit while held
     if ($('bagP').classList.contains('on')) this.drawBag(); if ($('craftP').classList.contains('on')) this.drawCraft();
   }
-  bag(open){ $('bagP').classList.toggle('on', open); if (open){ this.pick = null; this.drawBag(); } }
+  bag(open){ $('bagP').classList.toggle('on', open); if (open){ this.pick = null; this.drawBag(); this.bagRail(); } }
+  /* the bag's own scroll rail (owner 2026-12-10: phones hide the browser scrollbar): shows how far down you are, drag it or tap it to scroll */
+  bagRail(){ const G = $('bagGrid'), R = $('bagRail'), T = $('bagThumb'); if (!G || !R) return;
+    const sync = () => { const over = G.scrollHeight - G.clientHeight; R.classList.toggle('off', over <= 2); if (over <= 2) return;
+      const h = Math.max(28, R.clientHeight * G.clientHeight / G.scrollHeight); T.style.height = h + 'px'; T.style.top = (R.clientHeight - h) * G.scrollTop / over + 'px'; };
+    if (!this.bagRailOn){ this.bagRailOn = true; G.addEventListener('scroll', sync, { passive: true }); addEventListener('resize', sync);
+      const go = e => { const r = R.getBoundingClientRect(), h = T.offsetHeight, u = Math.min(1, Math.max(0, (e.clientY - r.top - h / 2) / Math.max(1, r.height - h))); G.scrollTop = u * (G.scrollHeight - G.clientHeight); };
+      R.addEventListener('pointerdown', e => { e.preventDefault(); R.setPointerCapture(e.pointerId); go(e); R.onpointermove = go; });
+      R.addEventListener('pointerup', () => { R.onpointermove = null; }); R.addEventListener('pointercancel', () => { R.onpointermove = null; }); }
+    requestAnimationFrame(sync); }
   drawBag(){
     const inv = this.g.inv, el = this.bagEl; el.innerHTML = '';
     inv.slots.forEach((s, i) => { const d = document.createElement('div'); d.className = 'slot' + (i < HOTBAR ? ' hot' : '') + (i === this.pick ? ' on' : ''); d.innerHTML = this.slotHtml(s);
@@ -121,7 +158,9 @@ export class Hud {
     requestAnimationFrame(() => requestAnimationFrame(() => { e.style.transform = `translate(${r.left + r.width / 2}px,${r.top + r.height / 2}px) translate(-50%,-50%) scale(.7)`; e.style.opacity = '.85'; }));
     setTimeout(() => { e.remove(); this.bump(slot); }, 380); }
   hurt(){ this.heartsEl.classList.remove('hit'); void this.heartsEl.offsetWidth; this.heartsEl.classList.add('hit'); $('hurt').classList.add('on'); setTimeout(() => $('hurt').classList.remove('on'), 120); }
-  who(){ const d = this.g.player.avatar; if (!d) return; $('whoName').textContent = d[i18n.lang]; $('faceImg').src = 'img/face-' + d.id + '.png'; }
+  who(){ const d = this.g.player.avatar; if (!d) return; const p = profilesOn() && profiles.active(), on = p && ROLES[p.role].base() === d.id;
+    $('whoName').textContent = on ? profiles.label(p, i18n.lang) : d[i18n.lang]; $('faceImg').src = on ? ROLES[p.role].pic : 'img/face-' + d.id + '.png';
+    const db = $('dressBtn'); if (db && !db.hidden) db.innerHTML = gemIcon('hanger') + `<span>${i18n.lang === 'en' ? 'Dress up' : 'แต่งตัว'}</span>`; }
   view(mode){ document.body.classList.toggle('fp', mode === 'first'); }
   goal(text){ $('goalN').textContent = text; $('stars').style.display = text ? 'flex' : 'none'; document.body.classList.toggle('goal-on', !!text); }
   // coin counter: counts up a little at a time and bounces when coins come in; shakes when there are not enough
@@ -133,7 +172,52 @@ export class Hud {
     const t0 = performance.now(), dur = Math.min(1200, 300 + Math.abs(to - from) * 40);
     const step = now => { const k = Math.min(1, (now - t0) / dur), v = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); nEl.textContent = v; if (k < 1) this.coinRaf = requestAnimationFrame(step); };
     this.coinRaf = requestAnimationFrame(step); }
-  say(text, ms = 0){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
-    const h = $('hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => h.style.opacity = 0, ms); }
-  hideHint(ms = 0){ clearTimeout(this.sayT); this.sayT = setTimeout(() => $('hint').style.opacity = 0, ms); }
+  buff(){
+    const buff = this.g.player?.buff, el = this.buffEl;
+    el.hidden = !buff;
+    if (!buff){ this.buffLabel = null; return; }
+    const label = i18n.t('buff_until', { buff: i18n.t('buff_' + buff.id) });
+    if (label !== this.buffLabel){
+      this.buffLabel = label; el.title = label; el.setAttribute('aria-label', label);
+      el.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${BUFF_ICON[buff.id]}</svg>
+        <svg class="buffSun" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="10" cy="10" r="8" fill="#553417" stroke="#997750" stroke-width="2"/>
+          <circle class="buffArc" cx="10" cy="10" r="8" pathLength="1" fill="none" stroke="#ffe191" stroke-width="2" transform="rotate(-90 10 10)"/>
+          <circle cx="10" cy="10" r="2.5" fill="#ffd46e"/><path d="M10 5v1m0 8v1m-5-5h1m8 0h1m-8.5-3.5.7.7m5.6 5.6.7.7m0-7-.7.7m-5.6 5.6-.7.7" stroke="#ffd46e" stroke-linecap="round"/>
+        </svg>`;
+      this.buffArc = el.querySelector('.buffArc');
+    }
+    this.buffArc.setAttribute('stroke-dasharray', (this.g.day.hoursUntil(buff.until) / 24).toFixed(3) + ' 1');
+  }
+  cropCard(id, crop){
+    this.say(i18n.t('crop_days', { crop: i18n.t(id), days: crop.realDays }) + ' ' + crop.fact[i18n.lang], 6500, { icon: 'img/items/' + id + '.png', title: i18n.t('did_you_know') });
+  }
+  /* Owner 2026-12-08 (sign design C): a cream card with dark text; optional topic icon that pops up on the left
+     (no circle) and an optional heading on its own brown tag with white text. */
+  setDungeonGoal(text){
+    if (text === this.dungeonGoal) return;
+    this.dungeonGoal = text;
+    const h = $('hint');
+    if (text || h.dataset.vaultGoal === 'true') this.restoreDungeonGoal();
+  }
+  restoreDungeonGoal(){
+    if (this.dungeonGoal){
+      this.say(this.dungeonGoal);
+      $('hint').dataset.vaultGoal = 'true';
+    } else $('hint').style.opacity = 0;
+  }
+  say(text, ms = 0, { icon, title, plain } = {}){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
+    const h = $('hint'), parts = [];
+    delete h.dataset.vaultGoal;
+    if (document.body.classList.contains('vault-ui')){
+      const emblem = document.createElement('span');
+      emblem.className = 'vault-sign-icon';
+      emblem.innerHTML = vaultIcon('quest');
+      parts.push(emblem);
+    }
+    if (icon){ const im = document.createElement('img'); im.className = 'hIcon'; im.src = icon; im.alt = ''; parts.push(im); }
+    if (title){ const hd = document.createElement('span'); hd.className = 'hHead'; hd.textContent = title; parts.push(hd); }
+    const tx = document.createElement('span'); tx.className = 'hTxt'; tx.textContent = text; parts.push(tx);
+    h.replaceChildren(...parts); h.classList.toggle('hasIcon', !!icon); h.classList.toggle('hasHead', !!title); h.classList.toggle('noRope', !!plain);   /* plain: a character calling out, a sign with no hanging ropes (owner 2026-12-09) */ h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
+  hideHint(ms = 0){ clearTimeout(this.sayT); this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
 }

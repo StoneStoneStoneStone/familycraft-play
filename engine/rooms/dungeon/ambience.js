@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { TUNING } from '../../data/tuning.js';
 import { BOSS, BOSS_RADIUS, FLOOR } from './layout.js';
 
-const ORANGE = '#FF9A2E', CORE = '#FFE9A8', SUN = '#FFC94D';
+import { fireBowl, warmFire } from './palette.js';
 const bossTorches = [-3, 3].flatMap(dz => [1, -1].map(facing =>
   [BOSS[0] - facing * (BOSS_RADIUS - 1), BOSS[1] + dz, facing]));
 const wallSpots = {
   mouth: [[16, 5, 1], [24, 5, -1], [16, 10, 1], [24, 10, -1]],
   m1: [[16, 15, 1], [24, 16, -1], [16, 21, 1], [24, 21, -1]],
+  m2: [[2, 26, 1], [11, 25, -1], [2, 30, 1], [11, 31, -1]],
   lever: [[16, 26, 1], [24, 26, -1], [16, 31, 1], [24, 31, -1]],
   chest: [[26, 16, 1], [32, 20, -1]],
   key: [[26, 27, 1], [32, 31, -1]],
@@ -19,7 +20,7 @@ export function puffAt(x, z, scale = 1){ spawnPuff?.(x, z, scale); }
 
 const BLUE = '#5FB8FF';
 const palette = {
-  warm: { core: CORE, body: SUN, edge: ORANGE },
+  warm: warmFire,
   blue: { core: '#D6F3FF', body: BLUE, edge: '#367EDB' }
 };
 
@@ -79,10 +80,10 @@ function mistTexture(){
   return map;
 }
 
-function mistInRooms(parent, rooms, wx, tuning){
+function mistInRooms(parent, rooms, wx, tuning, dust){
   const map = mistTexture();
   const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const material = new THREE.MeshBasicMaterial({ map, color: '#9FB4CC',
+  const material = new THREE.MeshBasicMaterial({ map, color: dust,
     transparent: true, blending: THREE.NormalBlending, depthWrite: false });
   const count = Math.max(8, Math.min(12, Math.round(tuning.mistCount)));
   const clamp = THREE.MathUtils.clamp;
@@ -155,12 +156,13 @@ function torchHead(torch){
   return anchor;
 }
 
-function firesInRooms(parent, room, torch, wx, tuning, blueFixtures){
+function firesInRooms(parent, room, torch, wx, tuning, braziers){
+  const lighting = TUNING.dungeonLight;
   const art = Object.fromEntries(Object.entries(palette).map(([id, colors]) =>
-    [id, { flame: fireTexture(colors), glow: fireTexture(colors, true), light: id === 'blue' ? colors.body : colors.edge }]));
+    [id, { flame: fireTexture(colors), glow: fireTexture(colors, true) }]));
   const bowl = new THREE.CylinderGeometry(.38, .24, .25, 8);
   const foot = new THREE.CylinderGeometry(.24, .3, .19, 8);
-  const clay = new THREE.MeshStandardMaterial({ color: '#725440', roughness: .93 });
+  const clay = new THREE.MeshStandardMaterial({ color: fireBowl, roughness: .93 });
   const fires = [];
   const flameLayers = [[.86, 1.12, .26], [.43, .76, .85], [.25, .45, .88]];
   const emberCount = THREE.MathUtils.clamp(Math.round(tuning.emberCount), 3, 5);
@@ -171,7 +173,7 @@ function firesInRooms(parent, room, torch, wx, tuning, blueFixtures){
     o.name = name; parent.add(o); return o;
   }
 
-  function flame(fixture, anchor, color, outward = false){
+  function flame(fixture, anchor, color, outward = false, intensity = lighting.torchIntensity){
     const style = art[color];
     const flame = new THREE.Group();
     flame.name = 'Dungeon flame'; flame.position.copy(anchor); fixture.add(flame);
@@ -185,7 +187,7 @@ function firesInRooms(parent, room, torch, wx, tuning, blueFixtures){
     // The light floats just in front of and above its flame: inside the torch head it washed the torch out to white.
     const glowAt = pos.clone().add(new THREE.Vector3(0, tuning.fireLightLift, outward ? tuning.fireLightOut : 0)
       .applyQuaternion(outward ? fixture.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion()));
-    fires.push({ layers, embers, color: style.light, blue: color === 'blue',
+    fires.push({ layers, embers, intensity,
       pos, local: parent.worldToLocal(pos.clone()), glow: parent.worldToLocal(glowAt), phase: fires.length * 2.3 });
   }
 
@@ -211,17 +213,19 @@ function firesInRooms(parent, room, torch, wx, tuning, blueFixtures){
     fixture.add(base, dish); parent.add(fixture);
     flame(dish, new THREE.Vector3(0, bowl.parameters.height / 2, 0), 'warm');
   }
-  for (const fixture of blueFixtures)
-    flame(fixture, new THREE.Vector3(0, fixture.geometry.parameters.height / 2, 0), 'blue');
+  for (const fixture of braziers)
+    flame(fixture, new THREE.Vector3(0, fixture.geometry.parameters.height / 2, 0), 'warm', false, lighting.brazierIntensity);
 
   const pool = Array.from({ length: 8 }, () => {
-    const light = new THREE.PointLight(ORANGE, 0, tuning.fireLightRange);
+    const light = new THREE.PointLight(lighting.torchColor, 0, lighting.torchDistance, lighting.torchDecay);
+    light.name = 'Dungeon flame light';
     parent.add(light);
     return { light, fire: null, strength: 0 };
   });
   const player = room.game.player;
   const nearest = new Set();
   let pickAt = -Infinity;
+  room.firePositions = fires.map(fire => fire.pos);
   return (t, dt) => {
     for (const fire of fires){
       const { layers, embers, local, phase } = fire;
@@ -261,26 +265,24 @@ function firesInRooms(parent, room, torch, wx, tuning, blueFixtures){
           slot.fire = queued.shift() ?? null;
           if (slot.fire){
             light.position.copy(slot.fire.glow);
-            light.color.set(slot.fire.color);
           }
         }
       } else slot.strength = Math.min(1, slot.strength + fade);
       const fire = slot.fire;
-      const intensity = fire?.blue ? TUNING.dungeonRoom.brazierLight : tuning.fireLight;
-      light.intensity = fire ? intensity * slot.strength ** 2 * (1 + fire.flicker * tuning.flameFlicker) : 0;
+      light.intensity = fire ? fire.intensity * slot.strength ** 2 * (1 + fire.flicker * lighting.torchFlicker) : 0;
     }
   };
 }
 
-export function buildAmbience(room, torch, blueFixtures){
+export function buildAmbience(room, torch, braziers, mood){
   const { game: { scene, world, player, net }, group, rooms } = room;
   const tuning = TUNING.dungeonFx;
-  scene.fog = new THREE.Fog('#1E2A40', tuning.fogNear, tuning.fogFar);
+  scene.fog = new THREE.Fog(TUNING.dungeonLight.fogColor, tuning.fogNear, tuning.fogFar);
   const parent = new THREE.Group(); parent.name = 'Dungeon ambience'; group.add(parent);
   const wx = i => world.wx(i);
-  const updateMist = mistInRooms(parent, rooms, wx, tuning);
-  const updateFires = firesInRooms(parent, room, torch, wx, tuning, blueFixtures);
-  const clay = new THREE.MeshStandardMaterial({ color: '#D9D2C5', roughness: 1,
+  const updateMist = mistInRooms(parent, rooms, wx, tuning, mood.dust);
+  const updateFires = firesInRooms(parent, room, torch, wx, tuning, braziers);
+  const clay = new THREE.MeshStandardMaterial({ color: mood.dust, roughness: 1,
     transparent: true, depthWrite: false });
   const geometry = new THREE.IcosahedronGeometry(1, 1);
   const puffs = Array.from({ length: Math.max(1, Math.min(40, Math.round(tuning.puffMax))) }, () => {
@@ -315,11 +317,18 @@ export function buildAmbience(room, torch, blueFixtures){
     const interval = Math.max(.01, tuning.puffInterval);
     if (step.time < interval) return;
     step.time %= interval;
+    if (actor !== player){
+      const distance = Math.hypot(pos.x - player.body.x, pos.z - player.body.z);
+      const loud = 1 - distance / tuning.friendStepRange;
+      if (loud > 0) room.game.sound.step('stone', loud);
+    }
     spawn(pos.x - dx / distance * .15, pos.z - dz / distance * .15, 1, dx / distance, dz / distance);
   }
 
   updateFires(0, 0);
-  return { puffs, update(dt, t){
+  return { puffs, fireDistance(pos){
+    return Math.min(...room.firePositions.map(fire => Math.hypot(pos.x - fire.x, pos.z - fire.z)));
+  }, update(dt, t){
     for (const o of puffs){
       if (!o.visible) continue;
       const p = o.userData, age = (p.age += dt) / Math.max(.01, tuning.puffLife);

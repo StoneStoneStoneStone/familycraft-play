@@ -36,7 +36,7 @@ import { ITEMS } from '../items/items.js';
 import { BLOCKS } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
 import { wifiQueue } from './wifi-queue.js';
-const SWING_CLIP_OK = new Set(['FC_Tap', 'FC_Strike', 'FC_Spin', 'FC_TapSlash', 'Dig', 'Pickaxing', 'Digging', 'Working_A', 'Melee_1H_Attack_Slice_Horizontal', 'Melee_1H_Attack_Stab', 'Melee_Unarmed_Attack_Punch_A']);
+const SWING_CLIP_OK = new Set(['FC_Chop', 'FC_ChopAxe', 'FC_Hoe', 'FC_Shovel', 'FC_Tap', 'FC_Strike', 'FC_Spin', 'FC_TapSlash', 'Dig', 'Pickaxing', 'Digging', 'Working_A', 'Melee_1H_Attack_Slice_Horizontal', 'Melee_1H_Attack_Stab', 'Melee_Unarmed_Attack_Punch_A']);
 const fin = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 /* a swing descriptor from the wire is used only if every number is sane and the clip is one of ours */
 function okSwing(w){ return !!w && Number.isInteger(w.i) && w.i > 0 && SWING_CLIP_OK.has(w.c) && typeof w.p === 'string' && w.p.length < 16 && fin(w.ph, 0, 1) && fin(w.d, .05, 5) && fin(w.cp, .01, .99) && fin(w.s0, 0, 20) && fin(w.sc, 0, 20) && fin(w.se, 0, 20) && (!w.se || w.s0 <= w.se); }
@@ -169,6 +169,23 @@ export class Net {
           if (SHARED.includes(m.room) && SHARED.includes(g.room.id) && m.room !== g.room.id && new URLSearchParams(location.search).get('from') !== m.room) travel(g, m.room, 'join');   /* joining a host who is on another island: go there */
         }
         // Fall through to the existing snapshot handler.
+        if (!this.host && m.f === this.hostId && m.room === g.room.id){
+          if (m.dungeonKey){
+            const { c, x, z, reveal, door } = m.dungeonKey;
+            if (door === true) g.room.receiveDoor?.('key');
+            if (c === null || typeof c === 'string') g.room.receiveKey?.(c, num(x), num(z), reveal);
+          }
+          if (m.dungeonExplore) g.room.explore?.receive(m.dungeonExplore, true);
+          g.room.breakables?.sync(m.props);
+          if (g.room.breakables && Array.isArray(m.drops)){
+            for (const row of m.drops){
+              if (!Array.isArray(row)) continue;
+              const [uid, id, n, x, y, z] = row;
+              if (typeof uid === 'string' && uid.startsWith(m.f + ':crate:'))
+                this.recv({ k: 'drop', f: m.f, uid, id, n, x, y, z });
+            }
+          }
+        }
       case 'snap': if (!this.host && m.room === g.room.id){
         if (!g.applySnapshot(m)){ this.shared = false; this.leave(); g.hud.say(g.t('together_bad_snapshot'), 5000); break; }
         this.shared = true; clearTimeout(this.joinTimer); this.peer(m.f); this.hour(m.hr, m.dy, m.mv, true); } break;
@@ -179,15 +196,32 @@ export class Net {
       case 'took': g.drops.remove(String(m.uid)); break;
       case 'farm': { const x = int(m.x), y = int(m.y), z = int(m.z); if (!W.inside(x, y, z)) break;
         if (m.w === 'till') g.farm.till(x, y, z); else if (m.w === 'water') g.farm.water(x, y, z); else if (m.w === 'dry'){ if (W.get(x, y, z) === BLOCKS.findIndex(b => b.id === 'farmwet')) W.set(x, y, z, BLOCKS.findIndex(b => b.id === 'farmland')); }
-        else if (m.w === 'crop' && typeof m.ty === 'string') g.farm.set(x, y, z, m.ty, Math.max(-1, Math.min(9, int(m.st)))); break; }
+        else if (m.w === 'crop' && typeof m.ty === 'string' && Object.hasOwn(g.farm.CROPS, m.ty)) g.farm.set(x, y, z, m.ty, Math.max(-1, Math.min(3, int(m.st))), m.rg === 1); break; }
       case 'star': g.room.collect && g.room.collect(g, int(m.n), true); break;
-      case 'mobs': if (!this.host && Array.isArray(m.l)) g.mobs.follow(m.l); break;
-      case 'hit': if (this.host){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.min(5, num(m.dmg)), { x: num(m.x), z: num(m.z) });
+      case 'mobs':
+        if (!this.host && (!g.room.waves || m.f === this.hostId) && Array.isArray(m.l)){
+          const death = g.room.id === 'dungeon' && m.l.some((pose, i) => {
+            const mob = g.mobs.list[i], player = g.player.body;
+            return pose?.[4] === 1 && mob && !mob.dead &&
+              Math.hypot(mob.body.x - player.x, mob.body.z - player.z) < TUNING.dungeonFx.fogFar;
+          });
+          g.mobs.follow(m.l);
+          if (death) g.sound.play('mob-die', { cue: 'critterDeath', rate: 1, vol: .5 });
+        }
+        break;
+      case 'hit': if (this.host){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.min(TUNING.gear.guestMobDamageCap, num(m.dmg)), { x: num(m.x), z: num(m.z) });
+        if (g.room.id === 'dungeon'){
+          g.sound.mobHit(mob.kind);
+          if (killed) g.sound.play('mob-die', { cue: 'critterDeath', rate: 1, vol: .5 });
+        }
         if (killed){ const p = mob.body; g.drops.spawn(mob.K.drop, p.x, p.y + .5, p.z); g.track('mob_defeat', { mob: mob.kind, weapon: 'partner', hits: mob.hits }); } } } break;
       case 'go':
         if (!this.host && m.f === this.hostId && SHARED.includes(g.room.id) && SHARED.includes(m.room) && m.room !== g.room.id)
           g.room.id === 'dungeon' ? this.followHome('join', m.room) : travel(g, m.room, 'join');
         break;
+      case 'trade': if (!this.host && m.f === this.hostId) g.room.shop?.onTrade(m); break;
+      case 'tdel': g.room.shop?.onDeliver(m); break;
+      case 'tdok': if (m.f === this.hostId) g.room.shop?.onTook(m); break;
       case 'boat':
         if (!this.host && m.f === this.hostId) g.room.showBoat?.(g);
         break;
@@ -198,6 +232,7 @@ export class Net {
         if (!this.host && m.f === this.hostId) g.room.boss?.receivePose({
           x: num(m.x), z: num(m.z), fa: num(m.fa), hp: num(m.hp), max: num(m.max),
           st: m.st, first: m.first === true, mv: m.mv, brain: m.brain, gate: !!m.gate, walk: !!m.walk,
+          cheer: int(m.cheer),
           tele: m.tele && { x: num(m.tele.x), z: num(m.tele.z), face: num(m.tele.face) },
           minions: Array.isArray(m.minions) ? m.minions.filter(Array.isArray).map(p => [num(p[0]), num(p[1]), typeof p[2] === 'string' ? p[2] : null]) : []
         });
@@ -206,11 +241,19 @@ export class Net {
         if (this.host && !this.remotes.get(m.f)?.balloon && this.remotes.has(m.f)){
           const boss = g.room.boss, from = { x: num(m.x), z: num(m.z) };
           const bonus = ITEMS[this.remotes.get(m.f)?.s?.h]?.backBonus || 1;
-          if (boss?.inRoom(from)) boss.hitFrom(Math.min(TUNING.boss.guestDamageCap, num(m.dmg)), from, m.f, Math.max(1, Math.min(bonus, num(m.b))));
+          if (boss?.inRoom(from)) boss.hitFrom(Math.min(TUNING.boss.guestDamageCap, num(m.dmg)), from, m.f, Math.max(1, Math.min(bonus, num(m.b))), m.charged === true);
         }
         break;
+      case 'bhfx': {
+        const boss = g.room.boss, seq = int(m.seq);
+        if (!this.host && m.f === this.hostId && boss && m.id !== this.id && seq > (boss.hitReceived ?? 0)){
+          boss.hitReceived = seq;
+          boss.hitEffect(m.back === true, m.charged === true, false);
+        }
+        break;
+      }
       case 'batt':
-        if (!this.host && m.f === this.hostId) g.room.boss?.receiveAttack(m.mv, num(m.x), num(m.z), num(m.fa), int(m.pass));
+        if (!this.host && m.f === this.hostId) g.room.boss?.receiveAttack(m.mv, num(m.x), num(m.z), num(m.fa), int(m.pass), int(m.seq));
         break;
       case 'breset':
         if (!this.host && m.f === this.hostId) g.room.resetBalloon?.(num(m.x), num(m.z));
@@ -220,7 +263,29 @@ export class Net {
         break;
       case 'key':
         if (!this.host && m.f === this.hostId && (m.c === null || typeof m.c === 'string'))
-          g.room.receiveKey?.(m.c, num(m.x), num(m.z));
+          g.room.receiveKey?.(m.c, num(m.x), num(m.z), m.reveal);
+        break;
+      case 'propHit':
+        if (this.host && Number.isInteger(m.lv))
+          g.room.breakables?.guestHit(int(m.i), m.f, m.seq, m.lv);
+        break;
+      case 'propState':
+        if (this.guest && m.f === this.hostId) g.room.breakables?.apply(int(m.i), m.hits, true);
+        break;
+      case 'dExplore':
+      case 'dPuzzle':
+        if (this.host && this.remotes.has(m.f)) g.room.explore?.handle(m, m.f);
+        break;
+      case 'dExploreState':
+        if (this.guest && m.f === this.hostId) g.room.explore?.receive(m);
+        break;
+      case 'dWaves':
+        if (!this.host && m.f === this.hostId) g.room.waves?.receive(m);
+        break;
+      case 'dWaveHit':
+        if (!this.host && m.f === this.hostId && m.id === this.id && g.room.waves &&
+            (m.amount === TUNING.dungeonWaves.waveRushDamage || m.amount === TUNING.dungeonWaves.redHeartDamage))
+          g.room.waves.receiveImpact(m.amount, m.seq);
         break;
       case 'door':
         if (!this.host && m.f === this.hostId && typeof m.id === 'string') g.room.receiveDoor?.(m.id);
@@ -249,11 +314,11 @@ export class Net {
     }
   }
   // the host's island clock is the shared one: guests take its hour from snap and from every host st message
-  hour(h, dy, mv, snap){ const d = this.g.day; h = Number(h); if (!d || !Number.isFinite(h)) return; d.h = ((h % 24) + 24) % 24; if (Number.isInteger(dy) && dy >= 0) d.d = dy;
+  hour(h, dy, mv, snap){ const d = this.g.day; h = Number(h); if (!d || !Number.isFinite(h)) return; if (Number.isInteger(dy) && dy >= 0) d.d = dy;
     if (Number.isInteger(mv) && mv >= 0) d.hostMv = snap || !Number.isInteger(d.hostMv) ? mv : Math.max(d.hostMv, mv);   /* mv: the host's Fishy Cat move (2 x day + half), one-way: a late or old message never sends him back (final review 2, I2) */
-    d.apply(); }   /* dy: the host's island day (the Fishy Cat's stall stop); older hosts send neither dy nor mv */
+    d.sync(((h % 24) + 24) % 24); }   /* dy: the host's island day (the Fishy Cat's stall stop); older hosts send neither dy nor mv */
   hostMove(){ const k = this.g.room && this.g.room.kradok; return this.host && k ? k.sched().m : null; }   /* the move the host's own clock gives now (sent with every 'st' and the snapshot) */
-  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
+  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */
