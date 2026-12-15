@@ -1,0 +1,18 @@
+/* Touch-button size (owner pick A 2026-12-16): engine/ui/btn-size.js sets --joyS and --actS per player.
+   The CSS `scale` property multiplies with the many `transform: scale(...)` rules already on #act, so those stay as they are. */
+#joy{scale:var(--joyS,1);transform-origin:bottom left}
+#act{scale:var(--actS,1)}
+/* the hotbar stays its size and sits in the middle of the space left between the stick and the buttons */
+#bar{left:var(--barL,calc((var(--joyW) * var(--joyS,1) + 100vw - var(--actW) * var(--actS,1)) / 2))!important;scale:var(--barZ,1);transform-origin:bottom center}   /* --barL / --barZ come from btn-size.js placeBar() */
+
+/* the picker in Settings: four steps, the dot grows with the size */
+#bsize h4{margin:2px 0;font:700 14px Prompt,sans-serif;color:#5a3414;text-align:left}
+#bsize .seg{gap:6px;margin:4px 0 12px}
+#bsize .seg button{padding:6px 2px 5px!important;font-size:12px!important;line-height:1.15;min-width:0;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+#bsize .seg button b{font-size:13px}
+#bsize .seg button i{display:block;border-radius:50%;margin-bottom:4px;background:radial-gradient(circle at 50% 30%,#ff9d8e,#e0473f 55%,#9c1f22);box-shadow:0 0 0 2px #5a3414}
+#bsize .seg button[data-k=small] i{width:22px;height:22px}#bsize .seg button[data-k=medium] i{width:28px;height:28px}
+#bsize .seg button[data-k=large] i{width:34px;height:34px}#bsize .seg button[data-k=xlarge] i{width:40px;height:40px}
+#bsize .seg button.on i{background:radial-gradient(circle at 50% 30%,#fff,#ffe9a6 55%,#f4b41a)}
+#set #bsize small.bsnote{margin:-4px 0 14px;color:#5a3414;opacity:.85}
+body.skin-b #bsize h4,body.skin-b #set #bsize small.bsnote{color:#18235c}

@@ -8,6 +8,7 @@ import { vaultIcon } from '../rooms/dungeon/vault-ui.js';
 import { store } from '../core/core.js';
 import { profiles, profilesOn, ROLES } from '../data/profiles.js';
 import { gemIcon } from './dressing-room.js';
+import { initBtnSize, apply as applyBtnSize } from './btn-size.js';
 
 const SVG = {
   plan: '<svg viewBox="0 0 32 32"><path d="M6 5h16l4 4v18H6Z" fill="#A7D8FF" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M10 21v-7l6-4 6 4v7Z" fill="none" stroke="#FFF8EC" stroke-width="2" stroke-linejoin="round"/><path d="M14 21v-4h4v4" fill="none" stroke="#FFF8EC" stroke-width="2"/></svg>',
@@ -89,6 +90,7 @@ export class Hud {
     $('sOn').onclick = () => { game.sound.set(true); this.syncSet(); }; $('sOff').onclick = () => { game.sound.set(false); this.syncSet(); };
     document.querySelectorAll('#skins button').forEach(b => b.onclick = () => this.skin(b.dataset.s));
     this.skin((location.search.match(/skin=([abc])/) || [])[1] || store.get('fc-skin', 'c'));
+    initBtnSize((part, k) => game.track('setting_change', { key: part === 'joy' ? 'btn_size_joy' : 'btn_size_act', value: k }));   /* touch-button size per player (owner pick A 2026-12-16) */
     i18n.onChange(() => { this.syncSet(); this.who(); this.buff(); });
     const dressOn = profilesOn(), db = $('dressBtn'); db.hidden = !dressOn; const sw = document.querySelector('#who .swap'); if (sw) sw.hidden = dressOn; db.onclick = e => { e.stopPropagation(); game.openDress && game.openDress(); };   /* the dressing room opens from the player card (owner pick A) */
     $('who').onclick = () => dressOn ? game.openDress && game.openDress() : game.nextAvatar();
@@ -158,7 +160,7 @@ export class Hud {
     requestAnimationFrame(() => requestAnimationFrame(() => { e.style.transform = `translate(${r.left + r.width / 2}px,${r.top + r.height / 2}px) translate(-50%,-50%) scale(.7)`; e.style.opacity = '.85'; }));
     setTimeout(() => { e.remove(); this.bump(slot); }, 380); }
   hurt(){ this.heartsEl.classList.remove('hit'); void this.heartsEl.offsetWidth; this.heartsEl.classList.add('hit'); $('hurt').classList.add('on'); setTimeout(() => $('hurt').classList.remove('on'), 120); }
-  who(){ const d = this.g.player.avatar; if (!d) return; const p = profilesOn() && profiles.active(), on = p && ROLES[p.role].base() === d.id;
+  who(){ applyBtnSize(); const d = this.g.player.avatar; if (!d) return; const p = profilesOn() && profiles.active(), on = p && ROLES[p.role].base() === d.id;
     $('whoName').textContent = on ? profiles.label(p, i18n.lang) : d[i18n.lang]; $('faceImg').src = on ? ROLES[p.role].pic : 'img/face-' + d.id + '.png';
     const db = $('dressBtn'); if (db && !db.hidden) db.innerHTML = gemIcon('hanger') + `<span>${i18n.lang === 'en' ? 'Dress up' : 'แต่งตัว'}</span>`; }
   view(mode){ document.body.classList.toggle('fp', mode === 'first'); }
