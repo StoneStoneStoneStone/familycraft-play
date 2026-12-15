@@ -20,7 +20,7 @@ function flatNpc(def){
 }
 export const NPCS = {
   sing: {
-    id: 'sing', file: 'models/npc-sing.glb', size: 1.5, th: 'จิ้งจอกซิ่ง', en: 'Zoomy Fox',
+    id: 'sing', color: '#E2782A', file: 'models/npc-sing.glb', size: 1.5, th: 'จิ้งจอกซิ่ง', en: 'Zoomy Fox',
     bust: 'img/npc/sing/', ext: '.webp', bustScale: .88,   /* bustScale: his head is drawn bigger in the art; .88 brings it to the others' size on the talk card (css/npc.css --bustH) */ voice: 'music/voice/jingjok-sing/', game: GAMES + 'race.html', prop: 'kart',
     near: { th: ['เฮ้! มาแข่งกันไหม?', 'ช้าจังเลย มาเร็วๆ สิ!', 'วันนี้ฉันซิ่งกว่าลมอีกนะ!', 'กล้าท้าฉันไหมล่ะ?'], en: ['Hey! Fancy a race?', 'So slow! Come on, faster!', 'I’m faster than the wind today!', 'Dare to take me on?'] },
     subjects: [{ id: 'math', th: 'เลข', en: 'Maths' }, { id: 'en', th: 'อังกฤษ', en: 'English' }, { id: 'th', th: 'ไทย', en: 'Thai' }],
@@ -40,7 +40,7 @@ export const NPCS = {
   // Boss Otter / เถ้าแก่นาก (spec docs/superpowers/specs/2026-12-08-trade-boat-daily-design.md): the trading boat's merchant. Talk -> his lines as cards (rooms/trade-shop.js), then his shop panel.
   // Lines from design/trade-boat/merchant/boss-otter-dialogue.md, each [pose, text]; poses are the busts in img/npc/otter/. No voice yet (ElevenLabs only on the owner's order).
   otter: {
-    id: 'otter', file: 'models/npc-otter.glb', size: 1.6, still: true,   /* fox-sized (owner 2026-12-09); made like Uncle Beaver (local Hunyuan3D-2mv, tools/gen3d_mv.py + paint3d.py + rig3.py); still = no arm wave (its one-piece sleeve tears when the arm lifts), he sways and nods instead */ th: 'เถ้าแก่นาก', en: 'Boss Otter', bust: 'img/npc/otter/', ext: '.webp', bustScale: 1, voice: null, flat: 'greet', subjects: [], levels: [],
+    id: 'otter', color: '#D2413A', file: 'models/npc-otter.glb', size: 1.6, still: true,   /* fox-sized (owner 2026-12-09); made like Uncle Beaver (local Hunyuan3D-2mv, tools/gen3d_mv.py + paint3d.py + rig3.py); still = no arm wave (its one-piece sleeve tears when the arm lifts), he sways and nods instead */ th: 'เถ้าแก่นาก', en: 'Boss Otter', bust: 'img/npc/otter/', ext: '.webp', bustScale: 1, voice: null, flat: 'greet', subjects: [], levels: [],
     near: { th: ['แวะมาดูของก่อนสิจ๊ะ!', 'ผักสวยๆ เอามาแลกเหรียญได้นะ!', 'วันนี้มีของดีมาด้วยนะ!', 'หวัดดี! ขึ้นเรือมาคุยกันก่อน'], en: ['Come and have a look!', 'Got nice crops? Swap them for coins!', 'I brought something good today!', 'Hello! Hop aboard for a chat.'] },
     lines: { th: () => [], en: () => [] },
     say: { th: {"first": [["greet", "หวัดดี! ฉันเถ้าแก่นาก เจ้าของร้านลอยน้ำ!"], ["story", "ฟังนี่สิ! ฉันเคยเจอคลื่นสูงกว่าหลังคาเรือ!"], ["point", "เอาผักมาแลกเหรียญ หรือแวะดูของก็ได้"], ["order", "ใบสั่งนี้ทั้งบ้านช่วยกันทำได้จ้ะ"]], "morning": [["greet", "อรุณสวัสดิ์! เรือเข้าเทียบท่าแล้วจ้ะ"], ["greet", "หวัดดี! วันนี้นกนางนวลมาถึงก่อนฉันอีก"]], "open": [["point", "ร้านเปิดแล้ว วันนี้มีของสามอย่างจ้ะ"]], "sold": [["wink", "รับผักขึ้นเรือแล้วจ้ะ นี่เหรียญของเธอ!"]], "bought": [["greet", "นี่ของที่เธอเลือกจ้ะ ขอบใจนะ!"]], "poor": [["sorry", "เหรียญยังไม่พอจ้ะ แวะดูเฉย ๆ ก็ได้นะ"]], "orderNew": [["order", "ใบสั่งวันนี้มาแล้ว ดูสิว่าต้องใช้ผักอะไร"]], "orderPart": [["order", "ผักที่ส่งมาติ๊กไว้แล้วจ้ะ นี่ส่วนที่เหลือ"]], "orderDone": [["joy", "ครบแล้ว! หมวกฉันดีใจจนลอยเลย!"], ["joy", "เย่! รับเหรียญกับของพิเศษไปเลยจ้ะ!"]], "orderAlready": [["order", "วันนี้ส่งครบแล้วจ้ะ พรุ่งนี้มีใบใหม่"]], "soon": [["far", "แดดใกล้ลับแล้ว อีกเดี๋ยวฉันจะออกเรือจ้ะ"]], "bye": [["bye", "บ๊ายบาย พรุ่งนี้เจอกันที่ท่าเดิมนะ"]], "chat": [["laugh", "ฉันเจอหินฟ้าที่เกาะกระจก นึกว่าเป็นท้องฟ้าชิ้นจิ๋ว!"], ["story", "ฟังนี่สิ! ลมที่เกาะลมหวีดผิวปากเป็นเพลงได้!"], ["wow", "ข้าวโพดที่เกาะจิ๋วเล็กจนนกกินทีเดียวหมดฝัก!"], ["story", "ฉันจามที่เกาะเสียงสะท้อน ภูเขาจามตอบตั้งสามที!"], ["wink", "ที่เกาะปูเดินข้าง ฉันเดินตามจนเลยบ้านตัวเอง!"]]},
@@ -51,7 +51,7 @@ export const NPCS = {
   // Uncle Beaver (bridge-game session request, familycraft-home/bridge/ISLAND-REQUEST.md): his bridge game opens after his workshop is fixed.
   // Voiced (ElevenLabs ToNCe, 2026-12-05): greeting music/voice/beaver/greet-N-<lang>, quest lines music/voice/beaver/quest/<id>-<lang>. Talk -> pick the age band -> the page picks the next job itself.
   beaver: {
-    id: 'beaver', file: 'models/npc-beaver.glb', size: 1.4, th: 'ลุงบีเวอร์', en: 'Uncle Beaver',
+    id: 'beaver', color: '#8A5632', file: 'models/npc-beaver.glb', size: 1.4, th: 'ลุงบีเวอร์', en: 'Uncle Beaver',
     near: { th: ['หวัดดีหลานๆ! มาช่วยลุงสร้างสะพานกัน!', 'มาพอดีเลย ลุงมีงานให้ทำ!', 'ไม้ หิน เชือก ลุงพร้อมแล้ว!', 'แวะมาคุยกับลุงก่อนสิ!'], en: ['Hello, kids! Come and build a bridge with me!', 'Just in time! I’ve got a job for you!', 'Wood, stone, rope, I’m all set!', 'Come and have a chat with me!'] }, bust: 'img/npc/beaver/', ext: '.webp', bustScale: 1, voice: 'music/voice/beaver/', game: GAMES + 'bridge.html', prop: 'workshop',
     subjects: [{ id: 'a', th: 'ง่าย (4–6 ขวบ)', en: 'Easy (age 4–6)' }, { id: 'b', th: 'ท้าทาย (7–9 ขวบ)', en: 'Harder (age 7–9)' }], levels: [],
     url: (n, band) => { const back = new URL('back.html', location.href).href; return n.def.game + '?band=' + band + '&lang=' + i18n.lang + '&back=' + encodeURIComponent(back); },
@@ -150,7 +150,7 @@ export class Npcs {
     await boot.later();   /* helpers load after the island is playing, one at a time (start-up speed, 2026-12-02) */
     const m = (def.ready === false ? null : def.file ? await loadCharacter(def) : flatNpc(def)) || (def.standIn ? def.standIn(def.size) : null); if (!m) return null;   /* no 3D model yet: his portrait stands in as a flat cut-out; ready:false or a failed GLB: the stand-in (Fishy Cat) */
     const p = new THREE.Vector3(W.wx(x), Math.max(W.top(x, z), 1), W.wx(z)); m.position.copy(p); m.rotation.y = face; this.g.scene.add(m);
-    const n = { def, m, p, home: face, face, anim: new Animator(this.g.scene), tag: el('button', 'npc-tag'), t: 0 }; n.tag.onclick = () => this.talking || this.tryTalk(n);
+    const n = { def, m, p, home: face, face, anim: new Animator(this.g.scene), tag: el('button', 'npc-tag'), t: 0 }; n.tag.style.setProperty('--c', def.color || '#B57A4E');   /* torn-paper name tag in the host's main colour, white text (owner pick 2026-12-15, css/tags.css) */ n.tag.onclick = () => this.talking || this.tryTalk(n);
 if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.position.set(W.wx(c[0]), Math.max(W.top(Math.round(c[0]), Math.round(c[1])), 1), W.wx(c[1]));   /* c may be fractional (Beaver's hut sits on the deck half a cell in) */ k.rotation.y = (propFace ?? face) + Math.PI; this.g.scene.add(k); n.prop = k; }   // the kart's nose is its -z end
     document.body.appendChild(n.tag); this.list.push(n); return n;
   }
@@ -184,7 +184,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
         n.nod = (n.nod || 0) + (seen - (n.nod || 0)) * Math.min(1, dt * 3); n.m.rotation.order = 'YXZ'; n.m.rotation.z = Math.sin(w) * (N.swayDeg || 0) * r; n.m.rotation.x = n.nod * Math.max(0, Math.sin(w * 2)) * (N.nodDeg || 0) * r; }
       if (close && (!near || d < near.d)) near = { n, d };
       v.set(n.p.x, n.p.y + n.def.size + .45, n.p.z).project(this.g.camera); const on = v.z < 1 && !this.talking && d < 14;
-      n.tag.style.display = on ? '' : 'none'; if (on){ const key = n.def[i18n.lang] + (close ? 1 : 0) + (n.note || ''); if (n.tagKey !== key){ n.tagKey = key; n.tag.innerHTML = '<i></i><span>' + n.def[i18n.lang] + (n.note ? '<small>' + n.note + '</small>' : '') + '</span>';   /* n.note: a short line under the name (the Fishy Cat: on his way) */ n.tag.classList.toggle('near', close); } n.tag.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; }
+      n.tag.style.display = on ? '' : 'none'; if (on){ const key = n.def[i18n.lang] + (close ? 1 : 0) + (n.note || ''); if (n.tagKey !== key){ n.tagKey = key; n.tag.innerHTML = '<i class="chat"><b></b></i><span class="nm">' + n.def[i18n.lang] + (n.note ? '<small>' + n.note + '</small>' : '') + '</span>';   /* n.note: a short line under the name (the Fishy Cat: on his way) */ n.tag.classList.toggle('near', close); } n.tag.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; }
     }
     this.near = near && !this.talking ? near.n : null;
   }

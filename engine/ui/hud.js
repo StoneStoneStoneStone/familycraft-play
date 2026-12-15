@@ -4,6 +4,7 @@ import { ITEMS, HOTBAR, RECIPES } from '../items/items.js';
 import { TUNING } from '../data/tuning.js';
 import { cards } from '../data/cards.js';
 import { BLOCKS, blockMaterials } from '../world/voxel.js';
+import * as THREE from 'three';
 import { i18n } from '../core/i18n.js';
 import { vaultIcon } from '../rooms/dungeon/vault-ui.js';
 import { store } from '../core/core.js';
@@ -86,7 +87,7 @@ export class Hud {
     $('lTh').onclick = () => { i18n.set('th'); game.track('setting_change', { key: 'lang', value: 'th' }); }; $('lEn').onclick = () => { i18n.set('en'); game.track('setting_change', { key: 'lang', value: 'en' }); };
     const vibration = $('vibrationSetting');
     vibration.checked = store.get('fc-vibration', true);
-    vibration.onchange = () => store.set('fc-vibration', vibration.checked);
+    vibration.onchange = () => store.set('fc-vibration', vibration.checked); const headName = $('headNameSetting'); if (headName){ headName.checked = store.get('fc-head-name', true); headName.onchange = () => { store.set('fc-head-name', headName.checked); game.track('setting_change', { key: 'headName', value: headName.checked }); }; }
     $('sOn').onclick = () => { game.sound.set(true); this.syncSet(); }; $('sOff').onclick = () => { game.sound.set(false); this.syncSet(); };
     document.querySelectorAll('#skins button').forEach(b => b.onclick = () => this.skin(b.dataset.s));
     this.skin((location.search.match(/skin=([abc])/) || [])[1] || store.get('fc-skin', 'c'));
