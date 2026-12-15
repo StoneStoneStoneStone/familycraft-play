@@ -7,7 +7,7 @@
 export const NAMES = ['air', 'stone', 'coal_ore', 'pebble_bed', 'bedrock'];
 const AIR = 0, STONE = 1, COAL = 2, FLOOR = 3, BED = 4;
 export const MINE = {
-  size: 56, height: 20, wall: 4,
+  size: 56, height: 20, wall: 3,   /* walls 3 high: too tall to jump, low enough for the camera to look over */
   floors: { 1: { rect: [2, 25, 2, 26], y: 14 }, 2: { rect: [30, 53, 2, 26], y: 10 } },
   shaft: [26, 29]   /* x range of the stair between F1 and F2 */
 };

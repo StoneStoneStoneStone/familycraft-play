@@ -97,11 +97,14 @@ export default {
     this.caveBest = progress.bonebud_best || Number(localStorage.getItem('bonebud_best')) || 0;
     this.dungeonLoot = {};
     const joining = /^[A-Za-z]{4}$/.test(new URLSearchParams(location.search).get('join') || '');
-    for (const [id, n] of Object.entries(progress.dungeonLoot || {})){
+    const pending = { ...(progress.dungeonLoot || {}) };   /* the mine's gains (mine.js stage) wait beside the dungeon's */
+    for (const [id, n] of Object.entries(progress.mineLoot || {})) if (n > 0) pending[id] = (pending[id] || 0) + n;
+    for (const [id, n] of Object.entries(pending)){
       const added = game.inv.add(id, n);
       if (added < n) this.dungeonLoot[id] = n - added;
     }
-    if (!joining && Object.keys(progress.dungeonLoot || {}).length) game.saveSoon();
+    if (!joining && Object.keys(pending).length) game.saveSoon();
+    if (joining && progress.mineLoot){ delete progress.mineLoot; store.set(HOME_SAVE, progress); }   /* a guest never saves the home, so the mine's gains are taken off once they are in the bag (never added twice) */
     // places that wait for their islanders (mole, pangolin, frog sites; the rabbit and turtle arch), the boatyard and the cat shelves: props only, no NPCs yet
     this.sites = buildSites(game); this.arch = buildTrailArch(game); this.yard = buildYard(game); this.catPads = buildCatPads(game);
     /* the family boat (owner 2026-12-05): built at the yard from planks and rope, moored at the end of the yard's jetty, sails to the skull island */
