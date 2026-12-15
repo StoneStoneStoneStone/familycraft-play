@@ -24,6 +24,7 @@ import { SEA } from '../physics/body.js';
 import { TradeBoatDay } from './trade-boat-day.js';
 import { TradeShop } from './trade-shop.js';
 import { Regrow, crossed, NIGHT_HOUR, DAWN_HOUR, liftTrees } from '../world/regrow.js';
+import { OreRegrow } from '../world/ore-regrow.js';
 import { islandTrees, relayFieldArea } from './home-island.js';
 import { columnAt, lavaAt } from './island-layout.js';
 import { migrateSave, overlayV5 } from './island-migrate.js';
@@ -79,7 +80,10 @@ export default {
     /* felled trees grow back (owner 2026-12-08): a sapling at the sunrise after a night, the full tree a night later (engine/world/regrow.js) */
     this.regrow = new Regrow({ world: W, trees: islandTrees(), groundTop: (x, z) => columnAt(x, z).top, B: { log: BLOCK.log, leaves: BLOCK.leaves }, ground: [...TREE_GROUND, BLOCK.soil],   /* under a trunk the grass turns to soil */
       build: (w, x, y0, z, h) => this.treeAt(w, x, y0, z, h), tuning: TUNING.regrow, saved: saved && saved.regrow }); this.lastHour = null; this.growT = 0;
-    this.offFell?.(); this.offFell = game.bus.on('block_break', e => { if (game.room === this && !game.net.guest && this.regrow.felled(e.x, e.y, e.z)) game.saveSoon(); });   /* a guest's chop reaches the host as a blk message, which emits block_break there too */
+    /* mined ores grow back in the same cell (owner pick D8A 2026-12-10, engine/world/ore-regrow.js): buried ores after some nights, the volcano coal seam on a timer */
+    this.oreRegrow = new OreRegrow({ world: W, B: { coal_ore: BLOCK.coal_ore, iron_ore: BLOCK.iron_ore, copper_ore: BLOCK.copper_ore, silver_ore: BLOCK.silver_ore, diamond_ore: BLOCK.diamond_ore },
+      seams: LAYOUT.volcano.coal, tuning: TUNING.oreRegrow, saved: saved && saved.oreRegrow });
+    this.offFell?.(); this.offFell = game.bus.on('block_break', e => { if (game.room !== this || game.net.guest) return; const a = this.regrow.felled(e.x, e.y, e.z), b = e.was != null && this.oreRegrow.mined(e.x, e.y, e.z, e.was); if (a || b) game.saveSoon(); });   /* a guest's chop reaches the host as a blk message, which emits block_break there too */
     // the creek and the pond hold water quads just above their beds (the sea plane only reaches the island's edge)
     this.water = buildWater(game);
     { const W = game.world, cells = []; for (let z = 0; z < W.N; z++) for (let x = 0; x < W.N; x++) if (lavaAt(x, z)) cells.push([x, z]); this.lava = buildLava(W, cells, (x, z) => W.top(x, z)); game.scene.add(this.lava); }   /* liquid lava on the volcano */
@@ -232,15 +236,25 @@ export default {
   // the night and the sunrise for the regrowth: only the host (or a lone player) decides; guests get the blocks like any block edit
   updateRegrow(game, dt){
     const R = this.regrow, h = game.day.h, last = this.lastHour; this.lastHour = h; if (!R || game.net.guest || last == null) return;
-    if (crossed(last, h, NIGHT_HOUR)){ R.dusk(); game.saveSoon(); }
-    if (crossed(last, h, DAWN_HOUR)){ R.dawn(); this.growT = 0; }
-    if (!R.pending.length || (this.growT -= dt) > 0) return; this.growT = 1;
+    const O = this.oreRegrow;
+    if (crossed(last, h, NIGHT_HOUR)){ R.dusk(); O.dusk(); game.saveSoon(); }
+    if (crossed(last, h, DAWN_HOUR)){ R.dawn(); O.dawn(); this.growT = 0; }
+    if ((this.growT -= dt) > 0) return; const step = 1 - this.growT; this.growT = 1;
     const W = game.world, near = (p, x, z) => p && Math.abs(p.x - W.wx(x)) < 1.3 && Math.abs(p.z - W.wx(z)) < 1.3;
     const standing = (x, z) => near(game.player.body, x, z) || [...(game.net.remotes || new Map()).values()].some(r => near(r.pos, x, z));
+    this.growOres(game, [...O.grow(standing), ...O.tick(step, standing)]);
+    if (!R.pending.length) return;
     const cells = R.grow(standing); if (!cells.length) return;
     const P = game.player.body, seen = new Set();
     for (const [x, y, z, b] of cells){ game.deco.clear(x, z); if (game.net.on) game.net.send({ k: 'blk', x, y, z, b });
       const k = x + ',' + z; if (b === BLOCK.log && !seen.has(k)){ seen.add(k); const p = W.center(x, y, z); if (Math.hypot(p.x - P.x, p.z - P.z) < 18) game.particles.burst(p.setY(y + 1), { color: '#9be07a', shape: 'star', n: 10, speed: 2 }); } }
+    game.saveSoon();
+  },
+  // ore that grew back: tell the others, a little cream sparkle when it is close to us
+  growOres(game, cells){
+    if (!cells.length) return; const P = game.player.body, W = game.world;
+    for (const [x, y, z, b] of cells){ if (game.net.on) game.net.send({ k: 'blk', x, y, z, b });
+      const p = W.center(x, y, z); if (Math.hypot(p.x - P.x, p.z - P.z) < 12) game.particles.burst(p, { color: '#F5E6D3', shape: 'star', n: 8, speed: 1.6 }); }
     game.saveSoon();
   },
   update(game, dt, t){
@@ -281,5 +295,5 @@ export default {
   jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 1), z: W.wx(ez) + .5 }; },
   save(game){ const P = game.player;
     return { ...(this.sail && { player: { ...this.jetty(game), hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: -Math.PI / 2 } }), boat: !!this.boatBuilt, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
-    dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, day: game.day.d, regrow: this.regrow ? this.regrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, field3: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade), fishing: this.fishing ? this.fishing.save() : (this.saved && this.saved.fishing) }; }
+    dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, day: game.day.d, regrow: this.regrow ? this.regrow.save() : undefined, oreRegrow: this.oreRegrow ? this.oreRegrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, field3: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade), fishing: this.fishing ? this.fishing.save() : (this.saved && this.saved.fishing) }; }
 };

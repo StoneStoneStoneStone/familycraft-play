@@ -250,7 +250,7 @@ export class Player {
     const item = drops ? (typeof b.drop === 'function' ? b.drop() : b.drop) : null; if (item) g.drops.spawn(item, p.x, p.y, p.z, { hop: rare ? J.rareHop : 1 });
     if (b.id === 'grass' && Math.random() < .3) g.drops.spawn('seeds', p.x, p.y, p.z);
     const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .5, p.z); g.farm.remove(crop); }
-    g.track('block_break', { block: b.id, x: t.x, y: t.y, z: t.z, tool: g.inv.item.id, dropped: !!item }); g.bus.emit('block_break', { x: t.x, y: t.y, z: t.z, b: 0 });
+    g.track('block_break', { block: b.id, x: t.x, y: t.y, z: t.z, tool: g.inv.item.id, dropped: !!item }); g.bus.emit('block_break', { x: t.x, y: t.y, z: t.z, b: 0, was: BLOCK[b.id] });
   }
   // use button / right mouse: place the held block on the aimed face, or eat
   use(){
