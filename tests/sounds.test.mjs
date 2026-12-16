@@ -58,11 +58,11 @@ test('playLine: an unknown islander (Fishy Cat meows instead) plays nothing; sto
 
 test('tuning: options default to the AD picks and the admin can publish another letter (never a bad value)', () => {
   const F = TUNING.fishing, V = TUNING.npcVoice;
-  assert.equal(F.reelSound, 'A'); assert.equal(F.biteSound, 'A'); assert.deepEqual([V.beaver, V.sing, V.otter, V.buffy], ['A', 'A', 'A', 'C']);
+  assert.equal(F.reelSound, 'A'); assert.equal(F.biteSound, 'C'); assert.deepEqual([V.beaver, V.sing, V.otter, V.buffy], ['A', 'A', 'A', 'C']);
   for (const k of ['reelVolume', 'reelClickRate', 'reelSpeedCatch', 'reelSpeedEmpty', 'reelSecCatch', 'biteVolume']) assert.equal(typeof F[k], 'number', k);
   assert.ok(REEL[F.reelSound] && BITE[F.biteSound]); for (const id of ['beaver', 'sing', 'otter', 'buffy']) assert.ok(VOICES[id][V[id]], id);
   apply({ tuning: { fishing: { reelSound: 'B', biteSound: 'zz' }, npcVoice: { buffy: 'A', otter: '#FFFFFF' } } });
-  assert.equal(F.reelSound, 'B'); assert.equal(F.biteSound, 'A'); assert.equal(V.buffy, 'A'); assert.equal(V.otter, 'A');
+  assert.equal(F.reelSound, 'B'); assert.equal(F.biteSound, 'C'); assert.equal(V.buffy, 'A'); assert.equal(V.otter, 'A');
   apply({ tuning: { fishing: { reelSound: 'A' }, npcVoice: { buffy: 'C' } } });
 });
 
