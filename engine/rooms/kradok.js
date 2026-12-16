@@ -41,13 +41,15 @@ const WORDS = {
 };
 // KRADOK: his islander def, added to NPCS by home.js (registerNpc). He carries his basket stall to the next fishing stop at each dawn,
 // gives each player one wood rod (once), sells bait and buys fish (below). His talk is cards from KradokShop.script().
-// ready:true since Task 10: models/npc-kradok.glb (local Hunyuan3D-2mv from design/fishing/kradok3d views -> paint3d -> rig3, like Uncle Beaver); set ready:false to fall back to the low-poly stand-in (standIn) without fetching a file. bustOne: one bust picture for every face.
-// No bust art yet: bust stays null (no request, the card shows no picture) until it is set to 'img/npc/kradok/bust.webp'; a picture that fails to load is hidden, never shown broken.
-// The shop header shows the bust when there is one, else face: his head baked once from the 3D model (headPic, tools/bake-kradok-face.mjs).
+// ready:true since Task 10: models/npc-kradok.glb (local Hunyuan3D-2mv from design/fishing/kradok3d views -> paint3d -> rig3, like Uncle Beaver); set ready:false to fall back to the low-poly stand-in (standIn) without fetching a file.
+// Busts (owner approved all 8, 2026-12-16; design/npc/kradok-busts, line -> face in lines.md): img/npc/kradok/<face>.webp, one per talk line like Boss Otter's
+//   (greet, smug, cheeky, give, point, proud, shock, sorry); a picture that fails to load is hidden, never shown broken (npc.js showCard).
+// The shop header keeps face (his head baked once from the 3D model, headPic, tools/bake-kradok-face.mjs): a round head reads better in the small ring than a cropped bust.
+// bustScale: the busts are sized by height (css/npc.css --bustH x bustScale) so every islander's head reads the same size on the talk card.
 export const KRADOK = {
-  id: 'kradok', color: '#2FB39E', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: null, bustOne: true, face: 'img/npc/kradok/face.png', mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/',
+  id: 'kradok', color: '#2FB39E', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: 'img/npc/kradok/', ext: '.webp', bustScale: .95, face: 'img/npc/kradok/face.png', mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/',
   prop: 'basketStall', propR: .85, subjects: [], levels: [],
-  lines: { th: () => [['smug', null, 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลา']], en: () => [['smug', null, "Hi, I'm Fishy Cat, the fishing cat."]] },
+  lines: { th: () => [['greet', null, 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลา']], en: () => [['greet', null, "Hi, I'm Fishy Cat, the fishing cat."]] },
   words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้เหมียวฟิชชี่อีกนิดนะ', shop: 'ร้าน / Shop' },
            en: { talk: 'Talk to', next: 'Next', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Fishy Cat', shop: 'Shop / ร้าน' } }
 };
@@ -59,9 +61,9 @@ const FISH_ICON = 'M0 5c2.4-4 9.4-4.8 12.8 0C9.4 9.8 2.4 9 0 5zM12.4 5 17 1.2v7.
 const meter = chance => { const on = Math.max(0, Math.min(4, Math.round(chance * 5 + 1e-9))); let s = '<svg class="kMeter" viewBox="0 0 88 12" aria-hidden="true">';
   for (let i = 0; i < 4; i++) s += `<path class="${i < on ? 'on' : 'off'}" transform="translate(${1.5 + i * 22} 1)" d="${FISH_ICON}" fill="${i < on ? '#FFC94D' : '#F5E6D3'}" stroke="#3A1F08" stroke-width="1.5" stroke-linejoin="round"/>`; return s + '</svg>'; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-/* his head for the shop header: the bust when there is one, else the picture baked from his 3D model (img/npc/kradok/face.png, tools/bake-kradok-face.mjs;
-   fix6, final review 2 M6: no second copy of the 1.5 MB model is loaded for it any more) */
-export function headPic(){ return Promise.resolve(KRADOK.bust || KRADOK.face); }
+/* his head for the shop header: the picture baked from his 3D model (img/npc/kradok/face.png, tools/bake-kradok-face.mjs;
+   fix6, final review 2 M6: no second copy of the 1.5 MB model is loaded for it any more). The talk-card busts are half-body pictures, too small cropped into the ring */
+export function headPic(){ return Promise.resolve(KRADOK.face); }
 
 /* the walk between stops: a timer per phase (seconds) and how far away a player still counts as watching him (world units) */
 const PACK = 1.4, SEEN = 30;
@@ -237,10 +239,11 @@ export class KradokShop {
   giveRod(){ if (this.given()) return 'had'; if (!this.F.giveFreeRod()) return 'full'; this.g.sound.play('star'); this.g.track('kradok_free_rod', {}); return 'given'; }
   /* talk cards (Npcs.talk uses n.quest.script()); the last one opens the shop */
   script(){
-    if (this.g.room.kradok && this.g.room.kradok.away) return [{ face: 'smug', text: this.t('kr_awayTalk') }];   /* on his way to the next stop: the shop is shut */
+    /* each line has its face (design/npc/kradok-busts/lines.md) */
+    if (this.g.room.kradok && this.g.room.kradok.away) return [{ face: 'sorry', text: this.t('kr_awayTalk') }];   /* on his way to the next stop: the shop is shut */
     const rod = this.guest || this.given() ? 'had' : this.giveRod(), cards = [];
-    if (rod === 'had') cards.push({ face: 'smug', text: this.t('kr_back') });
-    else { cards.push({ face: 'smug', text: this.t('kr_hi') }); cards.push(rod === 'given' ? { face: 'laugh', text: this.t('kr_rod'), note: this.t('kr_rodNote') } : { face: 'point', text: this.t('kr_rodFull') }); }
+    if (rod === 'had') cards.push({ face: 'cheeky', text: this.t('kr_back') });
+    else { cards.push({ face: 'greet', text: this.t('kr_hi') }); cards.push(rod === 'given' ? { face: 'give', text: this.t('kr_rod'), note: this.t('kr_rodNote') } : { face: 'sorry', text: this.t('kr_rodFull') }); }
     cards.push({ face: 'point', text: this.t('kr_shopLine'), ok: this.npc.def.words[i18n.lang].shop, later: this.npc.def.words[i18n.lang].later, onOk: () => { this.open(); } });
     return cards;
   }

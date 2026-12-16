@@ -21,7 +21,7 @@ function flatNpc(def){
 export const NPCS = {
   sing: {
     id: 'sing', file: 'models/npc-sing.glb', size: 1.5, th: 'จิ้งจอกซิ่ง', en: 'Zoomy Fox',
-    bust: 'img/npc/sing/', ext: '.webp', voice: 'music/voice/jingjok-sing/', game: GAMES + 'race.html', prop: 'kart',
+    bust: 'img/npc/sing/', ext: '.webp', bustScale: .88,   /* bustScale: his head is drawn bigger in the art; .88 brings it to the others' size on the talk card (css/npc.css --bustH) */ voice: 'music/voice/jingjok-sing/', game: GAMES + 'race.html', prop: 'kart',
     near: { th: ['เฮ้! มาแข่งกันไหม?', 'ช้าจังเลย มาเร็วๆ สิ!', 'วันนี้ฉันซิ่งกว่าลมอีกนะ!', 'กล้าท้าฉันไหมล่ะ?'], en: ['Hey! Fancy a race?', 'So slow! Come on, faster!', 'I’m faster than the wind today!', 'Dare to take me on?'] },
     subjects: [{ id: 'math', th: 'เลข', en: 'Maths' }, { id: 'en', th: 'อังกฤษ', en: 'English' }, { id: 'th', th: 'ไทย', en: 'Thai' }],
     levels: [{ th: 'ง่าย', en: 'Easy' }, { th: 'กลาง', en: 'Medium' }, { th: 'ยาก', en: 'Hard' }],
@@ -40,7 +40,7 @@ export const NPCS = {
   // Boss Otter / เถ้าแก่นาก (spec docs/superpowers/specs/2026-12-08-trade-boat-daily-design.md): the trading boat's merchant. Talk -> his lines as cards (rooms/trade-shop.js), then his shop panel.
   // Lines from design/trade-boat/merchant/boss-otter-dialogue.md, each [pose, text]; poses are the busts in img/npc/otter/. No voice yet (ElevenLabs only on the owner's order).
   otter: {
-    id: 'otter', file: 'models/npc-otter.glb', size: 1.6, still: true,   /* fox-sized (owner 2026-12-09); made like Uncle Beaver (local Hunyuan3D-2mv, tools/gen3d_mv.py + paint3d.py + rig3.py); still = no arm wave (its one-piece sleeve tears when the arm lifts), he sways and nods instead */ th: 'เถ้าแก่นาก', en: 'Boss Otter', bust: 'img/npc/otter/', ext: '.webp', voice: null, flat: 'greet', subjects: [], levels: [],
+    id: 'otter', file: 'models/npc-otter.glb', size: 1.6, still: true,   /* fox-sized (owner 2026-12-09); made like Uncle Beaver (local Hunyuan3D-2mv, tools/gen3d_mv.py + paint3d.py + rig3.py); still = no arm wave (its one-piece sleeve tears when the arm lifts), he sways and nods instead */ th: 'เถ้าแก่นาก', en: 'Boss Otter', bust: 'img/npc/otter/', ext: '.webp', bustScale: 1, voice: null, flat: 'greet', subjects: [], levels: [],
     near: { th: ['แวะมาดูของก่อนสิจ๊ะ!', 'ผักสวยๆ เอามาแลกเหรียญได้นะ!', 'วันนี้มีของดีมาด้วยนะ!', 'หวัดดี! ขึ้นเรือมาคุยกันก่อน'], en: ['Come and have a look!', 'Got nice crops? Swap them for coins!', 'I brought something good today!', 'Hello! Hop aboard for a chat.'] },
     lines: { th: () => [], en: () => [] },
     say: { th: {"first": [["greet", "หวัดดี! ฉันเถ้าแก่นาก เจ้าของร้านลอยน้ำ!"], ["story", "ฟังนี่สิ! ฉันเคยเจอคลื่นสูงกว่าหลังคาเรือ!"], ["point", "เอาผักมาแลกเหรียญ หรือแวะดูของก็ได้"], ["order", "ใบสั่งนี้ทั้งบ้านช่วยกันทำได้จ้ะ"]], "morning": [["greet", "อรุณสวัสดิ์! เรือเข้าเทียบท่าแล้วจ้ะ"], ["greet", "หวัดดี! วันนี้นกนางนวลมาถึงก่อนฉันอีก"]], "open": [["point", "ร้านเปิดแล้ว วันนี้มีของสามอย่างจ้ะ"]], "sold": [["wink", "รับผักขึ้นเรือแล้วจ้ะ นี่เหรียญของเธอ!"]], "bought": [["greet", "นี่ของที่เธอเลือกจ้ะ ขอบใจนะ!"]], "poor": [["sorry", "เหรียญยังไม่พอจ้ะ แวะดูเฉย ๆ ก็ได้นะ"]], "orderNew": [["order", "ใบสั่งวันนี้มาแล้ว ดูสิว่าต้องใช้ผักอะไร"]], "orderPart": [["order", "ผักที่ส่งมาติ๊กไว้แล้วจ้ะ นี่ส่วนที่เหลือ"]], "orderDone": [["joy", "ครบแล้ว! หมวกฉันดีใจจนลอยเลย!"], ["joy", "เย่! รับเหรียญกับของพิเศษไปเลยจ้ะ!"]], "orderAlready": [["order", "วันนี้ส่งครบแล้วจ้ะ พรุ่งนี้มีใบใหม่"]], "soon": [["far", "แดดใกล้ลับแล้ว อีกเดี๋ยวฉันจะออกเรือจ้ะ"]], "bye": [["bye", "บ๊ายบาย พรุ่งนี้เจอกันที่ท่าเดิมนะ"]], "chat": [["laugh", "ฉันเจอหินฟ้าที่เกาะกระจก นึกว่าเป็นท้องฟ้าชิ้นจิ๋ว!"], ["story", "ฟังนี่สิ! ลมที่เกาะลมหวีดผิวปากเป็นเพลงได้!"], ["wow", "ข้าวโพดที่เกาะจิ๋วเล็กจนนกกินทีเดียวหมดฝัก!"], ["story", "ฉันจามที่เกาะเสียงสะท้อน ภูเขาจามตอบตั้งสามที!"], ["wink", "ที่เกาะปูเดินข้าง ฉันเดินตามจนเลยบ้านตัวเอง!"]]},
@@ -52,7 +52,7 @@ export const NPCS = {
   // Voiced (ElevenLabs ToNCe, 2026-12-05): greeting music/voice/beaver/greet-N-<lang>, quest lines music/voice/beaver/quest/<id>-<lang>. Talk -> pick the age band -> the page picks the next job itself.
   beaver: {
     id: 'beaver', file: 'models/npc-beaver.glb', size: 1.4, th: 'ลุงบีเวอร์', en: 'Uncle Beaver',
-    near: { th: ['หวัดดีหลานๆ! มาช่วยลุงสร้างสะพานกัน!', 'มาพอดีเลย ลุงมีงานให้ทำ!', 'ไม้ หิน เชือก ลุงพร้อมแล้ว!', 'แวะมาคุยกับลุงก่อนสิ!'], en: ['Hello, kids! Come and build a bridge with me!', 'Just in time! I’ve got a job for you!', 'Wood, stone, rope, I’m all set!', 'Come and have a chat with me!'] }, bust: 'img/npc/beaver/', ext: '.webp', voice: 'music/voice/beaver/', game: GAMES + 'bridge.html', prop: 'workshop',
+    near: { th: ['หวัดดีหลานๆ! มาช่วยลุงสร้างสะพานกัน!', 'มาพอดีเลย ลุงมีงานให้ทำ!', 'ไม้ หิน เชือก ลุงพร้อมแล้ว!', 'แวะมาคุยกับลุงก่อนสิ!'], en: ['Hello, kids! Come and build a bridge with me!', 'Just in time! I’ve got a job for you!', 'Wood, stone, rope, I’m all set!', 'Come and have a chat with me!'] }, bust: 'img/npc/beaver/', ext: '.webp', bustScale: 1, voice: 'music/voice/beaver/', game: GAMES + 'bridge.html', prop: 'workshop',
     subjects: [{ id: 'a', th: 'ง่าย (4–6 ขวบ)', en: 'Easy (age 4–6)' }, { id: 'b', th: 'ท้าทาย (7–9 ขวบ)', en: 'Harder (age 7–9)' }], levels: [],
     url: (n, band) => { const back = new URL('back.html', location.href).href; return n.def.game + '?band=' + band + '&lang=' + i18n.lang + '&back=' + encodeURIComponent(back); },
     lines: {
@@ -138,6 +138,7 @@ export class Npcs {
     this.btn = { hidden: true };   // the on-screen Talk button is gone (owner, 2026-11-26): tap the islander or the bubble over their head
     // a tap or click on an islander's body talks to them; it is checked before the world gets the press
     game.canvas.addEventListener('pointerdown', e => { const n = this.hit(e.clientX, e.clientY); if (!n || this.talking) return; e.stopImmediatePropagation(); e.preventDefault(); this.tryTalk(n); }, true);
+    addEventListener('resize', () => this.fitBust());   /* a turned phone or a resized window: the bust is fitted again */
     addEventListener('keydown', e => { if (e.code === 'KeyE' && this.near && !this.talking && !(e.target.closest && e.target.closest('input,textarea'))) this.talk(this.near); if (e.code === 'Escape' && this.talking && !this.frameEl) this.end(); });
     addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return; if (e.data.type === 'fc-race-result') this.result = e.data; if (e.data.type === 'fc-game-back') this.closeGame();
       if (e.data.type === 'fc-bridge-result' && this.onBridge) this.onBridge(e.data);   // paid by the island's beaver quest, never from msg.coins, and kept apart from the fox's race result
@@ -220,24 +221,32 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     if (picking){ this.voice(null); this.g.sound.npcStop && this.g.sound.npcStop(); p.style.minHeight = '0'; p.textContent = this.w(n, 'pick');
       const row = (label, list, key) => { const r = el('div', 'opts', `<small>${label}</small>`); list.forEach((o, i) => { const b = el('button', 'opt' + (this.pick[key] === i ? ' on' : '')); b.textContent = o[i18n.lang]; b.onclick = () => { this.pick[key] = i; this.g.sound.play('pop'); this.show(); }; r.appendChild(b); }); box.appendChild(r); };
       row(this.w(n, 'subject'), n.def.subjects, 's'); if (n.def.levels.length) row(this.w(n, 'level'), n.def.levels, 'l'); return; }
-    this.voice(line[1]); const txt = line[2]; let k = 0; this.fitLine(p, txt); this.full = txt; this.blips(n, txt, 28, !!line[1]);
+    this.voice(line[1]); const txt = line[2]; let k = 0; this.fitLine(p, txt); this.fitBust(); this.full = txt; this.blips(n, txt, 28, !!line[1]);
     this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; } }, 28);
   }
   showCard(){
     const n = this.talking, d = this.dlg, c = this.cards[this.ci], last = this.ci === this.cards.length - 1, p = d.querySelector('.line');
-    const src = !n.def.bust ? '' : n.def.bustOne ? n.def.bust : n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png'), bi = d.querySelector('.bust');
+    const src = !n.def.bust ? '' : n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png'), bi = d.querySelector('.bust');
     if (!src){ bi.removeAttribute('src'); bi.style.visibility = 'hidden'; } else if (bi.getAttribute('src') !== src) bi.src = src; d.classList.remove('picking'); d.querySelector('.pick').innerHTML = ''; d.querySelector('.note').textContent = '';
     d.querySelector('.next').textContent = last ? (c.ok || this.w(n, 'close')) : this.w(n, 'next'); const lt = d.querySelector('.later'); lt.style.visibility = last && c.later ? '' : 'hidden'; if (c.later) lt.textContent = c.later;
-    clearInterval(this.tw); this.voice(c.voice ? c.voice + '-' + i18n.lang : null); n.quest && n.quest.onCard && n.quest.onCard(this.ci); const txt = this.full = c.text; let k = 0; this.fitLine(p, txt); this.note = c.note || ''; this.blips(n, txt, 24, !!(c.voice && n.def.voice));
-    this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; d.querySelector('.note').textContent = this.note; } }, 24);
+    clearInterval(this.tw); this.voice(c.voice ? c.voice + '-' + i18n.lang : null); n.quest && n.quest.onCard && n.quest.onCard(this.ci); const txt = this.full = c.text; let k = 0; const nt = d.querySelector('.note'); this.note = nt.textContent = c.note || ''; nt.style.visibility = 'hidden'; this.fitLine(p, txt); this.fitBust();   /* the note keeps its room while the line types: the card (and the bust on it) never jumps */ this.blips(n, txt, 24, !!(c.voice && n.def.voice));
+    this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; nt.style.visibility = ''; } }, 24);
   }
   // the panel is sized to the whole line before the typewriter starts: no empty band, and no jump while the words appear
   fitLine(p, txt){ p.style.minHeight = '0'; p.textContent = txt; p.style.minHeight = p.offsetHeight + 'px'; p.textContent = ''; }
+  /* the bust stands behind the card (css/npc.css --bustH x def.bustScale): its bottom is tucked behind the card by the CSS margin (TUCK px at least); a tall card
+     (a note line, a narrow screen) slides it further down so the top of the tallest hat or ear keeps GAP px of sky, and only when that would hide more than
+     MAXTUCK of the picture is it drawn smaller. Same rule for every islander, so they all sit the same way */
+  fitBust(){ const d = this.dlg, n = this.talking; if (!d || !n) return; const b = d.querySelector('.bust'), GAP = 14, MAXTUCK = .42;
+    b.style.setProperty('--bs', n.def.bustScale || 1); b.style.marginBottom = ''; b.style.height = '';
+    const base = -parseFloat(getComputedStyle(b).marginBottom) || 0, h = b.offsetHeight, top = innerHeight - d.offsetHeight + d.querySelector('.card').offsetTop; if (!h) return;   /* layout boxes, not the slide-in transform */
+    let tuck = Math.max(base, h + GAP - top); if (tuck > h * MAXTUCK){ const h2 = Math.max(60, (top - GAP) / (1 - MAXTUCK)); b.style.height = h2 + 'px'; tuck = h2 * MAXTUCK; }
+    if (tuck !== base) b.style.marginBottom = -tuck + 'px'; }
   /* the islander's voice blips as the line types out (fx/voices.js, TUNING.npcVoice; owner 2026-12-16): heard only on this device; a line a recorded clip speaks gets just recordedMax blips. No voice (Fishy Cat meows instead): nothing */
   blips(n, txt, charMs, recorded){ const s = this.g.sound; s.npcLine && s.npcLine(n.def.id, txt, { charMs, recorded: !!(recorded && n.def.voice) }); }
   voice(clip){ if (this.audio){ this.audio.pause(); this.audio = null; } if (!clip || !this.g.sound.on) return; const a = this.audio = new Audio(this.talking.def.voice + clip + '.mp3'); a.volume = .95; a.play().catch(() => {}); }
   next(){
-    if (this.tw){ clearInterval(this.tw); this.tw = null; this.g.sound.npcStop && this.g.sound.npcStop(); this.dlg.querySelector('.line').textContent = this.full; if (this.cards) this.dlg.querySelector('.note').textContent = this.note; return; }   // first tap finishes the line
+    if (this.tw){ clearInterval(this.tw); this.tw = null; this.g.sound.npcStop && this.g.sound.npcStop(); this.dlg.querySelector('.line').textContent = this.full; if (this.cards) this.dlg.querySelector('.note').style.visibility = ''; return; }   // first tap finishes the line
     if (this.cards){ this.g.sound.play('pop'); const c = this.cards[this.ci]; if (this.ci < this.cards.length - 1){ this.ci++; return this.showCard(); }
       const more = c.onOk && c.onOk(); if (more && more.length){ this.cards = more; this.ci = 0; return this.showCard(); } return this.end(); }
     this.g.sound.play('pop'); if (this.step < 3){ this.step++; this.show(); return; }
