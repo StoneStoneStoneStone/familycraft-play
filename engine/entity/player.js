@@ -38,7 +38,8 @@ export class Player {
   // from one below the feet to one above the head. Items may set `reach` (cells) later; default 1 (user, 2026-11-22).
   /* the block a sword cut lands on (owner 2026-12-10): one the player picked (tapped, under the mouse, first person) or a block standing in front;
      never the default aim at the ground ahead, or every swing in the open would chip the floor */
-  swordAim(){ const t = this.target, g = this.g, tp = this.tapped; if (!t || !g.rules.build || !this.inReach(t)) return false;
+  swordAim(){ const t = this.target, g = this.g, tp = this.tapped, W = g.world; if (!t || !g.rules.build || !this.inReach(t)) return false;
+    if (W.lock && W.lock(t.x, t.z)) return false; const bk = BLOCKS[W.get(t.x, t.y, t.z)]; if (!bk || !bk.solid || bk.hard === Infinity) return false;   /* nothing the sword can cut: it swings in the air, never the wooden 'กร้อก' bounce (owner 2026-12-16) */
     return t.n[1] !== 1 || !!g.input.hover || g.cam.mode === 'first' || !!(tp && tp.x === t.x && tp.y === t.y && tp.z === t.z); }
   inReach(t){ if (!t) return false; const W = this.g.world, b = this.body, R = this.g.inv.item.reach || 1,
     [cx, cy, cz] = W.cellOf(b.x, b.y + .05, b.z), top = W.cellOf(b.x, b.y + b.h - .05, b.z)[1];
@@ -157,7 +158,7 @@ export class Player {
     const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / digSpeed(it, bb) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
     const time = need(b), right = !!it.tool && it.tool === b.tool; this.mineT += cyc * n; this.crackUntil = performance.now() + C.crackHold * 1000;
     const nv = new THREE.Vector3(...t.n), at = W.center(t.x, t.y, t.z).add(nv.clone().multiplyScalar(.51)); this.crackK = Math.min(.999, this.mineT / time);
-    g.sound.dig(b.id, this.crackK, J.pitchRise); if (lv >= 2) g.sound.play('slam'); g.cam.shake = Math.max(g.cam.shake, J.strikeShake * (1 + lv * .8)); g.hitStop(J.strikeStopMs * (1 + lv)); g.particles.chips(at, nv, tint(b.id), b.id); this.wobT = 0; this.wearTool();
+    g.sound.dig(b.id, this.crackK, J.pitchRise); if (it.kind === 'sword') g.sound.swordCut(toolTier(it));   /* a sword on a block uses the same blade cut as on a monster (owner 2026-12-15) */ if (lv >= 2) g.sound.play('slam'); g.cam.shake = Math.max(g.cam.shake, J.strikeShake * (1 + lv * .8)); g.hitStop(J.strikeStopMs * (1 + lv)); g.particles.chips(at, nv, tint(b.id), b.id); this.wobT = 0; this.wearTool();
     const st = Math.min(4, this.crackK * 5 | 0); this.crack.visible = true; this.crack.position.copy(W.center(t.x, t.y, t.z)); this.crack.material = this.crackMat; this.crackMat.map = this.crackTex[st];
     if (this.mineT >= time - 1e-6){ this.stopDig(); this.breakBlock(t, b, right || !b.needs); }
     if (lv >= 2) for (const c of cellsFor(t, face, lv).slice(1)){ if (W.lock && W.lock(c.x, c.z)) continue; const bb = BLOCKS[W.get(c.x, c.y, c.z)]; if (!bb || !bb.solid || bb.hard === Infinity) continue;
@@ -329,7 +330,7 @@ export class Player {
     const CR = TUNING.crit, wear = currentWear(), crit = a.crit ?? (Math.random() < critChance((a.id ? a.jump : a.jump || !this.body.ground) ? CR.jumpChance : CR.chance, playerStats(undefined, wear).luk, gearBonus(wear).critChance)); a.crit = crit;   /* critical hit (gameplay.html item 9, option A): 10% on the ground, 30% when the swing starts in the air; LUK and gear add to it */
     const swordHit = g.inv.item.kind === 'sword';   /* swords: cut line + ring + spark streaks instead of stars (owner 2026-12-09) */
     if (crit && !a.critDone){ a.critDone = true; a = { ...a, melee: { ...a.melee, dmg: Math.round(a.melee.dmg * CR.mult) } }; g.hitStop(CR.stopMs); if (!swordHit) g.particles.burst(pos, { color: '#ffd21f', n: CR.stars, shape: 'star', speed: 5.5 }); }
-    if (swordHit) g.swordFx.hit(pos, toolTier(g.inv.item), a.crit, m.kind); else g.particles.burst(pos, { color: '#fff6c8', n: 8, shape: 'star', speed: 3.5 }); g.sound.mobHit(m.kind, a.crit); if ((a.level || 0) >= 2) g.sound.play('slam'); g.cam.shake = a.crit ? TUNING.crit.shake : .3; g.floaters.add(pos, (a.crit ? '★' : '-') + a.melee.dmg, a.crit ? 'dmg crit' : 'dmg', (.9 + Math.min(a.melee.dmg, 6) * .12) * (a.crit ? TUNING.crit.textSize : 1));
+    if (swordHit) g.swordFx.hit(pos, toolTier(g.inv.item), a.crit, m.kind); else g.particles.burst(pos, { color: '#fff6c8', n: 8, shape: 'star', speed: 3.5 }); g.sound.mobHit(m.kind, a.crit, swordHit); if ((a.level || 0) >= 2) g.sound.play('slam'); g.cam.shake = a.crit ? TUNING.crit.shake : .3; g.floaters.add(pos, (a.crit ? '★' : '-') + a.melee.dmg, a.crit ? 'dmg crit' : 'dmg', (.9 + Math.min(a.melee.dmg, 6) * .12) * (a.crit ? TUNING.crit.textSize : 1));
     if (g.net && g.net.guest){ m.flash = .2; g.sound.play('mob-hurt'); if (m.K.dummy) g.mobs.hit(m, a.melee.dmg, this.body); g.net.send({ k: 'hit', i: g.mobs.list.indexOf(m), dmg: a.melee.dmg, x: this.body.x, z: this.body.z }); return; }
     this.wearTool(); const down = g.mobs.hit(m, a.melee.dmg, this.body, a.crit ? TUNING.crit.knock : 1); g.sound.play(down ? 'mob-die' : 'mob-hurt'); if (down){ g.drops.spawn(m.K.drop, pos.x, pos.y, pos.z); g.particles.burst(pos, { color: mobColor(m), n: 14, speed: 4 }); g.particles.burst(pos, { color: '#FFF8EC', n: 6, speed: 3 }); g.track('mob_defeat', { mob: m.kind, weapon: g.inv.item.id, hits: m.hits }); g.bus.emit('mob_defeat', m); }
   }
