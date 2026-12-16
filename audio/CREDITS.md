@@ -37,3 +37,5 @@ All sound effects were trimmed (80 to 600 ms; water about 0.9 s, level-up about 
 | splash-big-0..4 (splash_01, 04, 07, 11, 05), splash-0..4 (splash_02, 08, 12, 13, 03), slosh-0..4 (splash_06, 10, 14, 15, 09), plop-0..2 (bubble_01..03), falls-loop (loop_water_02) | a high fall into water, a jump into water, a step through water, a critter landing in water, the creek's little falls (loop) | "40 CC0 water / splash / slime SFX" by rubberduck, https://opengameart.org/content/40-cc0-water-splash-slime-sfx | CC0 (audio/sfx/LICENSE-rubberduck-water-CC0.txt) |
 
 Downloaded with the owner's approval on 2026-12-16. Silence trimmed, 60 ms fade out, mono 32 kHz 16-bit WAV; peaks levelled to -2 dBFS (big splash), -3 (splash), -6 (slosh, plop, falls loop).
+
+thud-0..4 (2026-12-16): Kenney Impact Sounds impactSoft_medium_000..004 (CC0), the soft thud when hands or a wood/stone tool hit ground that can't be dug; trimmed, mono 32 kHz, peak -5 dBFS.
