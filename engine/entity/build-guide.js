@@ -1,5 +1,5 @@
 // Build guide (owner 2026-12-16, design/hud-polish option B): while the player holds a block, the cell it would go into shows
-// a see-through copy of that very block inside a dashed box (long corner pieces, short dashes between), so a child sees exactly what will be built and where
+// a see-through copy of that very block inside a dashed box (long still corner pieces, short dashes running between), so a child sees exactly what will be built and where
 // (beside the feet, above the head, diagonal). Cream dashes = it fits; red block and red dashes = it can't go there.
 // A soft dot on the ground under a floating guide tells how high it is. Replaces the old 1-pixel dark outline while building.
 import * as THREE from 'three';
@@ -7,16 +7,22 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blockMaterials, BLOCKS } from '../world/voxel.js';
 
 const OK = '#FFF8EC', NO = '#FF5A4E', S = 1.03, BAR = .045;
-// owner 2026-12-16: dashes a bit less dense, and longer pieces at the corners: each edge = corner piece, 4 short dashes, corner piece
-const CORNER = .2, MID = 4, MID_DASH = .55;
+// owner 2026-12-16: long corner pieces with 4 short dashes between on each edge; the dashes run along the edges (picked "B" from
+// design/hud-polish/guide-motion.mp4), the corners stay still. MARCH = how many dash slots they move per second.
+const CORNER = .2, MID = 4, MID_DASH = .55, GAP = .06, MARCH = 1.4;
 
-// 12 edges of a cube, each cut into thick bars (WebGL lines are always 1 px, too thin on a phone)
-function dashGeo(){ const parts = [], h = S / 2, gap = .06, span = S - 2 * (CORNER + gap), slot = span / MID;
-  const runs = [[-h, -h + CORNER], [h - CORNER, h]]; for (let i = 0; i < MID; i++){ const c = -h + CORNER + gap + slot * (i + .5), d = slot * MID_DASH / 2; runs.push([c - d, c + d]); }
-  for (const ax of [0, 1, 2]) for (const a of [-1, 1]) for (const b of [-1, 1]) for (const [r0, r1] of runs){
-    const size = [BAR, BAR, BAR]; size[ax] = r1 - r0 + (r0 === -h || r1 === h ? BAR / 2 : 0); const g = new THREE.BoxGeometry(...size), p = [0, 0, 0], o = [0, 1, 2].filter(k => k !== ax);
-    p[ax] = (r0 + r1) / 2 + (r0 === -h ? -BAR / 4 : r1 === h ? BAR / 4 : 0); p[o[0]] = a * h; p[o[1]] = b * h; g.translate(...p); parts.push(g); }
+// 12 full-length edge bars (WebGL lines are always 1 px, too thin on a phone); aT = place along the edge, the dashes are cut in the shader so they can move
+function edgeGeo(){ const parts = [], h = S / 2;
+  for (const ax of [0, 1, 2]) for (const a of [-1, 1]) for (const b of [-1, 1]){ const size = [BAR, BAR, BAR]; size[ax] = S + BAR; const g = new THREE.BoxGeometry(...size), pos = g.attributes.position, T = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) T[i] = Math.max(-h, Math.min(h, pos.getComponent(i, ax))); g.setAttribute('aT', new THREE.BufferAttribute(T, 1));
+    const p = [0, 0, 0], o = [0, 1, 2].filter(k => k !== ax); p[o[0]] = a * h; p[o[1]] = b * h; g.translate(...p); parts.push(g); }
   return mergeGeometries(parts); }
+const h0 = S / 2, SLOT = (S - 2 * (CORNER + GAP)) / MID;
+const DASH_VERT = 'attribute float aT; varying float vT; void main(){ vT = aT; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }';
+const DASH_FRAG = `uniform float uShift; uniform vec3 uCol; varying float vT;
+void main(){ float h = ${h0.toFixed(4)}, c = ${CORNER.toFixed(3)}, gap = ${GAP.toFixed(3)}, slot = ${SLOT.toFixed(4)};
+  if ( abs( vT ) < h - c ){ if ( abs( vT ) > h - c - gap || fract( ( vT + h - c - gap + uShift ) / slot ) > ${MID_DASH.toFixed(2)} ) discard; }
+  gl_FragColor = vec4( uCol, 1. ); }`;
 
 function dotTex(){ const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(58,31,8,.5)'); g.addColorStop(.6, 'rgba(58,31,8,.22)'); g.addColorStop(1, 'rgba(58,31,8,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
@@ -25,8 +31,8 @@ function dotTex(){ const c = document.createElement('canvas'); c.width = c.heigh
 export class BuildGuide {
   constructor(scene){
     this.root = new THREE.Group(); this.root.visible = false; scene.add(this.root);
-    this.dashMat = new THREE.MeshBasicMaterial({ color: OK, toneMapped: false, fog: false });
-    this.dash = new THREE.Mesh(dashGeo(), this.dashMat); this.dash.renderOrder = 6;
+    this.dashMat = new THREE.ShaderMaterial({ uniforms: { uShift: { value: 0 }, uCol: { value: new THREE.Color(OK) } }, vertexShader: DASH_VERT, fragmentShader: DASH_FRAG, toneMapped: false });
+    this.dash = new THREE.Mesh(edgeGeo(), this.dashMat); this.dash.renderOrder = 6;
     this.plain = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .5, depthWrite: false, roughness: .9 });
     this.box = new THREE.Mesh(new THREE.BoxGeometry(.98, .98, .98), this.plain); this.box.renderOrder = 5;
     this.dot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dotTex(), transparent: true, depthWrite: false, toneMapped: false })); this.dot.rotation.x = -Math.PI / 2;
@@ -41,7 +47,8 @@ export class BuildGuide {
     this.ghosts.set(k, m); return m; }
   // world: the voxel world (center / solid), cell [x, y, z], b = block index held, ok = it can be built there
   show(world, x, y, z, b, ok){
-    const k = b + (ok ? '+' : '-'); if (k !== this.key){ this.key = k; this.box.material = this.mats(b, ok); this.dashMat.color.set(ok ? OK : NO); }
+    const k = b + (ok ? '+' : '-'); if (k !== this.key){ this.key = k; this.box.material = this.mats(b, ok); this.dashMat.uniforms.uCol.value.set(ok ? OK : NO); }
+    this.dashMat.uniforms.uShift.value = (performance.now() / 1000 * MARCH % 1000) * SLOT;   /* the dashes run (aim() calls show every frame) */
     this.root.position.copy(world.center(x, y, z)); this.root.visible = true;
     let gy = y; while (gy > 0 && y - gy < 8 && !world.solid(x, gy - 1, z)) gy--;   /* floating: soft dot on whatever is below */
     this.dot.visible = gy < y && world.solid(x, gy - 1, z); if (this.dot.visible) this.dot.position.set(this.root.position.x, gy + .02, this.root.position.z);
