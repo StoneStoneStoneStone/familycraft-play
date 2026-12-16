@@ -85,11 +85,13 @@ export default {
   lantern(p){ const light = new THREE.PointLight(C.glow, TUNING.mine.lanternLight, 9, 1.4); light.position.set(p.x, p.y + 2, p.z); this.group.add(light); },
   // timber frames over every tunnel mouth (2-3 wide openings in a room's edge), posts against the rock either side
   doorFrames(L, at){
+    /* one frame per mouth: skip one closer than 3 blocks to another frame or to F1's ladder (two rooms sharing a short tunnel made twin frames) */
+    const placed = L.floors.filter(f => f.n === 1).map(f => f.entry.map(v => v + .5)), clear = c => placed.every(([x, z]) => Math.hypot(x - c[0], z - c[1]) >= 3);
     for (const f of L.floors) for (const r of f.rooms){
       const sides = [[r[0], r[1], r[2] - 1, 'x', 0], [r[0], r[1], r[3] + 1, 'x', 0], [r[2], r[3], r[0] - 1, 'z', Math.PI / 2], [r[2], r[3], r[1] + 1, 'z', Math.PI / 2]];
       for (const [a0, a1, fixed, along, rot] of sides){ let run = [];
         const flush = () => { if (run.length >= 2 && run.length <= 3){ const mid = (run[0] + run[run.length - 1]) / 2, inside = along === 'x' ? (fixed < r[2] ? r[2] : r[3]) : (fixed < r[0] ? r[0] : r[1]);
-            const edge = (fixed + inside) / 2, c = along === 'x' ? [mid, edge] : [edge, mid], g = new THREE.Group(); g.position.copy(at(c, f.y)); g.rotation.y = rot; this.group.add(g);
+            const edge = (fixed + inside) / 2, c = along === 'x' ? [mid, edge] : [edge, mid]; if (!clear(c)){ run = []; return; } placed.push(c); const g = new THREE.Group(); g.position.copy(at(c, f.y)); g.rotation.y = rot; this.group.add(g);
             propInto(g, 'prop-frame', { axis: 'x', size: run.length + .6, glow: .3 }); } run = []; };
         for (let k = a0; k <= a1 + 1; k++){ const [x, z] = along === 'x' ? [k, fixed] : [fixed, k]; if (k <= a1 && L.surface(x, z) === f.y) run.push(k); else flush(); } } }
   },
