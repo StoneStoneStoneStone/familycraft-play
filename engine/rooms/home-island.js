@@ -75,6 +75,15 @@ export function relayFieldArea(game, tree){
   islandTrees().filter(([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1).forEach(([x, z, h]) => tree(W, x, z, h, r));
   W.lock = lock;
 }
+// an island saved before the plaza got its shore (owner 2026-12-16): the sea inlet east of the beach plaza and the open corners round it are sand now,
+// and the beach and the yard path beside them sit a block or two higher. Every column in the area that is lower than the layout is laid again
+// up to the layout's top; anything built above it stays (the change only ever raises the ground)
+export const BEACH_AREA = [60, 83, 76, 101];
+export function relayBeachArea(game){
+  const W = game.world, r = rng(92), lock = W.lock; W.lock = null; const [x0, x1, z0, z1] = BEACH_AREA; let n = 0;
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++){ if (W.top(x, z) >= columnAt(x, z).top) continue; layColumn(W, x, z, r); game.deco.clear(x, z); n++; }
+  W.lock = lock; return n;
+}
 // lays the whole island into the voxel world (a fresh world; saved worlds are loaded instead): bedrock, stone, soil, then the layout's surface
 export function buildTerrain(game, tree){
   const W = game.world, N = W.N, r = rng(7), lock = W.lock; W.lock = null;   /* laying the ground is not digging: a lock left from an earlier build (the lava cells are locked) must not drop blocks */

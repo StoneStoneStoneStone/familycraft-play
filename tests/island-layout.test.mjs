@@ -242,3 +242,13 @@ test('sitesAreLevel', () => {
     assert.equal(tops.size, 1, `${id} tops ${[...tops]}`);
   }
 });
+
+test('beachPlazaJoinsTheShore', () => {   // owner 2026-12-16: the plaza was a square of sand in the sea, cut off from the east beach by an inlet
+  for (let z = 84; z <= 100; z++) assert.ok(!isWater(79, z), `sand runs from the east beach down the plaza's east side at 79,${z}`);
+  for (let x = 62; x <= 79; x++) for (let z = 88; z <= 91; z++) assert.ok(!isWater(x, z), `no inlet north of the plaza at ${x},${z}`);
+  const [x0, x1, z0] = LAYOUT.jetty.deck;
+  for (const x of [x0 - 1, x1 + 1]) assert.ok(cellKind(x, z0) === 'beach' && topAt(x, z0) === 1, `sand beside the jetty's foot at ${x},${z0}`);
+  for (let x = x0; x <= x1; x++) assert.ok(topAt(x, z0 - 1) === 1, `level sand onto the jetty at ${x}`);
+  for (const [a, b, c, d] of [LAYOUT.berth, LAYOUT.pier, LAYOUT.yard.slip]) for (let z = c - 1; z <= d + 1; z++) for (let x = a - 1; x <= b + 1; x++)
+    if (inRect(LAYOUT.berth, x, z) || inRect(LAYOUT.yard.slip, x, z) && cellKind(x, z) === 'sea') assert.ok(!LAYOUT.beachShore.some(r => inRect(r, x, z)), `shore clear of the berth and slip at ${x},${z}`);
+});

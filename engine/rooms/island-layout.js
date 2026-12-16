@@ -66,6 +66,11 @@ export const LAYOUT = {
   spawn: [54, 102], spawnFace: Math.PI,
   pier: [52, 55, 96, 103], berth: [56, 59, 97, 101], boardwalk: [[54, 55, 90, 95]],
   beachPlaza: [62, 79, 92, 100],   // island v5 beach plaza (v5 cells z 84-92), moved 8 rows south with v6
+  /* the sand round the plaza (owner 2026-12-16: "the beach doesn't carry on to the fishing spot"): the plaza was a square of sand set in the sea,
+     joined to the island only along its north-west edge, with a sea inlet between it and the east beach. These cells fill the inlet and round
+     its corners into a curved shore: east up to the boatyard beach, west toward the pier (clear of the trade boat's berth), and a row of sand
+     either side of the jetty's foot so the jetty runs out of the beach. */
+  beachShore: [[72, 79, 88, 91], [80, 80, 88, 97], [81, 81, 89, 95], [82, 82, 90, 93], [61, 61, 96, 98], [63, 67, 101, 101], [74, 78, 101, 101]],
   meadow: [44, 67, 64, 87], forest: [18, 31, 42, 59], pond: [64, 71, 52, 59],
   bridge: { span: [36, 39, 66, 67], approaches: [[34, 35, 66, 67], [40, 41, 66, 67]] },
   hosts: {
@@ -131,6 +136,7 @@ const idx = (x, z) => z * SIZE + x;
 const inB = (x, z) => x >= 0 && z >= 0 && x < SIZE && z < SIZE;
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
 const inPlaza = (x, z) => inRect(LAYOUT.beachPlaza, x, z);
+const inShore = (x, z) => LAYOUT.beachShore.some(r => inRect(r, x, z));
 const inBoardwalk = (x, z) => LAYOUT.boardwalk.some(r => inRect(r, x, z));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -150,7 +156,7 @@ const FILLS = [[[16, 19, 60, 71], 'land'], [[12, 15, 60, 71], 'beach'],
   [[88, 95, 36, 51], 'land'], [[84, 95, 52, 53], 'land'], [[96, 99, 36, 55], 'beach'], [[84, 95, 54, 55], 'beach']];   // the corn field's coast moved out east, grass between it and the sand (owner 2026-12-09)
 function baseKind(x, z) {
   if (!inB(x, z) || inRect(LAYOUT.pier, x, z)) return 'sea';
-  if (inPlaza(x, z)) return 'beach';
+  if (inPlaza(x, z) || inShore(x, z)) return 'beach';
   if (x === pondStepX && z === pondStepZ) return 'land';
   for (const [r, k] of FILLS) if (inRect(r, x, z)) return k;
   const k = KIND_OF[tileChar(x, z)] || 'sea';
