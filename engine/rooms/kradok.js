@@ -30,15 +30,15 @@ import { npcSay, voiced } from '../entity/npc.js';
 
 const WORDS = {
   th: { kr_title: 'ร้านเหมียวฟิชชี่', kr_bait: 'ซื้อเหยื่อ', kr_sell: 'ขายของ', kr_x: 'ปิด', kr_buy: 'ซื้อ', kr_have: 'มี {n}', kr_hard: 'ปลาตัวยาก', kr_one: 'ขาย', kr_each: '/ ตัว', kr_each_junk: '/ ชิ้น', kr_all: 'ขายหมด',
-    kr_prev: 'หน้าก่อน', kr_next: 'หน้าถัดไป', kr_none: 'ยังไม่มีปลาเลยนะ', kr_none2: 'ไปตกปลามา แล้วเอามาขายให้ฉันนะ', kr_short: 'เหรียญไม่พอ ขาดอีก {n} เหรียญ', kr_full: 'กระเป๋าเต็ม เก็บของให้ว่างสักช่องก่อนนะ',
-    kr_got: 'ได้ {x} แล้ว!', kr_guest: 'ซื้อขายได้ที่เกาะของตัวเองนะ', kr_sold: 'ขายแล้ว ได้ {n} เหรียญ', bait_worm: 'ไส้เดือน', bait_shrimp: 'กุ้งฝอย', bait_glow: 'เหยื่อเรืองแสง',
-    kr_hi: 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลาประจำเกาะ ทุกเช้ากับบ่ายฉันหาบร้านไปจุดตกปลาจุดใหม่', kr_away: 'กำลังหาบร้านไปจุดใหม่', kr_awayTalk: 'ขอโทษนะ ตอนนี้ร้านปิด ฉันกำลังหาบร้านไปจุดตกปลาจุดถัดไป ไปเจอกันที่นั่นนะ', kr_rod: 'นี่ คันเบ็ดไม้ ให้ฟรีหนึ่งคัน! ถือไว้ในมือ ไปยืนที่เสาตกปลา แล้วกดปุ่มเพื่อเหวี่ยงสาย', kr_rodNote: '+1 คันเบ็ดไม้',
-    kr_rodFull: 'ฉันมีคันเบ็ดไม้ให้ฟรี แต่กระเป๋าเต็มแล้ว เก็บของให้ว่างสักช่อง แล้วกลับมาหาฉันนะ', kr_back: 'อ้าว มาอีกแล้ว วันนี้ปลากินเหยื่อดีนะ', kr_shopLine: 'เหยื่อดีช่วยให้ได้ปลาตัวยาก ส่วนปลาที่จับได้ เอามาขายให้ฉันได้เลย' },
+    kr_prev: 'หน้าก่อน', kr_next: 'หน้าถัดไป', kr_none: 'ยังไม่มีปลาเลยเหรอ', kr_none2: 'ไปตกมาเร็ว ท้องฉันร้องแล้ว เมี้ยวว', kr_short: 'เหรียญไม่พอ ขาดอีก {n} เหรียญ ไปขายปลาก่อนสิ', kr_full: 'กระเป๋าเต็มแล้ว เมี้ยว~ เคลียร์สักช่องก่อนนะ',
+    kr_got: 'ได้ {x} แล้ว! ไปจับตัวโตๆ มานะ', kr_guest: 'ซื้อขายได้ที่เกาะของตัวเองนะ เมี้ยว', kr_sold: 'ขายแล้ว ได้ {n} เหรียญ อร่อย... เอ้ย ขอบใจนะ', bait_worm: 'ไส้เดือน', bait_shrimp: 'กุ้งฝอย', bait_glow: 'เหยื่อเรืองแสง',
+    kr_hi: 'เมี้ยว~ หวัดดี ฉันเหมียวฟิชชี่ แมวตกปลาประจำเกาะ เช้ากับบ่ายฉันหาบร้านตามกลิ่นปลาไป', kr_away: 'กำลังหาบร้านไปจุดใหม่', kr_awayTalk: 'เมี้ยว ร้านปิดก่อนนะ ฉันกำลังหาบร้านไปจุดตกปลาถัดไป ตามไปเจอกันที่นั่นนะ', kr_rod: 'นี่ คันเบ็ดไม้ ให้ฟรี! ถือไว้ ไปยืนที่เสาตกปลา แล้วกดปุ่มเหวี่ยงสาย ได้ตัวโตแบ่งฉันด้วยนะ เมี้ยว', kr_rodNote: '+1 คันเบ็ดไม้',
+    kr_rodFull: 'ฉันมีคันเบ็ดให้ฟรีนะ แต่กระเป๋าเต็มซะแล้ว เคลียร์สักช่องแล้วกลับมา ฉันรอได้... ถ้ามีปลาให้แทะ', kr_back: 'อ้าว มาอีกแล้วเหรอ คิดถึงฉันล่ะสิ เมี้ยว~ วันนี้ปลากินเหยื่อดีนะ', kr_shopLine: 'เหยื่อดีได้ปลาตัวยากนะ ปลาที่จับได้ขายให้ฉันได้เลย ไม่ต้องห่วง ฉันไม่แอบกินหรอก... มั้ง เมี้ยว~' },
   en: { kr_title: "Fishy Cat's Shop", kr_bait: 'Buy bait', kr_sell: 'Sell', kr_x: 'Close', kr_buy: 'Buy', kr_have: 'Own {n}', kr_hard: 'Harder fish', kr_one: 'Sell', kr_each: '/ fish', kr_each_junk: '/ each', kr_all: 'Sell all',
-    kr_prev: 'Previous page', kr_next: 'Next page', kr_none: 'No fish yet!', kr_none2: 'Go fishing, then bring me what you catch.', kr_short: 'Not enough coins: {n} more', kr_full: 'Bag full. Free up a slot first',
-    kr_got: 'Got {x}!', kr_guest: 'Trade on your own island', kr_sold: 'Sold for {n} coins', bait_worm: 'Worm', bait_shrimp: 'Shrimp', bait_glow: 'Glow lure',
-    kr_hi: "Hi, I'm Fishy Cat, the island's fishing cat. Every morning and afternoon I carry my stall to a new fishing spot.", kr_away: 'On my way to the next spot', kr_awayTalk: "Sorry, the shop is closed while I carry my stall to the next fishing spot. See you there!", kr_rod: 'Here, a wood rod, free! Hold it, stand at a fishing post and press the button to cast.', kr_rodNote: '+1 wood rod',
-    kr_rodFull: 'I have a free wood rod for you, but your bag is full. Free up a slot and come back.', kr_back: 'Back again? The fish are biting today.', kr_shopLine: 'Good bait helps you catch the harder fish. Bring me what you catch and I will buy it.' },
+    kr_prev: 'Previous page', kr_next: 'Next page', kr_none: 'No fish yet?', kr_none2: "Go catch some quick, my tummy's rumbling. Meow!", kr_short: 'Not enough coins: {n} more. Go sell some fish!', kr_full: "Bag's full, meow~ Free up a slot first",
+    kr_got: 'Got {x}! Go catch a big one', kr_guest: 'Trade on your own island, meow', kr_sold: 'Sold for {n} coins. Yum... I mean, thanks!', bait_worm: 'Worm', bait_shrimp: 'Shrimp', bait_glow: 'Glow lure',
+    kr_hi: "Meow~ Hi, I'm Fishy Cat, the island's fishing cat. Mornings and afternoons I carry my stall wherever the fish smell best.", kr_away: 'On my way to the next spot', kr_awayTalk: "Meow, shop's shut! I'm carrying my stall to the next fishing spot. Come find me there!", kr_rod: 'Here, a wood rod, free! Hold it, stand at a fishing post and press the button to cast. Catch a big one? Share it with me. Meow.', kr_rodNote: '+1 wood rod',
+    kr_rodFull: "I have a free rod for you, but your bag is full. Free up a slot and come back. I can wait... if there's a fish to nibble.", kr_back: "Back again? You missed me, didn't you. Meow~ The fish are biting today.", kr_shopLine: "Good bait catches the harder fish. Sell me what you catch. Don't worry, I won't eat it... probably. Meow~" },
 };
 // KRADOK: his islander def, added to NPCS by home.js (registerNpc). He carries his basket stall to the next fishing stop at each dawn,
 // gives each player one wood rod (once), sells bait and buys fish (below). His talk is cards from KradokShop.script().
@@ -50,7 +50,7 @@ const WORDS = {
 export const KRADOK = {
   id: 'kradok', color: '#2FB39E', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: 'img/npc/kradok/', ext: '.webp', bustScale: .95, face: 'img/npc/kradok/face.png', mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/', voiceLangs: ['th'],   /* Thai recordings only (ElevenLabs, owner 2026-12-16): music/voice/kradok/<key>-th.mp3 */
   prop: 'basketStall', propR: .85, subjects: [], levels: [],
-  lines: { th: () => [['greet', null, 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลา']], en: () => [['greet', null, "Hi, I'm Fishy Cat, the fishing cat."]] },
+  lines: { th: () => [['greet', null, 'เมี้ยว~ หวัดดี ฉันเหมียวฟิชชี่ แมวตกปลา']], en: () => [['greet', null, "Meow~ Hi, I'm Fishy Cat, the fishing cat."]] },
   words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้เหมียวฟิชชี่อีกนิดนะ', shop: 'ร้าน / Shop' },
            en: { talk: 'Talk to', next: 'Next', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Fishy Cat', shop: 'Shop / ร้าน' } }
 };

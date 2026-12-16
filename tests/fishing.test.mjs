@@ -244,7 +244,7 @@ try {
   /* fix round 1 (Important 1): a guest's bag is never saved but coins are, so guests cannot trade: buttons off, a TH/EN line, no free rod, nothing changes */
   C.guestNoTrade = await p.evaluate(async () => { const g = window.__g, I = g.inv, S = K.s(), F = T.F(), n = K.k().npc; T.reset(); g.coins.n = 30; g.coins.save(); I.add('fish_squid', 2, true); const r0 = I.count('rod_wood'), fr = F.freeRod; F.freeRod = false; g.guest = true;
     const keep = JSON.stringify(I.slots), buy = S.buy('worm') === false, sell = S.sell('squid', 1) === 0; S.open('sell'); const P = document.getElementById('kradokP');
-    const off = [...P.querySelectorAll('.kItem button')].length > 0 && [...P.querySelectorAll('.kItem button')].every(b => b.disabled) && P.querySelector('.kMsg').textContent === 'ซื้อขายได้ที่เกาะของตัวเองนะ';
+    const off = [...P.querySelectorAll('.kItem button')].length > 0 && [...P.querySelectorAll('.kItem button')].every(b => b.disabled) && /^ซื้อขายได้ที่เกาะของตัวเองนะ/.test(P.querySelector('.kMsg').textContent);
     P.querySelector('.kItem[data-id="squid"] .kOne').click(); P.querySelector('.kItem[data-id="squid"]').click(); P.querySelector('.kSellAll').click(); const offAll = P.querySelector('.kSellAll').disabled; S.tab('bait'); const offB = [...P.querySelectorAll('.kBuy')].every(b => b.disabled); P.querySelector('.kBuy').click(); S.close();
     g.npcs.talk(n); await new Promise(r => setTimeout(r, 60)); const noRod = I.count('rod_wood') === r0 && F.freeRod === false && !g.npcs.cards.some(c => /คันเบ็ด/.test(c.text)); g.npcs.end();
     const same = g.coins.get() === 30 && JSON.stringify(I.slots) === keep; g.guest = false; F.freeRod = fr; I.remove('fish_squid', 2); return buy && sell && off && offAll && offB && noRod && same; });
