@@ -102,7 +102,7 @@ export default {
     }
     if (!joining && Object.keys(progress.dungeonLoot || {}).length) game.saveSoon();
     // places that wait for their islanders (mole, pangolin, frog sites; the rabbit and turtle arch), the boatyard and the cat shelves: props only, no NPCs yet
-    this.sites = buildSites(game); this.arch = buildTrailArch(game); this.yard = buildYard(game);
+    this.sites = TUNING.sites.show ? buildSites(game) : []; this.arch = buildTrailArch(game); this.yard = buildYard(game);
     this.fishJetty = buildJetty(game); this.platforms = LAYOUT.platforms.map(p => p && buildPlatform(game, p));   /* fishing stop 1's beach jetty and the platforms at stops 2-5 (owner 2026-12-10) */
     this.catPads = buildCatPads(game); this.buildFishSpots(game);
     this.fishing = new Fishing(game, saved && saved.fishing, LAYOUT.catPads);   /* the fishing loop (owner 2026-12-09): cast, nibbles, bite, catch card, fish book */
