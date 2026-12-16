@@ -44,7 +44,7 @@ export default {
   spawners: ISLAND.spawners,   // critters live in their own meadow, far from the pier and the islanders (respawn times come from KINDS)
   stars: [],   // collectible stars are out for now (owner, 2026-11-26): coins will replace them. ISLAND.stars keeps the designed spots.
 
-  terrain(game){ buildTerrain(game, this.tree.bind(this)); scatter(game, 7); },
+  terrain(game){ buildTerrain(game, this.tree.bind(this)); this.levelMine(game.world); scatter(game, 7); },
   tree(W, x, z, h, r){
     const tb = W.topBlock(x, z); if (!tb || !TREE_GROUND.includes(tb.b)) return; this.treeAt(W, x, tb.y + 1, z, h, r);
   },
@@ -62,6 +62,25 @@ export default {
     for (const r of [M.pad, M.trail]) for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++){ const c = columnAt(x, z);
       for (let y = c.top; y < W.H; y++){ const b = W.get(x, y, z); if (b === BLOCK.log || b === BLOCK.leaves) W.set(x, y, z, 0); }
       if (r === M.trail && W.get(x, c.top - 1, z)) W.set(x, c.top - 1, z, BLOCK.packed_trail); } },
+  // the way in, level with the Long Way (owner 2026-12-16: "a proper road in, nothing in the way"): trail and pad rows z29-33 stand flat at y 4,
+  // one step down to the arch row; the old ground bulged a block over the trail and hid the gate from the road
+  levelMine(W){ const M = LAYOUT.mine, y0 = 4, [x0, x1] = M.pad;
+    for (let z = M.pad[2] + 1; z <= M.trail[3]; z++) for (let x = x0; x <= x1; x++){ const trail = z >= M.trail[2];
+      for (let y = y0 + 1; y < W.H; y++) W.set(x, y, z, 0);
+      for (let y = 1; y < y0; y++) if (!W.get(x, y, z)) W.set(x, y, z, BLOCK.soil);
+      W.set(x, y0, z, trail ? BLOCK.packed_trail : BLOCK.grass); }
+    /* the mine goes INTO the volcano (owner 2026-12-16: "behind the mine should run on into the volcano, not open"): a basalt shoulder off the
+       volcano's east flank stands behind the gate, highest right behind it (9) and stepping down north and east to the beach, never into the sea */
+    for (let z = 16; z <= 27; z++) for (let x = 40; x <= 51; x++){ let y = W.H - 1; while (y > 0 && !W.get(x, y, z)) y--;
+      if (!y) continue;   /* open sea: leave it */
+      const h = Math.min(z === 27 ? 8 : 9, Math.round(9 - (z < 22 ? (22 - z) * 1.2 : 0) - (x > 48 ? (x - 48) * 1.7 : 0) - (x < 43 ? 43 - x : 0)));   /* west it sinks into the volcano's own flank, so there is no ditch between them */
+      if (h <= y) continue; for (let k = 1; k <= h; k++) W.set(x, k, z, BLOCK.basalt); } },
+  // islands saved before the wide way in (owner 2026-12-16): fell every tree whose trunk stands in the mine's clearing, crown and all, and lay the wider trail (once, `mineRoad`)
+  mineRoad(W){ const [x0, x1, z0, z1] = LAYOUT.mine.clear, gone = (x, y, z) => { const b = W.get(x, y, z); return b === BLOCK.log || b === BLOCK.leaves; };
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++){ const c = columnAt(x, z); if (W.get(x, c.top, z) !== BLOCK.log) continue;
+      for (let y = c.top; y < W.H; y++) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (gone(x + dx, y, z + dz) && (dx === 0 && dz === 0 || W.get(x + dx, y, z + dz) === BLOCK.leaves)) W.set(x + dx, y, z + dz, 0);
+      if (W.get(x, c.top - 1, z) === BLOCK.soil) W.set(x, c.top - 1, z, BLOCK.grass); }
+    this.minePad(W); this.levelMine(W); },
   treeAt(W, x, y0, z, h, r = rng(x * 131 + z)){   /* a block tree whose trunk starts at y0 (the regrowth calls it too) */
     h += this.trunkExtra();   /* taller trunks (owner 2026-12-08: from a high camera the short trunks hid under the crowns) */
     for (let y = 0; y < h; y++) W.set(x, y0 + y, z, BLOCK.log);
@@ -70,7 +89,7 @@ export default {
   },
   build(game, saved){ this.saved = saved;
     const W = game.world;
-    game.day.set(saved && saved.clock != null ? saved.clock : TUNING.clock.startHour); if (saved && saved.world){ W.load(saved.world); if (!saved.field3) relayFieldArea(game, this.tree.bind(this)); scatter(game, 9); if (!saved.ores) addOres(W); if (!saved.minePad) this.minePad(W); this.liftOld(W, saved); }   // islands saved before ores get them once
+    game.day.set(saved && saved.clock != null ? saved.clock : TUNING.clock.startHour); if (saved && saved.world){ W.load(saved.world); if (!saved.field3) relayFieldArea(game, this.tree.bind(this)); scatter(game, 9); if (!saved.ores) addOres(W); if (!saved.mineRoad) this.mineRoad(W); this.liftOld(W, saved); }   // islands saved before ores get them once
     else { this.terrain(game); if (saved && saved.v5world){ const n = overlayV5(W.cells, W.N, W.H, saved.v5world); W.dirty = true; this.liftOld(W, saved); console.info('[island] carried', n, 'v5 columns into v6'); } }
     W.lock = (x, z) => locked(x, z) || (this.boatBuilt && this.deckCell(x, z));   /* islanders' plots, the pier and the green cannot be dug or built on (owner, 2026-11-26); nor can the boat deck */
     this.spawners.forEach(s => game.mobs.add(s.x, s.z, s));
@@ -258,5 +277,5 @@ export default {
   jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 1), z: W.wx(ez) + .5 }; },
   save(game){ const P = game.player;
     return { ...(this.sail && { player: { ...this.jetty(game), hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: -Math.PI / 2 } }), boat: !!this.boatBuilt, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
-    dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, regrow: this.regrow ? this.regrow.save() : undefined, oreRegrow: this.oreRegrow ? this.oreRegrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, field3: 1, minePad: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade) }; }
+    dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, regrow: this.regrow ? this.regrow.save() : undefined, oreRegrow: this.oreRegrow ? this.oreRegrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, field3: 1, minePad: 1, mineRoad: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade) }; }
 };

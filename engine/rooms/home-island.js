@@ -40,7 +40,7 @@ const UNDER = { basalt: 'stone', shell_limestone: 'stone', pebble_bed: 'stone', 
 
 // the trees of the island: the layout's scatter minus any whose canopy (radius 2) would swallow the Trail Arch
 // (and the construction sites, whose fences and boards would otherwise sit under leaves)
-const CLEAR = [(([x, z]) => [x - 4, x + 4, z - 4, z + 5])(LAYOUT.rabbitTurtle.arch), ...Object.values(LAYOUT.sites).map(([x0, x1, z0, z1]) => [x0 - 3, x1 + 3, z0 - 3, z1 + 3])];
+const CLEAR = [(([x, z]) => [x - 4, x + 4, z - 4, z + 5])(LAYOUT.rabbitTurtle.arch), ...Object.values(LAYOUT.sites).map(([x0, x1, z0, z1]) => [x0 - 3, x1 + 3, z0 - 3, z1 + 3]), LAYOUT.mine.clear];   /* and the mine's way in (owner 2026-12-16: nothing in front of the gate) */
 export const islandTrees = () => treeCells(7).filter(([x, z]) => !CLEAR.some(r => inRect(r, x, z)));
 
 // Fox's quest hints: the nearest tree that really grows near his plot, and a stone block set on the nearest bare grass cell
