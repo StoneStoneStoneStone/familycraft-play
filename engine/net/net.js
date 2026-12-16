@@ -9,7 +9,8 @@ import { receiveReward } from '../ui/reward.js';
 //   snap  {world, farm, stars, drops, room, saveVer, N, hr, dy, boat}   the host's island (checked by the guest before use), hour of day, island day (dy) and whether its family boat is built, for a newcomer
 //   st    {x,y,z,fa,sp,ph,g,vy,a,at,chair,h,av,nm,hr}  player state, 10 per second (hr: host's hour of day)
 //   blk   {x,y,z,b}             a block changed (b = 0 dug)
-//   drop  {id,i,x,y,z}          an item fell     | took {id}  someone picked it up
+//   drop  {id,i,x,y,z,to}       an item fell (to: the only player who may take it, it flies to them) | took {id}  someone picked it up
+//   reap  {kind,cells,tree}     a guest asks the host to harvest (crop harvest 2026-12-16); the host resolves each cell once
 //   star  {n}                   star number n was collected
 //   tree  {x,z}                 a tree was hit (shake)
 //   mobs  {l:[[x,y,z,ry,dead]]} critter positions from the host | hit {i,dmg,x,z}  a guest hit a critter
@@ -192,7 +193,8 @@ export class Net {
       case 'st': if (!this.host && m.f === this.hostId) this.hour(m.hr, m.dy, m.mv);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
         this.peer(m.f).set({ x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till'].includes(m.a) ? m.a : null, at: num(m.at), chair: m.a === 'sit' && m.chair === 1, lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16) }); break;
       case 'blk': { const x = int(m.x), y = int(m.y), z = int(m.z), b = int(m.b); if (W.inside(x, y, z) && b >= 0 && b < BLOCKS.length && BLOCKS[b].id !== 'bedrock'){ const was = W.get(x, y, z); W.set(x, y, z, b); g.deco.clear(x, z); g.bus.emit(b ? 'block_place' : 'block_break', { x, y, z, b, was, remote: true }); } break; }
-      case 'drop': if (typeof m.id === 'string' && ITEMS[m.id] && typeof m.uid === 'string') g.drops.spawn(m.id, num(m.x), num(m.y), num(m.z), { uid: m.uid, n: Math.max(1, Math.min(64, int(m.n))), remote: true }); break;
+      case 'drop': if (typeof m.id === 'string' && ITEMS[m.id] && typeof m.uid === 'string') g.drops.spawn(m.id, num(m.x), num(m.y), num(m.z), { uid: m.uid, n: Math.max(1, Math.min(64, int(m.n))), remote: true, to: typeof m.to === 'string' ? m.to.slice(0, 16) : undefined }); break;
+      case 'reap': if (this.host) g.reap({ kind: m.kind, cells: m.cells, tree: m.tree, by: m.f }); break;   /* only the host resolves; `by` is the sender, never a field it wrote */
       case 'took': g.drops.remove(String(m.uid)); break;
       case 'farm': { const x = int(m.x), y = int(m.y), z = int(m.z); if (!W.inside(x, y, z)) break;
         if (m.w === 'till') g.farm.till(x, y, z); else if (m.w === 'water') g.farm.water(x, y, z); else if (m.w === 'dry'){ if (W.get(x, y, z) === BLOCKS.findIndex(b => b.id === 'farmwet')) W.set(x, y, z, BLOCKS.findIndex(b => b.id === 'farmland')); }

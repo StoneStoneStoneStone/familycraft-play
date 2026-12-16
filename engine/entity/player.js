@@ -15,6 +15,7 @@ import { BLOCKS, BLOCK } from '../world/voxel.js';
 import { angDiff } from '../core/core.js';
 import { levelAt, maxLevelFor, cellsFor, swingProfile } from './charge.js';
 import { BuildGuide } from './build-guide.js';
+import { harvestAction, keepCell } from '../world/harvest.js';
 /* charge swing comes with the new family, which everyone plays since 2026-12-05; game.html?fam=old brings back the old models and hold-to-dig */
 /* how fast the held item digs a block: its own tool fast, any other tool slow, a sword very slow (owner 2026-12-10: the sword can cut blocks too, just not worth it) */
 const digSpeed = (it, b) => it.tool && it.tool === b.tool ? (it.dig || 4) : it.kind === 'sword' ? (TUNING.dig.swordDig ?? .25) : TUNING.dig.wrongTool;
@@ -66,6 +67,7 @@ export class Player {
     if (inBody(x, y, z) && t.n[1] === 0 && !W.solid(t.x, t.y + 1, t.z) && !inBody(t.x, t.y + 1, t.z)){ x = t.x; y = t.y + 1; z = t.z; }
     if (!W.inside(x, y, z) || W.solid(x, y, z) || y < 1 || inBody(x, y, z)) return { x, y, z, ok: false };
     if (W.lock && W.lock(x, z)) return { x, y, z, ok: false, locked: true };
+    if (g.farm.guarded(x, y - 1, z)) return { x, y, z, ok: false };   /* no building on a giant crop */
     const bx = W.wx(x), bz = W.wx(z);
     for (const m of g.mobs.list) if (!m.dead && Math.abs(m.body.x - bx) < .5 + m.body.r && Math.abs(m.body.z - bz) < .5 + m.body.r && y < m.body.y + m.body.h && y + 1 > m.body.y) return { x, y, z, ok: false };
     return { x, y, z, ok: true }; }
@@ -166,7 +168,7 @@ export class Player {
   digStrike(a){ const g = this.g, W = g.world, t = a.target, lv = a.level || 0, face = a.face, C = TUNING.charge, J = TUNING.juice; if (!t || !g.rules.build) return;
     if (!this.inReach(t) || W.get(t.x, t.y, t.z) !== t.b) return;   /* the block it was swung at moved away or changed: a miss */
     if (W.lock && W.lock(t.x, t.z)){ this.bonk(t); this.lockedSay(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ this.cropHit(crop, t); return; }
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (b && b.solid && b.hard === Infinity) return this.bonk(t, b); if (!b || !b.solid) return;
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / digSpeed(it, bb) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
@@ -175,7 +177,7 @@ export class Player {
     g.sound.dig(b.id, this.crackK, J.pitchRise); if (it.kind === 'sword') g.sound.swordCut(toolTier(it));   /* a sword on a block uses the same blade cut as on a monster (owner 2026-12-15) */ if (lv >= 2) g.sound.play('slam'); g.cam.shake = Math.max(g.cam.shake, J.strikeShake * (1 + lv * .8)); g.hitStop(J.strikeStopMs * (1 + lv)); g.particles.chips(at, nv, tint(b.id), b.id); this.wobT = 0; this.wearTool();
     const st = Math.min(4, this.crackK * 5 | 0); this.crack.visible = true; this.crack.position.copy(W.center(t.x, t.y, t.z)); this.crack.material = this.crackMat; this.crackMat.map = this.crackTex[st];
     if (this.mineT >= time - 1e-6){ this.stopDig(); this.breakBlock(t, b, right || !b.needs); }
-    if (lv >= 2) for (const c of cellsFor(t, face, lv).slice(1)){ if (W.lock && W.lock(c.x, c.z)) continue; const bb = BLOCKS[W.get(c.x, c.y, c.z)]; if (!bb || !bb.solid || bb.hard === Infinity) continue;
+    if (lv >= 2) for (const c of cellsFor(t, face, lv).slice(1)){ if ((W.lock && W.lock(c.x, c.z)) || keepCell(g, c.x, c.y, c.z)) continue;   /* a ripe crop or a giant plot is never dug out by the swing's reach (crop harvest 2026-12-16) */ const bb = BLOCKS[W.get(c.x, c.y, c.z)]; if (!bb || !bb.solid || bb.hard === Infinity) continue;
       if (cyc * n >= need(bb) - 1e-6) this.breakBlock({ x: c.x, y: c.y, z: c.z, n: t.n }, bb, (it.tool && it.tool === bb.tool) || !bb.needs); } }
   // a charged hoe swing tills the aimed cell and, from level 2, the cells around it (same reach as digging)
   tillStrike(a){ const g = this.g, F = g.farm, W = g.world, t = a.target, lv = a.level || 0, J = TUNING.juice; if (!t || !g.rules.build || !this.inReach(t)) return this.nope(); let n = 0;
@@ -245,7 +247,7 @@ export class Player {
     if (W.lock && W.lock(t.x, t.z)){ this.bonk(t); this.lockedSay(); this.stopDig(); return; }
     /* swords dig too, very slowly (owner 2026-12-10; was fight-only from 2026-11-22); other weapons still only fight */
     const held = g.inv.item; if (held.melee && !held.tool && held.kind !== 'sword'){ if (!this.noDigT || performance.now() - this.noDigT > 900){ this.noDigT = performance.now(); g.sound.play('no'); } this.stopDig(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } this.mining = false; return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ this.cropHit(crop, t); this.mining = false; return; }
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity){ if (b && b.solid) this.bonk(t, b); this.stopDig(); return; }
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const J = TUNING.juice;
@@ -270,6 +272,7 @@ export class Player {
   }
   breakBlock(t, b, drops){
     const g = this.g, W = g.world, p = W.center(t.x, t.y, t.z), J = TUNING.juice, rare = /_ore$|^gold$/.test(b.id);
+    if (g.farm.guarded(t.x, t.y, t.z)) return;   /* a giant plot stays whatever hits it (crop harvest spec 3) */
     if (this.proxy) this.dropProxy(); W.set(t.x, t.y, t.z, 0); g.deco.clear(t.x, t.z); if (this.tapped && this.tapped.x === t.x && this.tapped.y === t.y && this.tapped.z === t.z) this.tapped = null;
     // the break (mining juice steps 4-5): a freeze frame, big chunks, a ring along the ground, a material crunch; rare blocks sparkle and throw their loot higher
     g.particles.bigChunks(p, tint(b.id), Math.round(J.chunks), J.chunkSize); g.particles.burst(p, { color: tint(b.id), n: 6, speed: 2.5 }); g.particles.ring(p, '#fff6dc', J.ring);
@@ -286,7 +289,7 @@ export class Player {
     const rod = it.kind === 'rod', F = rod && g.room.fishing; if (F && F.press()) return;   /* a rod casts at a fishing spot (fishing.js) first; away from one, beds and ripe crops still work */
     if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.bed) return this.sleep();
     if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.hay && !(g.inv.item && g.inv.item.place != null) && !g.world.get(t0.x, t0.y + 1, t0.z)) return this.hayRest(t0);   /* tap a hay bale (not holding a block to build): two side by side are a bed, one is a seat */
-    if (t0){ const crop = g.farm.at(t0.x, t0.y, t0.z); if (crop && g.farm.ripe(crop)) return this.harvest(crop); }
+    if (this.reapWith(harvestAction(this, t0))) return;   /* a ripe crop (or a fruit trunk): the one harvest resolver decides (crop harvest 2026-12-16) */
     if (rod){ if (F && !F.panelOpen()) F.say('fish_far'); return this.nope(g.inv.sel); }   /* nothing to fish here: say where to go (not when a panel is what stopped it) */
     if (it.farm) return this.farmUse(it, t0);
     if (it.food){ if (this.action || (this.hp >= this.maxHp && !it.food.buff)) return this.nope(g.inv.sel); this.action = { type: 'eat', t: 0, dur: .9, at: .62, food: it }; g.sound.play('eat'); return; }
@@ -310,8 +313,24 @@ export class Player {
     F.share(t.x, t.y, t.z, what === 'plant' ? 'crop' : what, what === 'plant' ? F.at(t.x, t.y, t.z) : null);
     g.track('farm', { action: what, crop: it.crop || '' }); g.saveSoon();
   }
-  harvest(c){
-    const g = this.g, F = g.farm, K = CROPS[c.type], H = TUNING.crops.harvest;
+  /* the dig paths meet a crop: a ripe one (or a giant plot) is the harvest resolver's; an unripe one is dug up for its seeds as before */
+  cropHit(crop, t){ const g = this.g, F = g.farm;
+    if (F.ripe(crop) || crop.giant){ if (!this.reapWith(harvestAction(this, t))) this.nope(); return; }
+    if (F.wild(crop)) return this.nope();
+    const p = crop.m.position; F.remove(crop); F.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((F.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); }
+  /* act on what harvestAction said: hand / sickle ask game.reap (the host resolves it), no sickle says so, a giant waits for the pull bar
+     (Task 3), a trunk shakes (Task 4). false = nothing to harvest here. */
+  reapWith(a){ const g = this.g, by = g.net.id;
+    if (!a || !a.kind) return false;
+    if (a.kind === 'need_sickle'){ this.needSickle(); return true; }
+    if (a.kind === 'giant') return true;
+    g.reap({ kind: a.kind, cells: a.cells, tree: a.tree, by });
+    if (g.net.guest && a.kind !== 'shake'){ this.swing = .3; g.sound.play('harvest'); }   /* a guest only asks: the crop changes when the host's farm message comes back */
+    return true; }
+  needSickle(){ this.nope(); const n = performance.now(); if (this.sickleT && n - this.sickleT < 2500) return; this.sickleT = n; this.g.hud.say(this.g.t('need_sickle'), 2500); }
+  /* the host's harvest of one ripe crop; `by` (a peer id, default me) gets the produce: it flies to them and only they can take it */
+  harvest(c, by = this.g.net.id){
+    const g = this.g, F = g.farm, K = CROPS[c.type], H = TUNING.crops.harvest, mine = by === g.net.id;
     if (F.at(c.x, c.y, c.z) !== c || !F.ripe(c)) return;
     const p = c.m.position.clone().add(new THREE.Vector3(0, c.type === 'corn' ? 1 : .3, 0)), wild = F.wild(c);
     if (wild){ c.stage = 1; c.t = 0; c.regrowing = false; F.draw(c); F.share(c.x, c.y, c.z, 'crop', c); }   // free field corn (island v6) is never pulled up: it goes back to a young plant
@@ -322,13 +341,13 @@ export class Player {
       F.remove(c); F.share(c.x, c.y, c.z, 'crop', { type: c.type, stage: -1 });
     }
     const n = Math.round(K.regrow ? H.regrowProduce : H.produce), seeds = Math.round(H.seed);
-    if (n) g.drops.spawn(K.give, p.x, p.y, p.z, { n });
-    if (!K.regrow && seeds) g.drops.spawn(K.seeds, p.x, p.y, p.z, { n: seeds });
-    if (!g.learnedCrops.has(c.type)){
+    if (n) g.drops.spawn(K.give, p.x, p.y, p.z, { n, to: by });
+    if (!K.regrow && seeds) g.drops.spawn(K.seeds, p.x, p.y, p.z, { n: seeds, to: by });
+    if (mine && !g.learnedCrops.has(c.type)){
       g.learnedCrops.add(c.type); g.hud.cropCard(c.type, K);
     }
-    g.particles.burst(p, { color: '#ff8a2a', n: 10, speed: 2 }); g.sound.play('harvest'); this.swing = .3;   // pulling the plant: a leafy rustle (the loot then sounds as it lands in the bag)
-    g.track('farm', { action: 'harvest', crop: c.type, n }); g.track('skill', { skill: 'growing', detail: c.type }); g.saveSoon();
+    g.particles.burst(p, { color: '#ff8a2a', n: 10, speed: 2 }); g.sound.play('harvest'); if (mine) this.swing = .3;   // pulling the plant: a leafy rustle (the loot then sounds as it lands in the bag)
+    if (mine){ g.track('farm', { action: 'harvest', crop: c.type, n }); g.track('skill', { skill: 'growing', detail: c.type }); } g.saveSoon();
   }
   // holding the button with nothing to hit still swings (sword slashes the air, tools chop, hands punch)
   airSwing(){ if (this.action) return; const it = this.g.inv.item, sword = it.melee && !it.tool;
@@ -397,7 +416,7 @@ export class Player {
 
   update(dt, t, impactPaused = false){
     const g = this.g, inp = g.input, b = this.body, first = g.cam.mode === 'first';
-    { const w = g.inv.water(); g.hud.fillChip(!!w && w.w < w.cap && this.nearWater()); }   /* facing water with a can that is not full: the main button says Fill */
+    { const w = g.inv.water(); g.hud.fillChip(!!w && w.w < w.cap && this.nearWater()); } g.hud.mainButton();   /* the main button follows the aim too: a hand at a ripe carrot, a sickle at ripe corn */   /* facing water with a can that is not full: the main button says Fill */
     const stats = playerStats(), maxSp = maxStamina(TUNING.player.stamina, stats.sta) + (this.buff?.id === 'energy' ? TUNING.crops.buff.energyStamina : 0);
     if (maxSp !== this.maxSp){ this.maxSp = maxSp; this.sp = Math.min(this.sp, maxSp); g.hud.stamina(this.sp, maxSp); }
     const mag = Math.min(1, Math.hypot(inp.move.x, inp.move.y));

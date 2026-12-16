@@ -10,6 +10,7 @@ import { store } from '../core/core.js';
 import { profiles, profilesOn, ROLES } from '../data/profiles.js';
 import { gemIcon } from './dressing-room.js';
 import { initBtnSize, apply as applyBtnSize } from './btn-size.js';
+import { harvestAction } from '../world/harvest.js';
 
 const SVG = {
   plan: '<svg viewBox="0 0 32 32"><path d="M6 5h16l4 4v18H6Z" fill="#A7D8FF" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M10 21v-7l6-4 6 4v7Z" fill="none" stroke="#FFF8EC" stroke-width="2" stroke-linejoin="round"/><path d="M14 21v-4h4v4" fill="none" stroke="#FFF8EC" stroke-width="2"/></svg>',
@@ -38,10 +39,10 @@ const BUFF_ICON = {
 };
 i18n.add({
   th: { buff_swim: 'ว่ายน้ำปลอดภัย', buff_nightEyes: 'มองไกลในความมืด', buff_guard: 'เกราะป้องกัน', buff_energy: 'พลังงานเพิ่ม', buff_until: '{buff} · ถึงพระอาทิตย์ขึ้น',
-    seeds: 'เมล็ดแครอท', crop_days: '{crop} ใช้เวลาปลูกประมาณ {days} วันในชีวิตจริง', did_you_know: 'รู้ไหม?', waterspinach: 'ผักบุ้ง', carrot: 'แครอท', tomato: 'มะเขือเทศ', corn: 'ข้าวโพด',
+    seeds: 'เมล็ดแครอท', need_sickle: 'ต้องใช้เคียวเกี่ยวนะ', crop_days: '{crop} ใช้เวลาปลูกประมาณ {days} วันในชีวิตจริง', did_you_know: 'รู้ไหม?', waterspinach: 'ผักบุ้ง', carrot: 'แครอท', tomato: 'มะเขือเทศ', corn: 'ข้าวโพด',
     seeds_waterspinach: 'เมล็ดผักบุ้ง', seeds_tomato: 'เมล็ดมะเขือเทศ', seeds_corn: 'เมล็ดข้าวโพด' },
   en: { buff_swim: 'Safe swimming', buff_nightEyes: 'Night vision', buff_guard: 'Guard', buff_energy: 'Extra stamina', buff_until: '{buff} · Until sunrise',
-    seeds: 'Carrot seeds', crop_days: '{crop} takes about {days} days to grow in real life.', did_you_know: 'Did you know?', waterspinach: 'Water spinach', carrot: 'Carrot', tomato: 'Tomato', corn: 'Corn',
+    seeds: 'Carrot seeds', need_sickle: 'You need a sickle for this.', crop_days: '{crop} takes about {days} days to grow in real life.', did_you_know: 'Did you know?', waterspinach: 'Water spinach', carrot: 'Carrot', tomato: 'Tomato', corn: 'Corn',
     seeds_waterspinach: 'Water spinach seeds', seeds_tomato: 'Tomato seeds', seeds_corn: 'Corn seeds' }
 });
 const $ = id => document.getElementById(id);
@@ -115,14 +116,18 @@ export class Hud {
   slots(){
     const inv = this.g.inv;
     for (let i = 0; i < HOTBAR; i++){ const c = this.bar.children[i]; c.innerHTML = this.slotHtml(inv.slots[i]); c.classList.toggle('on', i === inv.sel); c.classList.toggle('none', !inv.slots[i]); }
-    // one main button whose picture follows what is held (owner, 2026-11-26): hammer = digging tools, sword = weapons, hand = nothing,
-    // watering can = watering, box = things you place, sprout = seeds, apple = food. The pictures are painted buttons in img/ui/b/.
-    const it = inv.item, kind = it.kind === 'rod' ? 'rod' : it.melee && !it.tool ? 'sword' : it.tool ? 'hammer' : it.farm === 'water' ? 'water' : it.farm === 'plant' ? 'sprout' : it.food ? 'apple' : it.place !== undefined ? 'box' : 'hand';
-    const m = $('bMine'); if (m.dataset.kind !== kind){ m.dataset.kind = kind; m.innerHTML = ''; m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap'); }
-    this.ring(m);
-    this.mainUses = ['water', 'sprout', 'apple', 'box', 'rod'].includes(kind);   // these act once per press (place, plant, water, eat, cast the rod); the rest dig or hit while held
+    this.mainButton(); this.ring();
     if ($('bagP').classList.contains('on')) this.drawBag(); if ($('craftP').classList.contains('on')) this.drawCraft();
   }
+  // one main button whose picture follows what is held (owner, 2026-11-26): hammer = digging tools, sword = weapons, hand = nothing,
+  // watering can = watering, box = things you place, sprout = seeds, apple = food. The pictures are painted buttons in img/ui/b/.
+  // Crop harvest (2026-12-16): at a ripe crop the harvest resolver wins: a hand at a carrot or tomato, a sickle at corn when one is held.
+  // Called on every bag change and every frame (player.update), so it follows the aim.
+  mainButton(){ const g = this.g, it = g.inv.item, reap = g.player ? harvestAction(g.player).kind : null;
+    const held = it.kind === 'rod' ? 'rod' : it.melee && !it.tool ? 'sword' : it.tool ? 'hammer' : it.farm === 'water' ? 'water' : it.farm === 'plant' ? 'sprout' : it.food ? 'apple' : it.place !== undefined ? 'box' : 'hand';
+    const kind = reap === 'sickle' ? 'sickle' : reap === 'hand' || reap === 'giant' || reap === 'shake' ? 'hand' : held;
+    const m = $('bMine'); if (m.dataset.kind !== kind){ m.dataset.kind = kind; m.innerHTML = ''; m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap'); this.ring(m); }
+    this.mainUses = !!reap || ['water', 'sprout', 'apple', 'box', 'rod'].includes(held); }   // these act once per press (harvest, place, plant, water, eat, cast the rod); the rest dig or hit while held
   // the ring round the main button (owner pick A 2026-12-16): a can's water in blue; for anything else that wears out (tools,
   // swords, rods) the wear left in green / yellow / red once it has been used; nothing for items that never run out
   ring(m = $('bMine')){ let r = $('actRing'); if (!r){ r = document.createElement('i'); r.id = 'actRing'; } if (r.parentNode !== m) m.appendChild(r);

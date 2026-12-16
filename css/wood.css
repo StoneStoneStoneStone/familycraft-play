@@ -206,6 +206,7 @@ html body #act #bUse>svg,html body #act #bUse>img{width:52%!important;height:52%
 /* ---------- painted buttons, final set (2026-11-26): one shared ring, painted icons, in img/ui/b/. The main button's picture follows what is held. ---------- */
 html body #act #bMine[data-kind]{background-image:url(../img/ui/b/hand.png)!important}
 html body #act #bMine[data-kind=hammer]{background-image:url(../img/ui/b/hammer.png)!important}
+html body #act #bMine[data-kind=sickle]{background-image:url(../img/ui/b/hammer.png)!important}   /* placeholder until the GPT-painted img/ui/b/sickle.png (crop harvest 2026-12-16) */
 html body #act #bMine[data-kind=sword]{background-image:url(../img/ui/b/sword.png)!important}
 html body #act #bMine[data-kind=water]{background-image:url(../img/ui/b/water.png)!important}
 html body #act #bMine[data-kind=box]{background-image:url(../img/ui/b/box.png)!important}

@@ -28,6 +28,7 @@ import { Minimap } from './ui/minimap.js';
 import { Readouts } from './ui/readouts.js';
 import { Telemetry } from './telemetry/telemetry.js';
 import { Net } from './net/net.js';
+import { resolveReap } from './world/harvest.js';
 
 import { Coins } from './core/coins.js';
 import { Clock } from './world/clock.js';
@@ -115,6 +116,8 @@ export class Game {
     const m = this.cam.toggle(); if (m === 'first') this.cam.yaw = this.player.face; this.hud.view(m); this.track('setting_change', { key: 'view', value: m }); }
   saveSoon(){ this.saveT = 1.5; }
   held(){ const R = this.room && this.room.fishing && this.room.fishing.reveal; return !!(R && R.active); }   /* the catch reveal is on screen: no walking, turning or jumping behind it (final review 2, M4) */
+  // crop harvest (2026-12-16): the host resolves every reap (each cell once, produce addressed to `by`); a guest only asks and waits for the host's farm/drop messages
+  reap(req){ const n = this.net; if (n.guest){ n.send({ k: 'reap', kind: req.kind, cells: req.cells, ...(req.tree && { tree: req.tree }) }); return 0; } return resolveReap(this, { ...req, by: req.by || n.id }); }
   holding(){ const s = this.inv.slots[this.inv.sel]; return s ? s.id : 'hand'; }
   applySnapshot(m){
     const W = this.world, rle = m.world, size = W.N * W.N * W.H;
