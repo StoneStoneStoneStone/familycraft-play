@@ -6,7 +6,7 @@
 // Grid: columns A..G = plot x0..x0+6 (west to east), rows 1..6 = plot z0..z0+5 (north = back wall, south = open front on the path).
 // The robots stand on B4 (TurBot) and F4 (Robobit), see island-layout robotSpots. Props stand on invisible boat_deck blocks so nobody walks through them.
 import * as THREE from 'three';
-import { BLOCK } from '../world/voxel.js';
+import { BLOCK, BLOCKS } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
 import { TUNING } from '../data/tuning.js';
 import { LAYOUT } from './island-layout.js';
@@ -211,13 +211,24 @@ export function buildRobotYard(game){
   for (let c = 0; c < cols; c++) solid.push([c, 0]);
   solid.push([6, 1], [6, 2], [0, 1], [1, 1], [2, 1], [5, 1], [5, 2], [1, 2], [4, 3], [5, 4], [6, 4]);
   for (const [c, r] of solid){ const x = x0 + c, z = z0 + r; for (let y = y0; y < y0 + 2; y++){ const i = W.idx(x, y, z); if (!W.cells[i]) W.cells[i] = BLOCK.boat_deck; } }
-  // entry steps (owner 2026-12-15 check: the deck stands about two blocks above the path): steel treads at D6's front, one block per step, invisible solid blocks underneath
-  { const ex = x0 + 3; let z = P[3] + 1;
-    for (let k = 1; k <= 3; k++, z++){ const top = y0 - k; if (W.top(ex, z) >= top || top < 1) break;
-      for (let dx = -1; dx <= 1; dx++){ const x = ex + dx; if (W.top(x, z) >= top) continue;   // a cell that is already that high keeps its own block
-        for (let y = W.top(x, z); y < top; y++) W.cells[W.idx(x, y, z)] = BLOCK.boat_deck;
-        box(g, 1, 1, 1, new THREE.MeshStandardMaterial({ map: plateTex(1, 1, '#A3ABB2', '#6E777F'), roughness: .6 }), W.wx(x), top - .5, W.wx(z)); }
-      const m = glow(C.cyan, .5); box(g, 2.9, .03, .05, m, W.wx(ex), top + .01, W.wx(z) + .47).castShadow = false; anim.roofStrips.push(m); } }
+  // the deck is steel all the way down (owner 2026-12-16: the plot's green turf showed under the grey plate): each edge cell whose side faces
+  // lower ground gets riveted steel cubes down to that ground, and the turf there turns into invisible solid deck blocks (nobody digs the yard)
+  const steel = new THREE.MeshStandardMaterial({ map: plateTex(1, 1, '#A3ABB2', '#6E777F'), roughness: .6 }), cube = (x, y, z) => box(g, 1, 1, 1, steel, W.wx(x), y + .5, W.wx(z));
+  const plain = (x, z) => { const t = W.top(x, z), b = BLOCKS[W.cells[W.idx(x, t - 1, z)]]?.id; return t > 0 && b !== 'leaves' && b !== 'log'; };
+  for (let x = x0; x <= P[1]; x++) for (let z = z0; z <= P[3]; z++){
+    const low = Math.min(y0, ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => [x + dx, z + dz]).filter(([a, b]) => a < x0 || a > P[1] || b < z0 || b > P[3]).map(([a, b]) => W.top(a, b)));
+    for (let y = Math.max(low, y0 - 4); y < y0; y++){ W.cells[W.idx(x, y, z)] = BLOCK.boat_deck; cube(x, y, z); } }
+  // steel stairs across the whole open front (owner 2026-12-16: easier to get in): one block per step down to the path, invisible solid blocks underneath
+  for (let k = 1, z = P[3] + 1; k <= 3; k++, z++){ const top = y0 - k; if (top < 1) break; let any = false;
+    for (let x = x0; x <= P[1]; x++){ if (W.top(x, z) >= top || !plain(x, z)) continue; any = true;
+      for (let y = W.top(x, z); y < top; y++){ W.cells[W.idx(x, y, z)] = BLOCK.boat_deck; cube(x, y, z); } }
+    if (!any) break;
+    const m = glow(C.cyan, .5); box(g, cols - .1, .03, .05, m, (left + right) / 2, top + .01, W.wx(z) + .47).castShadow = false; anim.roofStrips.push(m); }
+  // the rock in front of the yard where TurBot's head landed (island-layout LAYOUT.rabbitTurtle.ledge, protected so nobody digs it):
+  // TUNING.robots.ledgeUp stone blocks above its ground, too high to jump, so children stack blocks beside it to climb up
+  { const L = LAYOUT.rabbitTurtle.ledge; let base = Infinity; for (let x = L[0]; x <= L[1]; x++) for (let z = L[2]; z <= L[3]; z++) base = Math.min(base, W.top(x, z));
+    const top = Math.min(W.H - 2, base + TUNING.robots.ledgeUp);
+    for (let x = L[0]; x <= L[1]; x++) for (let z = L[2]; z <= L[3]; z++) for (let y = W.top(x, z); y < top; y++) W.cells[W.idx(x, y, z)] = BLOCK.stone; }
   W.dirty = true;
 
   // ---- motion ----

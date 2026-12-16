@@ -44,8 +44,8 @@ const L = {
   F2: ['r', 7, 'ชิ้นส่วนเขากระจายอยู่สามที่บนเกาะ ดูป้ายสีเหลืองลอยอยู่นะ', 'His parts are in three places on the island. Look for the yellow markers.'],
   C1: ['r', 3, 'ถือไว้แล้ว! เอาไปใส่ให้เทอร์บอทเลย', 'Got it! Take it to TurBot and fit it.'],
   P1: ['r', 3, 'กระดองอยู่ริมน้ำ! มิน่าล่ะ หนักเหมือนหินเลย', 'There’s his shell by the creek! That explains the weight.'],
-  P2: ['r', 3, 'เจอหัวที่ตีนเขาแล้ว! เดี๋ยวก็มีคนมาจับเวลาให้ฉันแล้วล่ะ', 'His head was at the foot of the hills! Now he can time me.'],
-  P3: ['r', 2, 'ขาครบสี่เลย อยู่แปลงตัวตุ่นนี่เอง! ทีนี้ได้แข่งกันจริง ๆ แล้ว', 'All four feet, by Mole’s plot! Now we can race.'],
+  P2: ['r', 3, 'หัวไปติดอยู่บนก้อนหินนี่เอง! ต่อบล็อกปีนขึ้นไปได้ เก่งมาก!', 'His head was stuck up on the rock! Great block climbing!'],
+  P3: ['r', 2, 'ขาครบสี่เลย อยู่ริมบึงนี่เอง! ทีนี้ได้แข่งกันจริง ๆ แล้ว', 'All four feet, by the pond! Now we can race.'],
   K1: ['t', 3, 'ขอบใจนะที่ช่วยหา … ว่าแต่โรโบบิท เธอทำกระดองฉันหล่นอีกแล้วใช่ไหม?', 'Thank you for finding me… And you, Robobit, did you drop my shell again?'],
   K2: ['r', 4, 'ไม่ใช่ฉันนะ! มันกลิ้งไปเองนิดเดียวเอง', 'Not me! It just… rolled away a tiny bit.'],
   E1: ['t', 3, 'กึก… กึก… ขาครบดีแล้ว ขอลืมตาให้ครบก่อนนะ', 'Clunk, clunk… All four feet. Give the eyes a second.'],
@@ -65,8 +65,8 @@ const L = {
   V2: ['t', 1, 'ลองเก็บดาวให้ครบทุกด่านดูสิ', 'Try to get every star on every level.']
 };
 const W = {
-  th: { help: 'ช่วยประกอบ!', later: 'ไว้ก่อน', go: 'ไปห้องเวิร์กช็อป', again: 'เล่นอีกครั้ง', wage: 'ได้ค่าจ้างเวิร์กช็อปหุ่นยนต์ {n} เหรียญ!', paid: 'ได้ {n} เหรียญ', done: 'ห้องหุ่นยนต์: ผ่านครบทุกด่านแล้ว!', fit: 'ใส่', take: 'เก็บ', g_part: 'ประกอบ{p}โรโบบิท: {item} {a}/{b}', g_find: 'ตามหาชิ้นส่วนเทอร์บอท {n}/3', g_carry: 'ถือ{p}อยู่ เอาไปใส่ให้เทอร์บอท' },
-  en: { help: 'Help build!', later: 'Not now', go: 'To the workshop', again: 'Play again', wage: 'Robot workshop pay: {n} coins!', paid: '+{n} coins', done: 'Robot workshop: all done!', fit: 'Fit ', take: 'Pick up ', g_part: 'Build Robobit’s {p}: {item} {a}/{b}', g_find: 'Find TurBot’s parts {n}/3', g_carry: 'Carrying the {p}: take it to TurBot' }
+  th: { help: 'ช่วยประกอบ!', later: 'ไว้ก่อน', go: 'ไปห้องเวิร์กช็อป', again: 'เล่นอีกครั้ง', climb: 'หัวเทอร์บอทอยู่บนก้อนหิน ต่อบล็อกปีนขึ้นไปหยิบสิ!', wage: 'ได้ค่าจ้างเวิร์กช็อปหุ่นยนต์ {n} เหรียญ!', paid: 'ได้ {n} เหรียญ', done: 'ห้องหุ่นยนต์: ผ่านครบทุกด่านแล้ว!', fit: 'ใส่', take: 'เก็บ', g_part: 'ประกอบ{p}โรโบบิท: {item} {a}/{b}', g_find: 'ตามหาชิ้นส่วนเทอร์บอท {n}/3', g_carry: 'ถือ{p}อยู่ เอาไปใส่ให้เทอร์บอท' },
+  en: { help: 'Help build!', later: 'Not now', go: 'To the workshop', again: 'Play again', climb: 'TurBot’s head is up on the rock. Stack blocks and climb up to grab it!', wage: 'Robot workshop pay: {n} coins!', paid: '+{n} coins', done: 'Robot workshop: all done!', fit: 'Fit ', take: 'Pick up ', g_part: 'Build Robobit’s {p}: {item} {a}/{b}', g_find: 'Find TurBot’s parts {n}/3', g_carry: 'Carrying the {p}: take it to TurBot' }
 };
 const ITEM = { th: { planks: 'ไม้แผ่น', stone: 'หิน', rope: 'เชือก' }, en: { planks: 'planks', stone: 'stone', rope: 'rope' } };
 
@@ -178,7 +178,9 @@ export class RobotsQuest {
     if (s.stage < 3) return this.dist(this.r) < TUNING.robots.fitRange ? { kind: 'fit', p: this.part() } : null;
     if (s.carry) return this.dist(this.t) < TUNING.robots.fitRange ? { kind: 'fitT', id: s.carry } : null;
     const P = this.g.player.body; for (const id of PARTS){ if (s.fitted.includes(id)) continue; const h = this.loose[id].holder.position;
-      if (Math.hypot(P.x - h.x, P.z - h.z) < TUNING.robots.spotRange) return { kind: 'take', id }; }
+      if (Math.hypot(P.x - h.x, P.z - h.z) >= TUNING.robots.spotRange) continue;
+      if (this.spots.high === id && P.y < h.y - TUNING.robots.reachUp){ if (!this.climbTold){ this.climbTold = true; this.g.hud.say(this.w('climb')); } continue; }   /* the part on the rock: stand on top to pick it up */
+      return { kind: 'take', id }; }
     return null;
   }
   press(){ const a = this.action(); if (!a) return; if (a.kind === 'fit') this.fitRabbit(); else if (a.kind === 'take') this.take(a.id); else this.fitTurtle(); }
