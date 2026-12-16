@@ -32,3 +32,24 @@ test('floorsAreTerraces', () => { const L = mineLayout('2026-12-15', [1, 2], opt
   assert.deepEqual(f1.rect, MINE.floors[1].rect); assert.equal(f1.y, 14); assert.equal(f2.y, 10);
   assert.ok(f1.lanterns.length >= 2 && f2.lanterns.length >= 2); assert.equal(f1.bats.length, 1); assert.equal(f2.bats.length, 2);
   const [ex, ez] = f1.entry; assert.equal(L.cellAt(ex, f1.y, ez), 'air'); assert.notEqual(L.cellAt(ex, f1.y - 1, ez), 'air'); });
+
+// dig zone A (owner 2026-12-16): one fixed map, hard rock, coal pockets, rubble in front of side rooms, a lift landing on each floor
+const FX = () => mineLayout(MINE.fixedKey, [1, 2], opts);
+const ALLOWED = new Set(['air', 'bedrock', 'mine_rock', 'mine_floor', 'coal_ore', 'rubble']);
+const blocked = L => ({ ...L, surface: (x, z) => L.floors.some(f => f.rubble.some(([rx, rz]) => rx === x && rz === z)) ? -1 : L.surface(x, z) });
+function canReach(L, n, from, to){ const F = L.floors.find(f => f.n === n); return reachable({ ...L, floors: [{ ...F, entry: from, exit: to }] }, n); }
+test('fixedKeyIsStable', () => assert.equal(snapshot(FX()), snapshot(FX())));
+test('onlyHardRockPocketsAndRubble', () => { const L = FX();
+  for (let y = 0; y < L.height; y++) for (let z = 0; z < L.size; z++) for (let x = 0; x < L.size; x++) assert.ok(ALLOWED.has(L.cellAt(x, y, z)), `${x},${y},${z} ${L.cellAt(x, y, z)}`); });
+test('floorUnderEveryOpenColumn', () => { const L = FX();
+  for (const f of L.floors) for (let z = f.rect[2]; z <= f.rect[3]; z++) for (let x = f.rect[0]; x <= f.rect[1]; x++) if (L.surface(x, z) === f.y) assert.equal(L.cellAt(x, f.y - 1, z), 'mine_floor', `${x},${z}`); });
+test('mainRouteHasNoRubble', () => { for (const key of [MINE.fixedKey, ...dates(40)]){ const L = mineLayout(key, [1, 2], opts), B = blocked(L);
+  for (const f of L.floors) assert.ok(reachable(B, f.n), `${key} F${f.n}`); } });
+test('fixedMapHasRubble', () => { const L = FX(); assert.ok(L.floors.reduce((s, f) => s + f.rubble.length, 0) >= 2);
+  for (const f of L.floors) for (const [x, z] of f.rubble) for (let dy = 0; dy < MINE.wall; dy++) assert.equal(L.cellAt(x, f.y + dy, z), 'rubble'); });
+test('rubbleGuardsSomething', () => { for (const key of [MINE.fixedKey, ...dates(40)]){ const L = mineLayout(key, [1, 2], opts), B = blocked(L);
+  for (const f of L.floors) for (const r of f.sideRooms){ const c = [Math.floor((r[0] + r[1]) / 2), Math.floor((r[2] + r[3]) / 2)];
+    assert.ok(canReach(L, f.n, f.entry, c), `${key} open`); assert.ok(!canReach(B, f.n, f.entry, c), `${key} F${f.n} side room ${c} not behind rubble`); } } });
+test('liftLandingsReachable', () => { for (const key of [MINE.fixedKey, ...dates(40)]){ const L = mineLayout(key, [1, 2], opts), B = blocked(L), { f1, f2 } = L.lift;
+  assert.ok(canReach(B, 1, L.floors[0].entry, f1.cage), `${key} F1 cage`); assert.ok(canReach(B, 1, L.floors[0].entry, f1.panel), `${key} panel`);
+  assert.ok(canReach(B, 2, L.floors[1].entry, f2.cage), `${key} F2 cage`); assert.equal(f1.y, 14); assert.equal(f2.y, 10); } });
