@@ -16,7 +16,7 @@ import { registerNpc } from '../entity/npc.js';
 import { SPOT_HABITAT } from './fishing-rules.js';
 import { ISLAND, locked, deckLocked, columnNatural, buildTerrain, scatter, buildPier, buildRacePlot, buildHostScenes, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, buildJetty, buildPlatform, platformTop, signSpots, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
 import { LAYOUT, isWater, lockedBase, topAt, bankLocked } from './island-layout.js';
-import { layoutEnv, castCell, stopPlans, jettyPlans, stopRing, treeShade } from './stop-ring.js';
+import { layoutEnv, castCell, stopPlans, jettyPlans, stopRing, treeShade, aimCells } from './stop-ring.js';
 import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
 import { buildBoat, boatCells } from '../world/boat.js';
@@ -160,6 +160,8 @@ export default {
       const signs = signSpots(W, i).map(o => { const m = fishSign(); m.position.set(o.x, o.y, o.z); m.rotation.y = o.yaw; game.scene.add(m); return m; }), marker = signs[0];
       const spot = { signs, i, pad: [cx, cz], stand, half: 0, top: i === 0 ? 1 : platformTop(P), out, deck: i === 0 ? J.deck : P.deck, habitat: SPOT_HABITAT[i], cast: [cast[0], cast[1]], post: [post[0], post[1]], at: [post[0], post[1]], marker };
       /* the Fishy Cat's plan and fallbacks, from the layout only (fix6: host and guests always agree), and the protected ring round the stop */
+      const F = TUNING.fishing; spot.aim = aimCells(S, blocked, F.aimReach ?? 6, F.aimFanDeg ?? 65, (x, z) => W.top(x, z) <= topAt(x, z));
+      if (!spot.aim.some(c => c[0] === cast[0] && c[1] === cast[1])) spot.aim.push([cast[0], cast[1]]);   /* the old cast cell always stays a choice */
       spot.plans = i === 0 ? jettyPlans(keep) : stopPlans(spot, this.stopEnv);
       stopRing(spot, spot.plans[0], layoutCast, this.stopEnv).forEach(c => this.stopRing.add(c));
       this.fishSpots.push(spot);

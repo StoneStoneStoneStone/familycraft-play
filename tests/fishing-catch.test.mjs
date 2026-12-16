@@ -36,7 +36,7 @@ try {
   await W(1500); await shot('shadow-idle.jpg');
   /* the approach: stop 3 (pond) at noon with a rnd of 0 reserves the snakehead (L); stop 1 with .99 the mackerel (S) */
   const approach = async (i, rnd, file, expect, hour = 12) => {
-    await p.evaluate((i, rnd, hour) => { const g = window.__g, F = T.F(); g.day.set(hour); T.reset(rnd); T.rod(); T.place(i); F.press(); T.land(); }, i, rnd, hour);
+    await p.evaluate((i, rnd, hour) => { const g = window.__g, F = T.F(); g.day.set(hour); T.reset(rnd); T.rod(); T.place(i); F.tapCast(); T.land(); }, i, rnd, hour);
     await p.evaluate(pt => T.aim(T.F().to, pt), 1.15); await W(1400);
     const r = await p.evaluate(exp => { const F = T.F(), S = F.shadows, a = S.active, TU = window.__g.room.fishing.constructor && null;
       if (!a) return { ok: false, why: 'no active' }; const nose = { x: a.x + Math.cos(a.h) * a.len * .45, z: a.z + Math.sin(a.h) * a.len * .45 };
@@ -48,17 +48,17 @@ try {
   /* the squid at night (stop 1, glow-free rnd 0): the same big fish shape, no teal rim, no eyes */
   const L = await approach(0, 0, 'shadow-approach-L.jpg', { id: 'squid', size: 'L' }, 21); C.approachLNight = L.ok; if (!L.ok) console.log('approach L', L);
   C.noRim = await p.evaluate(() => { const a = T.F().shadows.active, c = a.m.material.color, n = new c.constructor('#173B4C'); return a.m.children.length === 0 && c.r <= n.r + 1e-6 && c.g <= n.g + 1e-6 && c.b <= n.b + 1e-6 && c.b < .2; });   /* one plain quad, the night ink dimmed with the night: no teal rim, no glow */
-  await p.evaluate(() => { T.reset(); window.__g.day.set(12); }); await p.evaluate(() => { const F = T.F(); T.rod(); T.place(2); F.press(); T.land(); });
+  await p.evaluate(() => { T.reset(); window.__g.day.set(12); }); await p.evaluate(() => { const F = T.F(); T.rod(); T.place(2); F.tapCast(); T.land(); });
   /* a nibble nudges it, the bite dims it, a miss sends it off and away */
   C.missFlees = await p.evaluate(async () => { const F = T.F(), S = F.shadows, st = F.state; T.toBite(); await new Promise(r => setTimeout(r, 200)); const dim = S.active.m.material.opacity < .3;
     F.skip(F.window + .1); const flee = S.active && S.active.state === 'flee'; await new Promise(r => setTimeout(r, 700)); const r = dim && flee && !S.active; return r || [st, dim, flee, S.active && S.active.state, F.state].join(); });
   const S2 = await approach(0, .99, 'shadow-approach-S.jpg', { id: 'mackerel', size: 'S' }); C.approachS = S2.ok; if (!S2.ok) console.log('approach S', S2);
-  C.catchFades = await p.evaluate(async () => { const F = T.F(), S = F.shadows; T.toBite(); F.press(); const fade = S.active && S.active.state === 'fade'; await new Promise(r => setTimeout(r, 500)); return fade && !S.active; });
-  C.scaredFlees = await p.evaluate(async () => { const F = T.F(), S = F.shadows; T.reset(.99); T.rod(); T.place(0); F.press(); T.land(); const had = !!S.active; F.press(); return had && F.state === 'idle' && S.active.state === 'flee'; });
+  C.catchFades = await p.evaluate(async () => { const F = T.F(), S = F.shadows; T.toBite(); F.tapCast(); const fade = S.active && S.active.state === 'fade'; await new Promise(r => setTimeout(r, 500)); return fade && !S.active; });
+  C.scaredFlees = await p.evaluate(async () => { const F = T.F(), S = F.shadows; T.reset(.99); T.rod(); T.place(0); F.tapCast(); T.land(); const had = !!S.active; F.tapCast(); return had && F.state === 'idle' && S.active.state === 'flee'; });
   await p.evaluate(() => { T.reset(); T.F().shadows.drop(); });
 
   /* ---- Part 2: odd finds (design/fishing/junk/junk.md, Option 1) ---- */
-  await p.evaluate(() => { T.one = (spot, rnd, junk) => { const F = T.F(); F.reveal && F.reveal.clear(); F.debugRnd = () => rnd; F.debugJunk = junk; T.rod(30); T.place(spot); F.press(); T.land(); const f = F.fish; T.toBite(); const w = F.window; F.press(); F.reveal && F.reveal.clear(); return { id: f.id, junk: !!f.junk, size: F.shadows.size, w }; }; });
+  await p.evaluate(() => { T.one = (spot, rnd, junk) => { const F = T.F(); F.reveal && F.reveal.clear(); F.debugRnd = () => rnd; F.debugJunk = junk; T.rod(30); T.place(spot); F.tapCast(); T.land(); const f = F.fish; T.toBite(); const w = F.window; F.tapCast(); F.reveal && F.reveal.clear(); return { id: f.id, junk: !!f.junk, size: F.shadows.size, w }; }; });
   /* in the game: the first 3 real bites are animals; without bait never two odd finds in a row (fix6, owner 2026-12-10: no bait = 25%, junkMinFishBitesBetweenNone 1),
      with bait never closer than 5 animal bites (debugJunk 0 = junk whenever allowed) */
   const seqW = await p.evaluate(() => { const F = T.F(), I = window.__g.inv; T.reset(.99); I.add('bait_worm', 20, true); F.stats = { bites: 0, since: null }; F.oddData = {}; const keep = JSON.stringify(F.bookData), out = [];
@@ -111,11 +111,11 @@ try {
 
   /* ---- Part 3: the catch reveal, design A Spotlight (design/fishing/junk/reveal.md) ---- */
   await p.evaluate(() => { T.tap = () => { const go = T.F().reveal.go; go.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); go.dispatchEvent(new MouseEvent('click', { bubbles: true })); };
-    T.land1 = (spot, rnd, hour, junk = null) => { const g = window.__g, F = T.F(); T.reset(rnd, junk); g.day.set(hour); T.rod(30); T.place(spot); F.press(); T.land(); const f = F.fish; T.toBite(); F.press(); return f; }; });
+    T.land1 = (spot, rnd, hour, junk = null) => { const g = window.__g, F = T.F(); T.reset(rnd, junk); g.day.set(hour); T.rod(30); T.place(spot); F.tapCast(); T.land(); const f = F.fish; T.toBite(); F.tapCast(); return f; }; });
   /* a first squid at night: TH + EN names, the animal badge, NEW!, the fact in both languages on the paper, its sell value; the tap is locked for 1 s */
   const R1 = await p.evaluate(async () => { const F = T.F(), R = F.reveal, el = R.el; delete F.bookData.squid; const f = T.land1(0, 0, 21); const on = el.classList.contains('on') && R.active;
     R.skip(.5); T.tap(); const locked05 = R.cur && R.cur.out < 0; const kd = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }); R.go.dispatchEvent(kd); const lockedKey = R.cur && R.cur.out < 0;
-    const recast = F.press() === true && F.state === 'idle';   /* no recasting while the reveal is open */
+    const recast = F.tapCast() === true && F.state === 'idle';   /* no recasting while the reveal is open */
     R.go.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));   /* held from before the gate opened */
     R.skip(.6); const ready = !R.go.disabled && el.classList.contains('ready'); R.go.dispatchEvent(new MouseEvent('click', { bubbles: true })); const heldIgnored = R.cur && R.cur.out < 0;
     const $ = s => el.querySelector(s), vis = s => getComputedStyle($(s)).display !== 'none' && +getComputedStyle($(s)).opacity > .9;

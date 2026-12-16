@@ -99,7 +99,8 @@ export class Player {
   mineDown(){ this.stand(); const it = this.g.inv.item;
     if (it.farm && !(CHARGE_ON && (it.farm === 'till' || it.farm === 'water'))){ this.use(); return; }
     if (CHARGE_ON){ this.chg = { t: 0, level: 0, max: maxLevelFor(it), item: it }; return; } this.mining = true; this.strikeMob(); }
-  mineUp(){ if (this.chg){ const c = this.chg; this.chg = null; const it = this.g.inv.item;
+  mineUp(){ const FR = this.g.room && this.g.room.fishing; if (FR && FR.release && FR.release()) return;   /* lifting the rod button casts at the aim ring (fishing.js) */
+    if (this.chg){ const c = this.chg; this.chg = null; const it = this.g.inv.item;
       if (c.item !== it && (c.item.farm === 'water' || it.farm === 'water')){ if (this.action?.type === 'charge') this.action = null; return; }
       this.release(c.t < TUNING.charge.dead ? 0 : c.level); return; }
     this.mining = false; this.stopDig(); if (this.action && this.action.type === 'mine' && !this.action.hit) this.action.effect = 'none'; }   /* the chop in the air finishes its stroke, but lands nothing */

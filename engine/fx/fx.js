@@ -268,6 +268,7 @@ export class Sound {
       case 'star':   { const t = performance.now(); if (!(this.starT && t - this.starT < 1300) && this.sample('levelup', { vol: .8 })){ this.starT = t; return; }   /* the jingle plays at its own pitch, and never on top of itself: quick repeats (coins coming in) get the short chime */
         [880, 1110, 1320, 1760].forEach((f, i) => this.tone(f, f, .12, 'triangle', .22, i * .07)); return; }
       case 'no':     return this.tone(200, 150, .12, 'square', .12);
+      case 'tick':   return this.tone(900, 1050, .035, 'sine', .07);   /* the fishing aim ring steps one water cell */
       case 'pop':    if (this.one('ui-pop', 1)) return; return this.tone(500, 900, .1, 'sine', .2);
       case 'fill':   /* the can dipped in the sea/creek/pond (owner 2026-12-16): a splash, three rising glugs as it fills, a bright pop when full */
         this.noise(.12, 1600, .22); [[260, 420], [320, 520], [390, 640]].forEach(([a, z], i) => this.tone(a, z, .09, 'sine', .3, .1 + i * .14)); return this.tone(880, 1320, .07, 'triangle', .22, .55);

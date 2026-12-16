@@ -12,6 +12,7 @@ import { FishShadows } from './fish-shadows.js';
 import { bobber, fishModel, baitModel, hookModel } from './fishing-look.js';
 import { FishBook } from '../ui/fishbook.js';
 import { CatchReveal } from '../ui/catch-reveal.js';
+import { angDiff } from '../core/core.js';
 
 /* the player's rod clips (assets/anim/FC_Fish.glb, keyed in Blender at 24 fps, Task 10): seconds each one-shot runs, and when in the cast the
    rod whips forward and lets the bobber go (frame 5 of FC_Cast); until then the bobber rides on the rod tip */
@@ -44,6 +45,11 @@ export class Fishing {
     const ringMat = new THREE.MeshBasicMaterial({ color: '#fff6dc', transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide });
     const geo = new THREE.RingGeometry(.42, .5, 40); geo.rotateX(-Math.PI / 2);
     this.ring = new THREE.Mesh(geo, ringMat); this.ring.visible = false; this.ring.name = 'fishing ring'; game.scene.add(this.ring);
+    /* the aim marker (owner 2026-12-16, aim A): a gold ring on the water where the float will land, a second ripple when the cast reaches far */
+    this.aimMark = new THREE.Group(); this.aimMark.name = 'aim ring'; this.aimMark.visible = false; game.scene.add(this.aimMark);
+    const aimMat = new THREE.MeshBasicMaterial({ color: '#ffc94d', transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide });
+    this.aimIn = new THREE.Mesh(new THREE.RingGeometry(.3, .42, 40), aimMat); this.aimIn.rotation.x = -Math.PI / 2; this.aimMark.add(this.aimIn);
+    this.aimFar = new THREE.Mesh(new THREE.RingGeometry(.52, .58, 40), aimMat.clone()); this.aimFar.rotation.x = -Math.PI / 2; this.aimFar.material.color.set('#fff6dc'); this.aimMark.add(this.aimFar);
     /* the line is a thin 5-sided tube stretched each frame from the rod tip to the bobber (a GL line is 1 px and vanished on phones, Task 10 fix) */
     const lg = new THREE.CylinderGeometry(LINE_R, LINE_R, 1, 5, 1, true); lg.translate(0, .5, 0); lg.rotateX(Math.PI / 2);
     this.line = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: '#fffaf0' })); this.line.name = 'fishing line';
@@ -87,14 +93,48 @@ export class Fishing {
     const g = this.g, rod = this.rodSlot(); if (!rod) return false;
     if (this.reveal.active) return true;   /* a catch reveal is open (or queued): no recasting until the child continues */
     if (this.state !== 'idle' && (g.inv.sel !== this.slot || rod.id !== this.rodId)){ this.reelIn(); return true; }   /* a different rod than the one that cast (switched this frame): reel in, no cost */
+    if (this.state === 'aim') return this.release();   /* a key or a click has no lift: its second press casts */
     if (this.state === 'cast') return true;
     if (this.state === 'wait'){ this.reelIn(); this.say('fish_scared'); g.sound.play('water'); return true; }   /* a nibble or an early tap: the fish is scared, bait and rod untouched */
     if (this.state === 'bite'){ this.resolve(true); return true; }
     const spot = this.spotHere(); if (!spot || this.panelOpen()) return false;
-    return this.cast(spot, rod);
+    return this.startAim(spot, rod);
   }
-  cast(spot, rod){
-    const g = this.g, W = g.world, P = g.player.body, [cx, cz] = spot.cast, I = g.inv, it = ITEMS[rod.id];
+  /* aim A (owner 2026-12-16): hold the rod button. The child turns to the water (the stick turns them while held, the feet stay put); a gold ring
+     sweeps out from the near water to the far water and back; lifting the button casts exactly there. A quick tap lands on the nearest water. */
+  startAim(spot, rod){
+    const g = this.g; this.state = 'aim'; this.t = 0; this.spot = spot; this.slot = g.inv.sel; this.rodId = rod.id; this.aimHead = this.clampHead(g.player.face || 0, spot); this.aimAt = null;
+    this.pickAim(); this.aimMark.visible = true; g.sound.play('pop'); return true;
+  }
+  /* tests: one press that casts at the stop's straight-out cell, as before aiming existed */
+  tapCast(){ const r = this.press(); if (this.state === 'aim'){ this.aimAt = [...this.spot.cast]; return this.release(); } return r; }
+  /* the button lifts (or a second key press): cast at the ring */
+  release(){ if (this.state !== 'aim') return false; const rod = this.rodSlot(), c = this.aimAt, spot = this.spot; this.state = 'idle'; this.aimMark.visible = false;
+    if (!rod || !c || !spot) return true; return this.cast(spot, rod, c); }
+  /* the heading kept inside the stop's fan round its straight line out */
+  clampHead(h, spot){ const a0 = Math.atan2(spot.out[0], spot.out[1]), fan = (TUNING.fishing.aimFanDeg ?? 65) * Math.PI / 180, d = angDiff(a0, h); return a0 + Math.max(-fan, Math.min(fan, d)); }
+  /* how far out the ring is now, 0 (nearest water) to 1 (farthest): still for a quick tap, then out, a short rest at the end, back, and again */
+  charge(t){ const F = TUNING.fishing, tap = F.aimTapSec ?? .24, sw = Math.max(.2, F.aimSweepSec ?? 1.35), end = F.aimEndSec ?? .32; if (t < tap) return 0;
+    const u = (t - tap) % (2 * sw + end); return u < sw ? u / sw : u < sw + end ? 1 : 1 - (u - sw - end) / sw; }
+  /* the water cells along the heading, nearest first; the ring sits on the one the charge reaches */
+  pickAim(){
+    const W = this.g.world, s = this.spot, [sx, sz] = s.stand, h = this.aimHead, ux = Math.sin(h), uz = Math.cos(h), cells = s.aim || [s.cast];
+    let ray = cells.map(([x, z]) => { const dx = x - sx, dz = z - sz; return { x, z, a: dx * ux + dz * uz, off: Math.abs(dx * uz - dz * ux) }; }).filter(c => c.a > .5 && c.off <= .75);
+    if (!ray.length) ray = cells.map(([x, z]) => { const dx = x - sx, dz = z - sz, d = Math.hypot(dx, dz); return { x, z, a: d, off: Math.abs(angDiff(h, Math.atan2(dx, dz))) }; }).sort((p, q) => p.off - q.off).slice(0, 1);   /* nothing straight ahead: the water closest to it */
+    ray.sort((p, q) => p.a - q.a);
+    const k = this.charge(this.t), c = ray[Math.round(k * (ray.length - 1))], far = ray.length > 1 && ray.indexOf(c) / (ray.length - 1) >= (TUNING.fishing.aimFar ?? .67);
+    if (!this.aimAt || this.aimAt[0] !== c.x || this.aimAt[1] !== c.z){ if (this.aimAt) this.g.sound.play('tick'); this.aimAt = [c.x, c.z]; }
+    this.aimIsFar = far; this.aimMark.position.set(W.wx(c.x), this.waterY(c.x, c.z) + .04, W.wx(c.z));
+  }
+  stepAim(dt){
+    const g = this.g, P = g.player, b = P.body, st = this.stick; this.t += dt;
+    if (st && Math.hypot(st.x, st.y) > .3) this.aimHead = this.clampHead(g.cam.yaw + Math.atan2(-st.x, -st.y), this.spot);   /* the stick turns the child while the feet stay put */
+    this.pickAim();
+    const W = g.world, tx = this.aimMark.position.x, tz = this.aimMark.position.z; P.face += angDiff(P.face, Math.atan2(tx - b.x, tz - b.z)) * Math.min(1, dt * 14);   /* the body and the rod turn to the ring */
+    const pulse = 1 + Math.sin(this.t * 9) * .06; this.aimIn.scale.setScalar(pulse); this.aimFar.visible = this.aimIsFar; this.aimFar.scale.setScalar(1 + (this.t * 1.6 % 1) * .35); this.aimFar.material.opacity = .85 * (1 - this.t * 1.6 % 1);
+  }
+  cast(spot, rod, at = spot.cast){
+    const g = this.g, W = g.world, P = g.player.body, [cx, cz] = at, I = g.inv, it = ITEMS[rod.id];
     this.spot = spot; this.slot = I.sel; this.rodId = rod.id; this.power = ROD_POWER[it.mat] || it.power || 1;
     this.bait = BAIT_ORDER.find(k => I.count('bait_' + k) > 0) || 'none';
     const r = rollWait(() => this.rnd()); this.wait = r.wait;
@@ -109,13 +149,15 @@ export class Fishing {
   tip(out){ const P = this.g.player.body; return (this.g.anim && this.g.anim.rodTip && this.g.anim.rodTip(out)) || out.set(P.x, P.y + 1.3, P.z); }
   /* the player's rod clip for this moment (character.js FISH_CLIP): never over a swing, a bite of food or a hurt, only over another fishing clip */
   act(type){ const P = this.g.player, a = P.action; if (a && !/^(cast|fishwait|reel|holdup)$/.test(a.type)) return; P.action = type ? { type, t: 0, dur: type === 'fishwait' ? 1e9 : CLIP_SEC[type], at: 1e9 } : null; }
-  reelIn(quiet){ if (this.state === 'wait' || this.state === 'bite') this.shadows.escape(); if (this.state !== 'idle' && !quiet){ this.tell('reel', this.to.x, this.to.z); this.act('reel'); this.reelSound(null); } else if (this.g.player.action?.type === 'fishwait') this.act(null); this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
+  reelIn(quiet){ if (this.state === 'aim'){ this.state = 'idle'; this.aimMark.visible = false; return; }
+    if (this.state === 'wait' || this.state === 'bite') this.shadows.escape(); if (this.state !== 'idle' && !quiet){ this.tell('reel', this.to.x, this.to.z); this.act('reel'); this.reelSound(null); } else if (this.g.player.action?.type === 'fishwait') this.act(null); this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
   /* the reel's ratchet while the line comes in (TUNING.fishing.reelSound): with a fish on it clicks slower for a bigger fish, an empty line spins fast; local only */
   reelSound(f){ const F = TUNING.fishing, s = this.g.sound; if (!s.reel) return; s.reel(f ? F.reelSecCatch : CLIP_SEC.reel, f ? F.reelSpeedCatch * ({ S: 1.15, L: .85 }[shadowSize(f)] || 1) : F.reelSpeedEmpty); }
   pulse(on){ const b = document.getElementById('bMine'); if (b) b.classList.toggle('bite', on); }
 
   update(dt, t){
-    if (this.state !== 'idle'){
+    if (this.state === 'aim'){ const rod = this.rodSlot(); if (!rod || this.g.inv.sel !== this.slot || rod.id !== this.rodId || this.spotHere() !== this.spot || this.panelOpen()){ this.state = 'idle'; this.aimMark.visible = false; } else this.stepAim(dt); }
+    if (this.state !== 'idle' && this.state !== 'aim'){
       const rod = this.rodSlot(), I = this.g.inv;
       if (!rod || I.sel !== this.slot || rod.id !== this.rodId || this.spotHere() !== this.spot || this.panelOpen()) this.reelIn();
     }
@@ -137,7 +179,7 @@ export class Fishing {
   /* test driver: run the loop forward sec seconds in small steps */
   skip(sec){ for (let k = 0, n = Math.ceil(sec / .02); k < n; k++) this.step(Math.min(.02, sec - k * .02)); }
   step(dt, t = this.g.roomTime || 0){
-    if (this.state === 'idle') return;
+    if (this.state === 'idle' || this.state === 'aim') return;
     const F = TUNING.fishing; this.t += dt;
     if (this.state === 'cast'){   /* the bobber rides the rod tip through the wind-up, then flies from where the tip let it go; it still lands at castTravel */
       if (this.t < CAST_RELEASE){ this.tip(this.from); this.bob.position.copy(this.from); }

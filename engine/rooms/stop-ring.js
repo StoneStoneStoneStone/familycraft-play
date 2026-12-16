@@ -36,6 +36,15 @@ export function castCell({ stand, out, castRow }, blocked, R, free = () => true)
     if (!best || sc > best.sc + 1e-6 || (Math.abs(sc - best.sc) < 1e-6 && o > best.o)) best = { x, z, sc, o }; }
   return best ? [best.x, best.z] : null;
 }
+/* the water cells a stop can aim at (owner 2026-12-16, aim A): open water within reach of the stand, ahead of it (inside the fan round the
+   straight line out), not under a tree, not a deck. free(x, z) is the room's extra test (no water a player built in) */
+export function aimCells({ stand, out }, blocked, reach, fanDeg, free = () => true){
+  const [sx, sz] = stand, R = Math.ceil(reach), a0 = Math.atan2(out[0], out[1]), fan = fanDeg * Math.PI / 180, sh = treeShade(), cells = [];
+  for (let x = sx - R; x <= sx + R; x++) for (let z = sz - R; z <= sz + R; z++){ const dx = x - sx, dz = z - sz, d = Math.hypot(dx, dz);
+    if (d < 1 || d > reach || !isWater(x, z) || blocked(x, z) || sh.has(key(x, z)) || !free(x, z)) continue;
+    let da = Math.atan2(dx, dz) - a0; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) > fan + .35) continue; cells.push([x, z]); }
+  return cells;
+}
 /* a platform stop: the plan, then up to two fallbacks (each leaves out the stall and rest cells of the ones before) */
 export function stopPlans(spot, env, n = 3){
   const out = [], used = new Set();
