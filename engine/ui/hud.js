@@ -207,7 +207,7 @@ export class Hud {
     this.buffArc.setAttribute('stroke-dasharray', (this.g.day.hoursUntil(buff.until) / 24).toFixed(3) + ' 1');
   }
   cropCard(id, crop){
-    this.say(i18n.t('crop_days', { crop: i18n.t(id), days: crop.realDays }) + ' ' + crop.fact[i18n.lang], 6500, { icon: 'img/ui/fact-bulb.png', title: i18n.t('did_you_know') }   /* a fun fact: the bulb badge, not the crop picture (owner 2026-12-16) */);
+    this.say(i18n.t('crop_days', { crop: i18n.t(id), days: crop.realDays }) + ' ' + crop.fact[i18n.lang], 6500, { icon: 'img/ui/fact-bulb.png', fact: true }   /* a fun fact: the origami paper bulb on the card's left edge, no crop picture and no heading tag (owner 2026-12-16) */);
   }
   /* Owner 2026-12-08 (sign design C): a cream card with dark text; optional topic icon that pops up on the left
      (no circle) and an optional heading on its own brown tag with white text. */
@@ -223,7 +223,7 @@ export class Hud {
       $('hint').dataset.vaultGoal = 'true';
     } else $('hint').style.opacity = 0;
   }
-  say(text, ms = 0, { icon, title, plain } = {}){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
+  say(text, ms = 0, { icon, title, plain, fact } = {}){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
     const h = $('hint'), parts = [];
     delete h.dataset.vaultGoal;
     if (document.body.classList.contains('vault-ui')){
@@ -235,6 +235,6 @@ export class Hud {
     if (icon){ const im = document.createElement('img'); im.className = 'hIcon'; im.src = icon; im.alt = ''; parts.push(im); }
     if (title){ const hd = document.createElement('span'); hd.className = 'hHead'; hd.textContent = title; parts.push(hd); }
     const tx = document.createElement('span'); tx.className = 'hTxt'; tx.textContent = text; parts.push(tx);
-    h.replaceChildren(...parts); h.classList.toggle('hasIcon', !!icon); h.classList.toggle('hasHead', !!title); h.classList.toggle('noRope', !!plain);   /* plain: a character calling out, a sign with no hanging ropes (owner 2026-12-09) */ h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
+    h.replaceChildren(...parts); h.classList.toggle('hasIcon', !!icon); h.classList.toggle('hasHead', !!title); h.classList.toggle('noRope', !!plain); h.classList.toggle('fact', !!fact);   /* plain: a character calling out, a sign with no hanging ropes (owner 2026-12-09) */ h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
   hideHint(ms = 0){ clearTimeout(this.sayT); this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
 }
