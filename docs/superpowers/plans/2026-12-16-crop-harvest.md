@@ -1,172 +1,253 @@
-# Crop Harvest Implementation Plan
+# Crop Harvest Implementation Plan (rev 2, after GPT + Claude review)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Harvest the FamilyCraft way. The sickle (7 tiers) cuts a row of corn or water spinach. Carrot and tomato are picked by hand. The first find of each crop lifts it overhead and shows a teaching card. Special fertiliser can grow a giant carrot, which is pulled out with a gold-zone bar that gets easier when friends help. Apple trees are shaken for fruit.
 
-**Architecture:** Crop data (`CROPS` in `engine/world/farm.js`) gains `cut`, `part`, `vitamin` and `giant`. The sickle is a new tool line, built like the watering-can tiers in `engine/items/items.js`, with a code-made held mesh in `engine/entity/character.js`. New UI lives in two new files: `engine/ui/card-popup.js` (first-find card) and `engine/ui/pull-bar.js` (giant pull bar). Both use the real dialog kit `img/ui/dlg/*` the same way `css/npc.css` does, with CSS in `css/harvest.css`. Fruit trees are a small module, `engine/world/fruit-trees.js`, driven by the home room's night clock from `engine/world/regrow.js`. Every number lives in `TUNING.harvest` / `TUNING.fruitTree`, and admin.html shows them through its existing auto-rows.
+**Architecture:** One resolver, `harvestAction(player)`, decides what the big main button does when it is aimed at a crop or tree. The button picture, touch input, `use()` and both dig paths all ask it, so no path can skip the sickle or the giant bar. Every harvest that creates produce (row cut, hand pick, giant pull, tree shake) is **host-authoritative**: a guest sends a request, the host checks it and resolves each cell once, then spawns drops addressed to the harvester. Addressed drops fly to that player whatever the distance, and only that player picks them up. New UI: `engine/ui/card-popup.js`, `engine/ui/pull-bar.js` and `css/harvest.css`, built from the real `img/ui/dlg` kit.
 
-**Tech Stack:** Vanilla ES modules and three.js. Tests use puppeteer-core against `node serve.mjs` (port 8787), the same pattern as `tests/crops.test.mjs`. Art comes from GPT through codex (`gen.sh`, chroma green, then keyed).
+**Tech Stack:** Vanilla ES modules and three.js. Tests use puppeteer-core against `node serve.mjs` (port 8787), following `tests/crops.test.mjs`; two-page co-op tests follow `tests/fishing-coop.test.mjs`. Art: GPT through codex `gen.sh` (source and prompts in worktree `fc-harvest-design/design/harvest/`; finished PNGs are committed under `img/`).
 
-**Spec:** `docs/superpowers/specs/2026-12-16-crop-harvest-design.md` (copy of the agreed `design/harvest/HARVEST-SPEC.md`). Decision page: https://claude.ai/artifact/AM7KgMKMjxDiGAgofJqVo5
+**Spec:** `docs/superpowers/specs/2026-12-16-crop-harvest-design.md`. Decision page: https://claude.ai/artifact/AM7KgMKMjxDiGAgofJqVo5
 
 ## Global Constraints
-- Player text is TH + EN through `i18n` keys.
-- Landscape only; QA at 844x390.
+- Player text is TH + EN in the word tables in `engine/ui/hud.js` (where `crop_days` lives).
+- Landscape only; QA at 844x390 and at a smaller landscape size with XL buttons.
 - No purple.
-- All player-facing pictures (icons, card frames, bar, giant crop picture) are GPT images. No SVG or line icons.
-- Buttons, titles and panels use the real `img/ui/dlg` kit (`btn-primary.svg` + `next-arrow.svg`, `name-plate.svg`, `panel-v2.svg` + `paper-tile.svg`), never CSS pills.
-- Every new number goes into `engine/data/tuning.js` and shows in admin.html (TH label in `TUNE_TH`).
-- Sickle cells per swing: `[1,2,3,4,6,9,15]` for wood, stone, iron, copper, silver, gold, diamond (the same tier order as `TOOL_TIERS`).
-- Giant chance: `.005` plain, `.03` with fertiliser. Giant yield: `5`. Bar: `lapSec 1.4`, `zoneMin .10`, `zoneMax .25`, 1–2 zones, `coopWidth [.20,.40,.60,.75]`, `missStamina 8`. Fertiliser lasts `rounds 1`.
-- Tool motion: keyed Blender FC clips, checked frame by frame before showing the owner.
+- Pictures (icons, button faces, card frames, bar, giant crop) are GPT images. No SVG or line icons.
+- Buttons, titles and panels use the real `img/ui/dlg` kit (`btn-primary.svg` + `next-arrow.svg`, `name-plate.svg`, `panel-v2.svg` + `paper-tile.svg`).
+- New numbers go into `engine/data/tuning.js` and admin.html, with TH labels in `TUNE_TH`. Probabilities use step .001; counts use step 1.
+- Values from the spec:
+  - Sickle cells `[1,2,3,4,6,9,15]` (wood..diamond)
+  - Giant chance `.005` plain, `.03` fertilised; giant yield `5`
+  - Bar `lapSec 1.4`, zones 1–2, each `.10–.25` wide, miss costs `8` stamina
+  - Co-op total gold by players **including yourself** `[.20,.40,.60,.75]`
+  - Fertiliser `rounds 1`; lift `.8 s`; hand pull motion `.25–.35 s`
+- Tool and hand motion: keyed Blender FC clips, registered in `SWING_CLIP_OK` (`engine/net/net.js:39`), checked frame by frame.
 - The smiling face appears on giant crops only.
-- Work only in worktree `fc-harvest-build` (branch `harvest-build`, from origin/main 443a718). Never touch `familycraft-play`.
+- Block ids are appended, never inserted (saves store numeric ids).
+- Work only in worktree `fc-harvest-build` (branch `harvest-build`). Never touch `familycraft-play`. Merge and deploy only on the owner's word.
+
+## Proposed defaults the owner confirms before Task 1
+These are not in the spec. Each will be a TUNING value, so it can change later.
+- **Sickle:** corn and water spinach need it. Everyone gets one wood sickle, including old saves. Recipes and durability are the same as the watering cans.
+- **Fertiliser:** always sold on the trading boat (not part of the random 3 daily), 3 coins a sack.
+- **Giant:** 2.2x size. A helper counts within 3 cells and only while their own bar is open on the same crop. Whoever starts the pull gets the 5 carrots.
+- **Apple trees:** 3 trees, 3 apples per shake, fruit regrows after 2 nights.
+- **Cards:** crops already learned in old saves count as owned silently (no popup). The first giant gives the gold card, and the ordinary card too if it's missing.
 
 ## Review Focus
-1. **Old saves with ripe sickle crops and no sickle** (including island v6 wild corn): the player must still be able to harvest. Every save gets one wood sickle the first time it loads after this change (Task 1 test `oldSaveGetsSickle`).
-2. **Sickle row across mixed cells** (an unripe crop, a hand crop or a wild cell in the row): cut only the ripe sickle-group cells, and leave the others untouched (Task 1 test `rowSkipsOthers`).
-3. **A giant crop when the farmer leaves mid-pull, or a guest pulls it:** the crop must never vanish or duplicate. Only the room owner resolves the pull and shares it once (Task 3 test `guestPullOnce`).
-4. **The first-find card while another panel is open** (craft, NPC talk, fishing): the card waits until that panel closes, and it shows once per device (Task 2 test `cardQueuesBehindPanel`).
-5. **Shaking a fruit tree that has no fruit, or shaking it with an axe:** an empty tree gives a small "no fruit yet" hint and no drop. An axe still chops (Task 4 test `axeStillChops`).
+1. **Two children harvesting the same cells or tree at once:** exactly one reward (Tasks 0, 1, 4: `raceOnce` tests).
+2. **Old saves:** wild corn, a full bag when the free sickle is given, numeric block ids, old admin recipe data (Tasks 1 and 4 migration tests).
+3. **The pull bar with a 4–6 year old:** a visible cancel button, walking away closes it, no stamina left still lets them try (min 0), repeat taps within 150 ms are ignored (Task 3 `kidSafe`).
+4. **The diamond sickle cuts 15 cells:** every produce reaches the cutter. A full bag leaves the rest on the ground as normal drops (Task 1 `farRow`, `fullBag`).
+5. **First finds from a mixed row:** each new crop shows its own lift and card one after another; none overwrites another (Task 2 `queue`).
 
 ---
 
-### Task 1: Crop groups + the sickle (7 tiers)
+### Task 0: One harvest resolver, addressed drops, host requests
 
 **Files:**
-- Modify: `engine/world/farm.js` (CROPS fields)
-- Modify: `engine/items/items.js` (sickle line + recipes, after the can tiers)
-- Modify: `engine/entity/character.js` (held mesh `sickle`, `GRIP.sickle`)
-- Modify: `engine/entity/player.js` (`harvest`, `use`, new `cutRow`)
-- Modify: `engine/data/tuning.js`, `admin.html` (`harvest.sickleCells`, TH labels)
-- Modify: `engine/core/i18n.js` (sickle names, `need_sickle`)
-- Create: `img/items/sickle_{wood,stone,iron,copper,silver,gold,diamond}.png` (GPT, 7 icons in the `can_*` icon style)
+- Create: `engine/world/harvest.js`
+- Modify:
+  - `engine/entity/player.js` (`use`, `dig` at 248, charged area dig at 169–179, `harvest`)
+  - `engine/ui/hud.js:120` (main button kind)
+  - `engine/entity/things.js` (drops `to`)
+  - `engine/net/net.js` (`reap` message)
+  - `engine/world/farm.js` (protect giant plots)
+- Create: `img/ui/b/sickle.png` (GPT, the same series as the other `img/ui/b/` button faces)
+- Test: `tests/harvest-core.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - `harvestAction(player) -> { kind: 'sickle'|'hand'|'giant'|'shake'|'need_sickle'|null, cells?, tree? }` (`cells` and `tree` are target coordinates)
+  - `game.reap(req: { kind, cells:[[x,y,z]], tree?, by: peerId })`: on the host it resolves; on a guest it sends `{k:'reap', ...}` to the host
+  - `drops.spawn(id, x, y, z, { n, to: peerId })`: the drop flies to `to` with no magnet limit, and only `to` may pick it up. Without `to` it behaves as today.
+  - Main button kinds `'sickle'` and `'hand'` when `harvestAction` says so. Both act once per press (`mainUses`).
+  - Charged area digs and `breakBlock` skip any cell that holds a crop the resolver would gate (an unripe-giant or giant plot), so a giant cannot be destroyed by digging around it.
+
+- [ ] **Step 1: Write the failing test.** Checks:
+  - `resolver`: ripe carrot + empty hand → `hand`; ripe corn + sickle → `sickle`; ripe corn + hand → `need_sickle`; giant carrot → `giant`
+  - `allPaths`: holding a pickaxe on ripe corn, both `dig()` and `use()` refuse (no drop), and a charged area dig does not harvest crops
+  - `button`: `$('bMine').dataset.kind` is `hand` at a ripe carrot and `sickle` at ripe corn with a sickle held
+  - `addressed`: `drops.spawn('carrot',…,{to:'peerB'})` is never picked up by the local player (peer A) and flies toward B's position
+  - `raceOnce`: the host receives two `reap` requests for the same cell in one tick → exactly one set of drops
+- [ ] **Step 2: Run** `node serve.mjs &` then `node tests/harvest-core.test.mjs`. Expected: FAIL.
+- [ ] **Step 3: Implement.** On a guest, the crop/tree state changes only when the host's `farm`/`blk` messages arrive (no local guess). Drops already sync by `uid`; add `to` to the `drop` message.
+- [ ] **Step 4: Run** this test and `tests/crops.test.mjs` (set `TUNING.harvest.giantChance = 0` in that test's setup). Expected: PASS.
+- [ ] **Step 5: Commit** `feat(harvest): one resolver for the main button, host-resolved reaping, drops addressed to the harvester`
+
+### Task 1: Crop groups + the sickle (7 tiers) + hand pull motion
+
+**Files:**
+- Modify:
+  - `engine/world/farm.js` (`CROPS[].cut`)
+  - `engine/items/items.js` (sickle line after the can tiers; `restoreSickleRecipes()` modelled on `restoreBoneSwordRecipe` at 86–90, called where that is called in `tuning.js:165`)
+  - `engine/entity/character.js` (code-made held mesh, `GRIP.sickle`)
+  - `engine/entity/charge.js` (`tool==='sickle'` → clip `FC_Sickle`)
+  - `engine/entity/player.js` (actions `reap` and `pick`, harvested at the clip contact)
+  - `engine/rooms/home.js:46` (`sickle: 1` in the starter kit)
+  - `engine/game.js:82` (the free sickle for old saves, the same route as `newCropSeeds`, behind save flag `gotSickle`, a dropped item when the bag is full)
+  - `engine/net/net.js:39` (`FC_Sickle`, `FC_Pick`)
+  - `engine/data/tuning.js`, `admin.html`, `hud.js` words (`sickle*`, `need_sickle`)
+- Create:
+  - `img/items/sickle.png` (wood) and `sickle_{stone,iron,copper,silver,gold,diamond}.png` (GPT). `PAINTED` adds them automatically through `line` + `mat`.
+  - `assets/anim/FC_Sickle.glb` and `FC_Pick.glb` (Blender keys, the same tool route as `FC_Hoe`), loaded in `kayanim.js:29`
 - Test: `tests/harvest-sickle.test.mjs`
 
 **Interfaces:**
-- Produces: `CROPS[id].cut: 'sickle'|'hand'` (corn, waterspinach → sickle; carrot, tomato → hand). Item ids `sickle` (the wood tier, like `can`) and `sickle_<mat>`, each with `{ line:'sickle', harvest:'sickle', mat, tier, dur }`. `player.cutRow(c: crop) -> number` (cells cut). `player.harvest(c, opts?: { quiet?: boolean })` unchanged for one cell.
+- Consumes: Task 0 `harvestAction`, `game.reap`, `drops.spawn(...,{to})`.
+- Produces: `CROPS[id].cut`; items `sickle` (wood, like `can`) and `sickle_<mat>` with `{ tool:'sickle', line:'sickle', mat, tier, dur }`; `sickleCells(item) -> number`.
 
-- [ ] **Step 1: Write the failing test** `tests/harvest-sickle.test.mjs` (copy the boot block of `tests/crops.test.mjs`). Checks:
-  - `groups`: `CROPS.corn.cut==='sickle' && CROPS.waterspinach.cut==='sickle' && CROPS.carrot.cut==='hand' && CROPS.tomato.cut==='hand'`
-  - `tiers`: `['sickle','sickle_stone',…,'sickle_diamond'].map(id=>TUNING.harvest.sickleCells[ITEMS[id].tier])` deep-equals `[1,2,3,4,6,9,15]`
-  - `recipe`: `RECIPES.some(r=>r.out==='sickle' && r.need.planks===3)`
-  - `rowCut`: 6 ripe corn in a line in front of the player, holding `sickle_iron` → `P.use()` leaves exactly 3 cut (stage -1 or wild stage 1), cut nearest first along the facing direction
-  - `rowSkipsOthers`: the row is ripe corn, unripe corn, ripe carrot, ripe corn → the diamond sickle cuts only the 2 ripe corn
-  - `needSickle`: empty hand on ripe corn → no drop, `hud` says the `need_sickle` text
-  - `buttonIcon`: aiming at a ripe carrot, the big use button shows the hand icon; at ripe corn, the held sickle's icon
-  - `handPick`: empty hand on a ripe carrot → drops `carrot` (and `seeds`), exactly as before
-  - `oldSaveGetsSickle`: load a save without any sickle → the inventory holds `sickle` once; reload → still once (flag `gotSickle` in the save)
-- [ ] **Step 2: Run** `node serve.mjs &` then `node tests/harvest-sickle.test.mjs`. Expected: FAIL (`groups` false).
-- [ ] **Step 3: Implement.**
-  - CROPS: add `cut`.
-  - items.js: a sickle line mirroring the can loop, using `TOOL_TIERS` for `dur`. Wood recipe `{planks:3}`, others `{planks:2, [mat]:2}`.
-  - tuning: `harvest: { sickleCells:[1,2,3,4,6,9,15] }`.
-  - player.js `use()`: on a ripe crop, if `cut==='sickle'`, then with a sickle held call `cutRow`, otherwise `say(need_sickle)` + `nope()`; hand crops call `harvest` as now.
-  - `cutRow` walks cells from the target along the nearest axis of `this.face` (up to `sickleCells[tier]`, same y). It harvests each ripe `cut==='sickle'` crop with `quiet:true` and skips the rest. Then one sound/particle burst, `wearTool()` once, and `beginSwing({type:'mine', kind:'tap'})`.
-  - Start kit and old saves: add `sickle` to the starter kit where `can` is given, and once per save behind `saved.gotSickle`.
-  - Held mesh: a code-made curved blade like the hoe in `character.js:127` (handle `T.H`, blade `T.A` recoloured per material through the existing material swap).
-  - Icons: write `design/harvest/prompts/icon-sickle-<mat>.txt` matching the can icons and run codex `gen.sh`. Key out the green, save 7 PNGs to `img/items/`, and add the ids to `PAINTED` in hud.js.
-- [ ] **Step 4: Swing motion.** First try the existing `FC_Tap` clip with the sickle held. Screenshot 6 frames through the swing at 844x390 and zoom-check that the blade passes low in front over the row. If it reads wrong, key `FC_Sickle` in Blender, the same way as `FC_Hoe` (export into the clip list at `kayanim.js:29`), and check again frame by frame.
-- [ ] **Step 5: Run** `node tests/harvest-sickle.test.mjs` and `node tests/crops.test.mjs`. Expected: all checks true.
-- [ ] **Step 6: Commit** `feat(harvest): sickle tiers cut a row of corn/water spinach; carrot and tomato picked by hand`
+- [ ] **Step 1: Write the failing test.** Checks:
+  - `groups`: corn and waterspinach `'sickle'`, carrot and tomato `'hand'`
+  - `tiers`: `[1,2,3,4,6,9,15]` by tier
+  - `recipesSurviveAdmin`: apply an old admin `recipes` list without sickles → the 7 sickle recipes are back
+  - `rowCut`: 6 ripe corn ahead with `sickle_iron` → 3 cut, nearest first along the facing axis, one durability used
+  - `rowSkipsOthers`: a row of ripe corn, unripe corn, ripe carrot, ripe corn → the diamond sickle cuts 2
+  - `wildRow`: in a mixed row, wild corn goes back to stage 1, water spinach to stage 2 regrowing, plain corn is gone from `farm.crops`
+  - `farRow`: diamond on 15 ripe corn → every produce ends in the cutter's bag
+  - `fullBag`: with a full bag the rest stays on the ground as plain drops
+  - `oldSaveGetsSickle`: load an old save → one `sickle`; reload → still one; with a full bag it drops beside the player
+  - `pickMotion`: an empty hand on a ripe carrot → action `pick`, about .3 s, and the drops appear at its contact frame (not at the press)
+  - `guestRow`: a guest's row cut gives the guest the produce and changes the host's farm once
+- [ ] **Step 2: Run it.** Expected: FAIL.
+- [ ] **Step 3: Implement** the items, meshes, actions and migration above.
+- [ ] **Step 4: Motion.**
+  - Key `FC_Sickle`: a low sweep across the front row.
+  - Key `FC_Pick`: crouch, twist and pull, .3 s.
+  - Export both and load them.
+  - Screenshot 6 frames of each at 844x390 and zoom-check: the blade stays low, the hands reach the crop, nothing clips through the head.
+- [ ] **Step 5: Art.**
+  - 7 sickle icons in the `can_*` style.
+  - The `img/ui/b/sickle.png` button face.
+  - Key the green and zoom-check each icon at slot size.
+- [ ] **Step 6: Run** this test, the Task 0 test and crops.test.mjs. Expected: PASS.
+- [ ] **Step 7: Commit** `feat(harvest): sickle tiers cut a row of corn/water spinach; hand pull for carrot and tomato`
 
 ### Task 2: First-find lift + teaching card
 
 **Files:**
-- Modify: `engine/world/farm.js` (CROPS `part`, `vitamin`; text in i18n)
-- Create: `engine/ui/card-popup.js`, `css/harvest.css` (linked from game.html)
-- Create: `img/cards/frame-oak.png`, `img/cards/frame-gold.png` (GPT blank frames from `design/harvest/gen/card-a.png` / `card-gold.png`: no text baked in, sprout badge), `img/cards/crop-{carrot,tomato,corn,waterspinach,carrot-giant}.png` (GPT crop pictures; the giant has the smiling face)
-- Modify: `engine/entity/player.js` (`harvest` first-find path), `engine/ui/hud.js` (`cropCard` → popup)
-- Modify: `engine/data/cards.js` usage only (ids `crop_<id>`, `crop_<id>_giant`)
+- Modify: `engine/world/farm.js` (`part`, `vitamin`), `engine/entity/player.js` (`lift` action), `engine/entity/character.js` (`lift` pose holding a copy of the crop mesh overhead; the held tool is hidden during it), `engine/ui/hud.js` (`cropCard` → the queue; words)
+- Create: `engine/ui/card-popup.js`, `css/harvest.css` (link from game.html)
+- Create:
+  - `img/cards/frame-oak.png`, `frame-gold.png` (GPT frames with no text, sprout badge, from approved `card-a.png` / `card-gold.png`)
+  - `img/cards/crop-{carrot,tomato,corn,waterspinach,carrot-giant}.png` (GPT; the face on the giant only)
+- Modify: `engine/fx/fx.js` (new case `'find'`: a short 3-note rising cue, tones like `pop`)
 - Test: `tests/harvest-card.test.mjs`
 
 **Interfaces:**
-- Consumes: `CROPS[id]` with `realDays`, `fact`.
-- Produces: `CROPS[id].part: 'root'|'fruit'|'leafstem'|'seed'`, `CROPS[id].vitamin: string` (carrot `'A'`, tomato `'C'`, corn `'B1'`, waterspinach `'A'`). `cardPopup.show(id: string, { giant?: boolean }) -> Promise<void>` resolves when the player presses "Put in the book" / "เก็บเข้าสมุด". `cardPopup.busy(): boolean`.
+- Produces:
+  - `CROPS[id].part: 'root'|'fruit'|'leafstem'|'seed'`
+  - `CROPS[id].vitamin` (carrot `'A'`, tomato `'C'`, corn `'B1'`, waterspinach `'A'`)
+  - `discover(id, { giant }) -> void` queues lift + card. It is deduped by card id (`crop_<id>` / `crop_<id>_giant`) and runs only on the harvesting player's device.
+  - `cardPopup.show(id, { giant }) -> Promise<void>`
+  - `cardPopup.busy()`
+- Legacy: on load, every id in `learnedCrops` that is not owned is marked owned silently (`cards.own` without a popup).
 
 - [ ] **Step 1: Write the failing test.** Checks:
-  - `firstLift`: the first harvest of a carrot sets `P.action.type==='raise'` for about `TUNING.harvest.liftSec` (.8)
-  - `popup`: the popup then opens with the TH name, part, `75` days, vitamin `A` and the `fact.th` text
-  - `kit`: the popup's title computed `border-image-source` contains `name-plate.svg` and the button's contains `btn-primary.svg`
-  - `owned`: pressing the button → `cards.has('crop_carrot')`; a second carrot harvest → no lift and no popup
-  - `giantGold`: `cardPopup.show('carrot',{giant:true})` uses `frame-gold.png`
-  - `cardQueuesBehindPanel`: with the craft panel open the popup waits, and it shows after the panel closes
+  - `firstLift`: the first carrot → action `lift` for `liftSec`, the crop mesh above the head, sound `find`
+  - `popup`: the popup shows the TH name, part, 75 days, vitamin A and `fact.th`
+  - `kit`: the title uses `name-plate.svg` and the button `btn-primary.svg`
+  - `owned`: press the button → `cards.has('crop_carrot')`; a second carrot → no lift and no popup
+  - `legacyQuiet`: a save with `learnedCrops:['tomato']` → owned, no popup
+  - `queue`: one diamond-row cut finding corn first, and a carrot right after → two lift+card sequences in order
+  - `cardQueuesBehindPanel`: with the craft panel open, the card waits
+  - `giantGold`: the giant uses `frame-gold.png`
 - [ ] **Step 2: Run it.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
-  - In `harvest()`, replace the `learnedCrops` say-box with: `beginSwing({type:'raise', deg:150})` for `liftSec`, a 3-note fanfare (`g.sound.play('fanfare')`, reusing an existing jingle if one exists), then `cardPopup.show`. Keep `learnedCrops` for old saves, and also `cards.own('crop_'+id)`.
-  - Layout: copy it from `design/harvest/card.html` (the card on the left, the fact panel and button on the right), which the owner approved.
-  - Add `harvest.liftSec: .8` to tuning.
-- [ ] **Step 4: Zoom-check** screenshots of the popup for all 4 crops plus the giant at 844x390: no clipped or overlapping text, and Thai fits in each slot.
-- [ ] **Step 5: Run** the card test, the sickle test and crops.test.mjs. Expected: PASS.
+- [ ] **Step 3: Implement.** The popup layout copies the approved `fc-harvest-design/design/harvest/card.html`. While the popup is open, input is captured (no movement or swings underneath).
+- [ ] **Step 4: Zoom-check** the popup for 4 crops plus the giant, in TH and EN, at 844x390 and the small landscape size.
+- [ ] **Step 5: Run** the card test plus Tasks 0–1 and crops.test.mjs. Expected: PASS.
 - [ ] **Step 6: Commit** `feat(harvest): first-find lift and teaching card popup`
 
-### Task 3: Special fertiliser, giant carrot, pull bar, co-op
+### Task 3: Special fertiliser, giant carrot, co-op pull bar
 
 **Files:**
-- Modify: `engine/world/farm.js`: `fert` map (key → rounds left) with save/load; `c.giant` with save/load/share; giant draw (scale `TUNING.harvest.giantScale` 2.2, plus the smiling face on the ripe carrot mesh); the giant roll when a crop ripens
-- Modify: `engine/items/items.js` (`fertiliser` item, `farm:'fert'`); `engine/entity/player.js` (`farmUse` fert branch; a giant opens the bar instead of harvesting)
-- Create: `engine/ui/pull-bar.js` (bar + marker + zones + helper hands), with styles in `css/harvest.css`
-- Create: `img/ui/harvest/bar.png`, `img/ui/harvest/hand.png`, `img/items/fertiliser.png` (GPT). The marker is `img/items/<crop>.png`.
-- Modify: `engine/net/net.js` (`farm` message carries `gi:1`; new `pull` message `{x,y,z,on}`; the owner resolves)
-- Modify: trade boat shop: `fertiliser` sold at `TUNING.harvest.fertiliser.price` (3 coins)
-- Modify: `engine/data/tuning.js`, `admin.html`
-- Test: `tests/harvest-giant.test.mjs` (logic in puppeteer; zones as a pure function, so they are tested without the clock)
+- Modify:
+  - `engine/world/farm.js`:
+    - `fert` map (plot key → rounds) and `c.giant`
+    - Both in save/load, appended so the optional 7th regrowing field stays where it is
+    - Both in snapshot and `farm` messages (`fr`, `gi`)
+    - Cleared when the soil or crop is removed
+    - Giant draw at `giantScale` with the face
+  - `engine/items/items.js` (`fertiliser`, `farm:'fert'`), `engine/ui/hud.js` (`PAINTED.add('fertiliser')`)
+  - `engine/world/trade-day.js` + `engine/rooms/trade-shop.js`: fertiliser is always on offer, priced from `TUNING.harvest.fertiliser.price`; a guest's purchase goes through the existing shop route
+  - `engine/net/net.js`: `fert` request (host applies it, the sack is used only on success) and the pull session messages below
+- Create: `engine/ui/pull-bar.js` + styles in `css/harvest.css`
+- Create: `img/ui/harvest/bar.png`, `hand.png`, `cancel.png`, `img/items/fertiliser.png`, `img/cards/` giant picture (from Task 2) (GPT)
+- Test: `tests/harvest-giant.test.mjs`, `tests/harvest-giant-coop.test.mjs` (two pages)
 
 **Interfaces:**
 - Produces:
-  - `CROPS[id].giant: boolean` (carrot only)
-  - `farm.fertilise(x,y,z) -> boolean`
-  - `farm.rollGiant(c) -> boolean` (owner only, called once when the crop ripens; chance `giantChanceFert` if the plot is fertilised, else `giantChance`; fertiliser rounds -1 when the crop is harvested)
-  - `pullZones(rand: () => number, helpers: number) -> Array<[start,end]>` (pure, exported from pull-bar.js)
-  - `pullBar.open(crop) / close()`
-  - `farm.pullOut(c, by: peerId)` (owner: spawns `giantYield` of `give`, a gold card for the first giant, removes the crop, shares)
-- Zones algorithm (`pullZones`): count = 1 or 2 (50/50); each width = `zoneMin + rand*(zoneMax-zoneMin)`; with helpers ≥1 the width becomes `coopWidth[min(helpers,4)-1]` total, split across the zones; centres are random in [w/2, 1-w/2] and do not overlap.
+  - `farm.fertilise(x,y,z) -> boolean` (host only)
+  - `farm.rollGiant(c)`: host only, once when the crop ripens, carrot only; fertiliser rounds -1 when that crop is harvested or pulled
+  - `pullZones(rand, players) -> [[start,end],…]`: pure, exported. `players` counts **everyone pulling, yourself included**. 1 player: 1–2 zones, each `zoneMin..zoneMax`. 2+ players: total width `coopWidth[min(players,4)-1]`, split over the zones. Placement walks left to right with random gaps, so it never retries forever.
+  - Pull session, host-authoritative:
+    - A pull starts with `{k:'pullOpen', id, x,y,z, by}`.
+    - The host keeps `session = { id, t0, zones, players:Set }` and broadcasts `{k:'pull', id, t0, zones, players}` whenever players join or leave.
+    - Every bar draws the marker from the host `t0` (`lapSec`).
+    - A press sends `{k:'pullHit', id, at}`; the host checks the marker position at `at` against the zones. A hit resolves once (5 `give` addressed to the starter, the gold card on that device); a miss costs that presser 8 stamina (min 0).
+    - Leaving (cancel, more than 3 cells away, disconnect) removes you from `players`.
+  - `pullBar.open(session) / close()`
 
 - [ ] **Step 1: Write the failing test.** Checks:
-  - `fertSack`: using `fertiliser` on farmland → `farm.fert.get(key)===1`, and the fleck mesh shows
-  - `chance`: with `Math.random` stubbed to `.02`, a fertilised carrot that ripens → `c.giant===true`; unfertilised → false; corn → never giant
-  - `zones`: `pullZones(seeded, 1)` gives 1–2 zones, each .10–.25 wide; with 2, 3 and 4 helpers the total width is .40/.60/.75 (±.001)
-  - `miss`: tapping outside gold → stamina -8, the crop stays, the bar stays open
-  - `hit`: tapping inside gold → 5 carrots drop, the crop is gone, the gold card fires the first time
-  - `guestPullOnce`: simulate a guest `pull` hit and the owner's own hit in the same tick → exactly 5 carrots
+  - `fertSack`: one sack used, rounds 1, flecks shown; using it again on the same plot uses no sack
+  - `chance`: with random stubbed to .02, a fertilised carrot → giant; unfertilised → not; corn → never
+  - `zones`: 1 player → 1–2 zones, each .10–.25; 2/3/4 players → total .40/.60/.75 (±.001); `players=9` → .75
+  - `miss`: stamina -8, the crop stays, the bar stays
+  - `hit`: 5 carrots in the starter's bag, the crop is gone
+  - `kidSafe`:
+    - the cancel button closes the bar
+    - walking 3 cells away closes it
+    - at 0 stamina you can still press
+    - two taps within 150 ms count as one
+  - `digProtected`: a charged shovel area dig next to the giant leaves it and its soil
   - `saveGiant`: save/load keeps `giant` and `fert`
-- [ ] **Step 2: Run it.** Expected: FAIL.
-- [ ] **Step 3: Implement** the files and interfaces above.
-  - The marker sweeps on a sine of `lapSec`. A tap is the use button while the bar is open.
-  - Helpers = other players within 3 cells whose bar is open on the same crop (from `pull` messages).
-  - Sounds: an "oomph" on press, a "pop" plus dirt burst and `cam.shake` on hit, a "boing" plus a small stagger on miss. Reuse existing sounds first and add new ones only if none fit.
-  - The fertiliser flecks are a baked mesh of tiny vertex-coloured boxes on the plot top (no new texture).
-- [ ] **Step 4: Zoom-check** the bar at 844x390 for 1 player and for 4 helpers (the gold must look clearly wider), and the giant carrot in the field.
-- [ ] **Step 5: Run** this test, the Task 1–2 tests and crops.test.mjs. Expected: PASS.
+  - (coop file) `widerTogether`: page B opens the bar on A's giant → both bars show .40 gold. `raceOnce`: A and B hit in the same tick → one yield. `leaveShrinks`: B closes → back to 1 player.
+- [ ] **Step 2: Run them.** Expected: FAIL.
+- [ ] **Step 3: Implement.** Sounds: "oomph" on press (`hit-soft` pitched low), "pop" + dirt burst + `cam.shake` on a hit (`crit-pop`), "boing" + a small stagger on a miss (new tone case `'boing'`).
+- [ ] **Step 4: Zoom-check** the bar for 1 and 4 players (the gold clearly wider) and the giant in the field, at both screen sizes.
+- [ ] **Step 5: Run** both tests plus Tasks 0–2 and crops.test.mjs. Expected: PASS.
 - [ ] **Step 6: Commit** `feat(harvest): special fertiliser, giant carrot and the co-op pull bar`
 
 ### Task 4: Shake apple trees
 
 **Files:**
-- Create: `engine/world/fruit-trees.js` (`FruitTrees` class)
-- Modify: `engine/world/voxel.js` (block `fruit_leaves`: leaves with red apple cubes in the code texture; the `leaves` 20% apple drop stays)
-- Modify: `engine/rooms/home.js`: pick `TUNING.fruitTree.count` (3) trees from `islandTrees()` by a fixed seed; build them with `fruit_leaves` on top; tick `regrow` at sunrise with the same `crossed()` check
-- Modify: `engine/entity/player.js` (`use()`: a `log` target belonging to a fruit tree, not holding an axe → `fruitTrees.shake`)
-- Modify: tuning + admin (`fruitTree.count`, `fruitTree.regrowNights 2`, `fruitTree.apples 3`)
-- Test: `tests/fruit-trees.test.mjs`
+- Create: `engine/world/fruit-trees.js` (`FruitTrees`: tree ids, `ripe`, nights left; save/load/snapshot)
+- Modify:
+  - `engine/world/voxel.js`: **append** block `fruit_leaves` at the end of `BLOCKS` (leaves with red apple cubes, same hardness and drop as `leaves`)
+  - `engine/rooms/home.js`:
+    - pick `fruitTree.count` trees from `islandTrees()` by a fixed seed
+    - on load, convert those crowns once if they are still intact (flag `fruitTreesV1` in the save; a felled tree is skipped and becomes fruit when it regrows)
+    - tick at sunrise with `crossed()`
+  - `engine/world/regrow.js` (a regrown fruit tree gets `fruit_leaves`)
+  - `engine/net/net.js` (`shake` goes to the host through `game.reap` kind `shake`; the fruit state is in the snapshot)
+- Test: `tests/fruit-trees.test.mjs` (plus a two-page `raceOnce` check)
 
 **Interfaces:**
-- Produces: `fruitTrees.shake(x,y,z) -> number` (apples dropped, 0 if none); `fruitTrees.save()/load(s)`; net: reuse the `blk` messages for the leaf swap, so guests see the fruit go.
+- Consumes: Task 0 `harvestAction` (`shake` when aiming at a fruit-tree trunk with anything but an axe) and `game.reap`.
+- Produces: `fruitTrees.shake(treeId, by) -> number` (host).
 
 - [ ] **Step 1: Write the failing test.** Checks:
-  - `shake`: an empty hand on a fruit-tree trunk → 3 `apple` drops that roll toward the player (the magnet), and the `fruit_leaves` turn into `leaves`
-  - `emptyHint`: shaking again → 0 drops, and the hint `tree_no_fruit` shows
+  - `idsStable`: every pre-existing block keeps its numeric id
+  - `migrate`: an old island save gets 3 fruit trees once; reload → no second conversion
+  - `shake`: 3 apples addressed to the shaker; `fruit_leaves` → `leaves`
+  - `emptyHint`: shaking again → 0 apples and hint `tree_no_fruit`
   - `regrow`: after 2 sunrises the fruit is back
-  - `axeStillChops`: holding an axe on the trunk chops as before
-  - `save`: picked state survives save/load
+  - `axeStillChops`
+  - `raceOnce`: two players shake together → 3 apples total
+  - `lateJoin`: a guest joining after a shake sees the bare tree
 - [ ] **Step 2: Run it.** Expected: FAIL.
-- [ ] **Step 3: Implement.** The shake is a short trunk wobble (the same `wobble` look as a dig chop) plus leaf particles and the `harvest` rustle sound.
-- [ ] **Step 4: Run** this test and `tests/regrow.test.mjs`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(harvest): shake apple trees for fruit that grows back`
+- [ ] **Step 3: Implement.** The shake shows as the trunk wobble (like a dig chop), leaf particles and the `harvest` rustle.
+- [ ] **Step 4: Run** this test, `tests/regrow.test.mjs` and `tests/island-v6-migrate.test.mjs`. Expected: PASS.
+- [ ] **Step 5: Commit** `feat(harvest): shake apple trees, host-resolved, fruit grows back`
 
-### Task 5: Whole check + owner review page
-- [ ] Run every `tests/*.test.mjs` the touched files affect: crops, regrow, quest, trade/boat, the fishing-coop net tests, plus the 4 new ones. All pass.
-- [ ] Play it once in the browser at 844x390: cut a corn row with each of 2 tiers, pick a carrot (lift + card), fertilise and force a giant (`?debug`), pull it, shake a tree. Zoom-check screenshots.
-- [ ] Two-device check (two tabs, `fishing-coop.test.mjs` style): a helper widens the gold, and one giant gives one yield.
-- [ ] Send the screenshots to the owner. Do not merge into main or deploy until they say so. Hand-over note goes to the shared notes folder.
+### Task 5: Whole check + owner review
+- [ ] Run the 6 new test files plus crops, regrow, quest, boat, trade, fishing-coop, island-v6-migrate and engine. All pass.
+- [ ] Play once at 844x390, TH and EN:
+  - cut a corn row with 2 tiers
+  - pick a carrot (pull motion → lift → card)
+  - fertilise and force a giant (`?debug`), pull it alone and with a second tab
+  - shake a tree
+  - Zoom-check every screenshot.
+- [ ] Send the pictures to the owner and write the hand-over note in the shared notes folder. No merge or deploy until the owner says so.
