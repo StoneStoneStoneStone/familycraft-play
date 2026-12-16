@@ -8,7 +8,7 @@ import { TUNING } from '../data/tuning.js';
 import { i18n } from '../core/i18n.js';
 
 const NAMES = { moss: ['มอสจิ๋ว', 'Moss Pip'], dummy: ['น้องฟาง', 'Straw Pal'], jelly: ['หยดเด้ง', 'Bobble Drop'], beetle: ['ด้วงแอบมอง', 'Peek Pip'],
-  spiky: ['หนามกลิ้ง', 'Tumble Burr'], bonelet: ['กระดูกจิ๋ว', 'Bonelet'], frost: ['หยดหิมะ', 'Snow Drop'] };
+  spiky: ['หนามกลิ้ง', 'Tumble Burr'], bonelet: ['กระดูกจิ๋ว', 'Bonelet'], frost: ['หยดหิมะ', 'Snow Drop'], nightbone: ['โครงกระดูกยามดึก', 'Night Bones'] };
 /* screen parts a name must never cover (with TUNING.readout.hudGapPx round them) */
 const AVOID = '#pcard,#hint,#clock,#coins,#stars,#gear,#togChip,#bar,#bView,#joy,#act .btn,.mm-mini,#bossbar';
 
