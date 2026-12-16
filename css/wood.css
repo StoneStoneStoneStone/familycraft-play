@@ -334,12 +334,12 @@ html body #hint#hint .hIcon{position:absolute;left:-14px;top:50%;width:76px;heig
 
 /* ---------- top sign, papercraft (owner 2026-12-16, pick A without tape): a kraft card with a torn edge, no hanging ropes ever.
    The "did you know" heading tag is bigger and sits higher so it never touches the line under it. Overrides design C above. ---------- */
-html body #hint#hint{background:none!important;border:16px solid transparent!important;border-image:url(../img/ui/sign-paper.png) 46 fill / 16px stretch!important;
-  border-radius:0!important;box-shadow:none!important;filter:drop-shadow(0 4px 0 rgba(90,55,20,.45)) drop-shadow(0 8px 10px rgba(40,20,5,.3));padding:2px 14px!important;color:#4a2a0e!important}
+html body #hint#hint{background:none!important;border:10px solid transparent!important;border-image:url(../img/ui/sign-paper.png) 46 fill / 10px stretch!important;
+  border-radius:0!important;box-shadow:none!important;filter:drop-shadow(0 4px 0 rgba(90,55,20,.45)) drop-shadow(0 8px 10px rgba(40,20,5,.3));padding:1px 10px!important;color:#4a2a0e!important}
 html body #hint#hint::before,html body #hint#hint::after{display:none!important}
-html body #hint#hint .hHead{top:-30px;font-size:20px;padding:7px 16px 8px}
+html body #hint#hint .hHead,html body #hint#hint.hasIcon .hHead{top:-30px;left:auto;right:14px;font-size:20px;padding:7px 16px 8px;rotate:2deg}   /* the heading tag sits on the right (owner 2026-12-16) */
 html body #hint#hint.hasHead{margin-top:22px;padding-top:14px!important}
 @media (max-height:500px),(max-width:720px) and (orientation:portrait){
-  html body #hint#hint .hHead{top:-26px;font-size:16px;padding:5px 13px 6px}
+  html body #hint#hint .hHead,html body #hint#hint.hasIcon .hHead{top:-26px;left:auto;right:10px;font-size:16px;padding:5px 13px 6px}
   html body #hint#hint.hasHead{margin-top:18px;padding-top:12px!important}
 }
