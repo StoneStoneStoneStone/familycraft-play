@@ -46,7 +46,8 @@ export const ITEMS = {
   torch:    { place: BLOCK.torch,    light: true, stack: 64 },
   lantern:  { place: BLOCK.lantern,  light: true, stack: 16 },
   campfire: { place: BLOCK.campfire, light: true, stack: 8 },
-  candle:   { place: BLOCK.candle,   light: true, stack: 32 }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
+  candle:   { place: BLOCK.candle,   light: true, stack: 32 },
+  battery_small: { icon: 'battery_small', stack: 16 }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
 };
 // Crafting: what you put in -> what you get. Shown in the craft panel in this order.
 export const RECIPES = [
@@ -64,6 +65,8 @@ export const RECIPES = [
   { out: 'lantern',  n: 1, need: { iron: 1, torch: 1 } },
   { out: 'campfire', n: 1, need: { log: 3, coal_ore: 1 } },
   { out: 'candle',   n: 1, need: { gel: 1, planks: 1 } },
+  // the mine lift's battery (owner D5B 2026-12-10: 1 coal + 1 raw copper ore, lasts the day); its cost lives in TUNING.mine.battery.tiers[0]
+  { out: 'battery_small', n: 1, get need(){ return { ...(TUNING.mine.battery?.tiers?.[0]?.need || { coal_ore: 1, copper: 1 }) }; } },
   { out: 'hay',     n: 1, get need(){ return { straw: Math.max(1, TUNING.zone.hayStraw | 0) }; } }   /* read when shown (tuning.js loads after this file) */   /* a hay bale from the scarecrow's straw (owner 2026-12-09) */
 ];
 // Swords by material (owner 2026-11-27): one chunky short-sword shape, recoloured per material; better material = harder hit, lasts longer.

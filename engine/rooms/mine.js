@@ -1,7 +1,8 @@
 // Room: the mine under Uncle Buffy's forge (owner picks 2026-12-10, design/mine/MINE-SPEC.md). Reached through the timber portal beside his lot.
 // Floors 1-2 so far: stone and coal to dig, Coal Bats, lanterns where you come back after a fall, and a ladder home at F1's entry.
-// The layout is the day's (mine-layout.js, new at 00:00 Bangkok, the same for everyone). The room is rebuilt every visit (persist: false), but the
-// blocks dug today stay dug (kept per date on this device), so walking out and back in does not refill the coal.
+// Dig zone A (owner 2026-12-16, "Fixed, keep it"): one fixed map (mine-layout.js, MINE.fixedKey) of hard rock; only coal pockets and rubble dig.
+// The room is rebuilt every visit (persist: false) but the family's mine is kept for good (mine-save.js, this device): dug rubble stays open, the
+// lights stay where they were set, and a dug coal pocket grows back at the first sunrise (00:00 Bangkok) after TUNING.mine.pocketNights nights.
 // The family brings the home bag; what they gain here is staged for the next home load (mine-bag.js, the home's dungeonLoot path).
 import * as THREE from 'three';
 import { BLOCK, BLOCKS } from '../world/voxel.js';
@@ -13,9 +14,11 @@ import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
 import { mineLayout, bangkokDate, MINE } from './mine-layout.js';
 import { mineGains } from './mine-bag.js';
+import { MINE_KEY, loadMine, recordDig, regrow } from './mine-save.js';
+import { MineLift } from './mine-lift.js';
 import { propInto } from '../world/props.js';
 
-const RING_BACK = 'mine-ladder-return', MINED = 'fc-mine-mined-', LIT = 'fc-mine-lights-', BAT = 'coalbat';
+const RING_BACK = 'mine-ladder-return', OLD_KEYS = ['fc-mine-mined-', 'fc-mine-lights-'], BAT = 'coalbat';
 const C = { oak: '#B57A4E', oakL: '#E0A86C', iron: '#4A4F55', sun: '#FFC94D', glow: '#FFB347', cave: '#2A211C' };
 const homeBag = () => { const inv = store.get(HOME_SAVE)?.inv; return Array.isArray(inv) && inv.some(s => s && s.n > 0) ? inv : { sword: 1, pickaxe: 1 }; };
 
@@ -31,18 +34,23 @@ export default {
 
   build(game){
     const W = game.world, T = TUNING.mine, date = this.date = bangkokDate();
-    const L = this.layout = mineLayout(date, [1, 2], { coal: [T.coalF1, T.coalF2], bats: [T.batsF1, T.batsF2] });
-    const ids = { stone: BLOCK.stone, coal_ore: BLOCK.coal_ore, pebble_bed: BLOCK.pebble_bed, bedrock: BLOCK.bedrock };
+    const L = this.layout = mineLayout(MINE.fixedKey, [1, 2], { coal: [T.coalF1, T.coalF2], bats: [T.batsF1, T.batsF2] });
+    const ids = { stone: BLOCK.stone, coal_ore: BLOCK.coal_ore, pebble_bed: BLOCK.pebble_bed, bedrock: BLOCK.bedrock, mine_rock: BLOCK.mine_rock, mine_floor: BLOCK.mine_floor, rubble: BLOCK.rubble };
     for (let y = 0; y < L.height; y++) for (let z = 0; z < L.size; z++) for (let x = 0; x < L.size; x++){ const c = L.cellAt(x, y, z); if (c !== 'air') W.set(x, y, z, ids[c]); }
-    /* what was dug today stays dug; older days are forgotten */
-    for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (k && (k.startsWith(MINED) || k.startsWith(LIT)) && !k.endsWith(date)) localStorage.removeItem(k); }
-    this.mined = store.get(MINED + date, []); for (const k of this.mined){ const [x, y, z] = k.split(',').map(Number); if (W.get(x, y, z) !== BLOCK.bedrock) W.set(x, y, z, 0); }
-    /* the lights the family set down today stay where they were put (game.js builds them from these cells and faces) */
-    this.lit = store.get(LIT + date, []); this.lightFaces = {};
-    for (const [x, y, z, b, n] of this.lit) if (!W.get(x, y, z)){ W.set(x, y, z, b); this.lightFaces[x + ',' + y + ',' + z] = n; }
-    this.off?.(); this.off = game.bus.on('block_break', e => { if (game.room !== this || game.net.guest) return; this.mined.push(e.x + ',' + e.y + ',' + e.z); store.set(MINED + date, this.mined);
-      const before = this.lit.length; this.lit = this.lit.filter(([x, y, z]) => x !== e.x || y !== e.y || z !== e.z); if (this.lit.length !== before) store.set(LIT + date, this.lit); });
-    this.offPlace?.(); this.offPlace = game.bus.on('block_place', e => { if (game.room !== this || game.net.guest || !BLOCKS[e.b]?.light) return; this.lit.push([e.x, e.y, e.z, e.b, e.n || [0, 1, 0]]); store.set(LIT + date, this.lit); });
+    /* the family's mine: yesterday's per-date keys go (the map was new each day then); dug cells stay dug, coal pockets grow back */
+    for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (k && OLD_KEYS.some(o => k.startsWith(o))) localStorage.removeItem(k); }
+    const st = this.st = loadMine(store.get(MINE_KEY)), save = () => { if (!game.net.guest) store.set(MINE_KEY, st); };
+    const litAt = new Set(st.lit.map(([x, y, z]) => x + ',' + y + ',' + z));
+    regrow(st, date, T.pocketNights ?? 1, k => litAt.has(k));
+    for (const k of Object.keys(st.dug)){ const [x, y, z] = k.split(',').map(Number); const b = W.get(x, y, z); if (b === BLOCK.coal_ore || b === BLOCK.rubble) W.set(x, y, z, 0); }
+    /* the lights the family set down stay where they were put (game.js builds them from these cells and faces) */
+    this.lightFaces = {};
+    for (const [x, y, z, b, n] of st.lit) if (!W.get(x, y, z)){ W.set(x, y, z, b); this.lightFaces[x + ',' + y + ',' + z] = n; }
+    save();
+    this.off?.(); this.off = game.bus.on('block_break', e => { if (game.room !== this || game.net.guest) return; const k = e.x + ',' + e.y + ',' + e.z;
+      if (e.was === BLOCK.coal_ore || e.was === BLOCK.rubble) recordDig(st, k, BLOCKS[e.was].id, bangkokDate());
+      st.lit = st.lit.filter(([x, y, z]) => x !== e.x || y !== e.y || z !== e.z); save(); });
+    this.offPlace?.(); this.offPlace = game.bus.on('block_place', e => { if (game.room !== this || game.net.guest || !BLOCKS[e.b]?.light) return; st.lit.push([e.x, e.y, e.z, e.b, e.n || [0, 1, 0]]); save(); });
     /* a cave: no sun, warm low fill, dark background; the lanterns carry the light */
     game.sun.visible = false; game.water.visible = false;
     game.hemi.color.set('#FFE2B8'); game.hemi.groundColor.set('#3A2A20'); game.hemi.intensity = T.mineFill;
@@ -74,6 +82,8 @@ export default {
     for (const f of L.floors) for (const [x, z] of f.bats) game.mobs.add(x, z, { kind: BAT, respawn: Infinity });
     /* the bag: what we started with, and the gains staged for home a moment after each change and on the way out */
     this.startBag = JSON.parse(JSON.stringify(homeBag()));
+    /* the lift (D5B): a battery in F1's panel powers it for the day */
+    this.lift?.dispose(); this.lift = L.lift ? new MineLift(game, L, st, save, at, this.group) : null;
     this.offInv?.(); this.offInv = game.bus.on('inv', () => { clearTimeout(this.stageT); this.stageT = setTimeout(() => this.stage(game), 1500); });
     this.onHide = () => this.stage(game); addEventListener('pagehide', this.onHide);
     game.hud.say(game.t('mine_hint'), 4000);
@@ -108,10 +118,10 @@ export default {
     const hole = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .9), new THREE.MeshBasicMaterial({ color: '#FFE2B8' })); hole.position.set(0, 4.3, -.45); g.add(hole);   /* daylight at the top */
   },
   update(game, dt){
-    this.ring.update(dt);
+    this.ring.update(dt); this.lift?.update(dt, this.startBag);
     const P = game.player.body;
     for (const l of this.lanterns){ if (Math.abs(P.y - l.p.y) > 1.5 || Math.hypot(P.x - l.p.x, P.z - l.p.z) > 1.6) continue;
       if (this.spawn[0] !== l.p.x || this.spawn[1] !== l.p.z){ this.spawn = [l.p.x, l.p.z]; if (!l.lit){ l.lit = true; game.hud.say(game.t('mine_lantern'), 2500); game.sound.play?.('star'); } } }
   },
-  leaveRoom(){ removeEventListener('pagehide', this.onHide); this.off?.(); this.offPlace?.(); this.offInv?.(); }
+  leaveRoom(){ removeEventListener('pagehide', this.onHide); this.lift?.dispose(); this.lift = null; this.off?.(); this.offPlace?.(); this.offInv?.(); }
 };
