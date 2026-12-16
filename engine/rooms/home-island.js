@@ -408,15 +408,18 @@ export function buildMinePortal(game){
   const W = game.world, [ax, az] = LAYOUT.mine.arch, x = Math.floor(ax), z = Math.floor(az);
   const g = new THREE.Group(); g.position.set(W.wx(ax - .5) + .5, W.top(x, z), W.wx(z) + .2); g.name = 'Mine portal';
   const rock = '#5E5650', rockL = '#6E655E', iron = '#4A4F55';
+  /* the built stand-in (t): boulders, mouth, step and timbers show until the sculpt of the owner's design (models/prop-portal.glb from
+     design/mine/img/portal-a.png) has loaded. The sculpt brings its own timber-lined doorway, and the basalt hill stands behind it, so none of
+     these stay on screen (owner 2026-12-16: no grey stand-in pieces showing around the gate) */
+  const t = new THREE.Group(); t.name = 'built stand-in'; g.add(t);
   /* the hillside: big rounded boulders behind and beside the mouth */
   [[-2.2, .7, -1.1, 1.1], [2.3, .75, -1.0, 1.15], [-1.1, 1.2, -1.6, 1.25], [1.2, 1.3, -1.7, 1.3], [0, 1.9, -1.9, 1.35], [-2.6, .35, .1, .6], [2.9, .3, .2, .55]].forEach(([bx, by, bz, r], i) => {
-    const b = new THREE.Mesh(new RoundedBoxGeometry(r * 1.6, r * 1.3, r * 1.4, 3, r * .35), mat(i % 2 ? rockL : rock)); b.position.set(bx, by, bz); b.rotation.y = i * .7; b.castShadow = b.receiveShadow = true; g.add(b); });
+    const b = new THREE.Mesh(new RoundedBoxGeometry(r * 1.6, r * 1.3, r * 1.4, 3, r * .35), mat(i % 2 ? rockL : rock)); b.position.set(bx, by, bz); b.rotation.y = i * .7; b.castShadow = b.receiveShadow = true; t.add(b); });
   /* the dark mouth and the stone step */
-  const mouth = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.15), new THREE.MeshBasicMaterial({ color: '#1E1712' })); mouth.position.set(0, 1.08, -.18); g.add(mouth);
-  box(g, 2.2, .14, .7, rockL, 0, .07, .2);
+  /* the mouth stays dark even with the sculpt: its tunnel reaches into the basalt block behind, whose face would otherwise show through */
+  const mouth = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.15), new THREE.MeshBasicMaterial({ color: '#100B08' })); mouth.position.set(0, 1.08, -.18); g.add(mouth);
+  box(t, 2.2, .14, .7, rockL, 0, .07, .2);
   /* posts leaning in, cross braces, lintel and the gable planks */
-  /* the built timbers (t) show until the sculpt of the owner's design (models/prop-portal.glb from design/mine/img/portal-a.png) has loaded */
-  const t = new THREE.Group(); t.name = 'built timbers'; g.add(t);
   [-1, 1].forEach(s => { const p = box(t, .32, 2.6, .34, C.oak, s * 1.12, 1.3, 0); p.rotation.z = s * .05; box(t, .44, .3, .44, rock, s * 1.14, .15, 0);
     const br = box(t, .16, .9, .18, C.oakL, s * .82, 2.05, .06); br.rotation.z = s * .75; box(t, .2, .2, .08, iron, s * 1.12, 2.35, .19); });
   box(t, 2.9, .34, .42, C.oakL, 0, 2.66, 0); box(t, 3.1, .12, .48, C.bark, 0, 2.86, 0);
