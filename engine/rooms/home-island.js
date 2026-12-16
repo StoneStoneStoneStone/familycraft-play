@@ -10,6 +10,7 @@ import { clay, roundBox } from '../fx/materials.js';
 import { rng } from '../core/core.js';
 import { buildTradeBoat } from '../world/trade-boat.js';
 import { SEA } from '../physics/body.js';
+import { clearWaterMaterial, waterTune } from '../fx/clear-water.js';
 import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, isWater, treeCells, archFeet, islandTrees, waterTop, upperCreek } from './island-layout.js';
 export { PROTECTED, locked };
 
@@ -102,14 +103,20 @@ export function scatter(game, seed = 9, n = 700){ const r = rng(seed), N = game.
 
 // the creek and the pond: one flat water quad per cell, .6 above its bed (old creek bed 1 -> 1.6, shallow upper creek 4 -> 4.6, pond 2 -> 2.6)
 const waterHeight = (x, z) => waterTop(x, z) ?? (cellKind(x, z) === 'sea' ? SEA : undefined);   /* the room's water surface (fishing casts, the inland water rescue) */
+/* the top of the first solid block under a water surface (a deck, bridge or leaves above the water do not count) */
+const bedTop = (W, x, z, y) => { for (let k = Math.floor(y); k >= 0; k--) if (W.get(x, k, z)) return k + 1; return 0; };
 export function buildWater(game){
   game.room.isWater = isWater; game.room.waterHeight = waterHeight; game.room.wades = upperCreek;   /* the knee-deep upper creek (v6) is waded, never a rescue */
   const W = game.world, cells = [];
   for (let x = 0; x < W.N; x++) for (let z = 0; z < W.N; z++) { const y = waterTop(x, z); if (y !== null) cells.push([x, z, y]); }   /* v6: the upper creek is knee deep (4.6) */
   const geo = new THREE.PlaneGeometry(1.02, 1.02); geo.rotateX(-Math.PI / 2);
-  const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#2ec4ec', roughness: .2, transparent: true, opacity: .85 }), Math.max(1, cells.length));
+  /* clear water (owner 2026-12-16): the knee-deep upper creek is its real depth (.6), so legs and the bed show through;
+     the deep creek and the pond, where a player gets washed back to the bank, read as deeper (TUNING.water.inland) */
+  const inland = waterTune().inland, depth = new Float32Array(Math.max(1, cells.length)); cells.forEach(([x, z, y], i) => { depth[i] = upperCreek(x, z) ? Math.max(.1, y - bedTop(W, x, z, y)) : inland; });
+  geo.setAttribute('aDepth', new THREE.InstancedBufferAttribute(depth, 1));
+  const m = new THREE.InstancedMesh(geo, clearWaterMaterial('#2ec4ec'), Math.max(1, cells.length));
   const M = new THREE.Matrix4(); cells.forEach(([x, z, y], i) => { M.makeTranslation(W.wx(x), y, W.wx(z)); m.setMatrixAt(i, M); });
-  m.count = cells.length; m.frustumCulled = false; m.receiveShadow = true; m.name = 'water'; game.scene.add(m);
+  m.count = cells.length; m.frustumCulled = false; m.receiveShadow = true; m.name = 'water'; m.userData.softWater = true; game.scene.add(m);
   const falls = buildFalls(W, cells); if (falls) m.add(falls); return m;
 }
 

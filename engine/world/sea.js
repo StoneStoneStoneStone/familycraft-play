@@ -8,6 +8,7 @@ import { TUNING } from '../data/tuning.js';
 import { store } from '../core/core.js';
 import { i18n } from '../core/i18n.js';
 import { BLOCK } from './voxel.js';
+import { WATER_U, WATER_GLSL, syncWater } from '../fx/clear-water.js';
 
 i18n.add({ th: { seaL: 'น้ำทะเล', seaPaint: 'ลายพู่กัน', seaLagoon: 'ลากูน' }, en: { seaL: 'Sea', seaPaint: 'Painted', seaLagoon: 'Lagoon' } });
 /* the player's pick in Settings (store key fc-sea); with no pick, TUNING.sea.style decides. ?sea=lagoon to try */
@@ -16,10 +17,11 @@ const SEAS = { paint: 1, lagoon: 0 };
 export const SEA_DEFAULT = { style: 1, shallow: 6, foam: 1, rings: 1, ringSpeed: .6, lines: 1, sparkle: 1, flow: 1 };
 const PAD = 14, CAP = 12;
 
-const VERT_HEAD = `varying vec2 vSeaW;\n`;
-const VERT_BODY = `vSeaW = ( modelMatrix * vec4( transformed, 1. ) ).xz;\n`;
+const VERT_HEAD = `varying vec2 vSeaW;\nvarying vec3 vSeaP;\n`;
+const VERT_BODY = `vSeaP = ( modelMatrix * vec4( transformed, 1. ) ).xyz; vSeaW = vSeaP.xz;\n`;
 const FRAG_HEAD = `
 varying vec2 vSeaW;
+varying vec3 vSeaP;
 uniform sampler2D uShore; uniform vec4 uShoreBox; uniform float uSeaT, uSeaNight, uSeaStyle, uSeaShallow, uSeaFoam, uSeaRings, uSeaRingSpeed, uSeaLines, uSeaSparkle, uSeaFlow;
 uniform vec3 uSeaShallowC, uSeaFoamC, uSeaGlint;
 float sh1( vec2 p ){ vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
@@ -59,7 +61,10 @@ const FRAG_BODY = `
   vec3 fc = mix( uSeaFoamC, uSeaFoamC * .55 + vec3( .02, .04, .1 ), nt );
   col = mix( col, mix( col, fc, .5 ), lines * uSeaLines );
   col = mix( col, fc, foam );
-  diffuseColor.rgb = col; diffuseColor.a = mix( diffuseColor.a, 1., max( foam, sh * .5 ) );
+  /* clear water (engine/fx/clear-water.js): the sea gets deeper with distance from the shore; the shallows let the sand and a wading player show */
+  float cloud = waterCloud( uWSeaShore + max( 0., dd - 1.5 ) * uWSeaSlope, vSeaP );   /* the first block and a half off the sand stays knee deep */
+  vec4 wl = waterLook( col, cloud ); col = mix( wl.rgb, col, foam );
+  diffuseColor.rgb = col; diffuseColor.a = max( wl.a, foam );
   vec2 gp = w * 3.2 + along * t * .3; vec2 gi = floor( gp ); float gh = sh1( gi );
   float gl = step( .93, gh ) * smoothstep( .32, .0, length( fract( gp ) - .5 - ( vec2( sh1( gi + 3. ), sh1( gi + 7. ) ) - .5 ) * .4 ) ) * pow( max( 0., sin( t * ( 2. + gh * 3. ) + gh * 40. ) ), 6. );
   seaGlint = uSeaGlint * gl * uSeaSparkle;
@@ -77,12 +82,12 @@ export class Sea {
     document.querySelectorAll('#seaStyle button').forEach(b => b.onclick = () => this.setStyle(b.dataset.v)); this.sync();
     const w = game.water; if (!w) return; const m = this.m = w.material;
     m.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, u);
+      Object.assign(sh.uniforms, u, WATER_U);
       sh.vertexShader = VERT_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERT_BODY);
-      sh.fragmentShader = FRAG_HEAD + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nvec3 seaGlint = vec3( 0. );\n' + FRAG_BODY)
+      sh.fragmentShader = FRAG_HEAD + WATER_GLSL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nvec3 seaGlint = vec3( 0. );\n' + FRAG_BODY)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += seaGlint;');
     };
-    m.customProgramCacheKey = () => 'fcsea1'; m.needsUpdate = true;
+    m.customProgramCacheKey = () => 'fcsea2'; m.needsUpdate = true;
   }
   setStyle(v){ if (!(v in SEAS)) return; this.pick = v; store.set('fc-sea', v); this.sync(); }
   style(){ return this.pick ? SEAS[this.pick] : (Object.assign({}, SEA_DEFAULT, TUNING.sea || {}).style >= .5 ? 1 : 0); }
@@ -100,6 +105,6 @@ export class Sea {
     this.tex.needsUpdate = true; const o = W.wx(0) - .5 - PAD; this.u.uShoreBox.value.set(o, o, M, M); }
   update(night){ if (!this.m) return; const now = performance.now() / 1000, dt = Math.min(.1, now - (this.last || now)); this.last = now; const T = Object.assign({}, SEA_DEFAULT, TUNING.sea || {}), u = this.u; this.t += dt; u.uSeaT.value = this.t; u.uSeaNight.value = night;
     u.uSeaStyle.value = this.pick ? SEAS[this.pick] : T.style; u.uSeaShallow.value = Math.max(1, T.shallow); u.uSeaFoam.value = T.foam; u.uSeaRings.value = T.rings; u.uSeaRingSpeed.value = T.ringSpeed; u.uSeaLines.value = T.lines; u.uSeaSparkle.value = T.sparkle; u.uSeaFlow.value = T.flow;
-    u.uSeaGlint.value.set(night > .5 ? '#9fb8ff' : '#fff4d0').multiplyScalar(1 - night * .5);
+    syncWater(night); u.uSeaGlint.value.set(night > .5 ? '#9fb8ff' : '#fff4d0').multiplyScalar(1 - night * .5);
     this.next -= dt; if (this.next <= 0){ this.next = 3; this.shore(); } }
 }
