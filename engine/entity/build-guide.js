@@ -1,0 +1,50 @@
+// Build guide (owner 2026-12-16, design/hud-polish option B): while the player holds a block, the cell it would go into shows
+// a see-through copy of that very block inside a dashed box (long corner pieces, short dashes between), so a child sees exactly what will be built and where
+// (beside the feet, above the head, diagonal). Cream dashes = it fits; red block and red dashes = it can't go there.
+// A soft dot on the ground under a floating guide tells how high it is. Replaces the old 1-pixel dark outline while building.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { blockMaterials, BLOCKS } from '../world/voxel.js';
+
+const OK = '#FFF8EC', NO = '#FF5A4E', S = 1.03, BAR = .045;
+// owner 2026-12-16: dashes a bit less dense, and longer pieces at the corners: each edge = corner piece, 4 short dashes, corner piece
+const CORNER = .2, MID = 4, MID_DASH = .55;
+
+// 12 edges of a cube, each cut into thick bars (WebGL lines are always 1 px, too thin on a phone)
+function dashGeo(){ const parts = [], h = S / 2, gap = .06, span = S - 2 * (CORNER + gap), slot = span / MID;
+  const runs = [[-h, -h + CORNER], [h - CORNER, h]]; for (let i = 0; i < MID; i++){ const c = -h + CORNER + gap + slot * (i + .5), d = slot * MID_DASH / 2; runs.push([c - d, c + d]); }
+  for (const ax of [0, 1, 2]) for (const a of [-1, 1]) for (const b of [-1, 1]) for (const [r0, r1] of runs){
+    const size = [BAR, BAR, BAR]; size[ax] = r1 - r0 + (r0 === -h || r1 === h ? BAR / 2 : 0); const g = new THREE.BoxGeometry(...size), p = [0, 0, 0], o = [0, 1, 2].filter(k => k !== ax);
+    p[ax] = (r0 + r1) / 2 + (r0 === -h ? -BAR / 4 : r1 === h ? BAR / 4 : 0); p[o[0]] = a * h; p[o[1]] = b * h; g.translate(...p); parts.push(g); }
+  return mergeGeometries(parts); }
+
+function dotTex(){ const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(58,31,8,.5)'); g.addColorStop(.6, 'rgba(58,31,8,.22)'); g.addColorStop(1, 'rgba(58,31,8,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+
+export class BuildGuide {
+  constructor(scene){
+    this.root = new THREE.Group(); this.root.visible = false; scene.add(this.root);
+    this.dashMat = new THREE.MeshBasicMaterial({ color: OK, toneMapped: false, fog: false });
+    this.dash = new THREE.Mesh(dashGeo(), this.dashMat); this.dash.renderOrder = 6;
+    this.plain = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .5, depthWrite: false, roughness: .9 });
+    this.box = new THREE.Mesh(new THREE.BoxGeometry(.98, .98, .98), this.plain); this.box.renderOrder = 5;
+    this.dot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: dotTex(), transparent: true, depthWrite: false, toneMapped: false })); this.dot.rotation.x = -Math.PI / 2;
+    this.root.add(this.box, this.dash); scene.add(this.dot); this.dot.visible = false;
+    this.ghosts = new Map(); this.key = '';
+  }
+  // see-through copies of a block's own face materials, made once per block and per fits / doesn't fit
+  mats(b, ok){ const k = b + (ok ? '+' : '-'); let m = this.ghosts.get(k); if (m) return m;
+    const src = blockMaterials[b];
+    m = src ? src.map(s => { const c = s.clone(); c.transparent = true; c.opacity = .55; c.depthWrite = false; if (!ok) c.color.set('#ff8a80'); return c; })
+            : (() => { const c = this.plain.clone(); c.color.set(ok ? (BLOCKS[b] && BLOCKS[b].color) || '#ffffff' : '#ff8a80'); return c; })();
+    this.ghosts.set(k, m); return m; }
+  // world: the voxel world (center / solid), cell [x, y, z], b = block index held, ok = it can be built there
+  show(world, x, y, z, b, ok){
+    const k = b + (ok ? '+' : '-'); if (k !== this.key){ this.key = k; this.box.material = this.mats(b, ok); this.dashMat.color.set(ok ? OK : NO); }
+    this.root.position.copy(world.center(x, y, z)); this.root.visible = true;
+    let gy = y; while (gy > 0 && y - gy < 8 && !world.solid(x, gy - 1, z)) gy--;   /* floating: soft dot on whatever is below */
+    this.dot.visible = gy < y && world.solid(x, gy - 1, z); if (this.dot.visible) this.dot.position.set(this.root.position.x, gy + .02, this.root.position.z);
+  }
+  hide(){ this.root.visible = false; this.dot.visible = false; }
+}

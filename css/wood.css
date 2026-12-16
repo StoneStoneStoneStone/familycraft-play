@@ -263,16 +263,16 @@ html body #act .btn>svg,html body #act .btn>img,html body #gear svg,html body #b
 
 /* coin purse (owner 2026-11-27): sits where the star counter was; drops below it when a room shows a goal there */
 #coins{display:flex;align-items:center;gap:6px}
-#coins svg.coin{width:30px;height:30px}
+#coins img.coin{width:30px;height:30px}
 #coinN{min-width:1.6em;font-variant-numeric:tabular-nums}
 body.goal-on #coins{top:calc(72px + env(safe-area-inset-top))!important}
 #coins.pop{animation:coinPop .45s cubic-bezier(.3,1.6,.5,1)}
-#coins.pop svg.coin{animation:coinSpin .5s ease-out}
+#coins.pop img.coin{animation:coinSpin .5s ease-out}
 #coins.short{animation:coinNo .4s ease}
 @keyframes coinPop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
 @keyframes coinSpin{0%{transform:rotateY(0)}100%{transform:rotateY(360deg)}}
 @keyframes coinNo{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-@media (prefers-reduced-motion:reduce){#coins.pop,#coins.pop svg.coin,#coins.short{animation:none}}
+@media (prefers-reduced-motion:reduce){#coins.pop,#coins.pop img.coin,#coins.short{animation:none}}
 /* phones: the plank border-image left the middle of short pills see-through, so paint the plank's own wood behind them */
 body.skin-c #coins,body.skin-c #stars{background:linear-gradient(#e2a660,#c2783a 55%,#a6602a) padding-box!important}
 #coins svg.i.coin{width:28px!important;height:28px!important;padding:0!important;margin-left:4px}

@@ -14,6 +14,7 @@ import { ITEMS, toolTier } from '../items/items.js';
 import { BLOCKS, BLOCK } from '../world/voxel.js';
 import { angDiff } from '../core/core.js';
 import { levelAt, maxLevelFor, cellsFor, swingProfile } from './charge.js';
+import { BuildGuide } from './build-guide.js';
 /* charge swing comes with the new family, which everyone plays since 2026-12-05; game.html?fam=old brings back the old models and hold-to-dig */
 /* how fast the held item digs a block: its own tool fast, any other tool slow, a sword very slow (owner 2026-12-10: the sword can cut blocks too, just not worth it) */
 const digSpeed = (it, b) => it.tool && it.tool === b.tool ? (it.dig || 4) : it.kind === 'sword' ? (TUNING.dig.swordDig ?? .25) : TUNING.dig.wrongTool;
@@ -28,7 +29,7 @@ export class Player {
     this.target = null; this.tapped = null; this.mining = false; this.mineT = 0; this.mineKey = ''; this.swingT = 0; this.swing = 0; this.swingTime = 0; this.swingN = 0;
     this.root = new THREE.Group(); game.scene.add(this.root); this.model = null; this.avatar = null;
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 20), new THREE.MeshBasicMaterial({ color: '#3a2a1a', transparent: true, opacity: .22, depthWrite: false })); this.shadow.rotation.x = -Math.PI / 2; game.scene.add(this.shadow);
-    this.cursor = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)), new THREE.LineBasicMaterial({ color: '#1b1208', transparent: true, opacity: .75 })); this.cursor.visible = false; game.scene.add(this.cursor);
+    this.cursor = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)), new THREE.LineBasicMaterial({ color: '#1b1208', transparent: true, opacity: .75 })); this.cursor.visible = false; game.scene.add(this.cursor); this.guide = new BuildGuide(game.scene);
     this.crackTex = cracks(); this.glowTex = {}; this.crackMat = new THREE.MeshBasicMaterial({ map: this.crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); this.glowMat = new THREE.MeshBasicMaterial({ map: this.crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }); this.crack = new THREE.Mesh(new THREE.BoxGeometry(1.012, 1.012, 1.012), this.crackMat); this.crack.visible = false; game.scene.add(this.crack);
   }
   setModel(m, def){ if (this.model) this.root.remove(this.model); this.model = m; this.avatar = def; if (m){ this.root.add(m); this.body.h = def.size * .95; } }
@@ -53,8 +54,21 @@ export class Player {
     if (!t && g.cam.mode !== 'first' && !inp.hover){ const d = new THREE.Vector3(Math.sin(this.face), -this.body.h * .85, Math.cos(this.face)).normalize(); t = W.raycast(this.eye(), d, 3); }   /* no pointer: look at the ground one cell ahead, whatever the character's height (a fixed angle overshot the reach of the taller son, so the hoe and shovel did nothing, 2026-12-04) */
     if (t && !this.inReach(t)) t = null;
     this.target = t;
-    this.cursor.visible = !!t; if (t) this.cursor.position.copy(W.center(t.x, t.y, t.z));
+    /* holding a block: show where it would go and whether it fits (build-guide.js); otherwise the outline on the aimed block */
+    const it = g.inv && g.inv.item, c = t && g.rules.build && it && it.place != null && !it.farm ? this.placeCell(t) : null;
+    if (c){ this.guide.show(W, c.x, c.y, c.z, it.place, c.ok); this.cursor.visible = false; }
+    else { this.guide.hide(); this.cursor.visible = !!t; if (t) this.cursor.position.copy(W.center(t.x, t.y, t.z)); }
   }
+  /* the cell a held block would be built in when aiming at t, and whether it can go there (the same checks place() makes) */
+  placeCell(t){ const g = this.g, W = g.world, B = this.body, inBody = (x, y, z) => Math.abs(B.x - W.wx(x)) < .5 + B.r && Math.abs(B.z - W.wx(z)) < .5 + B.r && y < B.y + B.h && y + 1 > B.y;
+    let x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
+    // aiming at the side of a block at your feet would build into yourself: build on top of it instead
+    if (inBody(x, y, z) && t.n[1] === 0 && !W.solid(t.x, t.y + 1, t.z) && !inBody(t.x, t.y + 1, t.z)){ x = t.x; y = t.y + 1; z = t.z; }
+    if (!W.inside(x, y, z) || W.solid(x, y, z) || y < 1 || inBody(x, y, z)) return { x, y, z, ok: false };
+    if (W.lock && W.lock(x, z)) return { x, y, z, ok: false, locked: true };
+    const bx = W.wx(x), bz = W.wx(z);
+    for (const m of g.mobs.list) if (!m.dead && Math.abs(m.body.x - bx) < .5 + m.body.r && Math.abs(m.body.z - bz) < .5 + m.body.r && y < m.body.y + m.body.h && y + 1 > m.body.y) return { x, y, z, ok: false };
+    return { x, y, z, ok: true }; }
   tap(sx, sy){ const g = this.g; ray.setFromCamera(v2.set(sx / innerWidth * 2 - 1, -sy / innerHeight * 2 + 1), g.camera); const t = g.world.raycast(ray.ray.origin, ray.ray.direction, 40); this.tapped = t && this.inReach(t) ? t : null; }
 
   jump(){ if (this.body.ground){ this.stand(); this.body.vy = this.sp > 0 ? TUNING.player.jump : TUNING.player.tiredJump; this.body.ground = false; this.tire(TUNING.stamina.jump); this.g.sound.play('jump'); } }
@@ -265,14 +279,8 @@ export class Player {
     if (it.food){ if (this.action || (this.hp >= this.maxHp && !it.food.buff)) return this.nope(g.inv.sel); this.action = { type: 'eat', t: 0, dur: .9, at: .62, food: it }; g.sound.play('eat'); return; }
     if (it.place === undefined) return this.nope(g.inv.sel);
     const W = g.world, t = this.target; if (!g.rules.build || !t) return this.nope();
-    const B = this.body, inBody = (x, y, z) => Math.abs(B.x - W.wx(x)) < .5 + B.r && Math.abs(B.z - W.wx(z)) < .5 + B.r && y < B.y + B.h && y + 1 > B.y;
-    let x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
-    // aiming at the side of a block at your feet would build into yourself: build on top of it instead
-    if (inBody(x, y, z) && t.n[1] === 0 && !W.solid(t.x, t.y + 1, t.z) && !inBody(t.x, t.y + 1, t.z)){ x = t.x; y = t.y + 1; z = t.z; }
-    if (!W.inside(x, y, z) || W.solid(x, y, z) || y < 1 || inBody(x, y, z)) return this.nope();
-    if (W.lock && W.lock(x, z)){ this.lockedSay(); return this.nope(); }
-    const bx = W.wx(x), bz = W.wx(z);
-    for (const m of g.mobs.list) if (!m.dead && Math.abs(m.body.x - bx) < .5 + m.body.r && Math.abs(m.body.z - bz) < .5 + m.body.r && y < m.body.y + m.body.h && y + 1 > m.body.y) return this.nope();
+    const c = this.placeCell(t), { x, y, z } = c;
+    if (!c.ok){ if (c.locked) this.lockedSay(); return this.nope(); }
     g.inv.takeSel(); W.set(x, y, z, it.place); g.deco.clear(x, z);
     g.particles.burst(W.center(x, y, z), { color: tint(BLOCKS[it.place].id), n: 6, speed: 1.5, up: 1.5 }); g.sound.play('place'); this.swing = .25;
     g.track('block_place', { block: BLOCKS[it.place].id, x, y, z }); g.bus.emit('block_place', { x, y, z, b: it.place });
