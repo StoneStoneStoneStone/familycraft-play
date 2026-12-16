@@ -184,7 +184,10 @@ export class Player {
     if (!n) return this.nope(); this.wearTool(); g.sound.play('dig'); if (lv >= 2) g.sound.play('slam'); if (!lv) this.tire(TUNING.stamina.till);
     g.cam.shake = Math.max(g.cam.shake, J.strikeShake * (1 + lv * .8)); g.hitStop(J.strikeStopMs * (1 + lv)); g.track('farm', { action: 'till', crop: '', n, level: lv }); g.saveSoon(); }
   // A charged pour shares every watered cell and uses one can charge (owner 2026-12-05).
-  waterStrike(lv, t = this.target){ const g = this.g, F = g.farm, W = g.world; let n = 0;
+  waterStrike(lv, t = this.target){ const g = this.g, F = g.farm, W = g.world, I = g.inv, c = I.water(), per = Math.max(1, TUNING.can.perPour); let n = 0;
+    if (c && c.w < c.cap && this.nearWater()) return this.refillCan();   /* facing the sea, creek or pond: fill up instead (owner 2026-12-16) */
+    if (c && c.w < per) return this.canEmpty();
+    if (c) lv = Math.min(lv, Math.floor(c.w / per));   /* a charged pour bigger than the water left pours what is left */
     if (t && g.rules.build){
       const shut = (x, z) => W.lock && W.lock(x, z) && !(F.wildAt && F.wildAt(x, z));   /* the corn field is locked, but its corn can always be watered */
       if (!lv && shut(t.x, t.z)){ this.lockedSay(); return this.nope(); }
@@ -192,7 +195,17 @@ export class Player {
         g.particles.burst(W.center(x, y, z).add(new THREE.Vector3(0, 1, 0)), { color: '#7fd7ff', n: 12, speed: 1.2, up: .2, size: .5, gravity: 14 });
         F.share(x, y, z, 'water', null); } }
     if (n || !this.action){ this.action = { type: 'water', t: 0, dur: .9, at: 99 }; g.sound.play('water'); }
-    if (n){ this.wearTool(); this.swing = .3; g.track('farm', { action: 'water', crop: '', n, level: lv }); g.saveSoon(); } }
+    if (n){ if (c) I.pour(per * Math.max(1, lv)); this.wearTool(); this.swing = .3; g.track('farm', { action: 'water', crop: '', n, level: lv }); g.saveSoon(); }
+    else if (c && c.w >= c.cap && this.nearWater()) g.hud.say(g.t('can_full'), 1500); }
+  // Watering-can water (owner 2026-12-16): the cell ahead (or two ahead, past a bank) is open sea, creek or pond, not a deck or a boat
+  nearWater(){ const g = this.g, R = g.room, W = g.world; if (!R.isWater) return false; const b = this.body, fx = Math.sin(this.face), fz = Math.cos(this.face);
+    for (const d of [0, .9, 1.8]){ const [x, , z] = W.cellOf(b.x + fx * d, 0, b.z + fz * d); if (R.isWater(x, z) && !R.fishBlocked?.(x, z)){ this.waterCell = [x, z]; return true; } } return false; }
+  refillCan(){ const g = this.g, b = this.body, C = TUNING.can; if (this.action && this.action.type !== 'charge') return; g.hud.filling = true; if (!g.inv.refill()) return;
+    this.action = { type: 'water', t: 0, dur: Math.max(.2, C.fillSec), at: 99 }; this.swing = .3; g.sound.play('fill');
+    const [wx, wz] = this.waterCell, at = new THREE.Vector3(g.world.wx(wx) + Math.sin(this.face) * 1.1, (g.room.waterHeight?.(wx, wz) ?? SEA) + .1, g.world.wx(wz) + Math.cos(this.face) * 1.1);   /* the splash sits on the open water nearWater found, a little out from the bank so his body does not hide it */
+    g.particles.ring(at, '#e6fbff', 2.2); g.particles.burst(at, { color: '#7fd7ff', n: 16, speed: 2, up: 7, size: 1.7, life: .8, gravity: 14 }); g.particles.burst(at, { color: '#f4fdff', n: 8, speed: 1.2, up: 5.5, size: 1.3, life: .7, gravity: 12 });   /* tall enough to clear a creek bank 1.5 blocks up */   /* big enough to read from the follow camera on a phone */
+    g.hud.canFull(); g.track('farm', { action: 'refill', crop: '', n: g.inv.water()?.cap || 0, level: 0 }); g.saveSoon(); }
+  canEmpty(){ const g = this.g; this.nope(g.inv.sel); const n = performance.now(); if (this.dryT && n - this.dryT < 3000) return; this.dryT = n; g.hud.say(g.t('can_empty'), 3500); }
   // the block being dug is drawn by a stand-in copy (world.proxy) so it can squash and flash on every strike (mining juice step 1)
   stopDig(){ this.mineT = 0; this.mineKey = ''; this.crackK = 0; this.glowing = false; this.crack.visible = false; this.dropProxy(); }
   dropProxy(){ if (this.proxy){ this.g.scene.remove(this.proxy); this.proxy.material.forEach(m => m.emissiveIntensity = 0); this.proxy = null; } this.g.world.hide(); }
@@ -384,6 +397,7 @@ export class Player {
 
   update(dt, t, impactPaused = false){
     const g = this.g, inp = g.input, b = this.body, first = g.cam.mode === 'first';
+    { const w = g.inv.water(); g.hud.fillChip(!!w && w.w < w.cap && this.nearWater()); }   /* facing water with a can that is not full: the main button says Fill */
     const stats = playerStats(), maxSp = maxStamina(TUNING.player.stamina, stats.sta) + (this.buff?.id === 'energy' ? TUNING.crops.buff.energyStamina : 0);
     if (maxSp !== this.maxSp){ this.maxSp = maxSp; this.sp = Math.min(this.sp, maxSp); g.hud.stamina(this.sp, maxSp); }
     const mag = Math.min(1, Math.hypot(inp.move.x, inp.move.y));

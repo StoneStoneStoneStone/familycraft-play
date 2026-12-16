@@ -1,6 +1,7 @@
 // On-screen interface: profile chip with hearts, goal counter, hint sign, 6-slot hotbar + bag, action
 // buttons (jump, dig/hit held, use/place) and view switch, settings. It shows state and forwards taps.
 import { ITEMS, HOTBAR, RECIPES } from '../items/items.js';
+import { TUNING } from '../data/tuning.js';
 import { cards } from '../data/cards.js';
 import { BLOCKS, blockMaterials } from '../world/voxel.js';
 import { i18n } from '../core/i18n.js';
@@ -118,9 +119,23 @@ export class Hud {
     // watering can = watering, box = things you place, sprout = seeds, apple = food. The pictures are painted buttons in img/ui/b/.
     const it = inv.item, kind = it.kind === 'rod' ? 'rod' : it.melee && !it.tool ? 'sword' : it.tool ? 'hammer' : it.farm === 'water' ? 'water' : it.farm === 'plant' ? 'sprout' : it.food ? 'apple' : it.place !== undefined ? 'box' : 'hand';
     const m = $('bMine'); if (m.dataset.kind !== kind){ m.dataset.kind = kind; m.innerHTML = ''; m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap'); }
+    this.ring(m);
     this.mainUses = ['water', 'sprout', 'apple', 'box', 'rod'].includes(kind);   // these act once per press (place, plant, water, eat, cast the rod); the rest dig or hit while held
     if ($('bagP').classList.contains('on')) this.drawBag(); if ($('craftP').classList.contains('on')) this.drawCraft();
   }
+  // the ring round the main button (owner pick A 2026-12-16): a can's water in blue; for anything else that wears out (tools,
+  // swords, rods) the wear left in green / yellow / red once it has been used; nothing for items that never run out
+  ring(m = $('bMine')){ let r = $('actRing'); if (!r){ r = document.createElement('i'); r.id = 'actRing'; } if (r.parentNode !== m) m.appendChild(r);
+    const inv = this.g.inv, s = inv.slots[inv.sel], it = s && ITEMS[s.id], w = inv.water(); let k = null, c = '';
+    if (w){ k = w.w / w.cap; c = '#3fb6ff'; r.dataset.kind = 'water'; }
+    else if (it && it.dur && s.d !== undefined && s.d < it.dur){ k = s.d / it.dur; c = k > .5 ? '#6BCB4F' : k > .2 ? '#FFC94D' : '#E5484D'; r.dataset.kind = 'wear'; }
+    r.hidden = k === null; if (k !== null){ r.style.setProperty('--k', k.toFixed(3)); r.style.setProperty('--c', c); r.style.setProperty('--fill', (w && this.filling ? TUNING.can.fillSec : .25) + 's'); }
+    m.classList.toggle('dry', !!w && w.w <= 0); this.filling = false; }
+  // facing water with a can that is not full: a small "Fill" tag sits over the main button
+  fillChip(on){ const m = $('bMine'); let f = $('fillChip'); if (!on){ if (f) f.hidden = true; return; } if (!f){ f = document.createElement('b'); f.id = 'fillChip'; } if (f.parentNode !== m) m.appendChild(f);
+    const tx = i18n.t('can_fill'); if (f.textContent !== tx) f.textContent = tx; f.hidden = false; }
+  // the can is full: the ring fills up over fillSec and a word pops up over the player
+  canFull(){ const e = document.createElement('div'); e.className = 'canPop'; e.textContent = i18n.t('can_full'); document.body.appendChild(e); setTimeout(() => e.remove(), 1300); }
   bag(open){ $('bagP').classList.toggle('on', open); if (open){ this.pick = null; this.drawBag(); this.bagRail(); } }
   /* the bag's own scroll rail (owner 2026-12-10: phones hide the browser scrollbar): shows how far down you are, drag it or tap it to scroll */
   bagRail(){ const G = $('bagGrid'), R = $('bagRail'), T = $('bagThumb'); if (!G || !R) return;

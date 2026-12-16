@@ -114,6 +114,9 @@ for (const { id } of FISH) ITEMS['fish_' + id] = { icon: 'fish_' + id, fish: id,
 for (const { id } of JUNK) ITEMS['junk_' + id] = { icon: 'junk_' + id, junk: id, kind: 'junk', stack: 16 };   /* odd finds (2026-12-10): only sold to the Fishy Cat, 1 coin each */
 for (const k of ['worm', 'shrimp', 'glow']) ITEMS['bait_' + k] = { icon: 'bait_' + k, bait: k, stack: 32 };
 export const ALIAS = { can_wood: 'can', corn_seeds: 'seeds_corn' };   // ids that were renamed: saves made 2026-12-05..08 hold can_wood, which is now 'can'; the web island v6 build (2026-12-09) gave corn_seeds, merged into seeds_corn 2026-12-10
+// Watering-can water (owner 2026-12-16): how many pours a full can of this tier holds (0 = not a can); read at call time, as tuning.js loads after this file
+export const canCap = it => it && it.line === 'can' ? Math.max(1, Math.round(TUNING.can['cap' + it.mat[0].toUpperCase() + it.mat.slice(1)] ?? 5)) : 0;
+const extra = (it, s = {}) => ({ ...(it.dur ? { d: s.d ?? it.dur } : {}), ...(it.line === 'can' ? { w: Math.min(canCap(it), s.w ?? canCap(it)) } : {}) });   /* wear left, and a can's water (full when a save has none) */
 export const toolTier = it => (it && (it.tool || it.kind === 'sword' || it.kind === 'rod') && it.mat) || 'wood';   // material of a held tool, sword or rod; anything else counts as wood
 for (const [id, it] of Object.entries(ITEMS)){ it.id = id; if (it.place !== undefined) it.icon = 'block'; }
 export const HOTBAR = 8, BAG = 22;   // 8 shortcut slots (owner 2026-11-27); 30 slots in all, so older saves still fit
@@ -121,7 +124,7 @@ export const HOTBAR = 8, BAG = 22;   // 8 shortcut slots (owner 2026-11-27); 30 
 export class Inventory {
   constructor(bus, start = []){
     this.bus = bus; this.slots = Array(HOTBAR + BAG).fill(null); this.sel = 0;
-    if (Array.isArray(start)) start.forEach((s, i) => { if (s && ALIAS[s.id]) s = { ...s, id: ALIAS[s.id] }; if (s && ITEMS[s.id]) this.slots[i] = { id: s.id, n: s.n, ...(ITEMS[s.id].dur ? { d: s.d ?? ITEMS[s.id].dur } : {}) }; });
+    if (Array.isArray(start)) start.forEach((s, i) => { if (s && ALIAS[s.id]) s = { ...s, id: ALIAS[s.id] }; if (s && ITEMS[s.id]) this.slots[i] = { id: s.id, n: s.n, ...extra(ITEMS[s.id], s) }; });
     else for (const [id, n] of Object.entries(start || {})) this.add(id, n, true);
   }
   get item(){ const s = this.slots[this.sel]; return s ? ITEMS[s.id] : ITEMS.hand; }
@@ -130,7 +133,7 @@ export class Inventory {
     if (id === 'coin') return this.collectCoins?.(n) ?? 0;
     const it = ITEMS[id]; if (!it) return 0; const max = it.stack || 1; let left = n, first = -1;
     for (let i = 0; i < this.slots.length && left; i++){ const s = this.slots[i]; if (s && s.id === id && s.n < max){ const k = Math.min(left, max - s.n); s.n += k; left -= k; if (first < 0) first = i; } }
-    for (let i = 0; i < this.slots.length && left; i++) if (!this.slots[i]){ const k = Math.min(left, max); this.slots[i] = { id, n: k, ...(it.dur ? { d: it.dur } : {}) }; left -= k; if (first < 0) first = i; }
+    for (let i = 0; i < this.slots.length && left; i++) if (!this.slots[i]){ const k = Math.min(left, max); this.slots[i] = { id, n: k, ...extra(it) }; left -= k; if (first < 0) first = i; }
     if (!quiet) this.bus.emit('inv', { id, gained: n - left, slot: first }); return n - left;
   }
   takeSel(n = 1){ const s = this.slots[this.sel]; if (!s || s.n < n) return false; s.n -= n; if (!s.n) this.slots[this.sel] = null; this.bus.emit('inv', { gained: -n, slot: this.sel }); return true; }
@@ -142,5 +145,9 @@ export class Inventory {
   remove(id, n){ for (let i = this.slots.length - 1; i >= 0 && n; i--){ const s = this.slots[i]; if (s && s.id === id){ const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) this.slots[i] = null; } } }
   canCraft(r){ return (!r.needsCard || cards.has(r.needsCard)) && Object.entries(r.need).every(([id, n]) => this.count(id) >= n); }
   craft(r){ if (!this.canCraft(r)) return false; for (const [id, n] of Object.entries(r.need)) this.remove(id, n); this.add(r.out, r.n); return true; }
-  save(){ return this.slots.map(s => s && { id: s.id, n: s.n, ...(s.d !== undefined ? { d: s.d } : {}) }); }
+  // the held can's water: pour uses n (never more than is left, returns how much), refill fills it (owner 2026-12-16)
+  water(i = this.sel){ const s = this.slots[i], it = s && ITEMS[s.id], cap = canCap(it); return cap ? { w: s.w ?? cap, cap } : null; }
+  pour(n = 1){ const s = this.slots[this.sel], c = this.water(); if (!c) return 0; const k = Math.max(0, Math.min(n, c.w)); s.w = c.w - k; if (k) this.bus.emit('inv', { water: true, slot: this.sel }); return k; }
+  refill(){ const s = this.slots[this.sel], c = this.water(); if (!c) return false; s.w = c.cap; this.bus.emit('inv', { water: true, refill: true, slot: this.sel }); return true; }
+  save(){ return this.slots.map(s => s && { id: s.id, n: s.n, ...(s.d !== undefined ? { d: s.d } : {}), ...(s.w !== undefined ? { w: s.w } : {}) }); }
 }

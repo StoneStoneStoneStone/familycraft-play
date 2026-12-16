@@ -276,3 +276,16 @@ body.skin-c #hint.noRope::before,body.skin-c #hint.noRope::after{display:none}
 
 /* walk stick (owner 2026-12-10): see-through while untouched, full colour while held; numbers in TUNING.joy */
 #joy{opacity:var(--joy-idle,.4);transition:opacity var(--joy-fade,180ms) ease}#joy.live{opacity:1}
+
+/* watering-can water + wear ring round the main button (owner pick A 2026-12-16, design/water-can/board.png) */
+@property --k{syntax:'<number>';inherits:true;initial-value:1}
+#actRing{position:absolute;inset:-8px;border-radius:50%;pointer-events:none;z-index:3;transition:--k var(--fill,.25s) ease-out;
+  background:conic-gradient(var(--c,#3fb6ff) calc(var(--k) * 360deg), rgba(42,22,6,.72) 0);
+  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))}
+#actRing[hidden]{display:none}
+#bMine.dry,html body #act #bMine.dry{filter:drop-shadow(0 5px 0 #2a1404) drop-shadow(0 10px 10px rgba(40,20,5,.35)) grayscale(.85) brightness(.9)}
+#fillChip{position:absolute;left:50%;top:-26px;transform:translateX(-50%);z-index:4;pointer-events:none;padding:2px 10px;border-radius:12px;background:#fff3d6;border:2.5px solid #0f5a8a;color:#0f5a8a;font:800 13px/17px inherit;font-family:inherit;white-space:nowrap;box-shadow:0 3px 0 rgba(15,90,138,.35);animation:fillIn .25s ease-out}
+#fillChip[hidden]{display:none}
+@keyframes fillIn{from{transform:translate(-50%,6px) scale(.8);opacity:0}}
+.canPop{position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:60;pointer-events:none;font-weight:900;font-size:22px;color:#fff;-webkit-text-stroke:5px #0f5a8a;paint-order:stroke fill;text-shadow:0 3px 0 #0f5a8a;animation:canPop 1.3s ease-out forwards}
+@keyframes canPop{0%{transform:translate(-50%,10px) scale(.6);opacity:0}15%{transform:translate(-50%,0) scale(1.15);opacity:1}30%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{transform:translate(-50%,-24px);opacity:0}}
