@@ -1,7 +1,7 @@
 import { createBeaver } from '../beaver.js';
 import { createSfx } from '../sfx.js';
 import { frameTelemetry, nextJob, saveProgress } from '../v2/game.js';
-import { addSticker, albumOf, dayKeyOf, replaySearch, wageDue } from '../v2/page-logic.js';
+import { addSticker, albumOf, dayKeyOf, markSketched, replaySearch, wageDue, wasSketched } from '../v2/page-logic.js';
 import { tuning } from '../v2/rules.js';
 import { createScene } from '../v2/scene.js';
 import { createUI } from '../v2/ui.js';
@@ -27,7 +27,8 @@ function segmentDistance(p, a, b) {
 export function startC({ job, index, daily, lang, shell, store, prevBest }) {
   const en = lang === 'en', cfg = tuning().c;
   const t0 = Date.now(), canvas = document.getElementById('c'), muted = store.getItem('fc-bridge-mute') === '1';
-  const sfx = createSfx({ muted });
+  const sfx = createSfx({ muted: store.getItem('fc-bridge-sfx-off') === '1' });
+  sfx.play.matOf = id => build.beams.find(beam => beam.id === id)?.mat;
   sfx.music(true);
   const unlock = e => { if (e.isTrusted) sfx.unlock(); };
   for (const event of ['pointerdown', 'pointerup', 'keydown']) addEventListener(event, unlock, true);
@@ -36,7 +37,7 @@ export function startC({ job, index, daily, lang, shell, store, prevBest }) {
   let build = newBuild(job), mode = 'build', tickShow = null, result, pass, posted = false, hintId, selected;
   const gogglesKey = 'fc-bridge-c-goggles';
   let gogglesAvailable = store.getItem(gogglesKey) === '1';
-  let tests = 0, goggles = false, capStar = false, liveForce = {}, lastFailure = null;
+  let tests = 0, goggles = false, capStar = !daily && wasSketched(job.id, store), liveForce = {}, lastFailure = null;
   let drag = null, previewTimer = null, previewLast = -Infinity, ready = false;
   const history = [], goals = goalsC(job);
   const scene = createScene(canvas, job.cfg, {
@@ -59,9 +60,9 @@ export function startC({ job, index, daily, lang, shell, store, prevBest }) {
     album: () => albumOf(store),
     onLever: lever, onUndo: undo, onAgain: again, onHint: hint, onTrash: trash,
     onGoggles() { goggles = !goggles; refresh(); paintForce(liveForce); },
-    onMute(on) { sfx.setMuted(on); beaver.setMuted(on); },
+    onMute(on) { beaver.setMuted(on); }, onSfx(off) { sfx.setMuted(off); },
     onBand(b) { post(); store.setItem('fc-band', b); nav('band', b); },
-    onReplay() { location.search = replaySearch(location.search, index + 1, daily); },
+    onReplay() { const q = new URLSearchParams(replaySearch(location.search, index + 1, daily)); q.set('retry', '1'); location.search = q.toString(); },
     onNext(n) { nav('job', n); },
     onBack() { if (beaver.muted) return back(); beaver.say('e1'); setTimeout(back, 2500); },
   });
@@ -79,7 +80,7 @@ export function startC({ job, index, daily, lang, shell, store, prevBest }) {
     ui.setMode(mode);
     ui.setUndo(mode === 'build' && !!history.length);
     ui.setGoggles(gogglesAvailable && mode !== 'testing', goggles);
-    ui.setStars({ got: mode === 'passed' && pass ? pass.reasons.map(r => r.got) : null, over: build.coins > job.par, capped: capStar });
+    ui.setStars({ got: mode === 'passed' && pass ? pass.reasons.map(r => r.got) : null, over: build.coins > job.par, used: build.coins, capped: capStar });
     view.setBuildMode(mode === 'build');
     fit();
   }
@@ -117,7 +118,7 @@ export function startC({ job, index, daily, lang, shell, store, prevBest }) {
       sfx.play('refuse');
       return false;
     }
-    sfx.play('beam-place');
+    sfx.play('beam-place', { m: mat });
     change(added.build);
     view.pop(added.beam.id);
     return true;
@@ -126,12 +127,13 @@ export function startC({ job, index, daily, lang, shell, store, prevBest }) {
     if (mode !== 'build' || !selected) return false;
     const beam = build.beams.find(b => b.id === selected);
     if (!beam) return false;
-    sfx.play('pickup-wood');
+    sfx.play('trash');
     change(removeBeam(build, beam));
     return true;
   }
   function undo() {
     if (mode !== 'build' || !history.length) return false;
+    sfx.play('undo');
     change(history.pop(), false);
     return true;
   }
@@ -184,23 +186,30 @@ export function startC({ job, index, daily, lang, shell, store, prevBest }) {
   canvas.addEventListener('pointermove', e => {
     if (!drag || drag.id !== e.pointerId) return;
     const p = screen(e);
+    if (!drag.moved && drag.a && Math.hypot(p.x - drag.start.x, p.y - drag.start.y) >= DRAG_SLOP) sfx.play('drag-start');
     drag.moved ||= Math.hypot(p.x - drag.start.x, p.y - drag.start.y) >= DRAG_SLOP;
     if (drag.moved && drag.a) {
       const target = endPoint(p, drag.a, drag.mat);
       const length = target ? Math.hypot(target.x - drag.a.x, target.y - drag.a.y) : 0;
       const price = Math.ceil(cfg.materials[drag.mat].price * length - 1e-9);
+      sfx.stretch(length);
+      if (target?.clamped && !drag.clamped) sfx.play('clamp');
+      drag.clamped = !!target?.clamped;
       const longest = target?.clamped ? (en ? ' · longest' : ' · ยาวสุดแล้ว') : '';
       const quote = length ? (en ? `${+length.toFixed(2)} cells · ${price} coins` : `${+length.toFixed(2)} ช่อง · ${price} เหรียญ`) + longest : '';
       view.preview(drag.a, target || view.point(p.x, p.y), drag.mat, quote, p);
     }
   });
-  function clearDrag() { drag = null; view.preview(null); }
+  function clearDrag() { drag = null; view.preview(null); sfx.stretch(null); }
   canvas.addEventListener('pointercancel', clearDrag);
+  addEventListener('orientationchange', clearDrag);
+  new MutationObserver(() => { if (drag && ui.modalOpen()) clearDrag(); }).observe(document.body, { childList: true, subtree: true });
   canvas.addEventListener('lostpointercapture', clearDrag);
   canvas.addEventListener('pointerup', e => {
     if (!drag || drag.id !== e.pointerId) return;
     const { a, moved, start, mat } = drag, p = screen(e);
     clearDrag();
+    if (ui.modalOpen() || (mode !== 'build' && mode !== 'result')) return;
     if (moved || Math.hypot(p.x - start.x, p.y - start.y) >= DRAG_SLOP) {
       const b = a && endPoint(p, a, mat);
       if (b && (b.x !== a.x || b.y !== a.y) && place(a, { x: b.x, y: b.y }, mat) && b.clamped && !toldLongest) {
@@ -210,8 +219,8 @@ export function startC({ job, index, daily, lang, shell, store, prevBest }) {
       return;
     }
     const beaverBox = scene.beaverSpot()?.rect;
-    if (beaverBox && p.x >= beaverBox.l && p.x <= beaverBox.r && p.y >= beaverBox.t && p.y <= beaverBox.b) {
-      beaver.replay();
+    if (beaverBox && p.x >= beaverBox.l - 18 && p.x <= beaverBox.r + 18 && p.y >= beaverBox.t - 18 && p.y <= beaverBox.b + 18) {
+      if (mode === 'build' && build.beams.length) lever();   // the lever on the platform tests, same as the button
       return;
     }
     let best = HIT_RADIUS, hit;
@@ -226,21 +235,39 @@ export function startC({ job, index, daily, lang, shell, store, prevBest }) {
     else { selected = null; view.setSelection(null); }
   });
 
+  let critterFound = false;
   function findCritter() {
     const id = scene.critterId();
-    if (!id) return;
+    if (!id || critterFound) return;
+    critterFound = true;
     const sticker = addSticker(id, store);
     scene.snailFound();
-    if (sticker.added) sfx.play('ting');
+    if (sticker.added) sfx.play('sticker');
     beaver.say('s1');
     return { sticker: id, added: sticker.added };
   }
   function hint(asked = true) {
     if (mode === 'testing' || mode === 'passed') return;
-    if (asked) shell.hint();
-    hintId = !tests ? job.idea : tests === 1 ? REASON[result.outcome] : tests === 2 ? job.idea : 'h3';
-    if (tests >= 3) { capStar = true; view.sketch(solutionC(job)); refresh(); }
-    beaver.say(hintId, { queue: !asked, big: asked });
+    // After a failed test Beaver names the problem; an idea or the answer sketch only when the child taps the bulb.
+    if (!asked) {
+      hintId = REASON[result?.outcome] || job.idea;
+      beaver.say(hintId, { queue: true, big: false });
+      if (tests >= 2) ui.say(lang === 'en' ? 'Need an idea? Tap the light bulb.' : 'อยากได้ไอเดีย แตะหลอดไฟนะ', 4200);
+      return;
+    }
+    const sketch = tests >= 3;
+    const open = () => {
+      shell.hint();
+      hintId = !tests ? job.idea : tests === 1 ? REASON[result.outcome] : tests === 2 ? job.idea : 'h3';
+      if (sketch) {
+        capStar = true;
+        if (!daily) markSketched(job.id, store);
+        view.sketch(solutionC(job)); refresh();
+      }
+      beaver.say(hintId, { big: true });
+    };
+    if (sketch && !capStar) ui.confirmSketch(open);
+    else open();
   }
   function post() {
     if (!pass || posted || parent === window) return;
@@ -287,7 +314,14 @@ export function startC({ job, index, daily, lang, shell, store, prevBest }) {
           tickShow = null;
           if (passed) {
             mode = 'passed'; post(); refresh();
-            sfx.play('levelup');
+            if (!daily) markSketched(job.id, store, false);
+            if (job.ref) {
+              const beams = build.beams.length, beat = build.coins < job.ref.coins || (build.coins === job.ref.coins && beams < job.ref.beams);
+              const tie = build.coins === job.ref.coins && beams === job.ref.beams;
+              setTimeout(() => ui.say(en ? `You: ${build.coins} coins · ${beams} beams. Uncle: ${job.ref.coins} · ${job.ref.beams}. ${beat ? 'You beat Uncle!' : tie ? 'Same as Uncle!' : 'Try to beat Uncle!'}`
+                : `หนู: ${build.coins} เหรียญ · ${beams} คาน  ลุง: ${job.ref.coins} · ${job.ref.beams}  ${beat ? 'ชนะลุงแล้ว!' : tie ? 'เท่าลุงเลย!' : 'ลองชนะลุงดูนะ!'}`, 6000), 600);
+            }
+            try { sessionStorage.setItem('fc-bridge-retry:' + job.id, JSON.stringify({ build, missed: pass.reasons.filter(r => !r.got).map(r => r.why) })); } catch (e) {}
             const key = 'fc-bridge-daily-paid', dayKey = dayKeyOf();
             const paid = wageDue({ daily, prevBest, paidDay: store.getItem(key), dayKey });
             if (daily && paid) store.setItem(key, dayKey);
@@ -319,19 +353,34 @@ export function startC({ job, index, daily, lang, shell, store, prevBest }) {
     refresh(); schedulePreview();
     return true;
   }
+  let tutorialHand = null;
+  // C1: the ghost hand keeps showing a bolt-to-bolt drag until the child makes the first beam.
   function tutorial() {
-    if (job.id !== 'c1' || store.getItem('fc-bridge-c-tutorial')) return;
-    store.setItem('fc-bridge-c-tutorial', '1');
+    if (job.id !== 'c1' || tutorialHand || build.beams.length) return;
     const a = view.project(job.anchors[0]), b = view.project(job.anchors[2]);
     const hand = document.createElement('div');
     hand.className = 'c-ghost-hand';
     hand.innerHTML = '<svg viewBox="0 0 40 44" fill="#fff2d9" stroke="#794826" stroke-width="2"><path d="M15 3c-3 0-4 2-4 5v17l-4-4c-4-3-8 1-5 5l9 12c2 3 5 4 9 4h7c6 0 10-5 10-12V19c0-4-5-5-7-2v-2c0-4-5-5-7-2v-1c0-4-5-5-7-2V7c0-3 0-4-1-4z"/></svg>';
     document.body.append(hand);
     const pose = p => 'translate(' + (p.x - 13) + 'px,' + (p.y - 4) + 'px)';
-    const animation = hand.animate([{ transform: pose(a), opacity: 0 }, { transform: pose(a), opacity: .85, offset: .15 },
-      { transform: pose(b), opacity: .85, offset: .8 }, { transform: pose(b), opacity: 0 }], { duration: 1900 });
-    animation.onfinish = () => hand.remove();
-    canvas.addEventListener('pointerdown', () => hand.remove(), { once: true });
+    hand.animate([{ transform: pose(a), opacity: 0 }, { transform: pose(a), opacity: .85, offset: .15 },
+      { transform: pose(b), opacity: .85, offset: .7 }, { transform: pose(b), opacity: 0, offset: .85 }, { transform: pose(b), opacity: 0 }],
+      { duration: 2300, iterations: Infinity });
+    tutorialHand = hand;
+  }
+  function endTutorial() { tutorialHand?.remove(); tutorialHand = null; }
+  canvas.addEventListener('pointerdown', () => { if (tutorialHand) tutorialHand.style.visibility = 'hidden'; });
+  addEventListener('pointerup', () => setTimeout(() => {
+    if (!tutorialHand) return;
+    if (build.beams.length) endTutorial();
+    else tutorialHand.style.visibility = '';
+  }, 400));
+  let retryNote = null;
+  if (new URLSearchParams(location.search).get('retry') === '1') {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('fc-bridge-retry:' + job.id));
+      if (saved && Array.isArray(saved.build?.joints) && Array.isArray(saved.build?.beams)) { build = saved.build; retryNote = (saved.missed || [])[0] || null; }
+    } catch (e) {}
   }
   view.sync(build); refresh();
   addEventListener('resize', () => requestAnimationFrame(fit));
@@ -341,6 +390,8 @@ export function startC({ job, index, daily, lang, shell, store, prevBest }) {
     fit();
     beaver.say(daily ? 'd1' : 'g2');
     if (job.id === 'c1') beaver.say('c-drag', { queue: true, onClose: tutorial });
+    if (job.ref && !retryNote) setTimeout(() => { if (mode === 'build') ui.say(en ? `Uncle's best: ${job.ref.coins} coins · ${job.ref.beams} beams. Can you beat it?` : `สถิติลุง: ${job.ref.coins} เหรียญ · ${job.ref.beams} คาน ชนะลุงได้ไหม?`, 5200); }, 4500);
+    if (retryNote) ui.say((en ? 'Your bridge is back. Try for: ' : 'สะพานเดิมกลับมาแล้ว ลองให้ได้: ') + (retryNote[lang] || retryNote.th).replace(/^(ยังไม่ได้: |Not yet: )/, ''), 6000);
   });
 
   window.__bridge = {
