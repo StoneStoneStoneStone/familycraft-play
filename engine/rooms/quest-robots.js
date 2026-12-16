@@ -5,6 +5,9 @@
 //   Stage B, find TurBot: his shell, head and feet lie at three island spots (robotSpots) under a bobbing marker; walk up to pick
 //   one up (one at a time, it rides over your head), walk back to TurBot and Fit it. No materials.
 //   Done: they bicker, Robobit bumps into the player, and from then on talking to either ends in their code room (game.html?room=code).
+//   Job close (owner 2026-12-16, like Beaver's bridge and Zoomy Fox's race): back on the island every code-room level pays TUNING.coins.codeJob
+//   once, on its first clear; clearing every level of a band closes the job once (TUNING.robots.finishCoins, a cheer and a thank-you),
+//   and from then on they offer a replay (robots-close.js).
 // Lines: design/npc-coder/robots-script.md (owner-tuned Thai 2026-12-10), including the light teasing between the two.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -12,6 +15,8 @@ import { i18n } from '../core/i18n.js';
 import { TUNING } from '../data/tuning.js';
 import { iconOf } from '../ui/hud.js';
 import { partOf, PARTS, BLINK_EYE } from './quest-robots-parts.js';
+import { clearedJobs, settle } from './quest/robots-close.js';
+import { DUO_LEVELS } from './quest/duo-levels.js';
 
 const ROBOBIT = [
   { id: 'head', item: 'planks', n: () => TUNING.robots.headPlanks, th: 'หัว', en: 'Head', done: 'D1', pose: 3 },
@@ -52,11 +57,16 @@ const L = {
   X2: ['t', 4, 'เธอพูดแบบนี้ทุกด่านเลย แล้วก็ชนกำแพงทุกด่านด้วย', 'You say that every level. And you hit a wall every level too.'],
   Y1: ['r', 2, 'โรโบบิทพร้อมซิ่ง! เรียงลูกศรให้ฉันหน่อย ฮิฮิ', 'Robobit is ready to race! Line up my arrows. Hee-hee!'],
   Y2: ['t', 1, 'เทอร์บอทขอทายก่อน ทั้งคู่จะหยุดช่องไหน?', 'TurBot says guess first. Where will each of us stop?'],
-  Y3: ['r', 7, 'ฉันไปไว เขาช่วยเปิดทาง ถึงด้วยกันมีของดี!', 'I go fast, he clears the way. Get us both there for a treat!']
+  Y3: ['r', 7, 'ฉันไปไว เขาช่วยเปิดทาง ถึงด้วยกันมีของดี!', 'I go fast, he clears the way. Get us both there for a treat!'],
+  Z1: ['r', 8, 'ครบทุกด่านแล้ว! เราถึงเส้นชัยพร้อมกันจริง ๆ ด้วย!', 'Every level done! We really did finish together!'],
+  Z2: ['t', 3, 'เพราะเธอช่วยวางแผนให้นะ ไม่ใช่เพราะโรโบบิทวิ่งเร็วหรอก', 'Because you planned it. Not because Robobit runs fast.'],
+  Z3: ['r', 2, 'นี่ค่าจ้างจากเวิร์กช็อปของเรา! อยากเล่นอีกเมื่อไหร่ก็แวะมานะ', 'Here’s your pay from our workshop! Come back and play any time.'],
+  V1: ['r', 2, 'กลับมาซ้อมอีกไหม? คราวนี้ฉันจะไม่ชนกำแพงเลย สัญญา!', 'Back for more practice? I won’t hit a single wall this time. Promise!'],
+  V2: ['t', 1, 'ลองเก็บดาวให้ครบทุกด่านดูสิ', 'Try to get every star on every level.']
 };
 const W = {
-  th: { help: 'ช่วยประกอบ!', later: 'ไว้ก่อน', go: 'ไปห้องเวิร์กช็อป', fit: 'ใส่', take: 'เก็บ', g_part: 'ประกอบ{p}โรโบบิท: {item} {a}/{b}', g_find: 'ตามหาชิ้นส่วนเทอร์บอท {n}/3', g_carry: 'ถือ{p}อยู่ เอาไปใส่ให้เทอร์บอท' },
-  en: { help: 'Help build!', later: 'Not now', go: 'To the workshop', fit: 'Fit ', take: 'Pick up ', g_part: 'Build Robobit’s {p}: {item} {a}/{b}', g_find: 'Find TurBot’s parts {n}/3', g_carry: 'Carrying the {p}: take it to TurBot' }
+  th: { help: 'ช่วยประกอบ!', later: 'ไว้ก่อน', go: 'ไปห้องเวิร์กช็อป', again: 'เล่นอีกครั้ง', wage: 'ได้ค่าจ้างเวิร์กช็อปหุ่นยนต์ {n} เหรียญ!', paid: 'ได้ {n} เหรียญ', done: 'ห้องหุ่นยนต์: ผ่านครบทุกด่านแล้ว!', fit: 'ใส่', take: 'เก็บ', g_part: 'ประกอบ{p}โรโบบิท: {item} {a}/{b}', g_find: 'ตามหาชิ้นส่วนเทอร์บอท {n}/3', g_carry: 'ถือ{p}อยู่ เอาไปใส่ให้เทอร์บอท' },
+  en: { help: 'Help build!', later: 'Not now', go: 'To the workshop', again: 'Play again', wage: 'Robot workshop pay: {n} coins!', paid: '+{n} coins', done: 'Robot workshop: all done!', fit: 'Fit ', take: 'Pick up ', g_part: 'Build Robobit’s {p}: {item} {a}/{b}', g_find: 'Find TurBot’s parts {n}/3', g_carry: 'Carrying the {p}: take it to TurBot' }
 };
 const ITEM = { th: { planks: 'ไม้แผ่น', stone: 'หิน', rope: 'เชือก' }, en: { planks: 'planks', stone: 'stone', rope: 'rope' } };
 
@@ -64,13 +74,13 @@ export class RobotsQuest {
   // rabbit, turtle: from Npcs.add; spots: robotSpots() from island-layout (cells)
   constructor(game, rabbit, turtle, saved, spots){
     this.g = game; this.r = rabbit; this.t = turtle; this.spots = spots; rabbit.quest = this; turtle.quest = this;
-    this.s = Object.assign({ stage: 0, accepted: false, fitted: [], carry: '', t0: 0, done: false }, saved || {});
+    this.s = Object.assign({ stage: 0, accepted: false, fitted: [], carry: '', t0: 0, done: false, paid: [], closed: [] }, saved || {});
     this.ghost = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .3, depthWrite: false, roughness: 1 });
     this.glow = new THREE.MeshStandardMaterial({ color: '#FFC94D', emissive: '#ffb300', emissiveIntensity: .5, transparent: true, opacity: .5, depthWrite: false });
     this.parts = { rabbit: this.collect(rabbit, 'rabbit'), turtle: this.collect(turtle, 'turtle') };
     this.btn = document.createElement('button'); this.btn.className = 'npc-talk fit'; this.btn.hidden = true; this.btn.onclick = () => this.press(); document.body.appendChild(this.btn);
     game.bus.on('inv', () => { this.btnKey = ''; });
-    this.lay(); this.paint(); this.clips();
+    this.lay(); this.paint(); this.clips(); this.closeJobs();
   }
   // every mesh of a robot sorted into head / body / legs, remembering its own material
   collect(n, robot){
@@ -117,7 +127,8 @@ export class RobotsQuest {
     if (P.rabbit.eye && s.stage < 1) P.rabbit.eye.material = P.rabbit.eye.userData.solid;
     if (P.turtle.eye && !s.fitted.includes('head')) P.turtle.eye.material = P.turtle.eye.userData.solid;
     this.r.def.near = s.stage >= 3 ? { th: [this.th('มาแข่งกับฉันไหม? ฉันชนะเทอร์บอทมาแล้ว… ศูนย์ครั้ง! เอ๊ะ เดี๋ยวนะ')], en: ['Wanna race? I’ve beaten TurBot… zero times! Wait.'] } : { th: [L.G1[2]], en: [L.G1[3]] };
-    this.t.def.near = s.done ? { th: [this.th('ถ้ามาเล่นด้วย ช่วยเตือนโรโบบิทให้ทายก่อนวิ่งทีนะ')], en: ['If you’re coming, please tell Robobit to guess before running.'] } : null;
+    if (this.finished()) this.r.def.near = { th: [this.th('ครบทุกด่านแล้ว! อยากเล่นอีกรอบไหม?')], en: ['All levels done! Fancy another round?'] };
+    this.t.def.near = this.finished() ? { th: [this.th('โรโบบิทเล่าเรื่องชนะให้ทุกคนฟังทั้งวันเลย')], en: ['Robobit has told everyone about winning. All day.'] } : s.done ? { th: [this.th('ถ้ามาเล่นด้วย ช่วยเตือนโรโบบิทให้ทายก่อนวิ่งทีนะ')], en: ['If you’re coming, please tell Robobit to guess before running.'] } : null;
   }
   // ---- cards ----
   card(id, extra){ const [who, pose, th, en] = L[id], n = who === 't' ? this.t : this.r;
@@ -136,7 +147,25 @@ export class RobotsQuest {
     if (!s.accepted) return [this.card('G1'), this.card('G2'), this.card('G3', { ok: this.w('help'), later: this.w('later'), onOk: () => this.accept() })];
     if (s.stage < 3) return this.have() >= this.part().n() ? [this.card('D0')] : [this.card('R1'), this.card(this.hint())];
     if (!s.done) return s.carry ? [this.card('C1')] : [this.card('F1'), this.card('F2')];
+    if (this.finished()) return [this.card('V1'), this.card('V2', { ok: this.w('again'), later: this.w('later'), onOk: () => this.enterRoom() })];
     return [this.card('X1'), this.card('X2'), this.card('Y1'), this.card('Y2'), this.card('Y3', { ok: this.w('go'), later: this.w('later'), onOk: () => this.enterRoom() })];
+  }
+  finished(){ return !!this.s.done && this.s.closed.length > 0; }
+  // ---- the job close: wages for newly cleared code-room levels, and the thank-you when a whole band is done ----
+  closeJobs(){
+    const g = this.g, s = this.s; if (!s.done) return; let progress = null;
+    try { progress = JSON.parse(localStorage.getItem('fc-quest-code-duo')); } catch (e) {}
+    const r = settle(s, clearedJobs(progress, DUO_LEVELS), DUO_LEVELS, { wage: TUNING.coins.codeJob, bonus: TUNING.robots.finishCoins });
+    if (!r.jobs.length && !r.closed.length) return;
+    if (r.coins > 0) g.coins.add(r.coins, 'code_job');
+    g.track('robots_jobs_paid', { jobs: r.jobs.length, coins: r.coins, bands_closed: r.closed.join(',') }); g.saveSoon(); g.save && g.save(); this.paint();
+    setTimeout(() => {
+      if (!r.closed.length){ if (r.coins > 0) g.hud.say(this.w('wage', { n: r.coins }), 4000); return; }
+      g.track('robots_workshop_completed', { bands: r.closed.join(',') }); g.sound.play('star'); this.play(this.r, 'cheer', true); this.play(this.t, 'win', true);
+      for (const n of [this.r, this.t]) g.particles.burst(n.p.clone().add(new THREE.Vector3(0, 1.2, 0)), { color: '#ffc94d', shape: 'star', n: 18, speed: 4 });
+      g.hud.say(this.w('done'), 4000);
+      if (!g.talking) g.npcs.say(this.r, [this.card('Z1'), this.card('Z2'), this.card('Z3', r.coins > 0 ? { note: this.w('paid', { n: r.coins }) } : {})]);
+    }, TUNING.robots.closeDelay * 1000);
   }
   accept(){ const s = this.s; s.accepted = true; s.t0 = Date.now(); this.g.track('robots_offer_answered', { answer: 'help' }); this.paint(); this.say(); this.g.saveSoon();
     return [this.card('A1'), ...(this.have() >= this.part().n() ? [this.card('D0')] : [this.card(this.hint())])]; }
