@@ -133,8 +133,6 @@ body.skin-c #who b{font-size:19px;letter-spacing:.2px}
 body.skin-c #stars{padding:8px 18px 8px 10px;font-size:21px}
 body.skin-c #stars svg.i{width:34px!important;height:34px!important;padding:5px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#fff6c8,#ffcf3f 60%,#c98a12);box-shadow:0 0 0 2px #7a5417,inset 0 2px 0 rgba(255,255,255,.7);stroke:#a86a00!important;fill:#fff3a8!important}
 body.skin-c #hint{overflow:visible;padding:10px 24px}
-body.skin-c #hint::before,body.skin-c #hint::after{content:"";position:absolute;top:-26px;width:5px;height:26px;border-radius:2px;background:repeating-linear-gradient(180deg,#e8cf9a 0 3px,#b9955a 3px 6px);box-shadow:0 1px 2px rgba(0,0,0,.3)}
-body.skin-c #hint::before{left:22px}body.skin-c #hint::after{right:22px}
 body.skin-c .btn span{background:linear-gradient(#d69a58,#a5632d);border:2px solid #4a2a0e;border-radius:7px;padding:0 9px 1px;bottom:-25px;box-shadow:0 3px 0 #4a2a0e,inset 0 1px 0 rgba(255,225,170,.6);font-size:12px;line-height:18px}
 body.skin-c .btn svg.i{stroke-width:3.6;filter:drop-shadow(0 -1px 0 rgba(255,255,255,.35)) drop-shadow(0 3px 0 rgba(0,0,0,.4))}
 body.skin-c #joy::before{inset:10px;border:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23fff1cf' stroke-opacity='.75' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M42 14l8-8 8 8M42 86l8 8 8-8M14 42l-8 8 8 8M86 42l8 8-8 8'/%3E%3Ccircle cx='50' cy='50' r='40' stroke-dasharray='3 9' stroke-width='3'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -261,7 +259,6 @@ body.skin-c #bSit{background:radial-gradient(circle at 50% 30%,#bfe3f5,#6a9fbf 6
 .wide[hidden]{display:none!important}
 
 /* a character's call-out sign hangs on nothing (owner 2026-12-09) */
-body.skin-c #hint.noRope::before,body.skin-c #hint.noRope::after{display:none}
 
 /* bag on a sideways phone (owner 2026-12-10): the card fits the screen, the grid scrolls with a visible wooden bar, a round red close sits top right */
 #bagP .card{position:relative;max-height:calc(100vh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column;box-sizing:border-box}
