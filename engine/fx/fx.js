@@ -5,6 +5,7 @@ import { clay } from './materials.js';
 import { store } from '../core/core.js';
 import { TUNING } from '../data/tuning.js';
 import { REEL, BITE, playLine } from './voices.js';
+import * as WS from './water-sounds.js';
 
 export class Particles {
   constructor(scene){ this.scene = scene; this.live = []; this.pool = []; this.geo = new THREE.SphereGeometry(.1, 8, 6); this.star = new THREE.OctahedronGeometry(.09, 0); }
@@ -154,6 +155,10 @@ export class Sound {
   npcLine(id, text, { opt, charMs = 24, recorded = false } = {}){ this.npcStop(); if (!this.on || !this.ctx) return 0; const V = TUNING.npcVoice;
     this.voiceLine = playLine(this.ctx, this.master, id, opt || V[id], text, { vol: V.volume, charMs, every: V.everyLetters, max: recorded ? V.recordedMax : V.maxPerLine }); return this.voiceLine ? this.voiceLine.n : 0; }
   npcStop(){ if (this.voiceLine){ this.voiceLine.stop(); this.voiceLine = null; } }
+  /* water (owner 2026-12-16), code-made in water-sounds.js: splash = jumping or falling in, slosh = a step in the water, plop = a critter landing in it. Loudness: TUNING.wade */
+  splash(size = 1, vol = 1){ if (!this.on || !this.ctx || vol <= .001) return; WS.splash(this.ctx, this.master, this.ctx.currentTime + .005, size, TUNING.wade.splashVol * vol); }
+  slosh(run = false, vol = 1){ if (!this.on || !this.ctx || vol <= .001) return; WS.slosh(this.ctx, this.master, this.ctx.currentTime + .005, run, TUNING.wade.stepVol * vol); }
+  plop(vol = 1){ if (!this.on || !this.ctx || vol <= .001) return; WS.plop(this.ctx, this.master, this.ctx.currentTime + .005, TUNING.wade.plopVol * vol); }
   noise(dur, freq = 900, vol = .4){
     if (!this.on || !this.ctx) return; const c = this.ctx, n = c.sampleRate * dur, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();

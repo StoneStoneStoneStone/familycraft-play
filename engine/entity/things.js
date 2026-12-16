@@ -163,6 +163,11 @@ export class Mobs {
     g.userData.onUpgrade = () => { m.mad = undefined; };   // the sculpted model arrived: let the eyes re-apply day/night
     this.place(m); this.list.push(m); return m;
   }
+  /* a critter lands in the water (owner 2026-12-16: "I don't hear the monsters bouncing in the water"): a plop, softer the further away, and a little spray */
+  plop(m){ const g = this.g, W = g.world, B = m.body, [cx, , cz] = W.cellOf(B.x, 0, B.z), h = g.room.waterHeight?.(cx, cz); if (h == null || B.y > h - .05) return;
+    const P = g.player && g.player.body, d = P ? Math.hypot(B.x - P.x, B.z - P.z) : 99, R = TUNING.wade.plopRange, now = performance.now(); if (d > R) return;
+    if (!(this.plopT > now - 90)){ this.plopT = now; g.sound.plop((1 - d / R) ** 1.5 * (m.big || 1)); }
+    g.particles.burst(new THREE.Vector3(B.x, h + .04, B.z), { color: '#d8f6ff', n: 6, speed: 1.1, up: 1.6, size: .4, gravity: 14 }); }
   place(m){ const W = this.g.world, [x, z] = m.spawn, k = m.big || 1; m.body = new Body({ x: W.wx(x), y: W.top(x, z) + .01, z: W.wx(z), r: m.K.r * k, h: m.K.h * k }); m.hopT = Math.random(); m.stats = mobStats(m.kind); if (m.maxHp === undefined) m.maxHp = m.stats.sta; m.hp = m.maxHp;   /* HP from the gear stats when the mob is first made; a room may set its own (dungeon red beetle, zone mini-boss) and revives keep it; m.big = a mini-boss's size */ m.hits = 0; m.dead = false; if (!m.g.parent) this.g.scene.add(m.g); }
   kill(m){ m.dead = true; m.wait = m.respawnFn ? m.respawnFn() : m.respawn; this.g.scene.remove(m.g); }
   revive(m){ if (m.pick){ const c = m.pick(); if (c){ const W = this.g.world; m.spawn = c; m.home = [W.wx(c[0]), W.wx(c[1])]; } }   /* a zone critter comes back at a fresh random spot of its zone (island-zones.js) */
@@ -214,7 +219,7 @@ export class Mobs {
           if (vx || vz) m.g.rotation.y = Math.atan2(vx, vz);
         }
         m.hopT -= dt; if (m.body.ground){ m.body.vx = m.body.vz = 0; if (m.hopT <= 0 && (vx || vz)){ m.body.vy = 5.2; m.hopT = .62; m.squash = .22; } } else { m.body.vx = vx * 1.35; m.body.vz = vz * 1.35; }   // no feet: every critter gets about by bouncing
-        const ox = m.body.x, oz = m.body.z, wasG = m.body.ground, r = m.body.step(this.g.world, dt); if (r.bumped && m.body.ground) m.body.vy = 6.5; if (!wasG && m.body.ground) m.squash = .3;
+        const ox = m.body.x, oz = m.body.z, wasG = m.body.ground, r = m.body.step(this.g.world, dt); if (r.bumped && m.body.ground) m.body.vy = 6.5; if (!wasG && m.body.ground){ m.squash = .3; this.plop(m); }
         if (m.stay){ const W = this.g.world; if (!m.stay(Math.round(m.body.x + W.H0), Math.round(m.body.z + W.H0))){ m.body.x = ox; m.body.z = oz; m.body.kx = m.body.kz = 0; } }   /* a zone critter never leaves its zone */
         if (m.body.wet) this.place(m);
       }

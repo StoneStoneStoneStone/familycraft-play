@@ -11,7 +11,7 @@ import { rng } from '../core/core.js';
 import { buildTradeBoat } from '../world/trade-boat.js';
 import { SEA } from '../physics/body.js';
 import { clearWaterMaterial, waterTune } from '../fx/clear-water.js';
-import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, isWater, treeCells, archFeet, islandTrees, waterTop, upperCreek } from './island-layout.js';
+import { LAYOUT, PROTECTED, locked, bankAt, columnAt, cellKind, isPath, isWater, treeCells, archFeet, islandTrees, waterTop, upperCreek } from './island-layout.js';
 export { PROTECTED, locked };
 
 // the keys other files read (size, height, save version, pier, berth, spawn, hosts, spawners, stars) come straight from the layout
@@ -85,6 +85,17 @@ export function relayBeachArea(game){
   for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++){ if (W.top(x, z) >= columnAt(x, z).top) continue; layColumn(W, x, z, r); game.deco.clear(x, z); n++; }
   W.lock = lock; return n;
 }
+// an island saved before the banks were raised (owner 2026-12-16): every creek and pond bank lower than the layout, or with a hole in its ground,
+// is laid again up to the layout's top, so no water hangs beside an empty cell; anything built above the bank stays
+export function relayBanks(game){
+  const W = game.world, r = rng(93), lock = W.lock; W.lock = null; let n = 0;
+  const near = (x, z) => { for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (bankAt(x + dx, z + dz)) return true; return false; }, soft = b => !b || b === BLOCK.log || b === BLOCK.leaves;
+  for (let x = 0; x < W.N; x++) for (let z = 0; z < W.N; z++){ const top = columnAt(x, z).top; let lay = false;
+    if (bankAt(x, z)){ for (let y = 0; y < top && !lay; y++) if (soft(W.get(x, y, z))) lay = true; }   /* a bank: any hole, or a tree's trunk on the old, lower top (the trunk then stands on the new top) */
+    else if (near(x, z) && top > 1) lay = soft(W.get(x, top - 1, z)) && !soft(W.get(x, top - 2, z));   /* beside it (a cat stop's stones, a dip filled): only a ground one block lower than the layout */
+    if (!lay) continue; layColumn(W, x, z, r); game.deco.clear(x, z); n++; }
+  W.lock = lock; return n;
+}
 // lays the whole island into the voxel world (a fresh world; saved worlds are loaded instead): bedrock, stone, soil, then the layout's surface
 export function buildTerrain(game, tree){
   const W = game.world, N = W.N, r = rng(7), lock = W.lock; W.lock = null;   /* laying the ground is not digging: a lock left from an earlier build (the lava cells are locked) must not drop blocks */
@@ -117,7 +128,7 @@ export function buildWater(game){
   const m = new THREE.InstancedMesh(geo, clearWaterMaterial('#2ec4ec'), Math.max(1, cells.length));
   const M = new THREE.Matrix4(); cells.forEach(([x, z, y], i) => { M.makeTranslation(W.wx(x), y, W.wx(z)); m.setMatrixAt(i, M); });
   m.count = cells.length; m.frustumCulled = false; m.receiveShadow = true; m.name = 'water'; m.userData.softWater = true; game.scene.add(m);
-  const falls = buildFalls(W, cells); if (falls) m.add(falls); return m;
+  const falls = buildFalls(W, cells); if (falls) m.add(falls); if (game.room) game.room.fallSpots = falls ? falls.userData.spots : []; return m;
 }
 
 /* where the creek steps down (4.6 -> 3.6 -> 2.6 -> 1.6) the flat water used to stop at a bare stone step (owner 2026-12-09: 'น้ำมันไม่ต่อเนื่อง').
@@ -149,7 +160,7 @@ function buildFalls(W, cells){
   const foamMesh = new THREE.Mesh(fg, foamMat); foamMesh.name = 'creek-foam'; foamMesh.renderOrder = 3;
   const grp = new THREE.Group(); grp.name = 'creek-falls'; grp.add(sheetMesh, foamMesh); grp.userData.softAir = true;
   sheetMesh.onBeforeRender = () => { const t = performance.now() / 1000; streaks.offset.y = (t * F.speed) % 1; bubbles.offset.x = (t * .15) % 1; };
-  grp.userData.count = sheet.length; return grp;
+  grp.userData.count = sheet.length; grp.userData.spots = sheet.map(([a, b, y2, h]) => [(a[0] + b[0]) / 2, y2 + h / 2, (a[2] + b[2]) / 2]); return grp;   /* the middle of each falling sheet: the falls sound comes from there (ambience.js) */
 }
 
 // ---------- props: simple clay shapes, palette from css/brand.css ----------

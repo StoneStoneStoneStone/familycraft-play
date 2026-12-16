@@ -395,6 +395,21 @@ const KIND = new Array(N);
   // the upper creek is knee deep (bed 4, water 4.6) and steps down 3, 2 to the old bed just above Beaver's bridge
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) { if (KIND[idx(x, z)] !== 'creek') continue; const s0 = LAYOUT.bridge.span[2];
     TOP[idx(x, z)] = z < s0 - 4 ? LAYOUT.shallow.bed : z < s0 - 3 ? 3 : z < s0 - 2 ? 2 : 1; }
+  /* banks hold the water in (owner 2026-12-16: "water with no block round it is not real", the cat's creek platform sat under the water):
+     a dry cell beside creek or pond water stands at least one block above that bed, so its top is over the water surface. Banks are not dug (bankLocked).
+     The shore where the creek meets the sea keeps its low sand (the coast stays at most 1 over the sea). */
+  { const was = TOP.slice(), wetK = k => k === 'sea' || k === 'creek' || k === 'pond';
+    for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) { const i = idx(x, z), k = KIND[i]; if (wetK(k) || touches(x, z, kk => kk === 'sea')) continue;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, nz = z + dz; if (!inB(nx, nz)) continue; const j = idx(nx, nz);
+        if (KIND[j] === 'creek' || KIND[j] === 'pond') TOP[i] = Math.max(TOP[i], TOP[j] + 1); } }
+    // a cat stop's 3 x 3 of stones that a bank raised rises whole (no dip in the middle of the stones)
+    for (const r of LAYOUT.catPads.map(padRect)) { let hi = 0, hit = false; const each = f => { for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) if (!wetK(KIND[idx(x, z)])) f(idx(x, z)); };
+      each(i => { hi = Math.max(hi, TOP[i]); if (TOP[i] !== was[i]) hit = true; }); if (hit) each(i => { TOP[i] = hi; }); }
+    // no new pits: a dry cell that the raised banks left lower than three of its four dry neighbours comes up to the lowest of them
+    for (let pass = 0; pass < 2; pass++) for (let z = 1; z < SIZE - 1; z++) for (let x = 1; x < SIZE - 1; x++) { const i = idx(x, z); if (wetK(KIND[i])) continue;
+      let up = 0, up0 = 0, lo = 99; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = idx(x + dx, z + dz); if (wetK(KIND[j])) continue;
+        if (TOP[j] > TOP[i]) { up++; lo = Math.min(lo, TOP[j]); } if (was[j] > was[i]) up0++; }
+      if (up >= 3 && up0 < 3) TOP[i] = lo; } }
 
   // ripple sand: map tiles 4, and beach within 6 cells of the creek mouth (a creek cell that touches the sea)
   const mouth = [];
@@ -407,6 +422,16 @@ const KIND = new Array(N);
 
 LAVA_BUILT = true;
 export const topAt = (x, z) => (inB(x, z) ? TOP[idx(x, z)] : 0);
+/* a bank: a dry cell beside creek or pond water (8 around). Its ground blocks are never dug or swapped (owner 2026-12-16: "blocks beside the water can't be hit,
+   so they are the bank"), so the water always has a block beside it and never hangs in the air. Above the ground it is free: trees there are cut, blocks built. */
+let BANK = null;
+export function bankAt(x, z){ if (!inB(x, z)) return false;
+  if (!BANK){ BANK = new Uint8Array(N); const wet = (x, z) => inB(x, z) && (KIND[idx(x, z)] === 'creek' || KIND[idx(x, z)] === 'pond');
+    for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++){ const k = KIND[idx(x, z)]; if (k === 'sea' || k === 'creek' || k === 'pond') continue;
+      for (let dz = -1; dz <= 1 && !BANK[idx(x, z)]; dz++) for (let dx = -1; dx <= 1; dx++) if (wet(x + dx, z + dz)){ BANK[idx(x, z)] = 1; break; } } }
+  return BANK[idx(x, z)] === 1; }
+/* y given: only the bank's own ground (below its laid top) is locked; no y: the whole column (tilling, watering) */
+export const bankLocked = (x, z, y) => bankAt(x, z) && (y == null || y < topAt(x, z));
 export const isPath = (x, z) => inB(x, z) && PATH[idx(x, z)] === 1;
 export const lavaAt = (x, z) => inB(x, z) && LAVA[idx(x, z)] === 1;
 export const coalAt = (x, z) => inB(x, z) && COAL[idx(x, z)] === 1;

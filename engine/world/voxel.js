@@ -156,7 +156,7 @@ export class VoxelWorld {
   inside(x, y, z){ return x >= 0 && z >= 0 && y >= 0 && x < this.N && z < this.N && y < this.H; }
   get(x, y, z){ return this.inside(x, y, z) ? this.cells[this.idx(x, y, z)] : 0; }
   // lock(x, z): cells nobody may change once the room is built (islanders' plots, the pier); a room sets it after laying its terrain
-  set(x, y, z, b){ if (!this.inside(x, y, z) || (this.lock && this.lock(x, z))) return false; this.cells[this.idx(x, y, z)] = b; this.markChunk(x, z);
+  set(x, y, z, b){ if (!this.inside(x, y, z) || (this.lock && this.lock(x, z, y))) return false; this.cells[this.idx(x, y, z)] = b; this.markChunk(x, z);
     // An edit can expose a face across a chunk boundary.
     if (x % CH === 0) this.markChunk(x - 1, z); if (x % CH === CH - 1) this.markChunk(x + 1, z);
     if (z % CH === 0) this.markChunk(x, z - 1); if (z % CH === CH - 1) this.markChunk(x, z + 1);
@@ -226,7 +226,7 @@ export class VoxelWorld {
       // per-block tint: a small random lightness so no two blocks match, a darker warm tone on protected ground, bands on tree crowns
       let k = 1 + ((h >>> 8 & 255) / 255 - .5) * .035;
       if (b === BLOCK.leaves){ let up = 0; while (up < 3 && this.get(x, y + up + 1, z) === BLOCK.leaves) up++; k *= LEAF_BAND[up]; }
-      TINT.copy(this.renderTint ? this.renderTint(x, y, z, b) : this.lock && this.px !== undefined && Math.abs(x - this.px) <= 2 && Math.abs(z - this.pz) <= 2 && this.lock(x, z) ? LOCKED : FREE).multiplyScalar(k);
+      TINT.copy(this.renderTint ? this.renderTint(x, y, z, b) : this.lock && this.px !== undefined && Math.abs(x - this.px) <= 2 && Math.abs(z - this.pz) <= 2 && this.lock(x, z, y) ? LOCKED : FREE).multiplyScalar(k);
       if (BLOCKS[b].short){ M.makeScale(1, .56, 1); M.setPosition(this.wx(x), y + .28, this.wx(z)); }
       else { M.makeTranslation(this.wx(x), y + .5, this.wx(z)); if (b !== BLOCK.leaves){ coreKeys.push(key); appendInstance(core, M); } }
       appendInstance(list, M, TINT);
