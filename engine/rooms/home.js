@@ -65,15 +65,21 @@ export default {
   // the way in, level with the Long Way (owner 2026-12-16: "a proper road in, nothing in the way"): trail and pad rows z29-33 stand flat at y 4,
   // one step down to the arch row; the old ground bulged a block over the trail and hid the gate from the road
   levelMine(W){ const M = LAYOUT.mine, y0 = 4, [x0, x1] = M.pad;
-    for (let z = M.pad[2] + 1; z <= M.trail[3]; z++) for (let x = x0; x <= x1; x++){ const trail = z >= M.trail[2];
+    /* brick all the way to the gate (owner 2026-12-16): pad and trail are one level brick road, and the arch row (one step down) is brick too */
+    for (let z = M.pad[2] + 1; z <= M.trail[3]; z++) for (let x = x0; x <= x1; x++){
       for (let y = y0 + 1; y < W.H; y++) W.set(x, y, z, 0);
       for (let y = 1; y < y0; y++) if (!W.get(x, y, z)) W.set(x, y, z, BLOCK.soil);
-      W.set(x, y0, z, trail ? BLOCK.packed_trail : BLOCK.grass); }
-    /* the mine goes INTO the volcano (owner 2026-12-16: "behind the mine should run on into the volcano, not open"): a basalt shoulder off the
-       volcano's east flank stands behind the gate, highest right behind it (9) and stepping down north and east to the beach, never into the sea */
-    for (let z = 16; z <= 27; z++) for (let x = 40; x <= 51; x++){ let y = W.H - 1; while (y > 0 && !W.get(x, y, z)) y--;
+      W.set(x, y0, z, BLOCK.packed_trail); }
+    for (let x = x0; x <= x1; x++){ const z = M.pad[2]; let y = W.H - 1; while (y > 0 && !W.get(x, y, z)) y--; if (y) W.set(x, y, z, BLOCK.packed_trail); }
+    /* the mine goes INTO the volcano (owner 2026-12-16: "behind the mine should run on into the volcano", then "more mountain, symmetric"):
+       a basalt mound centred on the gate (x 47.5), 12 high behind it, the same steps down each side, its west side sinking into the volcano's
+       own flank; the row right behind the arch is a 9-high rock face, and a rock shoulder (6) stands at each outer corner of the pad */
+    const [cx] = LAYOUT.mine.arch;
+    for (let z = 14; z <= 28; z++) for (let x = 39; x <= 56; x++){ let y = W.H - 1; while (y > 0 && !W.get(x, y, z)) y--;
       if (!y) continue;   /* open sea: leave it */
-      const h = Math.min(z === 27 ? 8 : 9, Math.round(9 - (z < 22 ? (22 - z) * 1.2 : 0) - (x > 48 ? (x - 48) * 1.7 : 0) - (x < 43 ? 43 - x : 0)));   /* west it sinks into the volcano's own flank, so there is no ditch between them */
+      const d = Math.max(0, Math.abs(x + .5 - cx - .5) - 1.5), north = z < 23 ? (23 - z) * 1.3 : 0;
+      let h = z === 28 ? (Math.abs(x + .5 - cx - .5) === 3.5 ? 6 : 0) : Math.round(Math.min(z === 27 ? 9 : z === 26 ? 11 : 12, 12 - d * 1.5 - north));
+      if (z < 28 && x >= 40 && x < cx) h = Math.max(h, Math.round(8 - north));   /* west of the gate it runs on into the volcano's flank: no ditch between them */
       if (h <= y) continue; for (let k = 1; k <= h; k++) W.set(x, k, z, BLOCK.basalt); } },
   // islands saved before the wide way in (owner 2026-12-16): fell every tree whose trunk stands in the mine's clearing, crown and all, and lay the wider trail (once, `mineRoad`)
   mineRoad(W){ const [x0, x1, z0, z1] = LAYOUT.mine.clear, gone = (x, y, z) => { const b = W.get(x, y, z); return b === BLOCK.log || b === BLOCK.leaves; };

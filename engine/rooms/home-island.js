@@ -403,6 +403,7 @@ export function skullProxy(game){
 // The mine portal (owner pick D7A 2026-12-10, design/mine/img/entrance-a.jpg): a timber mine mouth set into a pile of dark boulders beside
 // Uncle Buffy's lot. Oak posts leaning in a little, a heavy lintel and a gable of planks, a board 'เหมือง / Mine', two warm lanterns on iron
 // brackets, a dark opening, a stone step, and a coal cart on the east side. Faces south (+z), towards the trail. Returns the group (y = ground).
+const PORTAL_LAMP = [.95, 1.25, .45];   /* where the sculpt's lantern glass hangs, from the arch's centre (x either side, height, forward) */
 export function buildMinePortal(game){
   const W = game.world, [ax, az] = LAYOUT.mine.arch, x = Math.floor(ax), z = Math.floor(az);
   const g = new THREE.Group(); g.position.set(W.wx(ax - .5) + .5, W.top(x, z), W.wx(z) + .2); g.name = 'Mine portal';
@@ -434,6 +435,11 @@ export function buildMinePortal(game){
   [-.32, .32].forEach(wx => [-.36, .36].forEach(wz => { const w = cyl(cart, .17, .08, iron, wx, .2, wz, 14); w.rotation.x = Math.PI / 2; }));
   [[-.2, .95, -.1], [.15, .98, .1], [.05, 1.08, -.05], [-.05, .93, .18], [.3, .93, -.15]].forEach(([cx, cy, cz], i) => { const c = new THREE.Mesh(new RoundedBoxGeometry(.24, .2, .22, 2, .05), mat('#2E2A27')); c.position.set(cx, cy, cz); c.rotation.set(i, i * .6, 0); cart.add(c); });
   propInto(g, 'prop-portal', { axis: 'y', size: 3.6, stand: t, glow: .25 });
+  /* the sculpt's two hanging lanterns light up at night (owner 2026-12-16): a warm glow over each lantern's glass (black + additive = invisible by day)
+     and a lamp light; the island clock (game.day.lamp) turns both up as night falls */
+  g.updateMatrixWorld(true); [-1, 1].forEach(sd => { const m = new THREE.MeshStandardMaterial({ color: '#000', emissive: '#FFB347', emissiveIntensity: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(.17, 12, 8), m); glass.scale.set(1, 1.3, 1); glass.position.set(sd * PORTAL_LAMP[0], PORTAL_LAMP[1], PORTAL_LAMP[2]); g.add(glass);
+    if (game.day) game.day.lamp(glass.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, .5)), m); });
   propInto(cartAt, 'prop-cart', { axis: 'x', size: 1.2, stand: cart });
   game.scene.add(g); return g;
 }

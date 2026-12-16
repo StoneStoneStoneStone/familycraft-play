@@ -98,7 +98,7 @@ export const LAYOUT = {
   volcano: { peak: [32, 14], crater: 1.6, rim: 3, stream: [[33, 16], [33, 18], [36, 18], [36, 21], [38, 21], [38, 23]], pool: [38, 39, 23, 24],
              coal: [[26, 16], [27, 20], [39, 11], [41, 16]], lair: [28, 31, 17, 20] },
   // the mine portal (owner pick D7A 2026-12-10, design/mine): a flat grass pad beside Uncle Buffy's lot (x40-45 z27-30) with the timber arch, and a short trail down to the Long Way at z34
-  mine: { pad: [46, 49, 28, 31], trail: [46, 49, 32, 33], clear: [42, 53, 25, 36], arch: [47.5, 28], ring: [47.5, 29.2] },   /* owner 2026-12-16: a clear, wide way in: the trail is as wide as the pad, and no tree trunk stands in `clear` (canopies reach 2 cells) */   /* pad clear of the beach row z27; the arch stands on the level row z28 (top 4), its ring on the level row z29 (top 5) */
+  mine: { pad: [46, 49, 28, 31], trail: [46, 49, 32, 33], clear: [42, 53, 25, 36], rock: [41, 54, 18, 28],   /* rock: the mountain round the gate cannot be dug or built on (owner 2026-12-16) */ arch: [47.5, 28], ring: [47.5, 29.2] },   /* owner 2026-12-16: a clear, wide way in: the trail is as wide as the pad, and no tree trunk stands in `clear` (canopies reach 2 cells) */   /* pad clear of the beach row z27; the arch stands on the level row z28 (top 4), its ring on the level row z29 (top 5) */
   // the corn field (owner 2026-12-09, kept simple): a fence round it with a gate north and south, the scarecrow training dummy in a clearing
   // in the middle (it stands where four cells meet: scarecrow is the cell north-west of that point), and north-south rows of corn all
   // round it, one row every 3 cells (two-cell aisles to walk and fight in). Free corn for anyone; the corn critters live in the aisles.
@@ -180,7 +180,7 @@ export const PROTECTED = [
   ...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot,
   LAYOUT.bridge.span, ...LAYOUT.bridge.approaches,
   ...wetRects, LAYOUT.yard.slip, ...LAYOUT.catPads.map(padRect),
-  LAYOUT.mine.pad, LAYOUT.mine.trail
+  LAYOUT.mine.pad, LAYOUT.mine.trail, LAYOUT.mine.rock
 ];
 { const busy = (x, z) => PROTECTED.some(r => inRect(r, x, z)), w = LAYOUT.shallow.widen, add = new Set();
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
