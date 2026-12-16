@@ -50,10 +50,8 @@ export default {
     game.scene.background.set(C.cave); game.scene.fog.color.set(C.cave); game.scene.fog.near = 14; game.scene.fog.far = 34;
     this.group = new THREE.Group(); game.scene.add(this.group);
     const at = ([x, z], y) => new THREE.Vector3(W.wx(x), y, W.wx(z));
-    /* a walk-through gate faces along the longer open run, so the family passes under its beam */
-    const runs = ([x, z], y) => [[1, 0], [0, 1]].map(([dx, dz]) => { let n = 0; for (const s of [-1, 1]) for (let k = 1; k < 6 && L.surface(x + dx * k * s, z + dz * k * s) === y; k++) n++; return n; });
     /* only F1's entry has a lantern set up (owner 2026-12-16): further in, the family lights the way with their own torches */
-    this.lanterns = L.floors.flatMap(f => f.lanterns.slice(0, f.n === 1 ? 1 : 0).map((c, i) => { const p = at(c, f.y), [rx, rz] = runs(c, f.y); this.lantern(p, rx > rz ? Math.PI / 2 : 0); return { p, f: f.n, lit: f.n === 1 && i === 0 }; }));
+    this.lanterns = L.floors.flatMap(f => f.lanterns.slice(0, f.n === 1 ? 1 : 0).map((c, i) => { const p = at(c, f.y); this.lantern(p); return { p, f: f.n, lit: f.n === 1 && i === 0 }; }));
     this.doorFrames(L, at);   /* F1's entry lantern is where we start: already lit, no toast over the welcome hint */
     /* the ladder home at F1's entry, with its ring; arriving players stand in it, so it waits until they step out once */
     const F1 = L.floors[0], [ex, ez] = F1.entry;
@@ -83,18 +81,8 @@ export default {
   // the gains so far replace the last staged gains (never added twice); the home adds them to the bag on its next load
   stage(game){ const save = store.get(HOME_SAVE); if (!save) return; save.mineLoot = Object.fromEntries(mineGains(this.startBag, game.inv.save()).map(g => [g.id, g.n])); store.set(HOME_SAVE, save); },
   leave(game){ this.stage(game); leadTravel(game, 'home'); },
-  // a lantern gate where you come back after a fall: the timber frame of the owner's design with its hanging lantern (models/prop-frame.glb);
-  // the simple post (stand) shows until it loads. The real light hangs where the frame's lantern is.
-  lantern(p, rot = 0){
-    const g = new THREE.Group(); g.position.copy(p); g.rotation.y = rot; this.group.add(g); const stand = new THREE.Group(); g.add(stand);
-    const post = new THREE.Mesh(new THREE.BoxGeometry(.14, 1.5, .14), clay(C.oak)); post.position.set(.38, .75, .38); post.castShadow = true; stand.add(post);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(.4, .08, .08), clay(C.iron)); arm.position.set(.2, 1.45, .38); stand.add(arm);
-    const cage = new THREE.Mesh(new THREE.BoxGeometry(.24, .32, .24), new THREE.MeshStandardMaterial({ color: C.sun, emissive: C.glow, emissiveIntensity: 1.5, roughness: .5 })); cage.position.set(.05, 1.22, .38); stand.add(cage);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(.3, .06, .3), clay(C.iron)); cap.position.set(.05, 1.41, .38); stand.add(cap);
-    const light = new THREE.PointLight(C.glow, TUNING.mine.lanternLight, 9, 1.4); light.position.set(.05, 1.3, .38); g.add(light);
-    propInto(g, 'prop-frame', { axis: 'x', size: 2.6, glow: .3, stand }).then(m => { if (m) light.position.set(-.3, 1.5, 0); });
-    return g;
-  },
+  // where you come back after a fall: F1's entry, lit by the sculpted lantern hanging beside the ladder (ladder()); this adds only its glow
+  lantern(p){ const light = new THREE.PointLight(C.glow, TUNING.mine.lanternLight, 9, 1.4); light.position.set(p.x, p.y + 2, p.z); this.group.add(light); },
   // timber frames over every tunnel mouth (2-3 wide openings in a room's edge), posts against the rock either side
   doorFrames(L, at){
     for (const f of L.floors) for (const r of f.rooms){
@@ -111,7 +99,10 @@ export default {
     [-.32, .32].forEach(x => { const r = new THREE.Mesh(new THREE.BoxGeometry(.1, 4.2, .1), clay(C.oak)); r.position.set(x, 2.1, -.38); r.rotation.x = -.08; r.castShadow = true; stand.add(r); });
     for (let i = 0; i < 8; i++){ const s = new THREE.Mesh(new THREE.BoxGeometry(.62, .07, .08), clay(C.oakL)); s.position.set(0, .35 + i * .5, -.35 - i * .04 + .16); stand.add(s); }
     /* the sculpted ladder with its hatch frame (models/prop-ladder.glb, design/mine/img/props-a.png) */
-    const lad = new THREE.Group(); lad.position.z = -.12; g.add(lad); propInto(lad, 'prop-ladder', { axis: 'y', size: 4.5, stand });
+    const lad = new THREE.Group(); lad.position.z = -.12; lad.rotation.y = Math.PI; g.add(lad);   /* the sculpt's hatch is on its -z side: turn it so the hatch sits over the wall */ propInto(lad, 'prop-ladder', { axis: 'y', size: 4.5, stand });
+    /* the entry lantern (models/light-lantern.glb, the owner's pick lights-a) hangs on an iron arm beside the ladder */
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(.08, .08, .5), clay(C.iron)); arm.position.set(.85, 2.55, -.25); g.add(arm);
+    const lan = new THREE.Group(); lan.position.set(.85, 1.95, 0); g.add(lan); propInto(lan, 'light-lantern', { axis: 'y', size: .55, glow: .6 });
     const hole = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .9), new THREE.MeshBasicMaterial({ color: '#FFE2B8' })); hole.position.set(0, 4.3, -.45); g.add(hole);   /* daylight at the top */
   },
   update(game, dt){
