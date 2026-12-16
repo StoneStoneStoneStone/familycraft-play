@@ -25,6 +25,7 @@ import { Drops, Mobs, Deco } from './entity/things.js';
 import { Farm } from './world/farm.js';
 import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
+import { Readouts } from './ui/readouts.js';
 import { Telemetry } from './telemetry/telemetry.js';
 import { Net } from './net/net.js';
 
@@ -46,7 +47,7 @@ export class Game {
     Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); this.scene.add(sun, sun.target);
     const water = this.water = new THREE.Mesh(new THREE.CircleGeometry(90, 48), new THREE.MeshStandardMaterial({ color: '#0fb0dd', roughness: .25, transparent: true, opacity: .86 })); water.rotation.x = -Math.PI / 2; water.position.y = SEA; water.receiveShadow = true; this.scene.add(water);
     const bed = new THREE.Mesh(new THREE.CircleGeometry(90, 48), clay('#ffd98a')); bed.rotation.x = -Math.PI / 2; bed.position.y = -.02; this.scene.add(bed);
-    this.sound = new Sound(); this.music = new Music(this.sound); this.ambience = new Ambience(this); this.particles = new Particles(this.scene); this.floaters = new Floaters(this.camera); this.npcs = new Npcs(this); this.anim = new Animator(this.scene); this.swordFx = new SwordFx(this);
+    this.sound = new Sound(); this.music = new Music(this.sound); this.ambience = new Ambience(this); this.particles = new Particles(this.scene); this.floaters = new Floaters(this.camera); this.npcs = new Npcs(this); this.anim = new Animator(this.scene); this.swordFx = new SwordFx(this); this.readouts = new Readouts(this);
     const $ = id => document.getElementById(id);
     { const J = TUNING.joy || {}, st = document.documentElement.style; st.setProperty('--joy-idle', J.idleOpacity ?? .4); st.setProperty('--joy-fade', (J.fadeMs ?? 180) + 'ms'); }   /* walk stick look from tuning */
     this.input = new Input({ joy: $('joy'), knob: $('knob'), canvas, buttons: { jump: $('bJump'), bag: $('bUse'), sit: $('bSit') }, holds: { main: $('bMine') }, onAny: () => this.telemetry && this.telemetry.input() });
@@ -148,7 +149,7 @@ export class Game {
     this.input.update(); const look = this.input.takeLook(); if (this.talking || this.held()){ this.input.move.x = this.input.move.y = 0; look.dx = look.dy = look.zoom = 0; }
     this.player.update(dt, t, impactPaused);   /* a swing that has landed holds its contact pose through the freeze frame */ this.net.update(dt, t); this.drops.update(dt, t); this.mobs.update(dt); this.farm.update(dt, t);
     this.room.update && this.room.update(this, dt, t); this.npcs.update(dt, t);
-    this.world.rebuild(); this.particles.update(dt); this.swordFx.update(dt); this.floaters.update(dt); this.minimap && this.minimap.update(dt);
+    this.world.rebuild(); this.particles.update(dt); this.swordFx.update(dt); this.floaters.update(dt); this.readouts.update(dt); this.minimap && this.minimap.update(dt);
     this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;
     this.room.boss?.camera?.(this.camera, t);
     this.room.positionChests?.();

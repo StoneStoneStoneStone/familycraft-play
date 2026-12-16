@@ -43,7 +43,6 @@ i18n.add({
     seeds: 'Carrot seeds', crop_days: '{crop} takes about {days} days to grow in real life.', did_you_know: 'Did you know?', waterspinach: 'Water spinach', carrot: 'Carrot', tomato: 'Tomato', corn: 'Corn',
     seeds_waterspinach: 'Water spinach seeds', seeds_tomato: 'Tomato seeds', seeds_corn: 'Corn seeds' }
 });
-const HEART = '<svg viewBox="0 0 24 24"><path d="M12 21C5 15.5 2.5 12 2.5 8.5 2.5 5.5 4.8 3.5 7.3 3.5c1.9 0 3.6 1 4.7 2.7C13.1 4.5 14.8 3.5 16.7 3.5c2.5 0 4.8 2 4.8 5C21.5 12 19 15.5 12 21Z"/><path class="sh" d="M6 8.5c0-1.5 1-2.5 2.2-2.6"/></svg>';
 const $ = id => document.getElementById(id);
 
 // a little isometric cube drawn with the block's own pixel textures
@@ -77,7 +76,7 @@ export class Hud {
     this.heartsEl.replaceWith(vitals); vitals.append(this.heartsEl);
     this.buffEl = document.createElement('span'); this.buffEl.className = 'foodBuff';
     this.buffEl.hidden = true; this.buffEl.setAttribute('role', 'img'); vitals.append(this.buffEl);
-    this.heartsEl.innerHTML = HEART.repeat(5); $('stam').innerHTML = '<i></i><u></u>';
+    this.heartsEl.innerHTML = '<i></i><u></u>'; this.heartsEl.classList.add('hpStrip'); $('stam').innerHTML = '<i></i><u></u>';   /* HP is a red strip like the stamina strip (owner 2026-12-16: no hearts) */
     if (!document.getElementById('hdefs')) document.body.insertAdjacentHTML('beforeend', '<svg id="hdefs" width="0" height="0" style="position:absolute"><defs><linearGradient id="halfHeart"><stop offset=".5" stop-color="#ff3f4d"/><stop offset=".5" stop-color="#5a3a2a"/></linearGradient></defs></svg>');
     const cr = document.createElement('div'); cr.className = 'slot bagbtn'; cr.id = 'bCraft'; cr.innerHTML = '<svg viewBox="0 0 32 32"><path d="M6 26 17 15" stroke="#4a2a0e" stroke-width="5" stroke-linecap="round"/><path d="M6 26 17 15" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M14.5 8.5 20 3l9 9-5.5 5.5Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>'; cr.onclick = () => this.craft(true); this.bar.appendChild(cr);
     game.bus.on('inv', e => { this.slots(); if (e.gained > 0 && e.slot >= 0) this.bump(e.slot); });
@@ -152,8 +151,9 @@ export class Hud {
   fade(mid){ const f = $('fade'); f.classList.add('on'); setTimeout(() => { mid && mid(); setTimeout(() => f.classList.remove('on'), 600); }, 900); }
   bump(i){ const c = this.bar.children[i]; if (!c) return; c.classList.remove('got'); void c.offsetWidth; c.classList.add('got'); }
   shake(i){ const c = i === undefined ? this.bar : this.bar.children[i]; if (!c) return; c.classList.remove('no'); void c.offsetWidth; c.classList.add('no'); }
-  hearts(hp, max){ const was = this.hpWas; this.hpWas = hp; [...this.heartsEl.children].forEach((h, i) => { const v = hp - i * 2; h.style.display = i < max / 2 ? '' : 'none'; h.classList.toggle('off', v <= 0); h.classList.toggle('half', v === 1); });  
-    if (was !== undefined && was !== hp) [...this.heartsEl.children].forEach((h, i) => { const lo = Math.min(was, hp), hi = Math.max(was, hp); if (i * 2 < hi && (i + 1) * 2 > lo){ const c = hp < was ? 'lost' : 'gain'; h.classList.remove('lost', 'gain'); void h.getBoundingClientRect(); h.classList.add(c); setTimeout(() => h.classList.remove(c), 700); } }); }
+  hearts(hp, max){ const was = this.hpWas; this.hpWas = hp; const k = Math.max(0, Math.min(1, hp / (max || 1))), w = (k * 100).toFixed(1) + '%', el = this.heartsEl;
+    el.firstChild.style.width = el.lastChild.style.width = w;   /* the pale <u> trail drains a moment later (css/wood.css), like stamina */
+    el.classList.toggle('low', k <= .25); if (was !== undefined && was !== hp){ const c = hp < was ? 'lost' : 'gain'; el.classList.remove('lost', 'gain'); void el.offsetWidth; el.classList.add(c); clearTimeout(this.hpFx); this.hpFx = setTimeout(() => el.classList.remove(c), 700); } }
   // a picked-up item flies from where it was in the world to its hotbar slot, then the slot bumps
   fly(id, pos, slot){ const c = this.bar.children[slot]; if (!c || slot < 0 || slot >= HOTBAR) return; const v = pos.clone().project(this.g.camera), r = c.getBoundingClientRect(), e = document.createElement('div');
     e.className = 'flyitem'; e.innerHTML = iconOf(id); const x0 = (v.x * .5 + .5) * innerWidth, y0 = (-v.y * .5 + .5) * innerHeight; e.style.transform = `translate(${x0}px,${y0}px) translate(-50%,-50%) scale(1.2)`; document.body.appendChild(e);

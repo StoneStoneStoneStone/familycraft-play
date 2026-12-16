@@ -1,0 +1,29 @@
+/* Combat readouts (engine/ui/readouts.js, owner pick 2026-12-16 "T"): a critter's name as small outlined text in the game's language, no plaque;
+   its HP as one strip styled like the stamina strip. Times come from TUNING.readout through the --rd-* variables. */
+#readouts{position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+.rd{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;opacity:0;transition:opacity var(--rd-tag-fade,180ms);will-change:transform,opacity}
+.rd.on{opacity:1}.rd.now{transition:none}
+/* owner 2026-12-16: one language (the game's), and smaller so the name and strip never outshine the critter */
+.rd b{display:block;white-space:nowrap;color:#FFF8EC;-webkit-text-stroke:2.5px #3A1F08;paint-order:stroke fill;text-shadow:0 1px 0 #3A1F08,0 1px 3px rgba(0,0,0,.3)}
+.rd .nm{font:600 10px/13px Mitr,Prompt,sans-serif}
+.rd .nm:lang(en){font:600 10px/12px Fredoka,Mitr,sans-serif;letter-spacing:.2px}
+.rd .hp{display:block;width:40px;height:0;margin-top:0;border-radius:4px;background:#FFE7A0;border:0 solid #4a2a0e;overflow:hidden;opacity:0;box-shadow:0 1px 0 rgba(58,31,8,.5);transition:opacity var(--rd-bar-fade,250ms)}
+.rd.fight .hp{height:6px;margin-top:2px;border-width:1.5px;opacity:1;transition:none}
+.rd .hp i{display:block;height:100%;width:100%;border-radius:0 3px 3px 0;background:linear-gradient(#FF9DA0 0 28%,#E5484D 40%,#C2363B);box-shadow:inset 0 1px 0 rgba(255,255,255,.45);transition:width .2s}
+.rd.big .hp{width:54px}.rd.big.fight .hp{border-color:#3A1F08;box-shadow:0 0 0 1.5px #FFC94D,0 1px 0 rgba(58,31,8,.5)}   /* zone mini-boss: wider gauge with a Sun rim */
+.rd.glow b{color:#FFE7A0}   /* Straw Pal: a practice hit brightens the name for a moment */
+body.talking #readouts{opacity:0;visibility:hidden}
+/* the player's hearts + stamina rows show by themselves (fade out when quiet; the face, name and switch always stay) */
+/* the player's HP is a red strip twin of the stamina strip (owner 2026-12-16: "no hearts, a red blood strip"), engine/ui/hud.js hearts() */
+.heartRow{width:100%}
+#pcard #hearts.hpStrip{display:block!important;position:relative!important;flex:1;width:auto!important;min-width:136px;height:12px;padding:0!important;border-radius:9px!important;background:#3a2010!important;border:2px solid #4a2a0e;box-shadow:inset 0 2px 4px rgba(0,0,0,.5),0 2px 0 rgba(255,225,170,.25);overflow:hidden}
+#hearts.hpStrip i{position:relative;z-index:1;display:block;height:100%;width:100%;border-radius:6px;background:linear-gradient(#FF9DA0 0 28%,#E5484D 40%,#C2363B);box-shadow:inset 0 2px 0 rgba(255,255,255,.45);transition:width .18s ease-out}
+#hearts.hpStrip u{position:absolute;left:0;top:0;height:100%;width:100%;border-radius:6px;background:#FFE7A0;transition:width .5s ease-in .35s;text-decoration:none}
+#hearts.hpStrip.lost i{animation:rdHpLost .35s ease-out}#hearts.hpStrip.gain i{animation:rdHpGain .5s ease-out}
+@keyframes rdHpLost{0%{filter:brightness(2.2) saturate(.3)}100%{filter:none}}
+@keyframes rdHpGain{40%{filter:brightness(1.35) drop-shadow(0 0 4px #8bf06a)}100%{filter:none}}
+#pcard #hearts,#pcard #stam{transition:opacity var(--rd-vit-fade,300ms)}
+#pcard.vitHide #hearts,#pcard.vitHide #stam{opacity:0}
+#pcard.vitLow #hearts{animation:rdLow var(--rd-pulse,1600ms) ease-in-out infinite}
+@keyframes rdLow{0%,100%{box-shadow:inset 0 2px 4px rgba(0,0,0,.5),0 0 0 0 rgba(255,248,236,0)}50%{box-shadow:inset 0 2px 4px rgba(0,0,0,.5),0 0 0 2px rgba(255,248,236,.85),0 0 8px 2px rgba(229,72,77,.7)}}
+@media (prefers-reduced-motion:reduce){.rd,.rd .hp,#pcard #hearts,#pcard #stam,#hearts.hpStrip i,#hearts.hpStrip u{transition:none}#pcard.vitLow #hearts{animation:none;box-shadow:0 0 0 2px #FFF8EC}}
