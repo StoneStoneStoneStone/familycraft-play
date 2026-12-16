@@ -113,7 +113,7 @@ export default {
     this.pier = buildPier(game); this.racePlot = buildRacePlot(game); this.hostScenes = buildHostScenes(game);
     /* the mine portal beside Uncle Buffy's lot (owner pick D7A 2026-12-10): its gold ring takes the family into the mine room */
     { this.minePortal = buildMinePortal(game); const [rx, rz] = LAYOUT.mine.ring, cx = Math.floor(rx), cz = Math.floor(rz);
-      this.mineRing = partyRing(game, { x: W.wx(rx - .5) + .5, y: W.top(cx, cz), z: W.wx(cz), radius: 1.1, returnedKey: 'mine-ring-return', label: 'เข้าก่อน / Go in first', onGo: () => leadTravel(game, 'mine') }); }
+      this.mineRing = partyRing(game, { x: W.wx(rx - .5) + .5, y: W.top(cx, cz), z: W.wx(cz), radius: 1.1, ring: false, returnedKey: 'mine-ring-return', label: 'เข้าก่อน / Go in first', onGo: () => leadTravel(game, 'mine') }); }
     this.trade = new TradeBoatDay(game, this.pier, saved && saved.trade);   /* the daily trading boat comes at dawn, leaves at dusk */
     this.shop = new TradeShop(game, this);   /* Boss Otter and his shop on it */
     const progress = store.get(HOME_SAVE) || {};

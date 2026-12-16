@@ -64,7 +64,7 @@ export default {
       .sort((a, b) => Math.hypot(b[0] - lc[0], b[1] - lc[1]) - Math.hypot(a[0] - lc[0], a[1] - lc[1]));
     [['prop-barrel', 'y', .85], ['prop-crate', 'y', .75]].forEach(([name, ax, size], i) => { const c = corners[i]; if (!c) return; const d = new THREE.Group(); d.position.copy(at(c, F1.y)); d.rotation.y = i * .6 - .3; this.group.add(d); propInto(d, name, { axis: ax, size }); });
     sessionStorage.setItem(RING_BACK, '1');
-    this.ring = partyRing(game, { x: front.x, y: F1.y, z: front.z, radius: 1, returnedKey: RING_BACK, label: 'กลับก่อน / Go home first', onGo: () => this.leave(game) });
+    this.ring = partyRing(game, { x: front.x, y: F1.y, z: front.z, radius: 1, ring: false, returnedKey: RING_BACK, label: 'กลับก่อน / Go home first', onGo: () => this.leave(game) });
     const room0 = F1.rooms[0], sp = at([Math.floor((room0[0] + room0[1]) / 2), Math.floor((room0[2] + room0[3]) / 2) + 1], F1.y);
     /* face the way that leaves the most open floor behind us, so the camera has room; and look down steeply over the open-top tunnels */
     const sc = [Math.round(sp.x + W.H0), Math.round(sp.z + W.H0)], run = yaw => { const dx = -Math.round(Math.sin(yaw)), dz = -Math.round(Math.cos(yaw)); let n = 0; while (n < 8 && L.surface(sc[0] + dx * (n + 1), sc[1] + dz * (n + 1)) === F1.y) n++; return n; };
