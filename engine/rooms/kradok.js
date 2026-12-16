@@ -77,7 +77,7 @@ export class Kradok {
     this.stops = this.plans.map((p, i) => p ? (room.fishSpots[i].i) : -1).filter(i => i >= 0);
     /* the basket he carries on his back between stops (the stall packs away into it) */
     this.basket = backBasket(); this.basket.visible = false; this.wearBasket();
-    const s = this.sched(); this.m = s.m; this.place(this.stopOf(s.m)); }   /* a load or a join: he is at the stop for the current time (his place on a walk is not saved) */
+    const s = this.sched(); this.m = s.m; this.place(this.stopOf(s.m)); this.lockRoutes(); }   /* a load or a join: he is at the stop for the current time (his place on a walk is not saved) */
   /* the schedule (fishy-stop.js moveAt): the last move and the seconds since it started, from the island day and hour (a guest takes both from the host) */
   sched(day = this.g.day.d, hour = this.g.day.h, own = false){ const T = TUNING.fishing; let r = moveAt(day, hour, { hour2: T.catMoveHour2, nightFrom: T.nightFrom, dawn: Number.isFinite(T.nightTo) ? T.nightTo : 5 });
     /* a guest follows the host's own move (net 'st'/'snap' mv), never its own clock: between host messages, with the host's tab hidden or the host in a talk,
@@ -103,8 +103,16 @@ export class Kradok {
     if (!isPath(x, z) && PLOTS.some(r)) return false;
     const t = topAt(x, z); return W.solid(x, t - 1, z) && !W.solid(x, t, z) && !W.solid(x, t + 1, z);   /* the ground as laid, two clear blocks above it (a tree's high leaves are fine) */
   }
+  /* the ground he stands on at a cell: the island's laid top (never a tree's trunk or leaves over the path, owner 2026-12-16: he walked up a tree), the jetty deck, the built bridge */
+  gy(x, z){ const W = this.g.world, r = rc => x >= rc[0] && x <= rc[1] && z >= rc[2] && z <= rc[3]; if (r(LAYOUT.jetty.deck)) return 1; if (r(LAYOUT.bridge.span)) return Math.max(W.top(x, z), 1); return Math.max(topAt(x, z), 1); }
+  /* his walk between stops is locked (owner 2026-12-16: "the path he walks must be blocks kids can't break"): the ground under it cannot be dug,
+     and nothing can be built in the two blocks above it. The cells are every route of the round, worked out when he arrives (and each trip's own route) */
+  lockRoutes(){ const W = this.g.world, S = this.stops, env = this.walkEnv(); this.routeCells = this.routeCells || new Set();
+    for (let k = 0; k < S.length && S.length > 1; k++){ const a = this.plan(S[k]), b = this.plan(S[(k + 1) % S.length]); if (!a || !b) continue; const r = findRoute(a.rest, b.rest, env, W.N); if (r) this.lockCells(r); } }
+  lockCells(route){ for (const [x, z] of route) this.routeCells.add(x + ',' + z); }
+  routeLocked(x, z, y){ if (!this.routeCells || !this.routeCells.has(x + ',' + z) || !this.walkable(x, z)) return false; if (y == null) return true;   /* only while the cell is still clear ground: a player's own block or hole from an older save stays free to undo */ const t = this.gy(x, z); return y < t + 2; }
   walkEnv(){ const W = this.g.world, r = rc => (x, z) => x >= rc[0] && x <= rc[1] && z >= rc[2] && z <= rc[3], jet = r(LAYOUT.jetty.deck), span = r(LAYOUT.bridge.span);
-    return { walk: (x, z) => this.walkable(x, z), top: (x, z) => jet(x, z) ? 1 : span(x, z) ? W.top(x, z) : topAt(x, z), path: isPath }; }
+    return { walk: (x, z) => this.walkable(x, z), top: (x, z) => jet(x, z) ? 1 : span(x, z) ? W.top(x, z) : topAt(x, z), path: isPath, offPath: TUNING.fishing.catOffPath ?? 6 }; }
   /* a cell he may stand on: dry land at the stop's height, not the pier, berth, trade boat or boardwalk, never the stall's own cell or the child's casting cells */
   ok(x, z){ const W = this.g.world, s = this.planned ? this.spot : null, half = s && s.stand[0] === s.pad[0] && s.stand[1] === s.pad[1] ? 1 : 0;
     return W.inside(x, 1, z) && !isWater(x, z) && !this.room.fishBlocked(x, z) && !(this.stall && x === this.stall[0] && z === this.stall[1])
@@ -112,7 +120,7 @@ export class Kradok {
   /* the shortest walk from a to b in side-by-side steps over good cells, each step at most one block up or down (a step never cuts a corner), within 6 cells of the stop; null if there is none */
   walk(a, b){ const W = this.g.world, [cx, cz] = this.centre, key = c => c[0] + ',' + c[1], from = new Map([[key(a), null]]), q = [a];
     while (q.length){ const c = q.shift(); if (c[0] === b[0] && c[1] === b[1]){ const out = []; for (let k = key(c); k; k = from.get(k)) out.unshift(k.split(',').map(Number)); return out.slice(1); }
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const n = [c[0] + dx, c[1] + dz]; if (from.has(key(n)) || Math.max(Math.abs(n[0] - cx), Math.abs(n[1] - cz)) > 6 || !this.ok(n[0], n[1]) || Math.abs(W.top(n[0], n[1]) - W.top(c[0], c[1])) > 1.01) continue; from.set(key(n), key(c)); q.push(n); } }
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const n = [c[0] + dx, c[1] + dz]; if (from.has(key(n)) || Math.max(Math.abs(n[0] - cx), Math.abs(n[1] - cz)) > 6 || !this.ok(n[0], n[1]) || Math.abs(this.gy(n[0], n[1]) - this.gy(c[0], c[1])) > 1.01) continue; from.set(key(n), key(c)); q.push(n); } }
     return null; }
   place(i){
     const W = this.g.world, n = this.npc, k = n.prop, spot = (this.room.fishSpots || []).find(s => s.i === i) || null, P = this.plan(i);
@@ -120,15 +128,15 @@ export class Kradok {
     k.visible = true; k.scale.setScalar(1); this.basket.visible = false;
     if (P){   /* at the water edge: stall - cat - post - child (fishy-stop.js) */
       this.centre = spot.stand; this.stall = P.stall;
-      k.position.set(W.wx(P.stall[0]), Math.max(W.top(...P.stall), 1), W.wx(P.stall[1])); k.rotation.y = P.stallFace;
+      k.position.set(W.wx(P.stall[0]), this.gy(...P.stall), W.wx(P.stall[1])); k.rotation.y = P.stallFace;
       this.loop = [P.rest]; if (P.stroll && this.walk(P.rest, P.stroll) && this.walk(P.stroll, P.rest)) this.loop.push(P.stroll);
       this.restFace = P.restFace;
     } else {   /* no plan (no spot data): the old way, the stall on the pad cell farthest from the cast water, a short loop round the pad */
-      const [cx, cz] = LAYOUT.catPads[i], cast = spot ? spot.cast : [cx, cz + 3], top = W.top(cx, cz); this.centre = [cx, cz];
-      let best = null; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++){ const x = cx + dx, z = cz + dz, d = Math.hypot(x - cast[0], z - cast[1]); if ((dx || dz) && this.ok(x, z) && Math.abs(W.top(x, z) - top) <= 1.01 && (!best || d > best.d)) best = { x, z, d }; }
+      const [cx, cz] = LAYOUT.catPads[i], cast = spot ? spot.cast : [cx, cz + 3], top = this.gy(cx, cz); this.centre = [cx, cz];
+      let best = null; for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++){ const x = cx + dx, z = cz + dz, d = Math.hypot(x - cast[0], z - cast[1]); if ((dx || dz) && this.ok(x, z) && Math.abs(this.gy(x, z) - top) <= 1.01 && (!best || d > best.d)) best = { x, z, d }; }
       this.stall = best ? [best.x, best.z] : [cx, cz - 1];
-      k.position.set(W.wx(this.stall[0]), Math.max(W.top(...this.stall), 1), W.wx(this.stall[1])); k.rotation.y = Math.atan2(cx - this.stall[0], cz - this.stall[1]);
-      const ring = r => { const out = []; for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (Math.max(Math.abs(dx), Math.abs(dz)) === r && this.ok(cx + dx, cz + dz) && Math.abs(W.top(cx + dx, cz + dz) - top) <= 1.01) out.push([cx + dx, cz + dz]); return out; };
+      k.position.set(W.wx(this.stall[0]), this.gy(...this.stall), W.wx(this.stall[1])); k.rotation.y = Math.atan2(cx - this.stall[0], cz - this.stall[1]);
+      const ring = r => { const out = []; for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (Math.max(Math.abs(dx), Math.abs(dz)) === r && this.ok(cx + dx, cz + dz) && Math.abs(this.gy(cx + dx, cz + dz) - top) <= 1.01) out.push([cx + dx, cz + dz]); return out; };
       const c = ring(2).find(c => this.walk(c, [cx, cz])); this.loop = c ? [c] : []; this.restFace = null;
     }
     /* the route: every step of every walk (stop to stop, wrapping round); the stops are where he rests */
@@ -137,7 +145,7 @@ export class Kradok {
     this.k = this.route.findIndex(r => r.stop); this.wait = this.pauseSec * 2; this.moveTo(this.route[this.k].at); n.walking = false;
     n.home = this.restFace ?? Math.atan2(k.position.x - n.p.x, k.position.z - n.p.z);
   }
-  moveTo([x, z]){ const W = this.g.world, n = this.npc; n.p.set(W.wx(x), Math.max(W.top(x, z), 1), W.wx(z)); this.sync(); }
+  moveTo([x, z]){ const W = this.g.world, n = this.npc; n.p.set(W.wx(x), this.gy(x, z), W.wx(z)); this.sync(); }
   /* put the model where he is. The bone animator keeps a rigged model at the base spot it saw first (character.js Animator U.baseX/Y/Z):
      move that base too, or the model stays at the old stop while only his name tag walks (found 2026-12-10) */
   sync(){ const n = this.npc, U = n.m.userData; n.m.position.copy(n.p); if (U && U.baseX !== undefined){ U.baseX = n.p.x; U.baseY = n.p.y; U.baseZ = n.p.z; } }
@@ -154,14 +162,16 @@ export class Kradok {
     const W = this.g.world, n = this.npc, from = [Math.round(n.p.x + W.H0), Math.round(n.p.z + W.H0)], P = this.plan(to), goal = P ? P.rest : LAYOUT.catPads[to];
     const route = findRoute(from, goal, this.walkEnv(), W.N);
     if (!route || route.length < 2){ if (this.onMove) this.onMove(); this.place(to); return; }   /* no way there (players walled him in): he is simply at the new stop, and a shop or talk open at the old one closes */
-    const pts = route.map(([x, z]) => new THREE.Vector3(W.wx(x), Math.max(W.top(x, z), 1), W.wx(z))), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]) );
+    this.lockCells(route); const pts = route.map(([x, z]) => new THREE.Vector3(W.wx(x), this.gy(x, z), W.wx(z))), cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]) );
     const v = Math.max(.3, TUNING.fishing.catWalkSpeed || 1.6), L = cum[cum.length - 1];
     this.trip = { to, route, pts, cum, L, v, plan: walkPlan(L, v), p: 0, unpack: -1, from: this.pad, stallFrom: n.prop.position.clone() }; this.setAway(true);
     if (sec > PACK + this.trip.plan.dur + PACK + 5) this.place(to);   /* the move happened long ago (a jump in time): no walk to show */
   }
   /* the point d cells along the route, and the way it heads */
   along(d){ const T = this.trip, c = T.cum; let i = 1; while (i < c.length - 1 && c[i] < d) i++; const a = T.pts[i - 1], b = T.pts[i], f = Math.max(0, Math.min(1, (d - c[i - 1]) / ((c[i] - c[i - 1]) || 1)));
-    return { p: a.clone().lerp(b, f), yaw: Math.atan2(b.x - a.x, b.z - a.z) }; }
+    const p = a.clone().lerp(b, f), h = b.y - a.y;
+    if (Math.abs(h) > .3){ const k = Math.max(0, Math.min(1, (f - .3) / .4)); p.y = a.y + h * k * k * (3 - 2 * k) + Math.sin(Math.PI * k) * (TUNING.fishing.catHop ?? .45); }   /* a step up or down: he hops it at the cell edge, never slides up a slope (owner 2026-12-16) */
+    return { p, yaw: Math.atan2(b.x - a.x, b.z - a.z) }; }
   updateTrip(dt, sec){
     const T = this.trip, n = this.npc, k = n.prop, W = this.g.world;
     if (sec < PACK){ const f = sec / PACK; k.scale.setScalar(Math.max(.02, 1 - f)); k.position.y = T.stallFrom.y + f * .5; this.basket.visible = f > .5; n.walking = false; return; }   /* packing: the stall shrinks into the basket */
@@ -174,7 +184,7 @@ export class Kradok {
       const a = this.along(T.p); n.p.copy(a.p); n.home = n.face = a.yaw; n.walking = true; n.speed = T.v; this.sync(); return;
     }
     /* arrived: set the stall down at the new stop, then open */
-    const P = this.plan(T.to); n.walking = false; if (T.unpack < 0){ T.unpack = 0; if (P){ k.position.set(W.wx(P.stall[0]), Math.max(W.top(...P.stall), 1), W.wx(P.stall[1])); k.rotation.y = P.stallFace; n.home = P.restFace ?? n.home; } }
+    const P = this.plan(T.to); n.walking = false; if (T.unpack < 0){ T.unpack = 0; if (P){ k.position.set(W.wx(P.stall[0]), this.gy(...P.stall), W.wx(P.stall[1])); k.rotation.y = P.stallFace; n.home = P.restFace ?? n.home; } }
     T.unpack += dt; const f = Math.min(1, T.unpack / PACK); k.visible = true; k.scale.setScalar(Math.max(.02, f)); this.basket.visible = f < .5;
     if (f >= 1) this.place(T.to);
   }
@@ -200,7 +210,7 @@ export class Kradok {
     n.walking = d > 1e-6; n.speed = this.speed; if (n.walking) n.home = Math.atan2(dx, dz);
     if (d <= step){ this.k = (this.k + 1) % this.route.length; n.p.x = tx; n.p.z = tz; if (r.stop){ const atRest = this.loop[0] && r.at[0] === this.loop[0][0] && r.at[1] === this.loop[0][1]; this.wait = this.pauseSec * (atRest ? 2 : 1); if (this.restFace != null) n.home = this.restFace; } }   /* he rests longer beside the post, facing the lane */
     else { n.p.x += dx / d * step; n.p.z += dz / d * step; }
-    n.p.y = Math.max(W.top(Math.round(n.p.x + W.H0), Math.round(n.p.z + W.H0)), 1); this.sync();
+    n.p.y = this.gy(Math.round(n.p.x + W.H0), Math.round(n.p.z + W.H0)); this.sync();
   }
   /* tests: finish the walk at once (as if it had been watched to the end) */
   finish(){ if (this.trip) this.place(this.trip.to); }

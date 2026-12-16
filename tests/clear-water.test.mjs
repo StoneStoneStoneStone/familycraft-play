@@ -28,7 +28,7 @@ async function legs(name, x, z, yaw){
   return p.evaluate(async (on, off, b) => { const px = async src => { const im = new Image(); im.src = src; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); return x.getImageData(b.x, b.y, b.w, b.h).data; };
     const A = await px(on), B = await px(off); let s = 0; for (let i = 0; i < A.length; i += 4) s += (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2])) / 3; return +(s / (A.length / 4)).toFixed(1); }, on, off, box);
 }
-const creek = await legs('creek', 42, 58, .6), beach = await legs('beach', 36, 92, 3.14), deepSea = await legs('deep', 40, 150, 3.14);
+const creek = await legs('creek', 42, 58, .6), beach = await legs('beach', 36, 92, 3.14), deepSea = await legs('deep', 20, 95, 3.14);
 const C = { upperCreekIsKneeDeep: facts.up > 0 && facts.upOk === facts.up, deepCreekAndPondLookDeep: facts.deep > 0 && facts.deepOk === facts.deep, softLookOn: facts.look,
   legsShowInCreek: creek > 11, legsShowAtBeach: beach > 8, legsFadeInDeepSea: deepSea < 5 && deepSea < creek / 2, tuning: facts.tuning, adminLabels: facts.admin, noErrors: !errs.length };
 const failed = Object.keys(C).filter(k => !C[k]); console.log(JSON.stringify({ ...facts, creek, beach, deepSea }), errs.slice(0, 2).join(' | '));

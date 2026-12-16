@@ -305,7 +305,7 @@ export function buildPier(game){
   // the trading boat (owner, 2026-12-05): moored along the west side of the deck, its shop counter facing the pier; it bobs and smokes by itself
   { const T = TRADE_BOAT, trade = buildTradeBoat(), y = T.deckY + .03 - trade.userData.deckTop; trade.position.set(wx(T.cx), y, wx(T.cz)); g.add(trade); g.userData.trade = trade;
     const { floor, wall } = tradeBoatCells(); floor.forEach(([x, z]) => W.set(x, T.deckY - 1, z, BLOCK.boat_deck)); wall.forEach(([x, z]) => { W.set(x, T.deckY, z, BLOCK.boat_deck); W.set(x, T.deckY + 1, z, BLOCK.boat_deck); });
-    const lock = W.lock; W.lock = (x, z) => inRect(T.area, x, z) || (lock ? lock(x, z) : false);
+    const lock = W.lock; W.lock = (x, z, y) => inRect(T.area, x, z) || (lock ? lock(x, z, y) : false);   /* y passes through: the banks and the cat's route lock by height */
     // the gangplank: a short plank walk with rope hand lines from the deck's edge to the pier (its own group: it goes away with the boat, trade-boat-day.js)
     const pg = new THREE.Group(); g.add(pg); g.userData.tradePlank = pg;
     const gx0 = wx(T.cx + 2) - .45, gx1 = wx(x0) - .5, gz = wx(T.plankZ), gm = (gx0 + gx1) / 2;
