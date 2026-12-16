@@ -45,7 +45,7 @@ const WORDS = {
 // No bust art yet: bust stays null (no request, the card shows no picture) until it is set to 'img/npc/kradok/bust.webp'; a picture that fails to load is hidden, never shown broken.
 // The shop header shows the bust when there is one, else face: his head baked once from the 3D model (headPic, tools/bake-kradok-face.mjs).
 export const KRADOK = {
-  id: 'kradok', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: null, bustOne: true, face: 'img/npc/kradok/face.png', mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/',
+  id: 'kradok', color: '#2FB39E', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: null, bustOne: true, face: 'img/npc/kradok/face.png', mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/',
   prop: 'basketStall', propR: .85, subjects: [], levels: [],
   lines: { th: () => [['smug', null, 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลา']], en: () => [['smug', null, "Hi, I'm Fishy Cat, the fishing cat."]] },
   words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้เหมียวฟิชชี่อีกนิดนะ', shop: 'ร้าน / Shop' },
