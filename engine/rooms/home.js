@@ -62,15 +62,15 @@ export default {
     for (const r of [M.pad, M.trail]) for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++){ const c = columnAt(x, z);
       for (let y = c.top; y < W.H; y++){ const b = W.get(x, y, z); if (b === BLOCK.log || b === BLOCK.leaves) W.set(x, y, z, 0); }
       if (r === M.trail && W.get(x, c.top - 1, z)) W.set(x, c.top - 1, z, BLOCK.packed_trail); } },
-  // the way in, level with the Long Way (owner 2026-12-16: "a proper road in, nothing in the way"): trail and pad rows z29-33 stand flat at y 4,
-  // one step down to the arch row; the old ground bulged a block over the trail and hid the gate from the road
+  // the way in, level with the Long Way (owner 2026-12-16: "a proper road in, nothing in the way"): trail and pad rows z28-33 (arch row too) stand flat at y 4;
+  // the old ground bulged a block over the trail and hid the gate from the road
   levelMine(W){ const M = LAYOUT.mine, y0 = 4, [x0, x1] = M.pad;
-    /* brick all the way to the gate (owner 2026-12-16): pad and trail are one level brick road, and the arch row (one step down) is brick too */
-    for (let z = M.pad[2] + 1; z <= M.trail[3]; z++) for (let x = x0; x <= x1; x++){
+    /* brick all the way to the gate (owner 2026-12-16): pad, trail and the arch row are one level brick road. The arch row used to be a step
+       lower, which sank the gate's feet under the bricks and made it look squat */
+    for (let z = M.pad[2]; z <= M.trail[3]; z++) for (let x = x0; x <= x1; x++){
       for (let y = y0 + 1; y < W.H; y++) W.set(x, y, z, 0);
       for (let y = 1; y < y0; y++) if (!W.get(x, y, z)) W.set(x, y, z, BLOCK.soil);
       W.set(x, y0, z, BLOCK.packed_trail); }
-    for (let x = x0; x <= x1; x++){ const z = M.pad[2]; let y = W.H - 1; while (y > 0 && !W.get(x, y, z)) y--; if (y) W.set(x, y, z, BLOCK.packed_trail); }
     /* the mine goes INTO the volcano (owner 2026-12-16: "behind the mine should run on into the volcano", then "more mountain, symmetric"):
        a basalt mound centred on the gate (x 47.5), 12 high behind it, the same steps down each side, its west side sinking into the volcano's
        own flank; the row right behind the arch is a 9-high rock face, and a rock shoulder (6) stands at each outer corner of the pad */
