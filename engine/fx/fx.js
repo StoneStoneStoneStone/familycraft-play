@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clay } from './materials.js';
 import { store } from '../core/core.js';
 import { TUNING } from '../data/tuning.js';
+import { REEL, BITE, playLine } from './voices.js';
 
 export class Particles {
   constructor(scene){ this.scene = scene; this.live = []; this.pool = []; this.geo = new THREE.SphereGeometry(.1, 8, 6); this.star = new THREE.OctahedronGeometry(.09, 0); }
@@ -124,7 +125,7 @@ export class Sound {
     this.one(m === 'wood' ? 'dig-wood' : m === 'soft' || m === 'leaves' ? 'dig-soft' : 'dig-stone', T.blockVol, .8); }
   hitKey(kind = ''){ return HIT_BY_KIND[kind] || (/skel|bone/.test(kind) ? 'hit-bone' : 'hit'); }
   mobHit(kind, crit = false){ const T = TUNING.hitSfx, key = this.hitKey(kind); this.play(key, { rate: (kind === 'boss' ? T.bossPitch : 1) * (crit ? T.critPitch : 1) }); if (crit) this.play('crit'); return key; }
-  set(on){ this.on = on; store.set('fc-sound', on); }
+  set(on){ this.on = on; store.set('fc-sound', on); if (!on) this.npcStop(); }
   volume(){ return store.get('fc-sfx-vol', TUNING.audio.sfxVol); }   /* Settings slider, 0-1; also scales the sounds of the place (ambience.js) */
   setVolume(v){ store.set('fc-sfx-vol', v); if (this.master) this.master.gain.value = TUNING.audio.sfxBoost * v; }
   tone(f0, f1, dur, type = 'sine', vol = .5, delay = 0){
@@ -146,6 +147,13 @@ export class Sound {
     env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(vol, t + .035); env.gain.setValueAtTime(vol, t + dur * .6); env.gain.exponentialRampToValueAtTime(.001, t + dur);
     lp.connect(env); env.connect(this.master); o.start(t); lfo.start(t); o.stop(t + dur + .05); lfo.stop(t + dur + .05); return true;
   }
+  /* fishing reel, bite alert and islander voice blips (owner 2026-12-16), code-made in voices.js; TUNING picks the option (A/B/C), opt overrides it (the listening page sounds.html) */
+  reel(dur = .5, speed = 1, opt){ if (!this.on || !this.ctx) return 0; const F = TUNING.fishing; return (REEL[opt || F.reelSound] || REEL.A)(this.ctx, this.master, this.ctx.currentTime + .01, F.reelVolume, { dur, speed, rate: F.reelClickRate }); }
+  bite(opt){ if (!this.on || !this.ctx) return false; const F = TUNING.fishing; (BITE[opt || F.biteSound] || BITE.A)(this.ctx, this.master, this.ctx.currentTime + .01, F.biteVolume); return true; }
+  /* one talk line's blips (id = the islander: beaver, sing, otter, buffy); recorded = a voice clip speaks this line, so only the first recordedMax blips play. Stops the line before */
+  npcLine(id, text, { opt, charMs = 24, recorded = false } = {}){ this.npcStop(); if (!this.on || !this.ctx) return 0; const V = TUNING.npcVoice;
+    this.voiceLine = playLine(this.ctx, this.master, id, opt || V[id], text, { vol: V.volume, charMs, every: V.everyLetters, max: recorded ? V.recordedMax : V.maxPerLine }); return this.voiceLine ? this.voiceLine.n : 0; }
+  npcStop(){ if (this.voiceLine){ this.voiceLine.stop(); this.voiceLine = null; } }
   noise(dur, freq = 900, vol = .4){
     if (!this.on || !this.ctx) return; const c = this.ctx, n = c.sampleRate * dur, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();

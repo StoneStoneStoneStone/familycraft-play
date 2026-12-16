@@ -109,7 +109,9 @@ export class Fishing {
   tip(out){ const P = this.g.player.body; return (this.g.anim && this.g.anim.rodTip && this.g.anim.rodTip(out)) || out.set(P.x, P.y + 1.3, P.z); }
   /* the player's rod clip for this moment (character.js FISH_CLIP): never over a swing, a bite of food or a hurt, only over another fishing clip */
   act(type){ const P = this.g.player, a = P.action; if (a && !/^(cast|fishwait|reel|holdup)$/.test(a.type)) return; P.action = type ? { type, t: 0, dur: type === 'fishwait' ? 1e9 : CLIP_SEC[type], at: 1e9 } : null; }
-  reelIn(quiet){ if (this.state === 'wait' || this.state === 'bite') this.shadows.escape(); if (this.state !== 'idle' && !quiet){ this.tell('reel', this.to.x, this.to.z); this.act('reel'); } else if (this.g.player.action?.type === 'fishwait') this.act(null); this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
+  reelIn(quiet){ if (this.state === 'wait' || this.state === 'bite') this.shadows.escape(); if (this.state !== 'idle' && !quiet){ this.tell('reel', this.to.x, this.to.z); this.act('reel'); this.reelSound(null); } else if (this.g.player.action?.type === 'fishwait') this.act(null); this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
+  /* the reel's ratchet while the line comes in (TUNING.fishing.reelSound): with a fish on it clicks slower for a bigger fish, an empty line spins fast; local only */
+  reelSound(f){ const F = TUNING.fishing, s = this.g.sound; if (!s.reel) return; s.reel(f ? F.reelSecCatch : CLIP_SEC.reel, f ? F.reelSpeedCatch * ({ S: 1.15, L: .85 }[shadowSize(f)] || 1) : F.reelSpeedEmpty); }
   pulse(on){ const b = document.getElementById('bMine'); if (b) b.classList.toggle('bite', on); }
 
   update(dt, t){
@@ -171,12 +173,12 @@ export class Fishing {
     this.shadows.bite();
     const f = this.fish; this.window = f.junk ? junkWindow(this.power) : tapWindow(this.power, f.diff, f.time === 'both'); this.state = 'bite'; this.t = 0;
     this.stats = countBite(this.stats, !!f.junk);   /* a real bite: counts for the opening protection and the gap, landed or missed */
-    this.splash(1, 6); g.sound.play('water'); this.pulse(true); g.hud.say(g.t('fish_bite'), Math.round(this.window * 1000) + 300);
+    this.splash(1, 6); if (!(g.sound.bite && g.sound.bite())) g.sound.play('water'); this.pulse(true);   /* the bite cue (plop + ding, TUNING.fishing.biteSound) with the button pulse: a child can tell it from a splash */ g.hud.say(g.t('fish_bite'), Math.round(this.window * 1000) + 300);
     g.bus.emit('fish_bite', { id: f.id, spot: this.spot.i, junk: !!f.junk }); this.track('bite', { id: f.id, window: Math.round(this.window * 100) / 100, junk: !!f.junk, eligible: !!this.eligible, size: shadowSize(f), water: this.spot.habitat, night: g.day && g.day.night > .5 ? 1 : 0 }); this.tell('bite', this.to.x, this.to.z);
   }
   /* a real bite ends: caught (tapped in the window) or lost. Order: the fish into the bag, then bait, then the rod's use, so a rod breaking on this bite still lands the catch */
   resolve(caught){
-    const g = this.g, I = g.inv, f = this.fish, P = g.player.body, at = this.to.clone(), bait = this.bait, rodId = this.rodId, win = this.window; if (caught) this.shadows.caught(); else this.shadows.escape(); this.reelIn(true); this.act(caught ? 'holdup' : 'reel');   /* landed: he lifts the rod and the catch up; lost: he pulls the empty line in */
+    const g = this.g, I = g.inv, f = this.fish, P = g.player.body, at = this.to.clone(), bait = this.bait, rodId = this.rodId, win = this.window; if (caught) this.shadows.caught(); else this.shadows.escape(); this.reelIn(true); this.act(caught ? 'holdup' : 'reel'); this.reelSound(caught ? f : null);   /* landed: he lifts the rod and the catch up; lost: he pulls the empty line in */
     let first = false, full = false;
     if (caught){
       const D = f.junk ? this.oddData : this.bookData; first = !D[f.id]; D[f.id] = (D[f.id] || 0) + 1;   /* odd finds go to their own page: the fish totals stay separate */

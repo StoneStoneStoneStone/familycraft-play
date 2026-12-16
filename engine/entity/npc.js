@@ -217,10 +217,10 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     const n = this.talking, d = this.dlg, L = this.lines(), picking = this.step === 1, line = picking ? null : L[[0, 0, 1, 2][this.step]];
     d.querySelector('.bust').src = n.def.bust + (line ? line[0] : 'dare') + (n.def.ext || '.png'); d.querySelector('.next').textContent = this.w(n, this.step === 3 ? 'go' : 'next'); d.classList.toggle('picking', picking);
     const p = d.querySelector('.line'), box = d.querySelector('.pick'); clearInterval(this.tw); this.tw = null; box.innerHTML = '';
-    if (picking){ this.voice(null); p.style.minHeight = '0'; p.textContent = this.w(n, 'pick');
+    if (picking){ this.voice(null); this.g.sound.npcStop && this.g.sound.npcStop(); p.style.minHeight = '0'; p.textContent = this.w(n, 'pick');
       const row = (label, list, key) => { const r = el('div', 'opts', `<small>${label}</small>`); list.forEach((o, i) => { const b = el('button', 'opt' + (this.pick[key] === i ? ' on' : '')); b.textContent = o[i18n.lang]; b.onclick = () => { this.pick[key] = i; this.g.sound.play('pop'); this.show(); }; r.appendChild(b); }); box.appendChild(r); };
       row(this.w(n, 'subject'), n.def.subjects, 's'); if (n.def.levels.length) row(this.w(n, 'level'), n.def.levels, 'l'); return; }
-    this.voice(line[1]); const txt = line[2]; let k = 0; this.fitLine(p, txt); this.full = txt;
+    this.voice(line[1]); const txt = line[2]; let k = 0; this.fitLine(p, txt); this.full = txt; this.blips(n, txt, 28, !!line[1]);
     this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; } }, 28);
   }
   showCard(){
@@ -228,14 +228,16 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     const src = !n.def.bust ? '' : n.def.bustOne ? n.def.bust : n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png'), bi = d.querySelector('.bust');
     if (!src){ bi.removeAttribute('src'); bi.style.visibility = 'hidden'; } else if (bi.getAttribute('src') !== src) bi.src = src; d.classList.remove('picking'); d.querySelector('.pick').innerHTML = ''; d.querySelector('.note').textContent = '';
     d.querySelector('.next').textContent = last ? (c.ok || this.w(n, 'close')) : this.w(n, 'next'); const lt = d.querySelector('.later'); lt.style.visibility = last && c.later ? '' : 'hidden'; if (c.later) lt.textContent = c.later;
-    clearInterval(this.tw); this.voice(c.voice ? c.voice + '-' + i18n.lang : null); n.quest && n.quest.onCard && n.quest.onCard(this.ci); const txt = this.full = c.text; let k = 0; this.fitLine(p, txt); this.note = c.note || '';
+    clearInterval(this.tw); this.voice(c.voice ? c.voice + '-' + i18n.lang : null); n.quest && n.quest.onCard && n.quest.onCard(this.ci); const txt = this.full = c.text; let k = 0; this.fitLine(p, txt); this.note = c.note || ''; this.blips(n, txt, 24, !!(c.voice && n.def.voice));
     this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; d.querySelector('.note').textContent = this.note; } }, 24);
   }
   // the panel is sized to the whole line before the typewriter starts: no empty band, and no jump while the words appear
   fitLine(p, txt){ p.style.minHeight = '0'; p.textContent = txt; p.style.minHeight = p.offsetHeight + 'px'; p.textContent = ''; }
+  /* the islander's voice blips as the line types out (fx/voices.js, TUNING.npcVoice; owner 2026-12-16): heard only on this device; a line a recorded clip speaks gets just recordedMax blips. No voice (Fishy Cat meows instead): nothing */
+  blips(n, txt, charMs, recorded){ const s = this.g.sound; s.npcLine && s.npcLine(n.def.id, txt, { charMs, recorded: !!(recorded && n.def.voice) }); }
   voice(clip){ if (this.audio){ this.audio.pause(); this.audio = null; } if (!clip || !this.g.sound.on) return; const a = this.audio = new Audio(this.talking.def.voice + clip + '.mp3'); a.volume = .95; a.play().catch(() => {}); }
   next(){
-    if (this.tw){ clearInterval(this.tw); this.tw = null; this.dlg.querySelector('.line').textContent = this.full; if (this.cards) this.dlg.querySelector('.note').textContent = this.note; return; }   // first tap finishes the line
+    if (this.tw){ clearInterval(this.tw); this.tw = null; this.g.sound.npcStop && this.g.sound.npcStop(); this.dlg.querySelector('.line').textContent = this.full; if (this.cards) this.dlg.querySelector('.note').textContent = this.note; return; }   // first tap finishes the line
     if (this.cards){ this.g.sound.play('pop'); const c = this.cards[this.ci]; if (this.ci < this.cards.length - 1){ this.ci++; return this.showCard(); }
       const more = c.onOk && c.onOk(); if (more && more.length){ this.cards = more; this.ci = 0; return this.showCard(); } return this.end(); }
     this.g.sound.play('pop'); if (this.step < 3){ this.step++; this.show(); return; }
@@ -243,7 +245,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   }
   // the host's game opens in a frame over the island; it starts at its own 3-2-1 (auto=1) and tells us the result
   openGame(n, theme, lv){
-    this.voice(null); this.dlg.remove(); this.dlg = null; this.result = null; this.g.music && this.g.music.stop();
+    this.voice(null); this.g.sound.npcStop && this.g.sound.npcStop(); this.dlg.remove(); this.dlg = null; this.result = null; this.g.music && this.g.music.stop();
     const back = new URL('back.html', location.href).href, f = this.frameEl = el('iframe', 'npc-game'); f.allow = 'autoplay; fullscreen';
     f.src = n.def.url ? n.def.url(n, theme) : n.def.game + '?auto=1&theme=' + theme + '&lv=' + lv + '&back=' + encodeURIComponent(back); document.body.appendChild(f); f.focus();
     // a close button on the overlay itself, outside the frame: the child can always leave, even if the game page never loads
@@ -255,5 +257,5 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     g.hud.say(this.w(n, won ? 'won' : 'lost') + ' · ' + this.w(n, 'right', { a: r.right, b: r.total }), 5000); g.sound.play(won ? 'star' : 'pop');
     if (won) g.particles.burst(new THREE.Vector3(n.p.x, n.p.y + 1.6, n.p.z), { color: '#ffc94d', shape: 'star', n: 16, speed: 3 });
   }
-  end(){ this.voice(null); clearInterval(this.tw); if (this.dlg){ this.dlg.remove(); this.dlg = null; } this.talking = null; this.g.talking = false; document.body.classList.remove('talking'); this.g.music && this.g.music.theme && this.g.music.theme(null); this.g.cam.inited = false; }
+  end(){ this.voice(null); this.g.sound.npcStop && this.g.sound.npcStop(); clearInterval(this.tw); if (this.dlg){ this.dlg.remove(); this.dlg = null; } this.talking = null; this.g.talking = false; document.body.classList.remove('talking'); this.g.music && this.g.music.theme && this.g.music.theme(null); this.g.cam.inited = false; }
 }
