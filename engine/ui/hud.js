@@ -207,7 +207,7 @@ export class Hud {
     this.buffArc.setAttribute('stroke-dasharray', (this.g.day.hoursUntil(buff.until) / 24).toFixed(3) + ' 1');
   }
   cropCard(id, crop){
-    this.say(i18n.t('crop_days', { crop: i18n.t(id), days: crop.realDays }) + ' ' + crop.fact[i18n.lang], 6500, { icon: 'img/items/' + id + '.png', title: i18n.t('did_you_know') });
+    this.say(i18n.t('crop_days', { crop: i18n.t(id), days: crop.realDays }) + ' ' + crop.fact[i18n.lang], 6500, { icon: 'img/ui/fact-bulb.png', title: i18n.t('did_you_know') }   /* a fun fact: the bulb badge, not the crop picture (owner 2026-12-16) */);
   }
   /* Owner 2026-12-08 (sign design C): a cream card with dark text; optional topic icon that pops up on the left
      (no circle) and an optional heading on its own brown tag with white text. */
