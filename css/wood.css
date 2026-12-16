@@ -279,11 +279,16 @@ body.skin-c #coins,body.skin-c #stars{background:linear-gradient(#e2a660,#c2783a
 @media (max-height:500px){#coins svg.i.coin{width:24px!important;height:24px!important}}
 
 /* island clock (owner 2026-11-27): a paper dial in the free spot between the coins and the gear, its time of day written under it */
-#clock{position:fixed;right:calc(78px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:1px;z-index:5;pointer-events:none;background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+/* day/night orbit clock (owner 2026-12-16, design/clock-redesign/orbit, look 2 + night N1): a porthole ring; the sun rides the top half left -> top -> right, then the moon rides the bottom half right -> bottom -> left; the centre picture shows the time of day, no text. clock.js sets --a (token angle) and the dawn/day/dusk/night class */
+#clock{--s:64px;position:fixed;right:calc(72px + env(safe-area-inset-right));top:calc(6px + env(safe-area-inset-top));width:var(--s);height:var(--s);z-index:5;pointer-events:none;background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
 #clock[hidden]{display:none}
-#clock svg{width:52px;height:52px;filter:drop-shadow(0 3px 0 rgba(58,31,8,.55))}
-#clock b{font:700 13px var(--fc-font-head);color:#FFF8EC;text-shadow:0 0 3px #3A1F08,0 1px 0 #3A1F08,0 0 1px #3A1F08;white-space:nowrap}
-@media (max-height:500px){#clock{right:calc(64px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top))}#clock svg{width:42px;height:42px}#clock b{font-size:11px}}
+#clock img{position:absolute;display:block;-webkit-user-drag:none;user-select:none}
+#clock .disc{left:22%;top:22%;width:56%;height:56%}
+#clock .ring{inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 0 rgba(58,31,8,.5));transition:filter .6s}
+#clock .tok{left:35%;top:35%;width:30%;height:30%;transform:rotate(calc(-1 * var(--a, 180deg))) translateX(calc(var(--s) * .385)) rotate(var(--a, 180deg));filter:drop-shadow(0 1px 0 rgba(58,31,8,.7))}
+#clock.dusk .ring{filter:drop-shadow(0 0 4px rgba(255,160,30,1)) drop-shadow(0 3px 0 rgba(58,31,8,.5))}
+#clock.night .ring{filter:drop-shadow(0 0 4px rgba(47,179,168,1)) drop-shadow(0 3px 0 rgba(58,31,8,.5))}
+@media (max-height:500px){#clock{--s:60px;right:calc(55px + env(safe-area-inset-right));top:calc(4px + env(safe-area-inset-top))}}
 /* owner 2026-11-27: bigger red joystick knob, keep the dashed ring, no arrows. Sizes in % so every screen size follows */
 body.skin-c #joy::before{inset:15%!important;opacity:1!important;border:0!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23fff1cf' stroke-opacity='.8' stroke-linecap='round'%3E%3Ccircle cx='50' cy='50' r='44' stroke-dasharray='3 9' stroke-width='3.4'/%3E%3C/svg%3E") center/contain no-repeat!important}
 body.skin-c #knob,#knob{width:47%!important;height:47%!important;margin:-23.5%!important}
