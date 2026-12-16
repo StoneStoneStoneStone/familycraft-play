@@ -39,10 +39,10 @@ const BUFF_ICON = {
 };
 i18n.add({
   th: { buff_swim: 'ว่ายน้ำปลอดภัย', buff_nightEyes: 'มองไกลในความมืด', buff_guard: 'เกราะป้องกัน', buff_energy: 'พลังงานเพิ่ม', buff_until: '{buff} · ถึงพระอาทิตย์ขึ้น',
-    seeds: 'เมล็ดแครอท', need_sickle: 'ต้องใช้เคียวเกี่ยวนะ', crop_days: '{crop} ใช้เวลาปลูกประมาณ {days} วันในชีวิตจริง', did_you_know: 'รู้ไหม?', waterspinach: 'ผักบุ้ง', carrot: 'แครอท', tomato: 'มะเขือเทศ', corn: 'ข้าวโพด',
+    seeds: 'เมล็ดแครอท', need_sickle: 'ต้องใช้เคียวเกี่ยวนะ', sickle: 'เคียวไม้', sickle_stone: 'เคียวหิน', sickle_iron: 'เคียวเหล็ก', sickle_copper: 'เคียวทองแดง', sickle_silver: 'เคียวเงิน', sickle_gold: 'เคียวทอง', sickle_diamond: 'เคียวเพชร', crop_days: '{crop} ใช้เวลาปลูกประมาณ {days} วันในชีวิตจริง', did_you_know: 'รู้ไหม?', waterspinach: 'ผักบุ้ง', carrot: 'แครอท', tomato: 'มะเขือเทศ', corn: 'ข้าวโพด',
     seeds_waterspinach: 'เมล็ดผักบุ้ง', seeds_tomato: 'เมล็ดมะเขือเทศ', seeds_corn: 'เมล็ดข้าวโพด' },
   en: { buff_swim: 'Safe swimming', buff_nightEyes: 'Night vision', buff_guard: 'Guard', buff_energy: 'Extra stamina', buff_until: '{buff} · Until sunrise',
-    seeds: 'Carrot seeds', need_sickle: 'You need a sickle for this.', crop_days: '{crop} takes about {days} days to grow in real life.', did_you_know: 'Did you know?', waterspinach: 'Water spinach', carrot: 'Carrot', tomato: 'Tomato', corn: 'Corn',
+    seeds: 'Carrot seeds', need_sickle: 'You need a sickle for this.', sickle: 'Wood sickle', sickle_stone: 'Stone sickle', sickle_iron: 'Iron sickle', sickle_copper: 'Copper sickle', sickle_silver: 'Silver sickle', sickle_gold: 'Gold sickle', sickle_diamond: 'Diamond sickle', crop_days: '{crop} takes about {days} days to grow in real life.', did_you_know: 'Did you know?', waterspinach: 'Water spinach', carrot: 'Carrot', tomato: 'Tomato', corn: 'Corn',
     seeds_waterspinach: 'Water spinach seeds', seeds_tomato: 'Tomato seeds', seeds_corn: 'Corn seeds' }
 });
 const $ = id => document.getElementById(id);
@@ -123,7 +123,7 @@ export class Hud {
   // watering can = watering, box = things you place, sprout = seeds, apple = food. The pictures are painted buttons in img/ui/b/.
   // Crop harvest (2026-12-16): at a ripe crop the harvest resolver wins: a hand at a carrot or tomato, a sickle at corn when one is held.
   // Called on every bag change and every frame (player.update), so it follows the aim.
-  mainButton(){ const g = this.g, it = g.inv.item, reap = g.player ? harvestAction(g.player).kind : null;
+  mainButton(){ const g = this.g, it = g.inv.item, reap = g.player && !g.player.mobInReach() ? harvestAction(g.player).kind : null;   /* a critter in melee reach: combat keeps the button (Task 1 review) */
     const held = it.kind === 'rod' ? 'rod' : it.melee && !it.tool ? 'sword' : it.tool ? 'hammer' : it.farm === 'water' ? 'water' : it.farm === 'plant' ? 'sprout' : it.food ? 'apple' : it.place !== undefined ? 'box' : 'hand';
     const kind = reap === 'sickle' ? 'sickle' : reap === 'hand' || reap === 'giant' || reap === 'shake' ? 'hand' : held;
     const m = $('bMine'); if (m.dataset.kind !== kind){ m.dataset.kind = kind; m.innerHTML = ''; m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap'); this.ring(m); }

@@ -86,6 +86,11 @@ export class Game {
       }
       this.saveSoon();
     }
+    if (room.id === 'home' && saved && !saved.gotSickle){   /* crop harvest (2026-12-16): every save gets one wood sickle, once; a full bag drops it beside the player */
+      const { x, y, z } = this.player.body;
+      if (!this.inv.add('sickle', 1, true)) this.drops.spawn('sickle', x, y + .3, z, { n: 1, pop: false });   /* at his feet, not beside: on the narrow pier a side offset rolls it into the sea */
+      this.saveSoon();
+    }
     this.hud.hearts(this.player.hp, this.player.maxHp);
     const inp = this.input;
     inp.on('jump', () => this.talking || this.held() || this.player.jump()); inp.on('use', () => this.talking || this.player.use()); inp.on('mineDown', () => this.talking || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
@@ -144,7 +149,7 @@ export class Game {
     const P = this.player;
     store.set(key, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(),
       player: { x: P.seatSpot?.standX ?? P.body.x, z: P.body.z, hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: P.face },
-      farm: this.farm.save(), learnedCrops, ...(this.room.id === 'home' && { cropSeedsGift: true }), ...this.room.save(this) });
+      farm: this.farm.save(), learnedCrops, ...(this.room.id === 'home' && { cropSeedsGift: true, gotSickle: true }), ...this.room.save(this) });
   }
   loop(){
     if (this.dressing){ this.clock.getDelta(); requestAnimationFrame(() => this.loop()); return; }   /* start screen or dressing room is up: the island holds still and is not drawn */

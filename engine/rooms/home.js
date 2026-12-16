@@ -37,13 +37,13 @@ export default {
   words: { th: { home_hint: 'เดินตามทางไม้ขึ้นเกาะ แล้วไปหาจิ้งจอกซิ่ง', lava_hot: 'ร้อน! โดนลาวาเลือดลดนะ', home_done: 'เก็บดาวครบแล้ว เก่งมาก', home_locked: 'ตรงนี้เป็นที่ของชาวเกาะ ขุดหรือสร้างไม่ได้' },
            en: { home_hint: 'Follow the boardwalk and find Zoomy Fox', lava_hot: 'Hot! Lava hurts', home_done: 'All stars collected. Well done', home_locked: 'This spot belongs to an islander. No digging or building here' } },
   rules: { build: true, damage: true },
-  carry: ['fox', 'cropSeedsGift', 'fishing'],   // a rebuilt island starts a fresh world but keeps the inventory, Zoomy Fox's progress and the fishing book (game.js, save version mismatch)
+  carry: ['fox', 'cropSeedsGift', 'gotSickle', 'fishing'],   // a rebuilt island starts a fresh world but keeps the inventory, Zoomy Fox's progress and the fishing book (game.js, save version mismatch)
   get newCropSeeds(){
     const n = Math.round(TUNING.crops.newSeeds);
     return { seeds_waterspinach: n, seeds_tomato: n, seeds_corn: n };
   },
   get start(){
-    return { pickaxe: 1, axe: 1, shovel: 1, sword: 1, hoe: 1, can: 1, seeds: Math.round(TUNING.crops.startSeeds), planks: 8, apple: 2, ...this.newCropSeeds };
+    return { pickaxe: 1, axe: 1, shovel: 1, sword: 1, hoe: 1, can: 1, sickle: 1, seeds: Math.round(TUNING.crops.startSeeds), planks: 8, apple: 2, ...this.newCropSeeds };
   },
   spawn: [ISLAND.spawn[0] - (ISLAND.size - 1) / 2, ISLAND.spawn[1] - (ISLAND.size - 1) / 2], spawnFace: Math.PI,   // on the pier, looking north up the boardwalk
   locked,

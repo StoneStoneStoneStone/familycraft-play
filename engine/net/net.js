@@ -37,7 +37,7 @@ import { ITEMS } from '../items/items.js';
 import { BLOCKS } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
 import { wifiQueue } from './wifi-queue.js';
-const SWING_CLIP_OK = new Set(['FC_Chop', 'FC_ChopAxe', 'FC_Hoe', 'FC_Shovel', 'FC_Tap', 'FC_Strike', 'FC_Spin', 'FC_TapSlash', 'Dig', 'Pickaxing', 'Digging', 'Working_A', 'Melee_1H_Attack_Slice_Horizontal', 'Melee_1H_Attack_Stab', 'Melee_Unarmed_Attack_Punch_A']);
+const SWING_CLIP_OK = new Set(['FC_Chop', 'FC_ChopAxe', 'FC_Hoe', 'FC_Shovel', 'FC_Sickle', 'FC_Pick', 'FC_Tap', 'FC_Strike', 'FC_Spin', 'FC_TapSlash', 'Dig', 'Pickaxing', 'Digging', 'Working_A', 'Melee_1H_Attack_Slice_Horizontal', 'Melee_1H_Attack_Stab', 'Melee_Unarmed_Attack_Punch_A']);
 const fin = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 /* a swing descriptor from the wire is used only if every number is sane and the clip is one of ours */
 function okSwing(w){ return !!w && Number.isInteger(w.i) && w.i > 0 && SWING_CLIP_OK.has(w.c) && typeof w.p === 'string' && w.p.length < 16 && fin(w.ph, 0, 1) && fin(w.d, .05, 5) && fin(w.cp, .01, .99) && fin(w.s0, 0, 20) && fin(w.sc, 0, 20) && fin(w.se, 0, 20) && (!w.se || w.s0 <= w.se); }
@@ -191,14 +191,14 @@ export class Net {
         if (!g.applySnapshot(m)){ this.shared = false; this.leave(); g.hud.say(g.t('together_bad_snapshot'), 5000); break; }
         this.shared = true; clearTimeout(this.joinTimer); this.peer(m.f); this.hour(m.hr, m.dy, m.mv, true); } break;
       case 'st': if (!this.host && m.f === this.hostId) this.hour(m.hr, m.dy, m.mv);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
-        this.peer(m.f).set({ x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till'].includes(m.a) ? m.a : null, at: num(m.at), chair: m.a === 'sit' && m.chair === 1, lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16) }); break;
+        this.peer(m.f).set({ x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till', 'reap', 'pick'].includes(m.a) ? m.a : null, at: num(m.at), chair: m.a === 'sit' && m.chair === 1, lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16) }); break;
       case 'blk': { const x = int(m.x), y = int(m.y), z = int(m.z), b = int(m.b); if (W.inside(x, y, z) && b >= 0 && b < BLOCKS.length && BLOCKS[b].id !== 'bedrock'){ const was = W.get(x, y, z); W.set(x, y, z, b); g.deco.clear(x, z); g.bus.emit(b ? 'block_place' : 'block_break', { x, y, z, b, was, remote: true }); } break; }
       case 'drop': if (typeof m.id === 'string' && ITEMS[m.id] && typeof m.uid === 'string') g.drops.spawn(m.id, num(m.x), num(m.y), num(m.z), { uid: m.uid, n: Math.max(1, Math.min(64, int(m.n))), remote: true, to: typeof m.to === 'string' ? m.to.slice(0, 16) : undefined }); break;
       case 'reap': if (this.host) g.reap({ kind: m.kind, cells: m.cells, tree: m.tree, by: m.f }); break;   /* only the host resolves; `by` is the sender, never a field it wrote */
       case 'took': g.drops.remove(String(m.uid)); break;
       case 'farm': { const x = int(m.x), y = int(m.y), z = int(m.z); if (!W.inside(x, y, z)) break;
         if (m.w === 'till') g.farm.till(x, y, z); else if (m.w === 'water') g.farm.water(x, y, z); else if (m.w === 'dry'){ if (W.get(x, y, z) === BLOCKS.findIndex(b => b.id === 'farmwet')) W.set(x, y, z, BLOCKS.findIndex(b => b.id === 'farmland')); }
-        else if (m.w === 'crop' && typeof m.ty === 'string' && Object.hasOwn(g.farm.CROPS, m.ty)) g.farm.set(x, y, z, m.ty, Math.max(-1, Math.min(3, int(m.st))), m.rg === 1); break; }
+        else if (m.w === 'crop' && typeof m.ty === 'string' && Object.hasOwn(g.farm.CROPS, m.ty)){ g.player.reapHeard?.(x, y, z); g.farm.set(x, y, z, m.ty, Math.max(-1, Math.min(3, int(m.st))), m.rg === 1); } break; }   /* reapHeard: a guest hears the rustle of a crop it asked to reap only now */
       case 'star': g.room.collect && g.room.collect(g, int(m.n), true); break;
       case 'mobs':
         if (!this.host && (!g.room.waves || m.f === this.hostId) && Array.isArray(m.l)){

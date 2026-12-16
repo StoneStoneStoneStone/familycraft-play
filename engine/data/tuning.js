@@ -2,7 +2,7 @@
 // data/game-data.json, written by the back-office page (admin.html), overrides them at start-up. A "try it" copy
 // in localStorage (fc-data-try) wins over the file so a designer can test without saving.
 import { ITEMS, RECIPES } from '../items/items.js';
-import { restoreBoneSwordRecipe } from '../items/items.js';
+import { restoreBoneSwordRecipe, restoreSickleRecipes } from '../items/items.js';
 import { BLOCKS } from '../world/voxel.js';
 import { KINDS } from '../entity/things.js';
 import { store } from '../core/core.js';
@@ -22,6 +22,7 @@ export const TUNING = {
   gearItems: { explorer: { sta: 5 }, explorer_fern: { luk: 1 }, explorer_sky: { critChance: .03 }, acorn_vest: { def: 1 }, duckling_shield: { def: 1 }, sprout_shorts: { dodge: .05 }, puddle_boots: { spd: .08 }, honey_pin: { luk: 2 }, oat_charm: { sta: 10 }, toast_pack: { bagExtra: 4 } },
   gearMobs: Object.fromEntries(Object.keys(KINDS).map(kind => [kind, { def: 0, dodge: 0, luk: 0 }])),
   items: { swordBoneBackBonus: 1.25 },
+  harvest: { sickleCells: [1, 2, 3, 4, 6, 9, 15] },   /* crop harvest (owner 2026-12-16): cells one sickle swing cuts along the row, by tier wood, stone, iron, copper, silver, gold, diamond */
   can: { capWood: 5, capStone: 7, capIron: 9, capCopper: 11, capSilver: 13, capGold: 16, capDiamond: 20, perPour: 1, fillSec: .6 },   /* watering-can water (owner 2026-12-16): pours a full can holds by tier (wood..diamond), water one tap pour uses (a charged pour uses perPour x its level, never more than is left), seconds a refill at the sea/creek/pond takes. A new can starts full */
   player: { hp: 10, stamina: 100, walk: 3.6, tiredWalk: 2.0, jump: 7.4, tiredJump: 6.2, run: 5.4, runAt: .85, runSteps: 1.35 },   /* run: speed when the stick is pushed past runAt (0-1) and there is stamina; runSteps = how much faster the feet go when running */
   pier: { seatReach: 1.4, seatHeight: .34, lampGlow: .6 },   // (owner 2026-12-09) horizontal sit reach, seat rise above deck, daytime lantern emission
@@ -88,7 +89,8 @@ export const TUNING = {
       hoe: { tap: { durationSec: .54, impactSec: .29, sourceStartSec: 0, sourceContactSec: .455, sourceEndSec: 0 }, strike: { durationSec: .72, impactSec: .25, sourceStartSec: .25, sourceContactSec: .455, sourceEndSec: 0 }, legacy: { contactPhase: .54, sourceStartSec: 0, sourceContactSec: .75, sourceEndSec: 0 } },
       sword: { straight: { durationSec: .42, impactSec: .2, sourceStartSec: 0, sourceContactSec: .28, sourceEndSec: .588 }, horizontal: { durationSec: .42, impactSec: .2, sourceStartSec: 0, sourceContactSec: .32, sourceEndSec: .672 }, stab: { durationSec: .42, impactSec: .2, sourceStartSec: 0, sourceContactSec: .32, sourceEndSec: .672 },
         strike: { durationSec: .72, impactSec: .25, sourceStartSec: 0, sourceContactSec: .25, sourceEndSec: 0 }, spin: { durationSec: .76, impactSec: .3, sourceStartSec: 0, sourceContactSec: .3, sourceEndSec: 0 } },
-      hand: { punch: { durationSec: .3, impactSec: .12, sourceStartSec: 0, sourceContactSec: .192, sourceEndSec: .48 }, legacy: { contactPhase: .54, sourceStartSec: 0, sourceContactSec: 0, sourceEndSec: .7 } },
+      hand: { punch: { durationSec: .3, impactSec: .12, sourceStartSec: 0, sourceContactSec: .192, sourceEndSec: .48 }, legacy: { contactPhase: .54, sourceStartSec: 0, sourceContactSec: 0, sourceEndSec: .7 }, pick: { durationSec: .3, impactSec: .17, sourceStartSec: 0, sourceContactSec: 0, sourceEndSec: 0 } },
+      sickle: { reap: { durationSec: .5, impactSec: .26, sourceStartSec: 0, sourceContactSec: 0, sourceEndSec: 0 } },   /* crop harvest (2026-12-16): the hand pull (FC_Pick) and the sickle sweep (FC_Sickle); contact 0 = 54% of the clip until the keyed clips are measured */
       air: { sourceContactSec: .28 } } },
   swordFx: { trailMs: 200, trailLead: 1.2, trailAfterMs: 50, trailMinStep: .03, trailSweepCos: .5, trailGain: 1.25, trailOpacity: .8, size: 1.4, stopMs: 32, sparks: 5, sparksCrit: 8, sliceVol: .9, steelVol: .35, chopVol: .5 },   /* sword trail + hit (engine/fx/sword-fx.js, owner pick B 2026-12-09): how long the crescent trail lasts (ms), how far before contact it starts (x trailMs, so the wind-up is left out), how long after contact it keeps drawing (ms), smallest blade-tip move that adds to the trail (blocks; stops wobble zig-zags), how sideways the blade must sweep on screen to draw (cosine: 0 = only straight across, 1 = anything; stabs draw nothing), its strength, how see-through it is (0..1, lower = softer), size of the hit cut line/ring, freeze on a normal hit (ms; a crit uses crit.stopMs), spark streaks normal/crit. Sounds on contact (owner 2026-12-09 'ฟันโช๊ะๆ'): sliceVol the blade cut, steelVol the steel shimmer of metal swords, chopVol the wooden chop of wood/stone/bone swords. */
   blockedSfx: { clangVol: .9, blockVol: .5, sparks: 5, shake: .12, everyMs: 300 },   /* a dig that can't break what it hits (bedrock, paths, boat deck, locked ground; owner 2026-12-09): how loud the tool's clang is, the block's own knock under it, sparks, camera shake, and the shortest gap between two clangs (ms) */
@@ -162,7 +164,7 @@ export function apply(d){
   for (const [id, o] of Object.entries(d.critters || {})){ const k = KINDS[id]; if (!k || !o) continue; for (const f of FIELDS.critter) if (num(o[f])) k[f] = o[f]; }
   if (Array.isArray(d.recipes) && d.recipes.length){ const ok = d.recipes.filter(r => r && ITEMS[r.out] && num(r.n) && r.n >= 1 && r.need && Object.keys(r.need).length && Object.entries(r.need).every(([i, n]) => ITEMS[i] && num(n) && n >= 1));
     if (ok.length) RECIPES.splice(0, RECIPES.length, ...ok.map(r => ({ out: r.out, n: Math.round(r.n), need: Object.fromEntries(Object.entries(r.need).map(([i, n]) => [i, Math.round(n)])) }))); }
-  restoreBoneSwordRecipe();
+  restoreBoneSwordRecipe(); restoreSickleRecipes();   /* an old recipes list keeps the bone sword and the sickles (crop harvest 2026-12-16) */
   // numbers copy over at any depth (TUNING.bridge.cap.wood ...); only keys TUNING already has, only finite non-negative numbers
   const deep = (dst, src) => { for (const k of Object.keys(dst)){ const v = src && src[k]; if (dst[k] && typeof dst[k] === 'object') deep(dst[k], v); else if (typeof dst[k] === 'string' ? (OPT.test(dst[k]) ? OPT.test(v) : HEX.test(v)) : num(v)) dst[k] = v; } };   /* colours (fish shadows) copy as #rrggbb only; sound options (fishing.reelSound, npcVoice.beaver...) as one capital letter */
   if (d.tuning) deep(TUNING, d.tuning);

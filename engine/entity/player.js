@@ -10,12 +10,12 @@ import { applyDef, critChance, currentWear, gearBonus, maxStamina, playerStats, 
 import { TUNING } from '../data/tuning.js';
 import * as THREE from 'three';
 import { Body, SEA } from '../physics/body.js';
-import { ITEMS, toolTier } from '../items/items.js';
+import { ITEMS, toolTier, sickleCells } from '../items/items.js';
 import { BLOCKS, BLOCK } from '../world/voxel.js';
 import { angDiff } from '../core/core.js';
 import { levelAt, maxLevelFor, cellsFor, swingProfile } from './charge.js';
 import { BuildGuide } from './build-guide.js';
-import { harvestAction, keepCell } from '../world/harvest.js';
+import { harvestAction, keepCell, sickleRow } from '../world/harvest.js';
 /* charge swing comes with the new family, which everyone plays since 2026-12-05; game.html?fam=old brings back the old models and hold-to-dig */
 /* how fast the held item digs a block: its own tool fast, any other tool slow, a sword very slow (owner 2026-12-10: the sword can cut blocks too, just not worth it) */
 const digSpeed = (it, b) => it.tool && it.tool === b.tool ? (it.dig || 4) : it.kind === 'sword' ? (TUNING.dig.swordDig ?? .25) : TUNING.dig.wrongTool;
@@ -168,7 +168,7 @@ export class Player {
   digStrike(a){ const g = this.g, W = g.world, t = a.target, lv = a.level || 0, face = a.face, C = TUNING.charge, J = TUNING.juice; if (!t || !g.rules.build) return;
     if (!this.inReach(t) || W.get(t.x, t.y, t.z) !== t.b) return;   /* the block it was swung at moved away or changed: a miss */
     if (W.lock && W.lock(t.x, t.z)){ this.bonk(t); this.lockedSay(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ this.cropHit(crop, t); return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ this.cropHit(crop, t, true); return; }   /* this is a swing's contact already: a ripe crop is reaped now */
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (b && b.solid && b.hard === Infinity) return this.bonk(t, b); if (!b || !b.solid) return;
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / digSpeed(it, bb) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
@@ -313,20 +313,39 @@ export class Player {
     F.share(t.x, t.y, t.z, what === 'plant' ? 'crop' : what, what === 'plant' ? F.at(t.x, t.y, t.z) : null);
     g.track('farm', { action: what, crop: it.crop || '' }); g.saveSoon();
   }
-  /* the dig paths meet a crop: a ripe one (or a giant plot) is the harvest resolver's; an unripe one is dug up for its seeds as before */
-  cropHit(crop, t){ const g = this.g, F = g.farm;
-    if (F.ripe(crop) || crop.giant){ if (!this.reapWith(harvestAction(this, t))) this.nope(); return; }
+  /* the dig paths meet a crop: a ripe one (or a giant plot) is the harvest resolver's; an unripe one is dug up for its seeds as before.
+     now: called at a swing's contact (digStrike), so a reap lands at once instead of starting its own swing */
+  cropHit(crop, t, now = false){ const g = this.g, F = g.farm;
+    if (F.ripe(crop) || crop.giant){ if (!this.reapWith(harvestAction(this, t), now)) this.nope(); return; }
     if (F.wild(crop)) return this.nope();
     const p = crop.m.position; F.remove(crop); F.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((F.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); }
-  /* act on what harvestAction said: hand / sickle ask game.reap (the host resolves it), no sickle says so, a giant waits for the pull bar
-     (Task 3), a trunk shakes (Task 4). false = nothing to harvest here. */
-  reapWith(a){ const g = this.g, by = g.net.id;
+  /* act on what harvestAction said: no sickle says so, a giant waits for the pull bar (Task 3), a trunk shakes (Task 4). hand and sickle
+     (crop harvest Task 1) are swings: a hand pull (FC_Pick, about .3 s) or a sickle sweep (FC_Sickle) whose contact frame asks game.reap
+     (the host resolves it), so the produce appears when the hand or blade reaches the crop, not at the press. A sickle cuts the row
+     ahead (sickleRow, TUNING.harvest.sickleCells by tier). false = nothing to harvest here. */
+  reapWith(a, now = false){ const g = this.g;
     if (!a || !a.kind) return false;
     if (a.kind === 'need_sickle'){ this.needSickle(); return true; }
     if (a.kind === 'giant') return true;
-    g.reap({ kind: a.kind, cells: a.cells, tree: a.tree, by });
-    if (g.net.guest && a.kind !== 'shake'){ this.swing = .3; g.sound.play('harvest'); }   /* a guest only asks: the crop changes when the host's farm message comes back */
-    return true; }
+    if (a.kind === 'shake'){ g.reap({ kind: a.kind, cells: a.cells, tree: a.tree, by: g.net.id }); return true; }
+    const c0 = a.cells[0], reap = { kind: a.kind, cells: a.kind === 'sickle' ? sickleRow(g, { x: c0[0], y: c0[1], z: c0[2] }, this.face, sickleCells(g.inv.item)) : a.cells };
+    if (now){ this.reapStrike({ reap }); return true; }
+    if (this.action && this.action.type !== 'charge') return true;   /* still busy (a swing, eating): this press is spent */
+    this.action = null; this.beginSwing({ type: a.kind === 'sickle' ? 'reap' : 'pick', effect: 'reap' }).reap = reap; return true; }
+  /* the contact of a reap or pick: the cells still ripe go to game.reap; one wear per accepted sickle swing (not per cell). A guest only
+     asks; it remembers the cells so the harvest rustle plays when the host's farm message for one of them comes back (reapHeard). */
+  reapStrike(a){ const g = this.g, F = g.farm, R = a.reap; if (!R) return;
+    const cells = R.cells.filter(([x, y, z]) => { const c = F.at(x, y, z); return c && F.ripe(c) && !c.giant; }); if (!cells.length) return;
+    if (g.net.guest){ const now = performance.now(); for (const [x, y, z] of cells) this.reapAsk.set(x + ',' + y + ',' + z, now); g.reap({ kind: R.kind, cells, by: g.net.id }); if (R.kind === 'sickle') this.wearTool(); return; }
+    if (g.reap({ kind: R.kind, cells, by: g.net.id }) && R.kind === 'sickle') this.wearTool(); }
+  get reapAsk(){ return this._reapAsk || (this._reapAsk = new Map()); }
+  /* a guest: the host's farm message for a cell this player asked to reap (within 5 s): now the plant rustles */
+  reapHeard(x, y, z){ const k = x + ',' + y + ',' + z, t = this._reapAsk?.get(k); if (t === undefined) return; this._reapAsk.delete(k); if (performance.now() - t > 5000) return;
+    const g = this.g; g.sound.play('harvest'); g.particles.burst(g.world.center(x, y, z).add(new THREE.Vector3(0, .8, 0)), { color: '#ff8a2a', n: 10, speed: 2 }); }
+  /* a critter (or the boss) within melee reach: combat keeps the main button even when a ripe crop is aimed at (same reach as strikeMob) */
+  mobInReach(){ const g = this.g, b = this.body, reach = this.activeMelee(g.inv.item).reach;
+    if (g.room.fight === 'on' && g.room.boss?.brain.hp > 0 && this.bossInReach(g.room.boss, reach)) return true;
+    return !!g.mobs?.list.some(c => !c.dead && Math.hypot(c.body.x - b.x, c.body.z - b.z) < reach && Math.abs(c.body.y - b.y) < (b.ground ? 1.3 : TUNING.crit.airReachY)); }
   needSickle(){ this.nope(); const n = performance.now(); if (this.sickleT && n - this.sickleT < 2500) return; this.sickleT = n; this.g.hud.say(this.g.t('need_sickle'), 2500); }
   /* the host's harvest of one ripe crop; `by` (a peer id, default me) gets the produce: it flies to them and only they can take it */
   harvest(c, by = this.g.net.id){
@@ -356,6 +375,7 @@ export class Player {
   strike(a){
     const g = this.g;
     if (a.effect === 'till'){ this.tillStrike(a); return; }
+    if (a.effect === 'reap'){ this.reapStrike(a); return; }   /* crop harvest: the hand or blade reaches the crop */
     if (a.prop != null){
       const prop = a.prop;
       a.prop = null;
@@ -416,7 +436,8 @@ export class Player {
 
   update(dt, t, impactPaused = false){
     const g = this.g, inp = g.input, b = this.body, first = g.cam.mode === 'first';
-    { const w = g.inv.water(); g.hud.fillChip(!!w && w.w < w.cap && this.nearWater()); } g.hud.mainButton();   /* the main button follows the aim too: a hand at a ripe carrot, a sickle at ripe corn */   /* facing water with a can that is not full: the main button says Fill */
+    g.hud.mainButton();   /* the main button follows the aim too: a hand at a ripe carrot, a sickle at ripe corn (first, so a picture change never hides the Fill tag for a frame) */
+    { const w = g.inv.water(); g.hud.fillChip(!!w && w.w < w.cap && this.nearWater()); }   /* facing water with a can that is not full: the main button says Fill */
     const stats = playerStats(), maxSp = maxStamina(TUNING.player.stamina, stats.sta) + (this.buff?.id === 'energy' ? TUNING.crops.buff.energyStamina : 0);
     if (maxSp !== this.maxSp){ this.maxSp = maxSp; this.sp = Math.min(this.sp, maxSp); g.hud.stamina(this.sp, maxSp); }
     const mag = Math.min(1, Math.hypot(inp.move.x, inp.move.y));
@@ -452,7 +473,7 @@ export class Player {
     /* swings: one clock (advanceSwing); while a hit's freeze frame holds, the swing and its pose hold too. Other actions keep their timers. */
     let sw = null, contact = false, done = false, hold = false;
     if (this.action && this.action.id){ sw = this.action;
-      if (!sw.hit && sw.itemId !== g.inv.item.id) { this.action = null; sw = null; }   /* changed item before the blow landed: the swing is called off */
+      if (!sw.hit && sw.itemId !== g.inv.item.id && sw.type !== 'pick') { this.action = null; sw = null; }   /* changed item before the blow landed: the swing is called off (not a hand pull: produce landing in an empty hand slot must not stop the next pick) */
       else if (impactPaused && sw.hit) hold = true;
       else ({ contact, finished: done } = this.advanceSwing(dt)); }
     else if (this.action){ const a = this.action; a.t += dt; if (!a.hit && a.t >= a.at){ a.hit = true; this.strike(a); } if (a.t >= a.dur) this.action = null; }

@@ -79,11 +79,14 @@ try {
     checks.buttonDetail = [bHand, uHand, bSickle, uSickle, bEmpty, uEmpty].join(',');
 
     // sickle and hand both harvest through game.reap, and the produce is addressed to me
-    hold('__testSickle'); aimAt(corn); before = g.drops.list.length; P.action = null; P.use();
-    const cornDrops = g.drops.list.slice(before);
-    hold(null); aimAt(carrot); const before2 = g.drops.list.length; P.action = null; P.use();
-    const carrotDrops = g.drops.list.slice(before2);
+    // Task 1: the produce appears at the swing's contact frame, so wait for it and record every spawn
+    const spawned = [], spawn0 = g.drops.spawn.bind(g.drops); g.drops.spawn = (...a) => { const d = spawn0(...a); spawned.push(d); return d; };
+    hold('__testSickle'); aimAt(corn); P.action = null; P.use(); await wait(700);
+    const cornDrops = spawned.splice(0);
+    hold(null); aimAt(carrot); P.action = null; P.use(); const pa = P.action && [P.action.type, P.action.effect, JSON.stringify(P.action.reap)].join('/'); await wait(500);
+    const carrotDrops = spawned.splice(0); g.drops.spawn = spawn0;
     checks.reapLocal = cornDrops.some(d => d.id === 'corn') && carrotDrops.some(d => d.id === 'carrot') && [...cornDrops, ...carrotDrops].every(d => d.to === g.net.id) && !F.at(16, 2, 20) && !F.at(14, 2, 20);
+    checks.reapLocalDetail = [cornDrops.map(d => d.id + '>' + d.to).join('|'), carrotDrops.map(d => d.id + '>' + d.to).join('|'), !!F.at(16, 2, 20), !!F.at(14, 2, 20), P.action?.type, pa].join(',');
     for (const d of [...cornDrops, ...carrotDrops]) g.drops.remove(d.uid);
 
     // addressed: a drop for peer B is never taken here and flies to B; a drop for me flies from far away (no magnet limit)
@@ -105,6 +108,7 @@ try {
     // raceOnce: the host gets two reap requests for one cell in one tick: one set of drops, addressed to the sender
     const wasHost = g.net.host; g.net.host = true; g.net.shared = false;
     const race = ripe(14, 22, 'corn'); before = g.drops.list.length;
+    Object.assign(g.net.remotes.get('peerB'), { pos: W.center(14, 3, 21), s: { h: 'sickle' } });   /* Task 1: the host checks the guest stands in reach holding a sickle */
     const req = { k: 'reap', f: 'peerB', kind: 'sickle', cells: [[14, 2, 22], [14, 2, 22]] };
     g.net.recv({ ...req }); g.net.recv({ ...req });
     const raced = g.drops.list.slice(before);
@@ -112,7 +116,7 @@ try {
     checks.raceDetail = raced.map(d => d.id + ':' + d.n + '>' + d.to).join('|');
     // a guest's request: sent to the host, no local change
     g.net.host = false; const guestCrop = ripe(15, 22, 'carrot'); sent.length = 0; before = g.drops.list.length;
-    hold(null); aimAt(guestCrop); P.action = null; P.use();
+    hold(null); aimAt(guestCrop); P.action = null; P.use(); await wait(500);
     const reapMsg = sent.find(m => m.k === 'reap');
     checks.guestAsks = reapMsg?.kind === 'hand' && JSON.stringify(reapMsg.cells) === JSON.stringify([[15, 2, 22]]) && F.at(15, 2, 22) === guestCrop && F.ripe(guestCrop) && g.drops.list.length === before;
     for (const d of raced) g.drops.remove(d.uid);

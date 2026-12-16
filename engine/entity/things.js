@@ -31,7 +31,7 @@ export class Drops {
   remove(uid){ const k = this.list.findIndex(d => d.uid === uid); if (k >= 0){ this.g.scene.remove(this.list[k].m); this.list.splice(k, 1); } }
   clear(){ this.list.forEach(d => this.g.scene.remove(d.m)); this.list = []; }
   // an addressed drop (crop harvest 2026-12-16: produce flies to whoever reaped it) is pulled to that player from any distance and only
-  // they take it; one addressed to a player who has left goes back to normal after 3 s. Unaddressed drops keep the magnet range.
+  // they take it; one addressed to a player who has left, or who cannot take it (a full bag), goes back to normal after 3 s. Unaddressed drops keep the magnet range.
   update(dt, t){
     const P = this.g.player.body, net = this.g.net, me = net ? net.id : '';
     for (let k = this.list.length - 1; k >= 0; k--){
@@ -39,10 +39,11 @@ export class Drops {
       const other = d.to && d.to !== me, far = other ? net?.remotes.get(d.to)?.pos : null; if (other && !far && d.age > 3) d.to = null;
       const T = far || P, dx = T.x - d.body.x, dz = T.z - d.body.z, dist = Math.hypot(dx, dz) || 1e-6, dy = d.body.y - T.y, sent = !!d.to && (!other || !!far);
       if (d.age > .35 && (sent || (!d.to && dist < TUNING.pickup.magnet && dy > -1 && dy < 1.9))){ d.pull = (d.pull || 0) + dt; const sp = 5 + d.pull * 22;
-        const step = other ? Math.min(sp * dt, dist) : sp * dt;   /* one flying to another player stops at them (their device takes it) */
+        const step = d.to ? Math.min(sp * dt, dist) : sp * dt;   /* an addressed one stops at its owner (another player's device takes it; mine waits there if my bag is full) */
         d.body.x += dx / dist * step; d.body.z += dz / dist * step; d.m.scale.setScalar((d.base = d.base || d.m.scale.x) * (d.pull < .09 ? 1 + d.pull / .09 * .45 : Math.max(.45, 1.45 - (d.pull - .09) * 3.2)));
         if (sent){ d.body.y += (T.y + .4 - d.body.y) * Math.min(1, dt * 6); d.body.vy = Math.max(d.body.vy, 0); }   /* addressed: rise to the player's height so walls and steps do not stop it */
-        if (!other && dist < .55 && Math.abs(dy) < 1.9 && this.g.inv.add(d.id, d.n, true)){ this.g.scene.remove(d.m); this.list.splice(k, 1); this.g.pickup(d.id, d.n, d.m.position); if (this.g.net && this.g.net.on) this.g.net.send({ k: 'took', uid: d.uid }); continue; } }
+        if (!other && dist < .55 && Math.abs(dy) < 1.9 && this.g.inv.add(d.id, d.n, true)){ this.g.scene.remove(d.m); this.list.splice(k, 1); this.g.pickup(d.id, d.n, d.m.position); if (this.g.net && this.g.net.on) this.g.net.send({ k: 'took', uid: d.uid }); continue; }
+        if (d.to && dist < .55){ d.wait = (d.wait || 0) + dt; if (d.wait > 3){ d.to = null; d.pull = 0; } } }   /* addressed but not taken at its owner (a full bag): after the same 3 s it becomes a normal drop (Task 1 review) */
       d.m.position.set(d.body.x, d.body.y + .12 + (d.body.ground ? Math.sin(t * 3 + d.bob) * .05 : 0), d.body.z); d.m.rotation.y += dt * 2.2;
     }
   }

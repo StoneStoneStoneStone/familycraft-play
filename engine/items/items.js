@@ -105,6 +105,17 @@ for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.k
   if (mat === 'wood'){ Object.assign(can, { line: 'can', mat, tier, dur }); RECIPES[canAt++].need = { planks: 3 }; continue; }
   const id = 'can_' + mat; ITEMS[id] = { ...can, icon: id, line: 'can', mat, tier, dur };
   RECIPES.splice(canAt++, 0, { out: id, n: 1, need: { planks: 2, [mat]: 2 } }); }
+// Sickles (crop harvest, owner 2026-12-16): one swing cuts a row of corn / water spinach (TUNING.harvest.sickleCells by tier). The line follows the
+// watering can exactly: the bare id 'sickle' is the WOOD sickle (every save gets one), the rest are sickle_<mat>; recipes right after the can tiers.
+const SICKLE_DUR = CAN_DUR, sickleRecipes = [];
+for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.keys(MATS).indexOf(mat), id = mat === 'wood' ? 'sickle' : 'sickle_' + mat;
+  ITEMS[id] = { icon: id, tool: 'sickle', line: 'sickle', mat, tier, stack: 1, dur: Math.round(SICKLE_DUR * uses) };
+  const r = { out: id, n: 1, need: mat === 'wood' ? { planks: 3 } : { planks: 2, [mat]: 2 } }; sickleRecipes.push(r); RECIPES.splice(canAt++, 0, r); }
+/* an old admin recipes list (data/game-data.json, published online) was saved before sickles existed: put them back after the can tiers */
+export function restoreSickleRecipes(){ let at = RECIPES.reduce((a, r, i) => ITEMS[r.out]?.line === 'can' ? i + 1 : a, -1); if (at < 0) at = RECIPES.length;
+  for (const r of sickleRecipes){ const i = RECIPES.findIndex(x => x.out === r.out); if (i >= 0){ at = i + 1; continue; } RECIPES.splice(at++, 0, { ...r, need: { ...r.need } }); } }
+// how many cells one swing of this sickle cuts (0 = not a sickle); read at call time, as tuning.js loads after this file
+export const sickleCells = it => it && it.tool === 'sickle' ? Math.max(1, Math.round(TUNING.harvest?.sickleCells?.[it.tier ?? 0] ?? 1)) : 0;
 // Fishing (owner 2026-12-09): rods are crafted wood..diamond (power from ROD_POWER, bites per rod = TUNING.fishing.rodBites x tool-tier uses); bait is bought, never crafted.
 { let at = RECIPES.findIndex(r => r.out === 'can');
   for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const id = 'rod_' + mat;

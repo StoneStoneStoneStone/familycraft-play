@@ -72,7 +72,7 @@ const TIERS = {
   gold:    { H: '#7A4A22', A: '#FFC94D', B: '#B57A4E', D: '#F5E6D3' },
   crystal: { H: '#3A1F08', A: '#8E6BD8', B: '#A7D8FF', D: '#F5E6D3' }
 };
-const GRIP = { sword: .082, axe: .095, pickaxe: .105, shovel: .103, hoe: .11, can: .086 };
+const GRIP = { sword: .082, axe: .095, pickaxe: .105, shovel: .103, hoe: .11, can: .086, sickle: .08 };
 // Painted sword surfaces (owner 2026-11-27: "paint them nicely, with detail", smooth, no raised bumps): every material gets its own
 // hand-painted canvas: wood grain and knots, speckled stone with chips, brushed metal with bright facet edges, copper with a little
 // verdigris, warm gold with shine streaks, diamond with light and dark facets and sparkles. Blade and guard share the look; the grip is leather.
@@ -125,6 +125,9 @@ export function toolMesh(id, tier = 'stone'){
   else if (id === 'shovel'){ cyl(.042, .42, T.H, 0, .21); cyl(.065, .06, T.B, 0, .405); rb(.155, .122, .048, T.A, 0, .48);
     const toe = fr(.204, .1, .08, T.A, 0, .569); toe.rotation.y = Math.PI / 4; toe.scale.z = .32; const d = fr(.028, .01, .045, T.D, 0, .489, .024, 8); d.rotation.x = Math.PI; }
   else if (id === 'hoe'){ cyl(.042, .478, T.H, 0, .239); cyl(.064, .054, T.B, 0, .456); rb(.176, .048, .05, T.A, .071, .472); rb(.044, .103, .104, T.A, .148, .431, 0, -.13); cyl(.028, .012, T.D, .062, .472, .026, 'z'); }
+  else if (id === 'sickle'){ cyl(.044, .3, T.H, 0, .15); cyl(.058, .042, T.B, 0, .31);   /* crop harvest (2026-12-16): short handle, trim collar, a flat crescent blade curving out to +X and hooking down; tierTint recolours the stone-grey blade */
+    const bl = new THREE.Mesh(new THREE.TorusGeometry(.12, .021, 6, 18, Math.PI * 1.15), M(T.A)); bl.position.set(.12, .33, 0); bl.rotation.z = -Math.PI * .15; bl.scale.z = .4; g.add(bl);
+    const tip = fr(.03, .004, .07, T.A, .211, .245, 0, 6); tip.rotation.z = 2.67; tip.scale.z = .45; cyl(.026, .012, T.D, 0, .31, .03, 'z'); }
   else if (id === 'can'){ const color = MATS[tier].blade; cyl(.038, .172, color, 0, .086); rb(.118, .026, .035, color, .054, .014); rb(.118, .026, .035, color, .054, .158); rb(.22, .182, .162, color, .199, .085);
     cyl(.112, .022, color, .178, .181); const sp = cyl(.043, .152, color, .344, .125); sp.rotation.z = -1.08; const ro = fr(.041, .074, .042, color, .425, .169, 0, 14); ro.rotation.z = -1.08; rb(.02, .01, .038, T.D, .178, .194).rotation.y = .55; }
   else return null;
@@ -160,6 +163,7 @@ const HOLD_TURN = { axe: [0, Math.PI, 0], shovel: [2.6, 0, 0], rod: [.5, 0, .35]
 const HOLD_LEAN = .5;
 /* the held fishing rod (Task 10, owner review 2026-12-10: too thin, tiers alike, reel hidden behind the fist): its size on the slot, how much fatter
    its shaft is drawn, and (HOLD_TURN.rod) the tip raised forward-up and the rod turned so the reel hangs below the rod on the outer side, clear of the fist */
+const SWING_FALLBACK = { FC_Sickle: 'FC_Tap', FC_Pick: 'Interact' };   /* crop harvest (2026-12-16): keyed clips not loaded yet (assets/anim/FC_Sickle.glb, FC_Pick.glb) -> a clip that is */
 const FISH_CLIP = { cast: 'FC_Cast', fishwait: 'FC_FishWait', reel: 'FC_Reel', holdup: 'FC_HoldUp' };   /* player action type -> clip in assets/anim/FC_Fish.glb */
 const ROD_HOLD = { scale: .75, grip: -.12 };
 /* during the thrust the blade tips this far along the swing grip toward the forearm line (1 = the charge grip), so the point leads */
@@ -697,6 +701,7 @@ export class Animator {
     else if (A && A.type === 'hurt'){ clip = 'Hit_A'; loop = false; }
     else if (moving) { clip = s.speed > 4.2 ? 'Running_A' : 'Walking_A'; speed = Math.max(.7, Math.min(1.6, s.speed / 3)); }
     else if (tool) clip = 'Idle_A';   /* everything held low at the side: KayKit's Holding_A/B/C raise the item in front of our big chibi face (owner 2026-12-02) */
+    if (SW && !U.kay.clips[clip] && SWING_FALLBACK[clip]) clip = SWING_FALLBACK[clip];
     if (SW){ const ok = U.kay.sampleSwing(A.id, clip, swingSampleTime(A, A.phase ?? 0, U.kay.clips[clip]?.duration), entry); if (!ok) U.kay.update(dt); this.kayKey = 'swing' + A.id; this.kayAct = A; }
     else { if (U.kay.swId) U.kay.endSwing();
     const key = clip + (A ? A.t0 ?? '' : ''); if (this.kayKey !== clip + (A ? A.cut ?? '' : '') || (!loop && A && A !== this.kayAct)){ U.kay.play(clip, { loop, speed, fade: clip.startsWith('FC_') ? .07 : .2 }); this.kayKey = clip + (A ? A.cut ?? '' : ''); this.kayAct = A; }
