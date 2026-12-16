@@ -26,6 +26,7 @@ import { moveAt, findRoute, walkPlan } from './fishy-stop.js';
 /* islanders' plots and buildings he walks round (a walkway through one is fine) */
 const PLOTS = [...Object.values(LAYOUT.hosts).flatMap(h => [h.plot, h.floor]), ...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot, LAYOUT.yard.slip];
 import { iconUrl, coinImg } from '../ui/fish-icons.js';
+import { npcSay, voiced } from '../entity/npc.js';
 
 const WORDS = {
   th: { kr_title: 'ร้านเหมียวฟิชชี่', kr_bait: 'ซื้อเหยื่อ', kr_sell: 'ขายของ', kr_x: 'ปิด', kr_buy: 'ซื้อ', kr_have: 'มี {n}', kr_hard: 'ปลาตัวยาก', kr_one: 'ขาย', kr_each: '/ ตัว', kr_each_junk: '/ ชิ้น', kr_all: 'ขายหมด',
@@ -47,7 +48,7 @@ const WORDS = {
 // The shop header keeps face (his head baked once from the 3D model, headPic, tools/bake-kradok-face.mjs): a round head reads better in the small ring than a cropped bust.
 // bustScale: the busts are sized by height (css/npc.css --bustH x bustScale) so every islander's head reads the same size on the talk card.
 export const KRADOK = {
-  id: 'kradok', color: '#2FB39E', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: 'img/npc/kradok/', ext: '.webp', bustScale: .95, face: 'img/npc/kradok/face.png', mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/',
+  id: 'kradok', color: '#2FB39E', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: 'img/npc/kradok/', ext: '.webp', bustScale: .95, face: 'img/npc/kradok/face.png', mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/', voiceLangs: ['th'],   /* Thai recordings only (ElevenLabs, owner 2026-12-16): music/voice/kradok/<key>-th.mp3 */
   prop: 'basketStall', propR: .85, subjects: [], levels: [],
   lines: { th: () => [['greet', null, 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลา']], en: () => [['greet', null, "Hi, I'm Fishy Cat, the fishing cat."]] },
   words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้เหมียวฟิชชี่อีกนิดนะ', shop: 'ร้าน / Shop' },
@@ -240,24 +241,24 @@ export class KradokShop {
   /* talk cards (Npcs.talk uses n.quest.script()); the last one opens the shop */
   script(){
     /* each line has its face (design/npc/kradok-busts/lines.md) */
-    if (this.g.room.kradok && this.g.room.kradok.away) return [{ face: 'sorry', text: this.t('kr_awayTalk') }];   /* on his way to the next stop: the shop is shut */
+    if (this.g.room.kradok && this.g.room.kradok.away) return [{ face: 'sorry', text: this.t('kr_awayTalk'), voice: 'awayTalk' }];   /* on his way to the next stop: the shop is shut */
     const rod = this.guest || this.given() ? 'had' : this.giveRod(), cards = [];
-    if (rod === 'had') cards.push({ face: 'cheeky', text: this.t('kr_back') });
-    else { cards.push({ face: 'greet', text: this.t('kr_hi') }); cards.push(rod === 'given' ? { face: 'give', text: this.t('kr_rod'), note: this.t('kr_rodNote') } : { face: 'sorry', text: this.t('kr_rodFull') }); }
-    cards.push({ face: 'point', text: this.t('kr_shopLine'), ok: this.npc.def.words[i18n.lang].shop, later: this.npc.def.words[i18n.lang].later, onOk: () => { this.open(); } });
+    if (rod === 'had') cards.push({ face: 'cheeky', text: this.t('kr_back'), voice: 'back' });
+    else { cards.push({ face: 'greet', text: this.t('kr_hi'), voice: 'hi' }); cards.push(rod === 'given' ? { face: 'give', text: this.t('kr_rod'), note: this.t('kr_rodNote'), voice: 'rod' } : { face: 'sorry', text: this.t('kr_rodFull'), voice: 'rodFull' }); }
+    cards.push({ face: 'point', text: this.t('kr_shopLine'), voice: 'shopLine', ok: this.npc.def.words[i18n.lang].shop, later: this.npc.def.words[i18n.lang].later, onOk: () => { this.open(); } });
     return cards;
   }
   /* a meow with each talk line (npc.js showCard): the first is his hello, the rest soft and short (TUNING.fishing.meowTalkVolume) */
-  onCard(i){ const T = TUNING.fishing; this.g.sound.meow && this.g.sound.meow(i ? T.meowTalkVolume * .7 : T.meowTalkVolume, i > 0); }
-  open(tab = 'bait'){ if (this.g.room.kradok && this.g.room.kradok.away) return; this.g.sound.meow && this.g.sound.meow(TUNING.fishing.meowTalkVolume); this.g.hud.bag && this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn(); this.el.classList.add('on'); this.tab(tab);
+  onCard(i){ if (i && voiced(KRADOK)) return;   /* his recorded voice speaks the later lines: only the hello meow stays */ const T = TUNING.fishing; this.g.sound.meow && this.g.sound.meow(i ? T.meowTalkVolume * .7 : T.meowTalkVolume, i > 0); }
+  open(tab = 'bait'){ if (this.g.room.kradok && this.g.room.kradok.away) return; this.g.sound.meow && this.g.sound.meow(TUNING.fishing.meowTalkVolume); this.g.hud.bag && this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn(); this.el.classList.add('on'); this.noneSaid = false; this.tab(tab);
     headPic().then(u => { if (u){ this.face.src = u; this.face.hidden = false; } }); }
-  close(){ this.el.classList.remove('on'); }
-  tab(t){ this.cur = t; this.page = 0; this.say(this.guest ? this.t('kr_guest') : ''); this.draw(); }
+  close(){ this.el.classList.remove('on'); npcSay(null, null, null); }
+  tab(t){ this.cur = t; this.page = 0; this.say(this.guest ? this.t('kr_guest') : '', null, this.guest && 'guest'); this.draw(); }
   /* the fish kinds in the bag (book order) and the pages of 3 */
   kinds(){ return SELLS.filter(f => this.g.inv.count(itemOf(f)) > 0); }
   pages(){ return Math.max(1, Math.ceil(this.kinds().length / 3)); }
   turn(d){ const p = Math.max(0, Math.min(this.pages() - 1, this.page + d)); if (p === this.page) return; this.page = p; this.g.sound.play('pop'); this.draw(); }
-  say(s, item){ const m = this.el.querySelector('.kMsg'); m.textContent = s || ''; if (s && item) m.insertAdjacentHTML('afterbegin', `<img class="kMsgIc" src="${iconUrl(item)}" alt="" draggable="false">`); m.classList.toggle('on', !!s); clearTimeout(this.sayT); if (s && !this.guest) this.sayT = setTimeout(() => m.classList.remove('on'), 2600); }   /* a pill over the bottom edge that fades; the guest line stays */
+  say(s, item, clip){ if (clip) npcSay(this.g, KRADOK, clip); const m = this.el.querySelector('.kMsg'); m.textContent = s || ''; if (s && item) m.insertAdjacentHTML('afterbegin', `<img class="kMsgIc" src="${iconUrl(item)}" alt="" draggable="false">`); m.classList.toggle('on', !!s); clearTimeout(this.sayT); if (s && !this.guest) this.sayT = setTimeout(() => m.classList.remove('on'), 2600); }   /* a pill over the bottom edge that fades; the guest line stays */
   purse(){ this.el.querySelector('.kPurse').innerHTML = COIN + '<b>' + this.g.coins.get() + '</b>'; }
   pop(e, at){ const q = typeof at === 'string' ? this.el.querySelector(at) : at; if (!q) return; q.classList.remove(e); void q.offsetWidth; q.classList.add(e); }
   draw(){
@@ -280,7 +281,7 @@ export class KradokShop {
     if (!all.length){   /* nothing to sell: the cat says so, no empty grid */
       const e = document.createElement('div'); e.className = 'kEmpty'; e.innerHTML = `<span class="kEmptyFace"></span><p><b>${esc(this.t('kr_none'))}</b><span>${esc(this.t('kr_none2'))}</span></p>`;
       const f = this.face.cloneNode(); f.hidden = false; f.className = 'kPic'; f.onerror = () => { f.src = KRADOK.mapIcon; }; f.src = this.face.hidden || !this.face.src ? KRADOK.mapIcon : this.face.src; e.firstChild.append(f);
-      this.list.append(e); this.list.classList.add('none'); return; }
+      this.list.append(e); this.list.classList.add('none'); if (!this.noneSaid){ this.noneSaid = true; npcSay(this.g, KRADOK, 'none'); } return; }
     all.slice(this.page * 3, this.page * 3 + 3).forEach(f => { const c = I.count(itemOf(f)), e = document.createElement('div'); e.className = 'kItem kFish' + (f.junk ? ' kJunk' : ''); e.dataset.id = f.id;
       stage(e, pic(itemOf(f))).insertAdjacentHTML('beforeend', `<i class="kQty">×${c}</i>`);
       e.insertAdjacentHTML('beforeend', `<b class="kName${(i18n.lang === 'th' ? f.th : f.en).length > 13 ? ' long' : ''}">${esc(i18n.lang === 'th' ? f.th : f.en)}</b>`);
@@ -296,11 +297,11 @@ export class KradokShop {
   /* one piece of bait: room in the bag first, then the coins; refused (nothing changes) when short or full */
   buy(kind){
     const B = BAIT[kind]; if (!B || !B.item || this.guest) return false; const g = this.g, I = g.inv, price = Math.max(0, Math.round(TUNING.fishing[B.priceKey] || 0)), max = ITEMS[B.item].stack || 1;
-    if (!I.slots.some(s => !s || (s.id === B.item && s.n < max))){ this.say(this.t('kr_full')); g.sound.play('no'); return false; }
+    if (!I.slots.some(s => !s || (s.id === B.item && s.n < max))){ this.say(this.t('kr_full'), null, 'full'); g.sound.play('no'); return false; }
     this.busy = true; const paid = price <= 0 || g.coins.spend(price, 'kradok_' + kind); this.busy = false;   /* no redraw from the coins event: the shaking button stays */
-    if (!paid){ this.say(this.t('kr_short', { n: price - g.coins.get() })); g.sound.play('no'); this.pop('short', '.kPurse'); return false; }
+    if (!paid){ this.say(this.t('kr_short', { n: price - g.coins.get() }), null, 'short'); g.sound.play('no'); this.pop('short', '.kPurse'); return false; }
     this.busy = true; I.add(B.item, 1); this.busy = false; g.sound.play('pop'); g.track('kradok_buy', { bait: kind, price, coins: g.coins.get() });
-    if (this.isOpen){ this.draw(); this.say(this.t('kr_got', { x: this.t('bait_' + kind) }), B.item); } return true;
+    if (this.isOpen){ this.draw(); this.say(this.t('kr_got', { x: this.t('bait_' + kind) }), B.item, 'got'); } return true;
   }
   /* sell n of a fish or an odd find (id 'squid', 'fish_squid', 'boot' or 'junk_boot'): never more than the bag holds; returns how many were sold */
   sell(id, n = 1){
@@ -308,13 +309,13 @@ export class KradokShop {
     n = Math.min(Math.floor(n) || 0, I.count(itemOf(f))); if (n <= 0) return 0;
     const coins = n * f.sell; this.busy = true; I.remove(itemOf(f), n); g.bus.emit('inv', { gained: -n, slot: -1 }); if (coins > 0) g.coins.add(coins, 'kradok_sell'); this.busy = false;
     g.sound.play('star'); g.track('kradok_sell', { fish: id, n, coins, junk: !!f.junk }); g.saveSoon();
-    if (this.isOpen){ this.draw(); this.say(this.t('kr_sold', { n: coins }), itemOf(f)); this.pop('pop', '.kPurse'); } return n;
+    if (this.isOpen){ this.draw(); this.say(this.t('kr_sold', { n: coins }), itemOf(f), 'sold'); this.pop('pop', '.kPurse'); } return n;
   }
   /* sell every fish in the bag (all pages) in one go: one coin payout, one telemetry line per kind; returns the coins */
   sellAll(){
     if (this.guest) return 0; const g = this.g, I = g.inv; let total = 0, n = 0; this.busy = true;
     for (const f of this.kinds()){ const c = I.count(itemOf(f)); I.remove(itemOf(f), c); total += c * f.sell; n += c; g.track('kradok_sell', { fish: f.id, n: c, coins: c * f.sell, junk: !!f.junk }); }
     if (n) g.bus.emit('inv', { gained: -n, slot: -1 }); if (total > 0) g.coins.add(total, 'kradok_sell'); this.busy = false; if (!n) return 0;
-    g.sound.play('star'); g.saveSoon(); if (this.isOpen){ this.page = 0; this.draw(); this.say(this.t('kr_sold', { n: total })); this.pop('pop', '.kPurse'); } return total;
+    g.sound.play('star'); g.saveSoon(); if (this.isOpen){ this.page = 0; this.draw(); this.say(this.t('kr_sold', { n: total }), null, 'sold'); this.pop('pop', '.kPurse'); } return total;
   }
 }

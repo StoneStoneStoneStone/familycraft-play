@@ -38,9 +38,9 @@ export const NPCS = {
              en: { talk: 'Talk to', pick: 'Pick what to race on', subject: 'Subject', level: 'Level', next: 'Next', go: 'Challenge accepted!', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Zoomy Fox', won: 'You beat Zoomy Fox. Great job!', lost: 'So close. Challenge him again any time', right: '{a}/{b} correct' } }
   },
   // Boss Otter / เถ้าแก่นาก (spec docs/superpowers/specs/2026-12-08-trade-boat-daily-design.md): the trading boat's merchant. Talk -> his lines as cards (rooms/trade-shop.js), then his shop panel.
-  // Lines from design/trade-boat/merchant/boss-otter-dialogue.md, each [pose, text]; poses are the busts in img/npc/otter/. No voice yet (ElevenLabs only on the owner's order).
+  // Lines from design/trade-boat/merchant/boss-otter-dialogue.md, each [pose, text]; poses are the busts in img/npc/otter/. Voiced in Thai (ElevenLabs, owner's order 2026-12-16): music/voice/otter/<say key>-<n>-th.mp3.
   otter: {
-    id: 'otter', file: 'models/npc-otter.glb', size: 1.6, still: true,   /* fox-sized (owner 2026-12-09); made like Uncle Beaver (local Hunyuan3D-2mv, tools/gen3d_mv.py + paint3d.py + rig3.py); still = no arm wave (its one-piece sleeve tears when the arm lifts), he sways and nods instead */ th: 'เถ้าแก่นาก', en: 'Boss Otter', bust: 'img/npc/otter/', ext: '.webp', bustScale: 1, voice: null, flat: 'greet', subjects: [], levels: [],
+    id: 'otter', file: 'models/npc-otter.glb', size: 1.6, still: true,   /* fox-sized (owner 2026-12-09); made like Uncle Beaver (local Hunyuan3D-2mv, tools/gen3d_mv.py + paint3d.py + rig3.py); still = no arm wave (its one-piece sleeve tears when the arm lifts), he sways and nods instead */ th: 'เถ้าแก่นาก', en: 'Boss Otter', bust: 'img/npc/otter/', ext: '.webp', bustScale: 1, voice: 'music/voice/otter/', voiceLangs: ['th'], flat: 'greet', subjects: [], levels: [],
     near: { th: ['แวะมาดูของก่อนสิจ๊ะ!', 'ผักสวยๆ เอามาแลกเหรียญได้นะ!', 'วันนี้มีของดีมาด้วยนะ!', 'หวัดดี! ขึ้นเรือมาคุยกันก่อน'], en: ['Come and have a look!', 'Got nice crops? Swap them for coins!', 'I brought something good today!', 'Hello! Hop aboard for a chat.'] },
     lines: { th: () => [], en: () => [] },
     say: { th: {"first": [["greet", "หวัดดี! ฉันเถ้าแก่นาก เจ้าของร้านลอยน้ำ!"], ["story", "ฟังนี่สิ! ฉันเคยเจอคลื่นสูงกว่าหลังคาเรือ!"], ["point", "เอาผักมาแลกเหรียญ หรือแวะดูของก็ได้"], ["order", "ใบสั่งนี้ทั้งบ้านช่วยกันทำได้จ้ะ"]], "morning": [["greet", "อรุณสวัสดิ์! เรือเข้าเทียบท่าแล้วจ้ะ"], ["greet", "หวัดดี! วันนี้นกนางนวลมาถึงก่อนฉันอีก"]], "open": [["point", "ร้านเปิดแล้ว วันนี้มีของสามอย่างจ้ะ"]], "sold": [["wink", "รับผักขึ้นเรือแล้วจ้ะ นี่เหรียญของเธอ!"]], "bought": [["greet", "นี่ของที่เธอเลือกจ้ะ ขอบใจนะ!"]], "poor": [["sorry", "เหรียญยังไม่พอจ้ะ แวะดูเฉย ๆ ก็ได้นะ"]], "orderNew": [["order", "ใบสั่งวันนี้มาแล้ว ดูสิว่าต้องใช้ผักอะไร"]], "orderPart": [["order", "ผักที่ส่งมาติ๊กไว้แล้วจ้ะ นี่ส่วนที่เหลือ"]], "orderDone": [["joy", "ครบแล้ว! หมวกฉันดีใจจนลอยเลย!"], ["joy", "เย่! รับเหรียญกับของพิเศษไปเลยจ้ะ!"]], "orderAlready": [["order", "วันนี้ส่งครบแล้วจ้ะ พรุ่งนี้มีใบใหม่"]], "soon": [["far", "แดดใกล้ลับแล้ว อีกเดี๋ยวฉันจะออกเรือจ้ะ"]], "bye": [["bye", "บ๊ายบาย พรุ่งนี้เจอกันที่ท่าเดิมนะ"]], "chat": [["laugh", "ฉันเจอหินฟ้าที่เกาะกระจก นึกว่าเป็นท้องฟ้าชิ้นจิ๋ว!"], ["story", "ฟังนี่สิ! ลมที่เกาะลมหวีดผิวปากเป็นเพลงได้!"], ["wow", "ข้าวโพดที่เกาะจิ๋วเล็กจนนกกินทีเดียวหมดฝัก!"], ["story", "ฉันจามที่เกาะเสียงสะท้อน ภูเขาจามตอบตั้งสามที!"], ["wink", "ที่เกาะปูเดินข้าง ฉันเดินตามจนเลยบ้านตัวเอง!"]]},
@@ -129,6 +129,11 @@ export function workshop(){
 }
 const PROPS = { kart: crateKart, workshop };
 /* a room adds its own islander (def) and their props at build time, so this engine part stays free of any one game (the Fishy Cat: home.js) */
+// recorded lines: an islander with voiceLangs has them only in those languages (other languages keep the typed blips)
+export const voiced = def => !!(def && def.voice) && (!def.voiceLangs || def.voiceLangs.includes(i18n.lang));
+// one recorded line outside the talk card (shop panels, goodbyes): clip = '<key>' -> <def.voice><key>-<lang>.mp3; a new line cuts the last
+let shopClip = null;
+export function npcSay(g, def, clip){ if (shopClip){ shopClip.pause(); shopClip = null; } if (!clip || !voiced(def) || !(g && g.sound && g.sound.on)) return; const a = shopClip = new Audio(def.voice + clip + '-' + i18n.lang + '.mp3'); a.volume = .95; a.play().catch(() => {}); }
 export function registerNpc(def, props = {}){ NPCS[def.id] = def; Object.assign(PROPS, props); }
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
@@ -229,7 +234,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     const src = !n.def.bust ? '' : n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png'), bi = d.querySelector('.bust');
     if (!src){ bi.removeAttribute('src'); bi.style.visibility = 'hidden'; } else if (bi.getAttribute('src') !== src) bi.src = src; d.classList.remove('picking'); d.querySelector('.pick').innerHTML = ''; d.querySelector('.note').textContent = '';
     d.querySelector('.next').textContent = last ? (c.ok || this.w(n, 'close')) : this.w(n, 'next'); const lt = d.querySelector('.later'); lt.style.visibility = last && c.later ? '' : 'hidden'; if (c.later) lt.textContent = c.later;
-    clearInterval(this.tw); this.voice(c.voice ? c.voice + '-' + i18n.lang : null); n.quest && n.quest.onCard && n.quest.onCard(this.ci); const txt = this.full = c.text; let k = 0; const nt = d.querySelector('.note'); this.note = nt.textContent = c.note || ''; nt.style.visibility = 'hidden'; this.fitLine(p, txt); this.fitBust();   /* the note keeps its room while the line types: the card (and the bust on it) never jumps */ this.blips(n, txt, 24, !!(c.voice && n.def.voice));
+    clearInterval(this.tw); const rec = !!(c.voice && voiced(n.def)); this.voice(rec ? c.voice + '-' + i18n.lang : null); n.quest && n.quest.onCard && n.quest.onCard(this.ci); const txt = this.full = c.text; let k = 0; const nt = d.querySelector('.note'); this.note = nt.textContent = c.note || ''; nt.style.visibility = 'hidden'; this.fitLine(p, txt); this.fitBust();   /* the note keeps its room while the line types: the card (and the bust on it) never jumps */ this.blips(n, txt, 24, rec);
     this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; nt.style.visibility = ''; } }, 24);
   }
   // the panel is sized to the whole line before the typewriter starts: no empty band, and no jump while the words appear
@@ -244,7 +249,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     if (tuck !== base) b.style.marginBottom = -tuck + 'px'; }
   /* the islander's voice blips as the line types out (fx/voices.js, TUNING.npcVoice; owner 2026-12-16): heard only on this device; a line a recorded clip speaks gets just recordedMax blips. No voice (Fishy Cat meows instead): nothing */
   blips(n, txt, charMs, recorded){ const s = this.g.sound; s.npcLine && s.npcLine(n.def.id, txt, { charMs, recorded: !!(recorded && n.def.voice) }); }
-  voice(clip){ if (this.audio){ this.audio.pause(); this.audio = null; } if (!clip || !this.g.sound.on) return; const a = this.audio = new Audio(this.talking.def.voice + clip + '.mp3'); a.volume = .95; a.play().catch(() => {}); }
+  voice(clip){ if (this.audio){ this.audio.pause(); this.audio = null; } npcSay(null, null, null); if (!clip || !this.g.sound.on) return; const a = this.audio = new Audio(this.talking.def.voice + clip + '.mp3'); a.volume = .95; a.play().catch(() => {}); }
   next(){
     if (this.tw){ clearInterval(this.tw); this.tw = null; this.g.sound.npcStop && this.g.sound.npcStop(); this.dlg.querySelector('.line').textContent = this.full; if (this.cards) this.dlg.querySelector('.note').style.visibility = ''; return; }   // first tap finishes the line
     if (this.cards){ this.g.sound.play('pop'); const c = this.cards[this.ci]; if (this.ci < this.cards.length - 1){ this.ci++; return this.showCard(); }
