@@ -103,7 +103,7 @@ export function scatter(game, seed = 9, n = 700){ const r = rng(seed), N = game.
 // the creek and the pond: one flat water quad per cell, .6 above its bed (old creek bed 1 -> 1.6, shallow upper creek 4 -> 4.6, pond 2 -> 2.6)
 const waterHeight = (x, z) => waterTop(x, z) ?? (cellKind(x, z) === 'sea' ? SEA : undefined);   /* the room's water surface (fishing casts, the inland water rescue) */
 export function buildWater(game){
-  game.room.isWater = isWater; game.room.waterHeight = waterHeight; game.room.wades = upperCreek;   /* the knee-deep upper creek (v6) is waded, never a rescue */
+  game.room.isWater = isWater; game.room.waterHeight = waterHeight; game.room.wades = (x, z) => upperCreek(x, z) || cellKind(x, z) === 'pond';   /* the knee-deep upper creek (v6) and the pond (0.6 deep) are waded, never a rescue; only the sea and the lower creek hurt (owner 2026-12-16) */
   const W = game.world, cells = [];
   for (let x = 0; x < W.N; x++) for (let z = 0; z < W.N; z++) { const y = waterTop(x, z); if (y !== null) cells.push([x, z, y]); }   /* v6: the upper creek is knee deep (4.6) */
   const geo = new THREE.PlaneGeometry(1.02, 1.02); geo.rotateX(-Math.PI / 2);
