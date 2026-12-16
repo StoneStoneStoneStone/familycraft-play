@@ -228,7 +228,7 @@ try {
     window.__walk = { started, awayCard, shut, routeOk, packed, walked, maxStep, skipped, noteTag, home, L: T && T.L };
     return started && awayCard && shut && routeOk && packed && walked && skipped && noteTag && home; });
   if (!C.walkTrip) console.log('walk', await p.evaluate(() => window.__walk));
-  /* his face on the minimap: the drawn cat face (no bust yet, no emoji) */
+  /* his drawn map face (mapIcon) stays on the def; with the busts in, the minimap crops his smug bust like the other islanders (minimap.js) */
   C.minimapFace = await p.evaluate(async () => { const g = window.__g, d = K.k().npc.def; const im = new Image(); im.src = d.mapIcon; await im.decode().catch(() => {}); return d.mapIcon === 'img/ui/fishy-cat-face.svg' && im.naturalWidth > 0; });
   /* talking: first talk gives one wood rod (once per player), the last card opens his shop */
   C.freeRodOnce = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv, n = K.k().npc, tick = () => new Promise(r => setTimeout(r, 60)); T.reset(); F.freeRod = false; const r0 = I.count('rod_wood'), tr = [], gt = g.track; g.track = (e, d) => { tr.push(e); gt.call(g, e, d); };

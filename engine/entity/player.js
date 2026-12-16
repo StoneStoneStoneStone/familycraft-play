@@ -14,6 +14,7 @@ import { ITEMS, toolTier } from '../items/items.js';
 import { BLOCKS, BLOCK } from '../world/voxel.js';
 import { angDiff } from '../core/core.js';
 import { levelAt, maxLevelFor, cellsFor, swingProfile } from './charge.js';
+import { BuildGuide } from './build-guide.js';
 /* charge swing comes with the new family, which everyone plays since 2026-12-05; game.html?fam=old brings back the old models and hold-to-dig */
 /* how fast the held item digs a block: its own tool fast, any other tool slow, a sword very slow (owner 2026-12-10: the sword can cut blocks too, just not worth it) */
 const digSpeed = (it, b) => it.tool && it.tool === b.tool ? (it.dig || 4) : it.kind === 'sword' ? (TUNING.dig.swordDig ?? .25) : TUNING.dig.wrongTool;
@@ -28,7 +29,7 @@ export class Player {
     this.target = null; this.tapped = null; this.mining = false; this.mineT = 0; this.mineKey = ''; this.swingT = 0; this.swing = 0; this.swingTime = 0; this.swingN = 0;
     this.root = new THREE.Group(); game.scene.add(this.root); this.model = null; this.avatar = null;
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 20), new THREE.MeshBasicMaterial({ color: '#3a2a1a', transparent: true, opacity: .22, depthWrite: false })); this.shadow.rotation.x = -Math.PI / 2; game.scene.add(this.shadow);
-    this.cursor = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)), new THREE.LineBasicMaterial({ color: '#1b1208', transparent: true, opacity: .75 })); this.cursor.visible = false; game.scene.add(this.cursor);
+    this.cursor = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)), new THREE.LineBasicMaterial({ color: '#1b1208', transparent: true, opacity: .75 })); this.cursor.visible = false; game.scene.add(this.cursor); this.guide = new BuildGuide(game.scene);
     this.crackTex = cracks(); this.glowTex = {}; this.crackMat = new THREE.MeshBasicMaterial({ map: this.crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); this.glowMat = new THREE.MeshBasicMaterial({ map: this.crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }); this.crack = new THREE.Mesh(new THREE.BoxGeometry(1.012, 1.012, 1.012), this.crackMat); this.crack.visible = false; game.scene.add(this.crack);
   }
   setModel(m, def){ if (this.model) this.root.remove(this.model); this.model = m; this.avatar = def; if (m){ this.root.add(m); this.body.h = def.size * .95; } }
@@ -38,7 +39,8 @@ export class Player {
   // from one below the feet to one above the head. Items may set `reach` (cells) later; default 1 (user, 2026-11-22).
   /* the block a sword cut lands on (owner 2026-12-10): one the player picked (tapped, under the mouse, first person) or a block standing in front;
      never the default aim at the ground ahead, or every swing in the open would chip the floor */
-  swordAim(){ const t = this.target, g = this.g, tp = this.tapped; if (!t || !g.rules.build || !this.inReach(t)) return false;
+  swordAim(){ const t = this.target, g = this.g, tp = this.tapped, W = g.world; if (!t || !g.rules.build || !this.inReach(t)) return false;
+    if (W.lock && W.lock(t.x, t.z, t.y)) return false; const bk = BLOCKS[W.get(t.x, t.y, t.z)]; if (!bk || !bk.solid || bk.hard === Infinity) return false;   /* nothing the sword can cut: it swings in the air, never the wooden 'กร้อก' bounce (owner 2026-12-16) */
     return t.n[1] !== 1 || !!g.input.hover || g.cam.mode === 'first' || !!(tp && tp.x === t.x && tp.y === t.y && tp.z === t.z); }
   inReach(t){ if (!t) return false; const W = this.g.world, b = this.body, R = this.g.inv.item.reach || 1,
     [cx, cy, cz] = W.cellOf(b.x, b.y + .05, b.z), top = W.cellOf(b.x, b.y + b.h - .05, b.z)[1];
@@ -52,8 +54,21 @@ export class Player {
     if (!t && g.cam.mode !== 'first' && !inp.hover){ const d = new THREE.Vector3(Math.sin(this.face), -this.body.h * .85, Math.cos(this.face)).normalize(); t = W.raycast(this.eye(), d, 3); }   /* no pointer: look at the ground one cell ahead, whatever the character's height (a fixed angle overshot the reach of the taller son, so the hoe and shovel did nothing, 2026-12-04) */
     if (t && !this.inReach(t)) t = null;
     this.target = t;
-    this.cursor.visible = !!t; if (t) this.cursor.position.copy(W.center(t.x, t.y, t.z));
+    /* holding a block: show where it would go and whether it fits (build-guide.js); otherwise the outline on the aimed block */
+    const it = g.inv && g.inv.item, c = t && g.rules.build && it && it.place != null && !it.farm ? this.placeCell(t) : null;
+    if (c){ this.guide.show(W, c.x, c.y, c.z, it.place, c.ok); this.cursor.visible = false; }
+    else { this.guide.hide(); this.cursor.visible = !!t; if (t) this.cursor.position.copy(W.center(t.x, t.y, t.z)); }
   }
+  /* the cell a held block would be built in when aiming at t, and whether it can go there (the same checks place() makes) */
+  placeCell(t){ const g = this.g, W = g.world, B = this.body, inBody = (x, y, z) => Math.abs(B.x - W.wx(x)) < .5 + B.r && Math.abs(B.z - W.wx(z)) < .5 + B.r && y < B.y + B.h && y + 1 > B.y;
+    let x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
+    // aiming at the side of a block at your feet would build into yourself: build on top of it instead
+    if (inBody(x, y, z) && t.n[1] === 0 && !W.solid(t.x, t.y + 1, t.z) && !inBody(t.x, t.y + 1, t.z)){ x = t.x; y = t.y + 1; z = t.z; }
+    if (!W.inside(x, y, z) || W.solid(x, y, z) || y < 1 || inBody(x, y, z)) return { x, y, z, ok: false };
+    if (W.lock && W.lock(x, z, y)) return { x, y, z, ok: false, locked: true };
+    const bx = W.wx(x), bz = W.wx(z);
+    for (const m of g.mobs.list) if (!m.dead && Math.abs(m.body.x - bx) < .5 + m.body.r && Math.abs(m.body.z - bz) < .5 + m.body.r && y < m.body.y + m.body.h && y + 1 > m.body.y) return { x, y, z, ok: false };
+    return { x, y, z, ok: true }; }
   tap(sx, sy){ const g = this.g; ray.setFromCamera(v2.set(sx / innerWidth * 2 - 1, -sy / innerHeight * 2 + 1), g.camera); const t = g.world.raycast(ray.ray.origin, ray.ray.direction, 40); this.tapped = t && this.inReach(t) ? t : null; }
 
   jump(){ if (this.body.ground){ this.stand(); this.body.vy = this.sp > 0 ? TUNING.player.jump : TUNING.player.tiredJump; this.body.ground = false; this.tire(TUNING.stamina.jump); this.g.sound.play('jump'); } }
@@ -157,7 +172,7 @@ export class Player {
     const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / digSpeed(it, bb) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
     const time = need(b), right = !!it.tool && it.tool === b.tool; this.mineT += cyc * n; this.crackUntil = performance.now() + C.crackHold * 1000;
     const nv = new THREE.Vector3(...t.n), at = W.center(t.x, t.y, t.z).add(nv.clone().multiplyScalar(.51)); this.crackK = Math.min(.999, this.mineT / time);
-    g.sound.dig(b.id, this.crackK, J.pitchRise); if (lv >= 2) g.sound.play('slam'); g.cam.shake = Math.max(g.cam.shake, J.strikeShake * (1 + lv * .8)); g.hitStop(J.strikeStopMs * (1 + lv)); g.particles.chips(at, nv, tint(b.id), b.id); this.wobT = 0; this.wearTool();
+    g.sound.dig(b.id, this.crackK, J.pitchRise); if (it.kind === 'sword') g.sound.swordCut(toolTier(it));   /* a sword on a block uses the same blade cut as on a monster (owner 2026-12-15) */ if (lv >= 2) g.sound.play('slam'); g.cam.shake = Math.max(g.cam.shake, J.strikeShake * (1 + lv * .8)); g.hitStop(J.strikeStopMs * (1 + lv)); g.particles.chips(at, nv, tint(b.id), b.id); this.wobT = 0; this.wearTool();
     const st = Math.min(4, this.crackK * 5 | 0); this.crack.visible = true; this.crack.position.copy(W.center(t.x, t.y, t.z)); this.crack.material = this.crackMat; this.crackMat.map = this.crackTex[st];
     if (this.mineT >= time - 1e-6){ this.stopDig(); this.breakBlock(t, b, right || !b.needs); }
     if (lv >= 2) for (const c of cellsFor(t, face, lv).slice(1)){ if (W.lock && W.lock(c.x, c.z, c.y)) continue; const bb = BLOCKS[W.get(c.x, c.y, c.z)]; if (!bb || !bb.solid || bb.hard === Infinity) continue;
@@ -169,7 +184,10 @@ export class Player {
     if (!n) return this.nope(); this.wearTool(); g.sound.play('dig'); if (lv >= 2) g.sound.play('slam'); if (!lv) this.tire(TUNING.stamina.till);
     g.cam.shake = Math.max(g.cam.shake, J.strikeShake * (1 + lv * .8)); g.hitStop(J.strikeStopMs * (1 + lv)); g.track('farm', { action: 'till', crop: '', n, level: lv }); g.saveSoon(); }
   // A charged pour shares every watered cell and uses one can charge (owner 2026-12-05).
-  waterStrike(lv, t = this.target){ const g = this.g, F = g.farm, W = g.world; let n = 0;
+  waterStrike(lv, t = this.target){ const g = this.g, F = g.farm, W = g.world, I = g.inv, c = I.water(), per = Math.max(1, TUNING.can.perPour); let n = 0;
+    if (c && c.w < c.cap && this.nearWater()) return this.refillCan();   /* facing the sea, creek or pond: fill up instead (owner 2026-12-16) */
+    if (c && c.w < per) return this.canEmpty();
+    if (c) lv = Math.min(lv, Math.floor(c.w / per));   /* a charged pour bigger than the water left pours what is left */
     if (t && g.rules.build){
       const shut = (x, z, y) => W.lock && W.lock(x, z, y) && !(F.wildAt && F.wildAt(x, z));   /* the corn field is locked, but its corn can always be watered */
       if (!lv && shut(t.x, t.z, t.y)){ this.lockedSay(); return this.nope(); }
@@ -177,7 +195,17 @@ export class Player {
         g.particles.burst(W.center(x, y, z).add(new THREE.Vector3(0, 1, 0)), { color: '#7fd7ff', n: 12, speed: 1.2, up: .2, size: .5, gravity: 14 });
         F.share(x, y, z, 'water', null); } }
     if (n || !this.action){ this.action = { type: 'water', t: 0, dur: .9, at: 99 }; g.sound.play('water'); }
-    if (n){ this.wearTool(); this.swing = .3; g.track('farm', { action: 'water', crop: '', n, level: lv }); g.saveSoon(); } }
+    if (n){ if (c) I.pour(per * Math.max(1, lv)); this.wearTool(); this.swing = .3; g.track('farm', { action: 'water', crop: '', n, level: lv }); g.saveSoon(); }
+    else if (c && c.w >= c.cap && this.nearWater()) g.hud.say(g.t('can_full'), 1500); }
+  // Watering-can water (owner 2026-12-16): the cell ahead (or two ahead, past a bank) is open sea, creek or pond, not a deck or a boat
+  nearWater(){ const g = this.g, R = g.room, W = g.world; if (!R.isWater) return false; const b = this.body, fx = Math.sin(this.face), fz = Math.cos(this.face);
+    for (const d of [0, .9, 1.8]){ const [x, , z] = W.cellOf(b.x + fx * d, 0, b.z + fz * d); if (R.isWater(x, z) && !R.fishBlocked?.(x, z)){ this.waterCell = [x, z]; return true; } } return false; }
+  refillCan(){ const g = this.g, b = this.body, C = TUNING.can; if (this.action && this.action.type !== 'charge') return; g.hud.filling = true; if (!g.inv.refill()) return;
+    this.action = { type: 'water', t: 0, dur: Math.max(.2, C.fillSec), at: 99 }; this.swing = .3; g.sound.play('fill');
+    const [wx, wz] = this.waterCell, at = new THREE.Vector3(g.world.wx(wx) + Math.sin(this.face) * 1.1, (g.room.waterHeight?.(wx, wz) ?? SEA) + .1, g.world.wx(wz) + Math.cos(this.face) * 1.1);   /* the splash sits on the open water nearWater found, a little out from the bank so his body does not hide it */
+    g.particles.ring(at, '#e6fbff', 2.2); g.particles.burst(at, { color: '#7fd7ff', n: 16, speed: 2, up: 7, size: 1.7, life: .8, gravity: 14 }); g.particles.burst(at, { color: '#f4fdff', n: 8, speed: 1.2, up: 5.5, size: 1.3, life: .7, gravity: 12 });   /* tall enough to clear a creek bank 1.5 blocks up */   /* big enough to read from the follow camera on a phone */
+    g.hud.canFull(); g.track('farm', { action: 'refill', crop: '', n: g.inv.water()?.cap || 0, level: 0 }); g.saveSoon(); }
+  canEmpty(){ const g = this.g; this.nope(g.inv.sel); const n = performance.now(); if (this.dryT && n - this.dryT < 3000) return; this.dryT = n; g.hud.say(g.t('can_empty'), 3500); }
   // the block being dug is drawn by a stand-in copy (world.proxy) so it can squash and flash on every strike (mining juice step 1)
   stopDig(){ this.mineT = 0; this.mineKey = ''; this.crackK = 0; this.glowing = false; this.crack.visible = false; this.dropProxy(); }
   dropProxy(){ if (this.proxy){ this.g.scene.remove(this.proxy); this.proxy.material.forEach(m => m.emissiveIntensity = 0); this.proxy = null; } this.g.world.hide(); }
@@ -264,14 +292,8 @@ export class Player {
     if (it.food){ if (this.action || (this.hp >= this.maxHp && !it.food.buff)) return this.nope(g.inv.sel); this.action = { type: 'eat', t: 0, dur: .9, at: .62, food: it }; g.sound.play('eat'); return; }
     if (it.place === undefined) return this.nope(g.inv.sel);
     const W = g.world, t = this.target; if (!g.rules.build || !t) return this.nope();
-    const B = this.body, inBody = (x, y, z) => Math.abs(B.x - W.wx(x)) < .5 + B.r && Math.abs(B.z - W.wx(z)) < .5 + B.r && y < B.y + B.h && y + 1 > B.y;
-    let x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
-    // aiming at the side of a block at your feet would build into yourself: build on top of it instead
-    if (inBody(x, y, z) && t.n[1] === 0 && !W.solid(t.x, t.y + 1, t.z) && !inBody(t.x, t.y + 1, t.z)){ x = t.x; y = t.y + 1; z = t.z; }
-    if (!W.inside(x, y, z) || W.solid(x, y, z) || y < 1 || inBody(x, y, z)) return this.nope();
-    if (W.lock && W.lock(x, z, y)){ this.lockedSay(); return this.nope(); }
-    const bx = W.wx(x), bz = W.wx(z);
-    for (const m of g.mobs.list) if (!m.dead && Math.abs(m.body.x - bx) < .5 + m.body.r && Math.abs(m.body.z - bz) < .5 + m.body.r && y < m.body.y + m.body.h && y + 1 > m.body.y) return this.nope();
+    const c = this.placeCell(t), { x, y, z } = c;
+    if (!c.ok){ if (c.locked) this.lockedSay(); return this.nope(); }
     g.inv.takeSel(); W.set(x, y, z, it.place); g.deco.clear(x, z);
     g.particles.burst(W.center(x, y, z), { color: tint(BLOCKS[it.place].id), n: 6, speed: 1.5, up: 1.5 }); g.sound.play('place'); this.swing = .25;
     g.track('block_place', { block: BLOCKS[it.place].id, x, y, z }); g.bus.emit('block_place', { x, y, z, b: it.place });
@@ -329,9 +351,9 @@ export class Player {
     const CR = TUNING.crit, wear = currentWear(), crit = a.crit ?? (Math.random() < critChance((a.id ? a.jump : a.jump || !this.body.ground) ? CR.jumpChance : CR.chance, playerStats(undefined, wear).luk, gearBonus(wear).critChance)); a.crit = crit;   /* critical hit (gameplay.html item 9, option A): 10% on the ground, 30% when the swing starts in the air; LUK and gear add to it */
     const swordHit = g.inv.item.kind === 'sword';   /* swords: cut line + ring + spark streaks instead of stars (owner 2026-12-09) */
     if (crit && !a.critDone){ a.critDone = true; a = { ...a, melee: { ...a.melee, dmg: Math.round(a.melee.dmg * CR.mult) } }; g.hitStop(CR.stopMs); if (!swordHit) g.particles.burst(pos, { color: '#ffd21f', n: CR.stars, shape: 'star', speed: 5.5 }); }
-    if (swordHit) g.swordFx.hit(pos, toolTier(g.inv.item), a.crit, m.kind); else g.particles.burst(pos, { color: '#fff6c8', n: 8, shape: 'star', speed: 3.5 }); g.sound.mobHit(m.kind, a.crit); if ((a.level || 0) >= 2) g.sound.play('slam'); g.cam.shake = a.crit ? TUNING.crit.shake : .3; g.floaters.add(pos, (a.crit ? '★' : '-') + a.melee.dmg, a.crit ? 'dmg crit' : 'dmg', (.9 + Math.min(a.melee.dmg, 6) * .12) * (a.crit ? TUNING.crit.textSize : 1));
-    if (g.net && g.net.guest){ m.flash = .2; g.sound.play('mob-hurt'); if (m.K.dummy) g.mobs.hit(m, a.melee.dmg, this.body); g.net.send({ k: 'hit', i: g.mobs.list.indexOf(m), dmg: a.melee.dmg, x: this.body.x, z: this.body.z }); return; }
-    this.wearTool(); const down = g.mobs.hit(m, a.melee.dmg, this.body, a.crit ? TUNING.crit.knock : 1); g.sound.play(down ? 'mob-die' : 'mob-hurt'); if (down){ g.drops.spawn(m.K.drop, pos.x, pos.y, pos.z); g.particles.burst(pos, { color: mobColor(m), n: 14, speed: 4 }); g.particles.burst(pos, { color: '#FFF8EC', n: 6, speed: 3 }); g.track('mob_defeat', { mob: m.kind, weapon: g.inv.item.id, hits: m.hits }); g.bus.emit('mob_defeat', m); }
+    if (swordHit) g.swordFx.hit(pos, toolTier(g.inv.item), a.crit, m.kind); else g.particles.burst(pos, { color: '#fff6c8', n: 8, shape: 'star', speed: 3.5 }); g.sound.mobHit(m.kind, a.crit, swordHit); if ((a.level || 0) >= 2) g.sound.play('slam'); g.cam.shake = a.crit ? TUNING.crit.shake : .3; g.floaters.add(pos, (a.crit ? '★' : '-') + a.melee.dmg, a.crit ? 'dmg crit' : 'dmg', (.9 + Math.min(a.melee.dmg, 6) * .12) * (a.crit ? TUNING.crit.textSize : 1));
+    g.readouts && g.readouts.fight(m, true); if (g.net && g.net.guest){ m.flash = .2; g.sound.mobCry(m.kind, 'ouch') || g.sound.play('mob-hurt'); if (m.K.dummy) g.mobs.hit(m, a.melee.dmg, this.body); g.net.send({ k: 'hit', i: g.mobs.list.indexOf(m), dmg: a.melee.dmg, x: this.body.x, z: this.body.z }); return; }
+    this.wearTool(); const down = g.mobs.hit(m, a.melee.dmg, this.body, a.crit ? TUNING.crit.knock : 1); g.sound.mobCry(m.kind, down ? 'die' : 'ouch') || g.sound.play(down ? 'mob-die' : 'mob-hurt'); if (down){ g.drops.spawn(m.K.drop, pos.x, pos.y, pos.z); g.particles.burst(pos, { color: mobColor(m), n: 14, speed: 4 }); g.particles.burst(pos, { color: '#FFF8EC', n: 6, speed: 3 }); g.track('mob_defeat', { mob: m.kind, weapon: g.inv.item.id, hits: m.hits }); g.bus.emit('mob_defeat', m); }
   }
   setBuff(id){
     const g = this.g, B = TUNING.crops.buff;
@@ -375,6 +397,7 @@ export class Player {
 
   update(dt, t, impactPaused = false){
     const g = this.g, inp = g.input, b = this.body, first = g.cam.mode === 'first';
+    { const w = g.inv.water(); g.hud.fillChip(!!w && w.w < w.cap && this.nearWater()); }   /* facing water with a can that is not full: the main button says Fill */
     const stats = playerStats(), maxSp = maxStamina(TUNING.player.stamina, stats.sta) + (this.buff?.id === 'energy' ? TUNING.crops.buff.energyStamina : 0);
     if (maxSp !== this.maxSp){ this.maxSp = maxSp; this.sp = Math.min(this.sp, maxSp); g.hud.stamina(this.sp, maxSp); }
     const mag = Math.min(1, Math.hypot(inp.move.x, inp.move.y));

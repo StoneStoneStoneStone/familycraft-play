@@ -263,27 +263,32 @@ html body #act .btn>svg,html body #act .btn>img,html body #gear svg,html body #b
 
 /* coin purse (owner 2026-11-27): sits where the star counter was; drops below it when a room shows a goal there */
 #coins{display:flex;align-items:center;gap:6px}
-#coins svg.coin{width:30px;height:30px}
+#coins img.coin{width:30px;height:30px}
 #coinN{min-width:1.6em;font-variant-numeric:tabular-nums}
 body.goal-on #coins{top:calc(72px + env(safe-area-inset-top))!important}
 #coins.pop{animation:coinPop .45s cubic-bezier(.3,1.6,.5,1)}
-#coins.pop svg.coin{animation:coinSpin .5s ease-out}
+#coins.pop img.coin{animation:coinSpin .5s ease-out}
 #coins.short{animation:coinNo .4s ease}
 @keyframes coinPop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
 @keyframes coinSpin{0%{transform:rotateY(0)}100%{transform:rotateY(360deg)}}
 @keyframes coinNo{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-@media (prefers-reduced-motion:reduce){#coins.pop,#coins.pop svg.coin,#coins.short{animation:none}}
+@media (prefers-reduced-motion:reduce){#coins.pop,#coins.pop img.coin,#coins.short{animation:none}}
 /* phones: the plank border-image left the middle of short pills see-through, so paint the plank's own wood behind them */
 body.skin-c #coins,body.skin-c #stars{background:linear-gradient(#e2a660,#c2783a 55%,#a6602a) padding-box!important}
 #coins svg.i.coin{width:28px!important;height:28px!important;padding:0!important;margin-left:4px}
 @media (max-height:500px){#coins svg.i.coin{width:24px!important;height:24px!important}}
 
 /* island clock (owner 2026-11-27): a paper dial in the free spot between the coins and the gear, its time of day written under it */
-#clock{position:fixed;right:calc(78px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;flex-direction:column;align-items:center;gap:1px;z-index:5;pointer-events:none;background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
+/* day/night orbit clock (owner 2026-12-16, design/clock-redesign/orbit, look 2 + night N1): a porthole ring; the sun rides the top half left -> top -> right, then the moon rides the bottom half right -> bottom -> left; the centre picture shows the time of day, no text. clock.js sets --a (token angle) and the dawn/day/dusk/night class */
+#clock{--s:64px;position:fixed;right:calc(72px + env(safe-area-inset-right));top:calc(6px + env(safe-area-inset-top));width:var(--s);height:var(--s);z-index:5;pointer-events:none;background:none!important;border:0!important;box-shadow:none!important;padding:0!important}
 #clock[hidden]{display:none}
-#clock svg{width:52px;height:52px;filter:drop-shadow(0 3px 0 rgba(58,31,8,.55))}
-#clock b{font:700 13px var(--fc-font-head);color:#FFF8EC;text-shadow:0 0 3px #3A1F08,0 1px 0 #3A1F08,0 0 1px #3A1F08;white-space:nowrap}
-@media (max-height:500px){#clock{right:calc(64px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top))}#clock svg{width:42px;height:42px}#clock b{font-size:11px}}
+#clock img{position:absolute;display:block;-webkit-user-drag:none;user-select:none}
+#clock .disc{left:22%;top:22%;width:56%;height:56%}
+#clock .ring{inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 0 rgba(58,31,8,.5));transition:filter .6s}
+#clock .tok{left:35%;top:35%;width:30%;height:30%;transform:rotate(calc(-1 * var(--a, 180deg))) translateX(calc(var(--s) * .385)) rotate(var(--a, 180deg));filter:drop-shadow(0 1px 0 rgba(58,31,8,.7))}
+#clock.dusk .ring{filter:drop-shadow(0 0 4px rgba(255,160,30,1)) drop-shadow(0 3px 0 rgba(58,31,8,.5))}
+#clock.night .ring{filter:drop-shadow(0 0 4px rgba(47,179,168,1)) drop-shadow(0 3px 0 rgba(58,31,8,.5))}
+@media (max-height:500px){#clock{--s:60px;right:calc(55px + env(safe-area-inset-right));top:calc(4px + env(safe-area-inset-top))}}
 /* owner 2026-11-27: bigger red joystick knob, keep the dashed ring, no arrows. Sizes in % so every screen size follows */
 body.skin-c #joy::before{inset:15%!important;opacity:1!important;border:0!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23fff1cf' stroke-opacity='.8' stroke-linecap='round'%3E%3Ccircle cx='50' cy='50' r='44' stroke-dasharray='3 9' stroke-width='3.4'/%3E%3C/svg%3E") center/contain no-repeat!important}
 body.skin-c #knob,#knob{width:47%!important;height:47%!important;margin:-23.5%!important}
@@ -326,3 +331,19 @@ html body #hint#hint .hIcon{position:absolute;left:-14px;top:50%;width:76px;heig
   html body #hint#hint.hasIcon .hHead{left:44px}
   html body #hint#hint .hIcon{width:54px;height:54px;left:-12px}
 }
+
+/* ---------- top sign, papercraft (owner 2026-12-16, pick A without tape): a kraft card with a torn edge, no hanging ropes ever.
+   The "did you know" heading tag is bigger and sits higher so it never touches the line under it. Overrides design C above; the dungeon vault keeps its own sign. ---------- */
+html body:not(.vault-ui) #hint#hint{background:none!important;border:10px solid transparent!important;border-image:url(../img/ui/sign-paper.png) 46 fill / 10px stretch!important;
+  border-radius:0!important;box-shadow:none!important;filter:drop-shadow(0 4px 0 rgba(90,55,20,.45)) drop-shadow(0 8px 10px rgba(40,20,5,.3));padding:1px 10px!important;color:#4a2a0e!important}
+html body:not(.vault-ui) #hint#hint::before,html body:not(.vault-ui) #hint#hint::after{display:none!important}
+/* fun fact (owner 2026-12-16, origami bulb picked): the card is the size of a plain sign; GPT's folded-paper bulb overlaps its left edge so they read as one piece */
+html body:not(.vault-ui) #hint#hint.fact{padding-left:40px!important;margin-left:18px}
+html body:not(.vault-ui) #hint#hint.fact .hIcon{left:-34px;width:72px;height:72px;top:50%}
+@media (max-height:500px),(max-width:720px) and (orientation:portrait){
+  html body:not(.vault-ui) #hint#hint.fact{padding-left:36px!important;margin-left:16px}
+  html body:not(.vault-ui) #hint#hint.fact .hIcon{left:-30px;width:64px;height:64px;top:50%}
+}
+
+
+

@@ -123,6 +123,10 @@ try {
       out[kind] = { n, far, slice, broken: !W.get(t.x, t.y, t.z) }; }
     const ok = out.ground.broken && out.ground.n >= 6 && out.log.broken && out.log.n >= 15 && out.stone.broken && Object.values(out).every(o => !o.far && !o.slice);
     return ok || out`));
+  // a sword never clunks: on locked ground or a block nothing can dig it just cuts the air (owner 2026-12-16: the 'กร้อก' between quick slashes)
+  await check('swordNoClunk', () => run(p, `const t = T.setup('ground'), W2 = g.world, lock0 = W2.lock; let bonks = 0; const real = g.sound.blocked.bind(g.sound); g.sound.blocked = (...a) => { bonks++; return real(...a); };
+    W2.lock = (x, z) => x === t.x && z === t.z; const id0 = W2.get(t.x, t.y, t.z); for (let i = 0; i < 4; i++){ P.tapped = t; P.bonkT = 0; T.step(2); T.swing('sword', { t }); }
+    W2.lock = lock0; g.sound.blocked = real; return (bonks === 0 && W2.get(t.x, t.y, t.z) === id0) || { bonks }`));
   // 12. the swing is visible to the other players: the state packet carries the swing id and its phase
   await check('netCarriesSwing', () => run(p, `T.setup('stone'); T.equip('pickaxe'); P.mineDown(); T.step(); P.mineUp(); T.step(3); const sent = []; const n = g.net, real = n.send.bind(n);
     n.tx = n.tx || { send(){} }; n.send = m => { sent.push(m); }; n.sendT = 0; n.update(0, 0); n.send = real; const st = sent.find(m => m.k === 'st');

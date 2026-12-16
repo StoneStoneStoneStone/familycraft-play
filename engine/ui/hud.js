@@ -1,6 +1,7 @@
 // On-screen interface: profile chip with hearts, goal counter, hint sign, 6-slot hotbar + bag, action
 // buttons (jump, dig/hit held, use/place) and view switch, settings. It shows state and forwards taps.
 import { ITEMS, HOTBAR, RECIPES } from '../items/items.js';
+import { TUNING } from '../data/tuning.js';
 import { cards } from '../data/cards.js';
 import { BLOCKS, blockMaterials } from '../world/voxel.js';
 import { i18n } from '../core/i18n.js';
@@ -43,7 +44,6 @@ i18n.add({
     seeds: 'Carrot seeds', crop_days: '{crop} takes about {days} days to grow in real life.', did_you_know: 'Did you know?', waterspinach: 'Water spinach', carrot: 'Carrot', tomato: 'Tomato', corn: 'Corn',
     seeds_waterspinach: 'Water spinach seeds', seeds_tomato: 'Tomato seeds', seeds_corn: 'Corn seeds' }
 });
-const HEART = '<svg viewBox="0 0 24 24"><path d="M12 21C5 15.5 2.5 12 2.5 8.5 2.5 5.5 4.8 3.5 7.3 3.5c1.9 0 3.6 1 4.7 2.7C13.1 4.5 14.8 3.5 16.7 3.5c2.5 0 4.8 2 4.8 5C21.5 12 19 15.5 12 21Z"/><path class="sh" d="M6 8.5c0-1.5 1-2.5 2.2-2.6"/></svg>';
 const $ = id => document.getElementById(id);
 
 // a little isometric cube drawn with the block's own pixel textures
@@ -77,7 +77,7 @@ export class Hud {
     this.heartsEl.replaceWith(vitals); vitals.append(this.heartsEl);
     this.buffEl = document.createElement('span'); this.buffEl.className = 'foodBuff';
     this.buffEl.hidden = true; this.buffEl.setAttribute('role', 'img'); vitals.append(this.buffEl);
-    this.heartsEl.innerHTML = HEART.repeat(5); $('stam').innerHTML = '<i></i><u></u>';
+    this.heartsEl.innerHTML = '<i></i><u></u>'; this.heartsEl.classList.add('hpStrip'); $('stam').innerHTML = '<i></i><u></u>';   /* HP is a red strip like the stamina strip (owner 2026-12-16: no hearts) */
     if (!document.getElementById('hdefs')) document.body.insertAdjacentHTML('beforeend', '<svg id="hdefs" width="0" height="0" style="position:absolute"><defs><linearGradient id="halfHeart"><stop offset=".5" stop-color="#ff3f4d"/><stop offset=".5" stop-color="#5a3a2a"/></linearGradient></defs></svg>');
     const cr = document.createElement('div'); cr.className = 'slot bagbtn'; cr.id = 'bCraft'; cr.innerHTML = '<svg viewBox="0 0 32 32"><path d="M6 26 17 15" stroke="#4a2a0e" stroke-width="5" stroke-linecap="round"/><path d="M6 26 17 15" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M14.5 8.5 20 3l9 9-5.5 5.5Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>'; cr.onclick = () => this.craft(true); this.bar.appendChild(cr);
     game.bus.on('inv', e => { this.slots(); if (e.gained > 0 && e.slot >= 0) this.bump(e.slot); });
@@ -119,9 +119,23 @@ export class Hud {
     // watering can = watering, box = things you place, sprout = seeds, apple = food. The pictures are painted buttons in img/ui/b/.
     const it = inv.item, kind = it.kind === 'rod' ? 'rod' : it.melee && !it.tool ? 'sword' : it.tool ? 'hammer' : it.farm === 'water' ? 'water' : it.farm === 'plant' ? 'sprout' : it.food ? 'apple' : it.place !== undefined ? 'box' : 'hand';
     const m = $('bMine'); if (m.dataset.kind !== kind){ m.dataset.kind = kind; m.innerHTML = ''; m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap'); }
+    this.ring(m);
     this.mainUses = ['water', 'sprout', 'apple', 'box', 'rod'].includes(kind);   // these act once per press (place, plant, water, eat, cast the rod); the rest dig or hit while held
     if ($('bagP').classList.contains('on')) this.drawBag(); if ($('craftP').classList.contains('on')) this.drawCraft();
   }
+  // the ring round the main button (owner pick A 2026-12-16): a can's water in blue; for anything else that wears out (tools,
+  // swords, rods) the wear left in green / yellow / red once it has been used; nothing for items that never run out
+  ring(m = $('bMine')){ let r = $('actRing'); if (!r){ r = document.createElement('i'); r.id = 'actRing'; } if (r.parentNode !== m) m.appendChild(r);
+    const inv = this.g.inv, s = inv.slots[inv.sel], it = s && ITEMS[s.id], w = inv.water(); let k = null, c = '';
+    if (w){ k = w.w / w.cap; c = '#3fb6ff'; r.dataset.kind = 'water'; }
+    else if (it && it.dur && s.d !== undefined && s.d < it.dur){ k = s.d / it.dur; c = k > .5 ? '#6BCB4F' : k > .2 ? '#FFC94D' : '#E5484D'; r.dataset.kind = 'wear'; }
+    r.hidden = k === null; if (k !== null){ r.style.setProperty('--k', k.toFixed(3)); r.style.setProperty('--c', c); r.style.setProperty('--fill', (w && this.filling ? TUNING.can.fillSec : .25) + 's'); }
+    m.classList.toggle('dry', !!w && w.w <= 0); this.filling = false; }
+  // facing water with a can that is not full: a small "Fill" tag sits over the main button
+  fillChip(on){ const m = $('bMine'); let f = $('fillChip'); if (!on){ if (f) f.hidden = true; return; } if (!f){ f = document.createElement('b'); f.id = 'fillChip'; } if (f.parentNode !== m) m.appendChild(f);
+    const tx = i18n.t('can_fill'); if (f.textContent !== tx) f.textContent = tx; f.hidden = false; }
+  // the can is full: the ring fills up over fillSec and a word pops up over the player
+  canFull(){ const e = document.createElement('div'); e.className = 'canPop'; e.textContent = i18n.t('can_full'); document.body.appendChild(e); setTimeout(() => e.remove(), 1300); }
   bag(open){ $('bagP').classList.toggle('on', open); if (open){ this.pick = null; this.drawBag(); this.bagRail(); } }
   /* the bag's own scroll rail (owner 2026-12-10: phones hide the browser scrollbar): shows how far down you are, drag it or tap it to scroll */
   bagRail(){ const G = $('bagGrid'), R = $('bagRail'), T = $('bagThumb'); if (!G || !R) return;
@@ -152,8 +166,9 @@ export class Hud {
   fade(mid){ const f = $('fade'); f.classList.add('on'); setTimeout(() => { mid && mid(); setTimeout(() => f.classList.remove('on'), 600); }, 900); }
   bump(i){ const c = this.bar.children[i]; if (!c) return; c.classList.remove('got'); void c.offsetWidth; c.classList.add('got'); }
   shake(i){ const c = i === undefined ? this.bar : this.bar.children[i]; if (!c) return; c.classList.remove('no'); void c.offsetWidth; c.classList.add('no'); }
-  hearts(hp, max){ const was = this.hpWas; this.hpWas = hp; [...this.heartsEl.children].forEach((h, i) => { const v = hp - i * 2; h.style.display = i < max / 2 ? '' : 'none'; h.classList.toggle('off', v <= 0); h.classList.toggle('half', v === 1); });  
-    if (was !== undefined && was !== hp) [...this.heartsEl.children].forEach((h, i) => { const lo = Math.min(was, hp), hi = Math.max(was, hp); if (i * 2 < hi && (i + 1) * 2 > lo){ const c = hp < was ? 'lost' : 'gain'; h.classList.remove('lost', 'gain'); void h.getBoundingClientRect(); h.classList.add(c); setTimeout(() => h.classList.remove(c), 700); } }); }
+  hearts(hp, max){ const was = this.hpWas; this.hpWas = hp; const k = Math.max(0, Math.min(1, hp / (max || 1))), w = (k * 100).toFixed(1) + '%', el = this.heartsEl;
+    el.firstChild.style.width = el.lastChild.style.width = w;   /* the pale <u> trail drains a moment later (css/wood.css), like stamina */
+    el.classList.toggle('low', k <= .25); if (was !== undefined && was !== hp){ const c = hp < was ? 'lost' : 'gain'; el.classList.remove('lost', 'gain'); void el.offsetWidth; el.classList.add(c); clearTimeout(this.hpFx); this.hpFx = setTimeout(() => el.classList.remove(c), 700); } }
   // a picked-up item flies from where it was in the world to its hotbar slot, then the slot bumps
   fly(id, pos, slot){ const c = this.bar.children[slot]; if (!c || slot < 0 || slot >= HOTBAR) return; const v = pos.clone().project(this.g.camera), r = c.getBoundingClientRect(), e = document.createElement('div');
     e.className = 'flyitem'; e.innerHTML = iconOf(id); const x0 = (v.x * .5 + .5) * innerWidth, y0 = (-v.y * .5 + .5) * innerHeight; e.style.transform = `translate(${x0}px,${y0}px) translate(-50%,-50%) scale(1.2)`; document.body.appendChild(e);
@@ -192,7 +207,7 @@ export class Hud {
     this.buffArc.setAttribute('stroke-dasharray', (this.g.day.hoursUntil(buff.until) / 24).toFixed(3) + ' 1');
   }
   cropCard(id, crop){
-    this.say(i18n.t('crop_days', { crop: i18n.t(id), days: crop.realDays }) + ' ' + crop.fact[i18n.lang], 6500, { icon: 'img/items/' + id + '.png', title: i18n.t('did_you_know') });
+    this.say(i18n.t('crop_days', { crop: i18n.t(id), days: crop.realDays }) + ' ' + crop.fact[i18n.lang], 6500, { icon: 'img/ui/fact-bulb.png', fact: true }   /* a fun fact: the origami paper bulb on the card's left edge, no crop picture and no heading tag (owner 2026-12-16) */);
   }
   /* Owner 2026-12-08 (sign design C): a cream card with dark text; optional topic icon that pops up on the left
      (no circle) and an optional heading on its own brown tag with white text. */
@@ -208,7 +223,7 @@ export class Hud {
       $('hint').dataset.vaultGoal = 'true';
     } else $('hint').style.opacity = 0;
   }
-  say(text, ms = 0, { icon, title, plain } = {}){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
+  say(text, ms = 0, { icon, title, plain, fact } = {}){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
     const h = $('hint'), parts = [];
     delete h.dataset.vaultGoal;
     if (document.body.classList.contains('vault-ui')){
@@ -220,6 +235,6 @@ export class Hud {
     if (icon){ const im = document.createElement('img'); im.className = 'hIcon'; im.src = icon; im.alt = ''; parts.push(im); }
     if (title){ const hd = document.createElement('span'); hd.className = 'hHead'; hd.textContent = title; parts.push(hd); }
     const tx = document.createElement('span'); tx.className = 'hTxt'; tx.textContent = text; parts.push(tx);
-    h.replaceChildren(...parts); h.classList.toggle('hasIcon', !!icon); h.classList.toggle('hasHead', !!title); h.classList.toggle('noRope', !!plain);   /* plain: a character calling out, a sign with no hanging ropes (owner 2026-12-09) */ h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
+    h.replaceChildren(...parts); h.classList.toggle('hasIcon', !!icon); h.classList.toggle('hasHead', !!title); h.classList.toggle('noRope', !!plain); h.classList.toggle('fact', !!fact);   /* plain: a character calling out, a sign with no hanging ropes (owner 2026-12-09) */ h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
   hideHint(ms = 0){ clearTimeout(this.sayT); this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
 }

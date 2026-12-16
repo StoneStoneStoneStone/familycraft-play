@@ -174,7 +174,7 @@ export class Mobs {
     this.place(m); this.g.particles.burst(new THREE.Vector3(m.body.x, m.body.y + .3, m.body.z), { color: '#fff3df', n: 10, speed: 2 }); }
   follow(l){ const W = this.g.world, cell = s => [Math.round(s[0] + W.H0), Math.round(s[2] + W.H0)]; l.forEach((s, i) => { let m = this.list[i];
     if (!m && s[5] && KINDS[s[5]] && i === this.list.length){ m = this.add(...cell(s), { kind: s[5] }) || (this.list[0] && this.add(...this.list[0].spawn, { kind: s[5] })); if (m){ m.raider = true; if (s[4]) this.kill(m); } }   /* a night raider the host made: the 6th field is its kind */
-    if (!m) return; if (m.raider && m.dead && !s[4]) m.spawn = cell(s); if (s[4] && !m.dead){ this.g.particles.burst(m.g.position, { color: mobColor(m), n: 14, speed: 4 }); this.kill(m); } else if (!s[4] && m.dead) this.revive(m); m.net = s; }); }
+    if (!m) return; if (m.raider && m.dead && !s[4]) m.spawn = cell(s); if (s[6] != null) m.hpK = s[6]; if (s[7] > (m.fightT || 0) + .3) m.fightT = s[7]; if (s[4] && !m.dead){ this.g.particles.burst(m.g.position, { color: mobColor(m), n: 14, speed: 4 }); this.kill(m); } else if (!s[4] && m.dead) this.revive(m); m.net = s; }); }
   /* Night raiders (owner 2026-12-04, half-survival night): extra critters pop up in a puff around the player at night and run at them.
      At most TUNING.mob.nightMax at once, a new one every nightEvery seconds, on dry land, never near the pier or an islander. At dawn they puff away.
      A raider keeps its place in the list for good (it is reused the next time one is needed), so list positions stay the same for friends playing along. */
@@ -196,7 +196,8 @@ export class Mobs {
       if (m.K.dummy){ m.g.position.set(m.body.x, m.body.y, m.body.z); if (m.flash > 0) m.flash -= dt; continue; }   /* the scarecrow stands still; island-zones.js wobbles it */
       { const inn = m.g.userData.inner; m.puffN = (m.puffN ?? night) + (night - (m.puffN ?? night)) * Math.min(1, dt * 1.5);   /* bigger critters, bigger and puffier at night, so small fingers can tap them (owner 2026-12-05) */
         if (inn){ const k = .9 * (T.bodySize + (T.nightSize - T.bodySize) * m.puffN) * (m.big || 1), w = 1 + T.nightPuff * m.puffN; inn.scale.set(k * w, k, k * w); } }
-      if (guest){ eyes(m, night > .5); if (m.net){ m.body.x += (m.net[0] - m.body.x) * Math.min(1, dt * 10); m.body.y += (m.net[1] - m.body.y) * Math.min(1, dt * 10); m.body.z += (m.net[2] - m.body.z) * Math.min(1, dt * 10); m.g.rotation.y = m.net[3]; } }
+      if (guest){ eyes(m, night > .5); if (m.net){ m.body.x += (m.net[0] - m.body.x) * Math.min(1, dt * 10); m.body.y += (m.net[1] - m.body.y) * Math.min(1, dt * 10); m.body.z += (m.net[2] - m.body.z) * Math.min(1, dt * 10); m.g.rotation.y = m.net[3]; }
+        { const up = m.body.y - (m.lastY ?? m.body.y); if (up > .03 && !m.rising) this.g.sound.mobCry(m.kind, 'move', Math.hypot(P.x - m.body.x, P.z - m.body.z)); m.rising = up > .005; m.lastY = m.body.y; } }   /* a friend's game: the host moves the critters, a hop is the body starting to rise */
       else {
         if (m.raider){ m.home[0] = P.x; m.home[1] = P.z; }   /* a raider's home is wherever the player is: it never gives up */
         const dx = P.x - m.body.x, dz = P.z - m.body.z, d = Math.hypot(dx, dz), home = Math.hypot(m.body.x - m.home[0], m.body.z - m.home[1]);
@@ -218,7 +219,7 @@ export class Mobs {
           vx = d > m.K.r && !m.body.kx ? dx / d * sp : 0; vz = d > m.K.r && !m.body.kx ? dz / d * sp : 0;
           if (vx || vz) m.g.rotation.y = Math.atan2(vx, vz);
         }
-        m.hopT -= dt; if (m.body.ground){ m.body.vx = m.body.vz = 0; if (m.hopT <= 0 && (vx || vz)){ m.body.vy = 5.2; m.hopT = .62; m.squash = .22; } } else { m.body.vx = vx * 1.35; m.body.vz = vz * 1.35; }   // no feet: every critter gets about by bouncing
+        m.hopT -= dt; if (m.body.ground){ m.body.vx = m.body.vz = 0; if (m.hopT <= 0 && (vx || vz)){ m.body.vy = 5.2; m.hopT = .62; m.squash = .22; this.g.sound.mobCry(m.kind, 'move', d); } } else { m.body.vx = vx * 1.35; m.body.vz = vz * 1.35; }   // no feet: every critter gets about by bouncing
         const ox = m.body.x, oz = m.body.z, wasG = m.body.ground, r = m.body.step(this.g.world, dt); if (r.bumped && m.body.ground) m.body.vy = 6.5; if (!wasG && m.body.ground){ m.squash = .3; this.plop(m); }
         if (m.stay){ const W = this.g.world; if (!m.stay(Math.round(m.body.x + W.H0), Math.round(m.body.z + W.H0))){ m.body.x = ox; m.body.z = oz; m.body.kx = m.body.kz = 0; } }   /* a zone critter never leaves its zone */
         if (m.body.wet) this.place(m);
@@ -229,17 +230,19 @@ export class Mobs {
       { m.squash = Math.max(0, (m.squash || 0) - dt); const pre = m.body.ground && m.hopT < .12 && m.chasing ? .12 : 0;
         const k = m.body.ground ? 1 - (m.squash * 1.9 + pre) + Math.sin(m.hop * .9) * .045 : 1.18; m.g.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k)); m.g.position.set(m.body.x, m.body.y, m.body.z); }
       if (m.flash > 0){ m.flash -= dt; m.g.scale.multiplyScalar(1.25); }
-      if (m.kind === 'bonelet' && m.bossTarget?.id === (this.g.net.on ? this.g.net.id : 'me') && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.g.player.hurt(m.stats.atk, 'critter', m.body);
-      if ((night > .5 || m.angry > 0) && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.g.player.hurt(m.stats.atk, 'critter', m.body);   /* calm critters do not bite */
+      if (m.kind === 'bonelet' && m.bossTarget?.id === (this.g.net.on ? this.g.net.id : 'me') && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.bite(m);
+      if ((night > .5 || m.angry > 0) && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.bite(m);   /* calm critters do not bite */
     }
   }
+  /* a critter bites the player: its attack voice and the fight readouts start when the bite really goes for them (not while the player is still blinking safe), even if it then misses */
+  bite(m){ const p = this.g.player; if (!(p.safe > 0) && this.g.rules.damage){ this.g.sound.mobCry(m.kind, 'attack'); this.g.readouts && this.g.readouts.fight(m, true); } p.hurt(m.stats.atk, 'critter', m.body); }
   hit(m, dmg, from, knock = 1){
-    if (m.K.dummy){ m.hits++; m.flash = .2; const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz) || 1; m.wv = Math.max(-4, Math.min(4, (m.wv || 0) + (dx / d) * 1.3 * knock * Math.min(2, .6 + dmg * .2)));
+    if (m.K.dummy){ m.hits++; m.flash = .2; m.glowT = TUNING.readout.dummyGlowMs / 1000; const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz) || 1; m.wv = Math.max(-4, Math.min(4, (m.wv || 0) + (dx / d) * 1.3 * knock * Math.min(2, .6 + dmg * .2)));
       this.g.particles.burst(new THREE.Vector3(m.body.x, m.body.y + 1.1, m.body.z), { color: '#E0A86C', n: 6, speed: 2.5 });
       const Z = TUNING.zone, every = Math.max(1, Z.strawEvery | 0); if (Z.strawDrop > 0 && m.hits % every === 0) this.g.drops.spawn('straw', m.body.x + (dx / d) * .6, m.body.y + 1.3, m.body.z + (dz / d) * .6, { n: Z.strawDrop | 0 });   /* every few hits a bundle of straw falls out, toward the hitter */
       return false; }   /* the scarecrow: straw flies, it rocks, it never falls */
     if (rollDodge(m.stats.dodge)) return false;
-    m.hp -= applyDef(dmg, m.stats.def); m.hits++; m.flash = .2; const T = TUNING.mob; m.angry = T.angryTime;
+    m.hp -= applyDef(dmg, m.stats.def); m.hits++; m.flash = .2; m.fightT = TUNING.readout.barHideSec; const T = TUNING.mob; m.angry = T.angryTime;
     for (const o of this.list) if (o !== m && !o.dead && o.kind === m.kind && !(o.angry > 0) && Math.hypot(o.body.x - m.body.x, o.body.z - m.body.z) < T.callRange){   // its own kind comes to help
       o.angry = T.angryTime; if (this.g.floaters) this.g.floaters.add(o.g.position.clone().add(new THREE.Vector3(0, o.K.h + .4, 0)), '!', 'dmg'); } const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz) || 1; m.body.kx = dx / d * 7 * knock; m.body.kz = dz / d * 7 * knock; m.body.vy = 4 * Math.sqrt(knock);
     if (m.hp <= 0){ this.kill(m); if (this.g.room && this.g.room.zones) this.g.room.zones.down(m, from === this.g.player.body); return true; } return false;

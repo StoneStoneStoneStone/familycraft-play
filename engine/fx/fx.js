@@ -5,6 +5,7 @@ import { clay } from './materials.js';
 import { store } from '../core/core.js';
 import { TUNING } from '../data/tuning.js';
 import { REEL, BITE, playLine } from './voices.js';
+import { mobVoice, hasVoice, MOB_SAMPLES } from './mob-voices.js';
 import * as WS from './water-sounds.js';
 
 export class Particles {
@@ -89,8 +90,9 @@ export class Sound {
   // recorded sound effects (Kenney Impact Sounds, CC0; audio/sfx/LICENSE-kenney-impact-sounds-CC0.txt), 5 takes each so repeats never sound identical
   loadSfx(){ if (this.sfxLoading || !this.ctx) return this.sfxLoading; const base = new URL('../../audio/sfx/', import.meta.url), names = ['dig-stone', 'dig-wood', 'dig-soft', 'dig-leaves', 'break-wood', 'break-soft', 'rare', 'pickup-stone', 'pickup-wood', 'pickup-metal', 'pickup-cloth', 'step-grass', 'step-wood', 'step-stone', 'step-sand', 'place', 'land'];
     /* made to order with ElevenLabs sound effects (owner's plan, 2026-12-04), 3 takes each; see audio/CREDITS.md */
-    const made = ['swing', 'hit-soft', 'hit-bone', 'mob-hurt', 'mob-die', 'hurt', 'till', 'water', 'plant', 'harvest', 'jump', 'eat', 'ting', 'slam', 'levelup', 'ui-pop', 'spin'];
+    const made = ['swing', 'hit-soft', 'hit-bone', 'mob-hurt', 'mob-die', 'hurt', 'till', 'water', 'plant', 'harvest', 'jump', 'eat', 'ting', 'slam', 'levelup', 'ui-pop', 'spin', 'jelly-pop', 'crit-pop'];
     this.sfx = {}; this.sfxLast = {};
+    this.mobSmp = {}; MOB_SAMPLES.forEach(n => fetch(new URL(`mob/${n}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))).then(buf => { this.mobSmp[n] = buf; }).catch(() => {}));   /* critter voices (mob-voices.js) */
     return this.sfxLoading = Promise.all([...names.map(n => [n, n === 'pickup-cloth' ? 4 : 5]), ...made.map(n => [n, 3]), ['slice', 2], ['steel', 3], ['chop', 2], ['clang', 5], ['knock', 3], ['splash', 5], ['splash-big', 5], ['slosh', 5], ['plop', 3]].flatMap(([n, k]) => Array.from({ length: k }, (_, i) => i).map(i => fetch(new URL(`${n}-${i}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
       .then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))).then(buf => { (this.sfx[n] = this.sfx[n] || [])[i] = buf; }).catch(() => {})))); }
   has(n){ return !!(this.sfx && this.sfx[n] && this.sfx[n].filter(Boolean).length); }
@@ -125,7 +127,14 @@ export class Sound {
     else if (!this.one('knock', T.clangVol, tier === 'stone' ? 1.25 : 1)) this.tone(420, 260, .08, 'triangle', .3 * T.clangVol);
     this.one(m === 'wood' ? 'dig-wood' : m === 'soft' || m === 'leaves' ? 'dig-soft' : 'dig-stone', T.blockVol, .8); }
   hitKey(kind = ''){ return HIT_BY_KIND[kind] || (/skel|bone/.test(kind) ? 'hit-bone' : 'hit'); }
-  mobHit(kind, crit = false){ const T = TUNING.hitSfx, key = this.hitKey(kind); this.play(key, { rate: (kind === 'boss' ? T.bossPitch : 1) * (crit ? T.critPitch : 1) }); if (crit) this.play('crit'); return key; }
+  mobHit(kind, crit = false, blade = false){ const T = TUNING.hitSfx, key = this.hitKey(kind); this.play(key, { rate: (kind === 'boss' ? T.bossPitch : 1) * (crit ? T.critPitch : 1), blade }); if (crit) this.play('crit', { blade }); return key; }   /* blade: a sword hit, which already has its own cut (swordCut), so the made-here low tones are left out (owner 2026-12-15: the 'กร้อก' on sword hits) */
+  /* a critter's own voice (owner pick 2026-12-16, engine/fx/mob-voices.js): slot = move | attack | ouch | die, dist = cells from the player.
+     Full loudness within 2 cells, fading to silence at TUNING.mobSfx.range. Returns false when the kind has no voice, so the caller plays the shared sound. */
+  mobCry(kind, slot, dist = 0){ if (!hasVoice(kind)) return false; if (!this.on || !this.ctx) return true; const T = TUNING.mobSfx, now = performance.now();
+    const near = Math.max(0, Math.min(1, 1 - Math.max(0, dist - 2) / Math.max(.1, T.range - 2))); if (near <= 0) return true;
+    if (slot === 'move'){ if (now < (this.mobMoveAt || 0)) return true; this.mobMoveAt = now + T.moveGapMs; }
+    if (this.dungeon && (slot === 'ouch' || slot === 'die')){ const last = (this.dungeonMobAt ??= {}), key = slot === 'die' ? 'mob-die' : 'mob-hurt'; if (now < (last[key] ?? 0)) return true; last[key] = now + TUNING.dungeonFx.mobSoundGapMs; }
+    mobVoice(this.ctx, this.master, this.mobSmp, kind, slot, (T[slot] ?? 1) * near); return true; }
   set(on){ this.on = on; store.set('fc-sound', on); if (!on) this.npcStop(); }
   volume(){ return store.get('fc-sfx-vol', TUNING.audio.sfxVol); }   /* Settings slider, 0-1; also scales the sounds of the place (ambience.js) */
   setVolume(v){ store.set('fc-sfx-vol', v); if (this.master) this.master.gain.value = TUNING.audio.sfxBoost * v; }
@@ -238,7 +247,7 @@ export class Sound {
       case 'hit':    if (at('hit-soft', 1, 1.8 * H.soft)) return; this.tone(180 * r, 90, .12, 'square', .2 * H.soft); return this.noise(.08, 900, .3 * H.soft);
       case 'hit-bone': if (at('hit-bone', 1, 1.6 * H.bone)) return; this.tone(520 * r, 300, .06, 'triangle', .25 * H.bone); return this.noise(.05, 1800, .25 * H.bone);
       case 'hit-squish':   /* jelly: a soft splat plus a made-here gooey "blorp" that bends down */
-        at('break-soft', 1.45, .9 * H.squish); this.tone(380 * r, 110 * r, .14, 'sine', .35 * H.squish); return this.tone(240 * r, 90 * r, .1, 'sine', .22 * H.squish, .05);
+        if (!at('jelly-pop', 1, H.squish)) at('break-soft', 1.45, .9 * H.squish); if (o.blade) return;   /* jelly-pop: a juicy wet splat made here (owner 2026-12-16: the old one was dull) */ this.tone(380 * r, 110 * r, .14, 'sine', .35 * H.squish); return this.tone(240 * r, 90 * r, .1, 'sine', .22 * H.squish, .05);
       case 'hit-shell':    /* dot bug: a hard little shell clack over a soft thud */
         if (at('dig-wood', 1.5, .9 * H.shell)){ at('hit-soft', 1.2, .7 * H.shell); return; } this.tone(900 * r, 600, .04, 'square', .08 * H.shell); return this.noise(.05, 2400, .25 * H.shell);
       case 'hit-leaf':     /* thistle: a thud with a leafy rustle */
@@ -247,9 +256,9 @@ export class Sound {
         if (at('hit-soft', .85, 1.5 * H.moss)){ at('dig-soft', 1.1, .6 * H.moss); return; } this.tone(140 * r, 70, .12, 'sine', .35 * H.moss); return this.noise(.1, 420, .3 * H.moss);
       case 'hit-ice':      /* frost: a crisp crack plus a made-here glassy tink */
         at('dig-stone', 1.45, .8 * H.ice); this.tone(2600 * r, 2000 * r, .09, 'triangle', .12 * H.ice); return this.tone(3900 * r, 3300 * r, .06, 'sine', .06 * H.ice, .02);
-      case 'crit': { const t = performance.now(); if (this.critT && t - this.critT < 120) return; this.critT = t;   /* critical hit, on top of the kind's hit: a bright rising sting and a low thump; once per swing even when a spin crits several */
+      case 'crit': { const t = performance.now(); if (this.critT && t - this.critT < 120) return; this.critT = t; if (at('crit-pop', 1, H.critSting)) return;   /* crit-pop: one fat juicy pop made here replaces the ting + thump (owner 2026-12-16) */   /* critical hit, on top of the kind's hit: a bright rising sting and a low thump; once per swing even when a spin crits several */
         if (!at('ting', 1.6 * H.critPitch, .9 * H.critSting)) this.tone(1600 * r, 2400 * r, .1, 'triangle', .2 * H.critSting); this.tone(1400 * r, 2800 * r, .12, 'triangle', .14 * H.critSting, .03);
-        this.tone(150, 42, .22, 'sine', .55 * H.critThump); at('land', .7, .7 * H.critThump); return; }
+        if (!o.blade) this.tone(150, 42, .22, 'sine', .55 * H.critThump); at('land', .7, .7 * H.critThump); return; }
       case 'slam':   { const t = performance.now(); if (this.slamT && t - this.slamT < 120) return; this.slamT = t; if (this.one('slam', .9)) return; this.tone(110, 45, .25, 'sine', .5); return this.noise(.18, 300, .4); }   /* once per swing, even when a spin hits several at once */
       case 'mob-hurt': if (this.one('mob-hurt', .7, 1, .04)) return; return this.tone(900, 600, .1, 'triangle', .15, .04);
       case 'mob-die': if (this.one('mob-die', .9, 1, .04)) return; return this.tone(800, 300, .25, 'triangle', .18, .04);
@@ -260,6 +269,8 @@ export class Sound {
         [880, 1110, 1320, 1760].forEach((f, i) => this.tone(f, f, .12, 'triangle', .22, i * .07)); return; }
       case 'no':     return this.tone(200, 150, .12, 'square', .12);
       case 'pop':    if (this.one('ui-pop', 1)) return; return this.tone(500, 900, .1, 'sine', .2);
+      case 'fill':   /* the can dipped in the sea/creek/pond (owner 2026-12-16): a splash, three rising glugs as it fills, a bright pop when full */
+        this.noise(.12, 1600, .22); [[260, 420], [320, 520], [390, 640]].forEach(([a, z], i) => this.tone(a, z, .09, 'sine', .3, .1 + i * .14)); return this.tone(880, 1320, .07, 'triangle', .22, .55);
       case 'water':  if (this.one('water', .9)) return; for (let i = 0; i < 9; i++){ setTimeout(() => this.noise(.09, 2200 + Math.random() * 1800, .1), i * 80); this.tone(700 + Math.random() * 500, 1100 + Math.random() * 500, .05, 'sine', .07, i * .08 + .03); } return;   /* a trickle: soft hiss bursts with little drips */
     }
   }

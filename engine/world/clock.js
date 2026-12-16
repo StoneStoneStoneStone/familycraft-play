@@ -2,7 +2,8 @@
 // One island day = TUNING.clock.dayMinutes of active play. It only runs on the home island while someone is playing:
 // it pauses during a talk, in mini-games and when the tab is hidden. Time away does not count.
 // Sky, fog and sunlight blend between four moments; night is a deep dark blue with a moon; a pale glow stays round the player so a small child is never lost.
-// A small paper dial at the top right shows the time: midnight at the top, clockwise, with sunrise, sun, evening and moon marks.
+// A porthole clock at the top right shows the time (owner 2026-12-16, design/clock-redesign/orbit): the sun rides the top half of the ring left -> top -> right
+// from morning to night, then turns into the moon and rides the bottom half right -> bottom -> left; the picture in the middle shows morning / day / evening (get ready) / night (skeletons, watch out). No text on screen; the time name is the aria-label.
 import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
 import { i18n } from '../core/i18n.js';
@@ -26,6 +27,7 @@ const KEYS = [
 const PHASES = [[6, 'clk_morning'], [11, 'clk_day'], [17, 'clk_evening'], [19.5, 'clk_night']];
 i18n.add({ th: { clk_morning: 'เช้า', clk_day: 'กลางวัน', clk_evening: 'เย็น', clk_night: 'กลางคืน' },
            en: { clk_morning: 'Morning', clk_day: 'Daytime', clk_evening: 'Evening', clk_night: 'Night' } });
+const CLOCK_ART = { clk_morning: 'dawn', clk_day: 'day', clk_evening: 'dusk', clk_night: 'night' };   // centre picture of the clock for each time of day (img/ui/clock)
 const cA = new THREE.Color(), cB = new THREE.Color();
 
 const dawn = () => { const n = TUNING.fishing && TUNING.fishing.nightTo; return Number.isFinite(n) ? n : 5; };   // a new island day starts at dawn (the end of night, TUNING.fishing.nightTo, 05:00 by default): the day count goes up and the Fishy Cat (kradok.js) moves his stall
@@ -79,7 +81,11 @@ export class Clock {
   follow(cam, p){ this.sea.update(this.on ? this.night : 0); if (!this.on) return; const az = this.sample().az * Math.PI / 180 + Math.PI;
     this.sky.follow(cam, SEA, az); this.glow.position.set(p.x, p.y + TUNING.clock.glowHigh, p.z);   /* high above the player, so the head and the ground round them get the same soft light (just above the head it lit only the top of the head, owner 2026-12-05) */ }
   reset(){ const g = this.g; this.moon = false; if (this.nt){ this.nt = false; if (g.music && g.music.night) g.music.night(false); } if (g.hemi){ g.hemi.color.set('#fff1dc'); g.hemi.groundColor.set('#7fcf9a'); } if (g.water) g.water.material.color.set('#0fb0dd'); this.night = 0; if (this.sky) this.sky.hide(); if (this.glow) this.glow.intensity = 0; (this.lamps || []).forEach(L => L.l.intensity = 0); g.scene.fog.near = 36; g.scene.fog.far = 70; g.scene.background.set('#7ed2f8'); g.scene.fog.color.set('#7ed2f8'); g.sun.color.set('#ffe2b8'); g.sun.intensity = 3.4; if (g.hemi) g.hemi.intensity = 1.3; this.dir.set(-14, 22, 10).normalize(); }
-  dial(){ if (!this.el) return; const p = this.el.querySelector('.hand'); if (p) p.setAttribute('transform', `rotate(${this.h / 24 * 360} 24 24)`);
-    let k = PHASES[PHASES.length - 1][1]; for (const [hh, key] of PHASES) if (this.h >= hh) k = key; if (this.h < 5.8) k = 'clk_night';
-    if (k !== this.phase){ this.phase = k; const t = i18n.t(k); this.el.querySelector('b').textContent = t; this.el.setAttribute('aria-label', t); } }
+  dial(){ if (!this.el) return; const h = this.h, h0 = PHASES[0][0], hn = PHASES[PHASES.length - 1][0];
+    // token angle (deg, 180 = left, 90 = top, 0 = right, -90 = bottom): the sun from morning (h0) to night (hn) over the top, the moon from night back to morning under it
+    const a = h >= h0 && h < hn ? 180 - 180 * (h - h0) / (hn - h0) : -180 * (((h - hn) + 24) % 24) / (24 - hn + h0);
+    this.el.style.setProperty('--a', a.toFixed(1) + 'deg');
+    let k = PHASES[PHASES.length - 1][1]; for (const [hh, key] of PHASES) if (h >= hh) k = key; if (h < h0) k = 'clk_night';
+    if (k !== this.phase){ this.phase = k; const t = i18n.t(k), st = CLOCK_ART[k], q = s => this.el.querySelector(s);
+      this.el.className = 'hud ' + st; q('.disc').src = `img/ui/clock/${st}.png`; q('.tok').src = `img/ui/clock/${st === 'night' ? 'moon' : 'sun'}.png`; this.el.setAttribute('aria-label', t); } }
 }
