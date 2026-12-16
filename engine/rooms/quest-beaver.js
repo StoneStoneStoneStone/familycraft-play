@@ -53,10 +53,11 @@ export class BeaverQuest {
   hint(){ return { planks: 'T1', stone: 'T2', rope: 'T3' }[this.part().item]; }
   script(){
     const s = this.s; if (s.stage >= 3) return null;
-    if (!s.accepted) return this.hasPlan() ? [this.card('O1'), this.card('O2', { ok: this.w('help'), later: this.w('later'), onOk: () => this.accept() })] : [this.card('N0')];
+    // free order (owner 2026-12-09): Beaver asks for help on the first talk, no plan from Zoomy Fox needed
+    if (!s.accepted) return [this.card('O2', { ok: this.w('help'), later: this.w('later'), onOk: () => this.accept() })];
     return this.have() >= this.part().n() ? [this.card('D0')] : [this.card('R1'), this.card(this.hint())];
   }
-  accept(){ const s = this.s; s.accepted = true; s.t0 = Date.now(); this.g.inv.remove('plan_beaver', 1); this.g.bus.emit('inv', { gained: -1, slot: -1 }); this.g.track('beaver_offer_answered', { answer: 'help' });
+  accept(){ const s = this.s; s.accepted = true; s.t0 = Date.now(); if (this.hasPlan()){ this.g.inv.remove('plan_beaver', 1); this.g.bus.emit('inv', { gained: -1, slot: -1 }); } this.g.track('beaver_offer_answered', { answer: 'help' });
     this.paint(); this.g.hud.say(this.goal()); this.g.saveSoon(); return [this.card('A1'), ...(this.have() >= this.part().n() ? [this.card('D0')] : [this.card(this.hint())])]; }
   near(){ const P = this.g.player.body, K = this.shop.position; return Math.hypot(P.x - K.x, P.z - K.z) < TUNING.beaverQuest.deliveryRange; }
   fit(){

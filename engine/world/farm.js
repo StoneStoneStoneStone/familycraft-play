@@ -264,15 +264,19 @@ export class Farm {
     }
     g.position.copy(W.center(c.x, c.y, c.z)).add(new THREE.Vector3(0, .5, 0)); c.m = shadowAll(g, true, false); this.g.scene.add(c.m);
   }
+  // wild crops (island v6's free corn field, owner 2026-12-09): the room says which cells are wild (island-zones.js). They grow one stage every
+  // TUNING.zone.cornStageSec on watered soil (cornDryGrow = how fast on dry soil, 0 = only with water); picking takes one back to a young plant (player.js harvest)
+  wild(c){ return !!(this.wildAt && this.wildAt(c.x, c.z)); }
   update(dt, t){
     const W = this.g.world, owner = !(this.g.net && this.g.net.guest);
     for (const c of this.crops.values()){
       const b = W.get(c.x, c.y, c.z); if (b !== BLOCK.farmland && b !== BLOCK.farmwet){ this.remove(c); continue; }
       if (W.get(c.x, c.y + 1, c.z)){ this.remove(c); continue; }
-      if (c.m){ c.m.rotation.z = Math.sin(t * 1.5 + c.x) * .04; c.m.children.forEach(o => { if (o.userData.spark){ o.rotation.y = t * 3; o.position.y += Math.sin(t * 4) * .002; } }); }
-      if (owner && b === BLOCK.farmwet && !this.ripe(c)){
-        c.t += Math.min(dt, Math.max(0, this.wet.get(this.key(c.x, c.y, c.z)) ?? dt));
-        const C = TUNING.crops, seconds = c.regrowing ? C.regrow[c.type] : C[CROPS[c.type].group] / RIPE;
+      if (c.m){ c.m.rotation.z = Math.sin(t * 1.5 + c.x) * (c.type === 'corn' ? .025 : .04); c.m.children.forEach(o => { if (o.userData.spark){ o.rotation.y = t * 3; o.position.y += Math.sin(t * 4) * .002; } }); }
+      const wild = this.wild(c), rate = b === BLOCK.farmwet ? 1 : wild ? Math.max(0, TUNING.zone.cornDryGrow || 0) : 0;
+      if (owner && rate > 0 && !this.ripe(c)){
+        c.t += wild ? dt * rate : Math.min(dt, Math.max(0, this.wet.get(this.key(c.x, c.y, c.z)) ?? dt));
+        const C = TUNING.crops, seconds = wild ? Math.max(1, TUNING.zone.cornStageSec) : c.regrowing ? C.regrow[c.type] : C[CROPS[c.type].group] / RIPE;
         const stage = c.stage;
         while (!this.ripe(c) && c.t >= seconds){ c.t -= seconds; c.stage++; }
         if (c.stage !== stage){

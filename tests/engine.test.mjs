@@ -11,17 +11,54 @@ const wait4 = () => W(6000);   // the islanders load after the island is playing
 const C = {};
 const run = async code => p.evaluate(new Function('return (async()=>{const g=window.__g, P=g.player, B=P.body, W=g.world, I=g.inv, BL=Object.fromEntries((await import("./engine/world/voxel.js")).BLOCKS.map((b,i)=>[b.id,i])); const wait=ms=>new Promise(r=>setTimeout(r,ms)); const put=(id,n)=>{ const s=I.slots.findIndex(s=>s&&s.id===id); if(s>=0){ I.slots[s].n=n; } else I.add(id,n,true); }; const hold=id=>{ let s=I.slots.findIndex(s=>s&&s.id===id); if(s<0){ I.add(id,1,true); s=I.slots.findIndex(s=>s&&s.id===id); } if(s>=6){ I.swap(s,0); s=0; } I.select(s); }; const flat=()=>{ /* a clear flat test pad near the middle */ for(let x=12;x<=18;x++) for(let z=12;z<=18;z++){ for(let y=1;y<W.H;y++) W.set(x,y,z,0); W.set(x,1,z,BL.soil); W.set(x,2,z,BL.grass); } B.x=W.wx(15); B.z=W.wx(15); B.y=3.01; B.vy=0; P.face=0; g.cam.yaw=0; P.tapped=null; }; ' + code + '})()'));
 await run(`g.mobs.list.forEach(m=>{ g.mobs.kill(m); m.wait=1e9; })`);
-C.loaded = await run(`return !!(P.model && W.top(54,83) > 0 && W.N === 96)`);
+C.loaded = await run(`return !!(P.model && W.top(54,91) > 0 && W.N === 104)`);
 // island v5 (96 x 96): terrain, hosts and water come from the layout
 await wait4();
-C.v5Lookout = await run('return W.top(30,22) >= 13');
+C.v5Lookout = await run('return W.top(30,30) >= 13');
 C.v5MeadowGrass = await run('return W.topBlock(55,68)?.b === BL.grass');
 C.v5NoHostsForSites = await run('return !g.npcs.list.some(n => ["mole","pangolin","frog"].includes(n.def.id))');
 C.v5FoxAtWest = await run('const n = g.npcs.list.find(n => n.def.id === "sing"); return !!n && Math.abs(W.cellOf(n.p.x, 0, n.p.z)[0] - 22) <= 1');
 C.creekHasWater = await run('return !!g.room.water && g.room.water.count > 0');
-C.v5PierDeck = await run('return W.get(53,2,92) === BL.planks && W.get(54,2,88) === BL.planks && W.top(54,94) === 3');
-C.v5BoatMoored = await run('const b = g.room.pier && g.room.pier.userData.boat; if (!b || !b.parent) return false; const [cx,,cz] = W.cellOf(b.position.x, 0, b.position.z); return cx >= 56 && cx <= 59 && cz >= 89 && cz <= 93');
-C.v5CreekBed = await run('return W.top(37,61) === 1 && W.topBlock(37,61)?.b === BL.pebble_bed');
+C.v5PierDeck = await run(`const d=g.room.pier.getObjectByName('pier deck'), p=g.room.pier.getObjectByName('pier piles'); return W.get(53,2,100) === BL.boat_deck && W.get(54,2,96) === BL.boat_deck && W.top(54,102) === 3 && W.get(53,1,100) === 0 && d?.count >= 30 && p?.count === 12 && [90,92,94,95].every(z => W.top(54,z) === 3 && W.get(55,2,z) === BL.boat_deck) && W.get(54,1,95) === 0`);   // boardwalk: same deck, level all the way, open under the dip
+C.v5NoRowboat = await run('return !!g.room.pier && !g.room.pier.userData.boat');   // owner 2026-12-08: the small boat beside the spawn is gone
+// Promenade props and sit/stand (owner 2026-12-09).
+C.v5PierBenches = await run(`const seats=g.room.pier.userData.seats, near=(a,b)=>Math.abs(a-b)<.001;
+  const rows=[98,101.65].flatMap(z=>[-.57,0,.57].map(offset=>z+offset));
+  return seats?.length===6 && rows.every(z=>seats.some(s=>near(s.z,W.wx(z)))) && seats.every(s=>{
+    const [x,,z]=W.cellOf(s.x,0,s.z); return s.x>=W.wx(54.7) && s.x<=W.wx(55) && (x!==54 || z!==102)
+      && near(s.face,-Math.PI/2) && near(s.y-s.deckY,.34) && s.standX<s.x;
+  })`);
+C.v5PierLamps = await run(`const Wd=g.world, lamps=g.room.pier.userData.lamps, near=(a,b)=>Math.abs(a-b)<.01;   // QC rules (design/pier/qc-placement.md): four lanterns on the rail line at the deck corners, gateway pair taller
+  if (lamps?.length!==4) return false; const xs=[Wd.wx(52)-.3, Wd.wx(55)+.3], zs=[Wd.wx(96)-.3, Wd.wx(103)+.3];
+  const at=(x,z)=>lamps.find(l=>near(l.position.x,x)&&near(l.position.z,z)); const c=[at(xs[0],zs[0]),at(xs[1],zs[0]),at(xs[0],zs[1]),at(xs[1],zs[1])];
+  const top=l=>l.position.y+l.getObjectByName('opal glass').position.y*l.scale.y; return c.every(Boolean) && top(c[0])>top(c[2])+.1 && near(top(c[0]),top(c[1])) && near(top(c[2]),top(c[3]));`);
+C.v5BenchSit = await run(`const { TUNING }=await import('./engine/data/tuning.js'), seat=g.room.pier.userData.seats[0];
+  P.spawn(seat.standX,seat.z); await wait(100); P.sit(); await wait(350);
+  const kay=P.model?.userData.kay, chair=kay?.clips.Sit_Chair_Idle ? kay.cur?.getClip().name==='Sit_Chair_Idle' : P.sitPose?.chair===true;
+  const seated=P.sitting && P.seatSpot===seat && Math.hypot(B.x-seat.x,B.z-seat.z)<.1 && Math.abs(B.y-3-TUNING.pier.seatHeight)<.1 && chair;
+  P.stand(); await wait(100); const [x,,z]=W.cellOf(B.x,0,B.z);
+  return seated && !P.sitting && !P.seatSpot && Math.abs(B.y-3)<.1 && B.x<seat.x && x>=52 && x<=55 && z>=96 && z<=103`);
+C.v5FloorSitUnchanged = await run(`P.spawn(W.wx(55),W.wx(76)); await wait(100); P.sit(); await wait(350);
+  const kay=P.model?.userData.kay, floor=kay?.clips.Sit_Floor_Idle ? kay.cur?.getClip().name==='Sit_Floor_Idle' : true;
+  const ok=P.sitting && P.sitPose?.chair===false && !P.seatSpot && floor; P.stand(); return ok`);
+C.v5CreekBed = await run('return W.top(37,69) === 1 && W.topBlock(37,69)?.b === BL.pebble_bed');
+C.v5BeachPlaza = await run(`if (!(W.top(70, 98) === 1 && W.topBlock(70, 98)?.b === BL.sand)) return false;
+  const x=W.wx(70), z=W.wx(98); P.spawn(x,z); P.safe=0; P.hp=P.maxHp; await wait(1500);
+  return P.hp===P.maxHp && B.x===x && B.z===z`);
+C.v5TrailHeadroom = await run(`const { isPath, topAt } = await import('./engine/rooms/island-layout.js');
+  for (let z=0;z<W.N;z++) for (let x=0;x<W.N;x++) if (isPath(x,z)) for (let y=topAt(x,z);y<=topAt(x,z)+3;y++) if (W.get(x,y,z)===BL.leaves) return false;
+  return true`);
+C.v5PondExit = await run('return W.top(65,54) === 2 && W.top(64,54) === 3 && W.top(63,54) === 4');
+C.v5InlandWaterRescue = await run(`const x=W.wx(63), z=W.wx(54);
+  for (const [cx,cz] of [[65,54],[37,69]]) {
+    P.spawn(x,z); P.safe=0; P.hp=P.maxHp; P.spawn(W.wx(cx),W.wx(cz)); await wait(1400);
+    if (B.x!==x || B.z!==z || P.hp!==P.maxHp-1) return false;
+  }
+  P.hp=P.maxHp; P.safe=0; g.hud.hearts(P.hp,P.maxHp); return true`);
+C.v5SeaBuildArchLocked = await run(`put('planks',5); hold('planks'); const n=I.count('planks');
+  const y=W.top(16,16); W.set(16,y,16,BL.planks); P.target={x:16,y,z:16,n:[-1,0,0]}; P.use();
+  const ok = W.get(15,y,16)===BL.planks && I.count('planks')===n-1; W.set(15,y,16,0); W.set(16,y,16,0);
+  return ok && W.lock(26,52) && !W.lock(15,16)`);
 C.hotbarSix = await run(`return document.querySelectorAll('#bar .slot:not(.bagbtn)').length===8`);   // 8 shortcut slots since 2026-11-27
 C.startKit = await run(`return ['pickaxe','axe','shovel','sword','hoe','can','seeds'].every(id=>I.count(id)>0)`);
 // movement
@@ -60,8 +97,8 @@ C.newBlocksExist = await run('return ["packed_trail","ochre_clay","moss_turf","p
 C.newTerrainKindsHaveBigCapacity = await run('return ["basalt","chalk_sand","moss_turf","packed_trail"].every(id => W.meshes[BL[id] + "_0"]?.instanceMatrix.count >= W.N * W.N * 2)');
 C.placeBasalt = await run(`flat(); await wait(200); put('basalt',3); hold('basalt'); P.aim=()=>{}; P.target={x:15,y:2,z:16,n:[0,1,0]}; P.use(); delete P.aim; const placed=W.get(15,3,16)===BL.basalt; hold('shovel'); P.mineDown(); await wait(1500); const still=W.get(15,3,16)===BL.basalt; P.mineUp(); hold('pickaxe'); const n=I.count('basalt'); P.mineDown(); await wait(1600); P.mineUp(); await wait(1300); return placed && still && W.get(15,3,16)===0 && I.count('basalt')===n+1`);
 // critters: three kinds; a sword cut on a jelly leaves gel; it respawns at its spawn point
-C.threeKinds = await run(`return ['jelly','spiky'].every(k=>g.mobs.list.some(m=>m.kind===k)) && !g.mobs.list.some(m=>m.kind==='beetle')`);   // owner 2026-12-09: the red lava cube (beetle) lives in the dungeon now, not on the island
-C.jellyDropsGelAndRespawns = await run(`flat(); await wait(200); const m=g.mobs.list.find(m=>m.kind==='jelly'); m.spawn=[15,17]; m.home=[W.wx(15),W.wx(17)]; m.respawn=.6; g.mobs.place(m); m.g.parent||g.scene.add(m.g); P.safe=99; hold('sword'); await wait(150); m.body.x=B.x; m.body.z=B.z+1.1; m.body.vy=0; P.face=0; P.action=null; m.hp=1; P.mineDown(); await wait(420); P.mineUp(); await wait(350); const dead=m.dead; await wait(1200); const gel=I.count('gel'); await wait(600); return dead && !m.dead && Math.abs(m.body.x-W.wx(15))<1.5`);
+C.threeKinds = await run(`return ['jelly','beetle','spiky'].every(k=>g.mobs.list.some(m=>m.kind===k))`);   // island v6 monster zones: jelly (creek), beetle (volcano), spiky (corn field), moss (forest)
+C.jellyDropsGelAndRespawns = await run(`flat(); await wait(200); const m=g.mobs.list.find(m=>m.kind==='jelly'); m.pick=m.respawnFn=m.stay=null; m.spawn=[15,17]; m.home=[W.wx(15),W.wx(17)]; m.respawn=.6; g.mobs.place(m); m.g.parent||g.scene.add(m.g); P.safe=99; hold('sword'); await wait(150); m.body.x=B.x; m.body.z=B.z+1.1; m.body.vy=0; P.face=0; P.action=null; m.hp=1; P.mineDown(); await wait(420); P.mineUp(); await wait(350); const dead=m.dead; await wait(1200); const gel=I.count('gel'); await wait(600); return dead && !m.dead && Math.abs(m.body.x-W.wx(15))<1.5`);
 // hearts, falls, sea
 C.longFallHurts = await run(`P.safe=0; P.hp=10; flat(); B.y=11; B.peak=11; B.vy=0; B.ground=false; await wait(1500); return P.hp<10`);
 C.seaHurtsAndReturns = await run(`P.safe=0; P.hp=10; B.x=W.wx(0)+.2; B.z=W.wx(0)+.2; B.y=.3; B.vy=0; await wait(1400); return P.hp===9`);

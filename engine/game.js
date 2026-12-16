@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Bus, store } from './core/core.js';
 import { i18n } from './core/i18n.js';
 import { Input } from './core/input.js';
-import { VoxelWorld } from './world/voxel.js';
+import { BLOCKS, VoxelWorld } from './world/voxel.js';
 import { SEA } from './physics/body.js';
 import { FollowCamera } from './camera/follow.js';
 import { Particles, Floaters, Sound } from './fx/fx.js';
@@ -19,11 +19,13 @@ import { SoftLook } from './fx/softlook.js';
 import { SoftGrass } from './fx/softgrass.js';
 import { Inventory, ITEMS, HOTBAR } from './items/items.js';
 import { CHARACTERS, OLD_AVATAR, loadCharacter, Animator } from './entity/character.js';
+import { SwordFx } from './fx/sword-fx.js';
 import { Player } from './entity/player.js';
 import { Drops, Mobs, Deco } from './entity/things.js';
 import { Farm } from './world/farm.js';
 import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
+import { Readouts } from './ui/readouts.js';
 import { Telemetry } from './telemetry/telemetry.js';
 import { Net } from './net/net.js';
 
@@ -31,6 +33,8 @@ import { Coins } from './core/coins.js';
 import { Clock } from './world/clock.js';
 import { boot } from './core/boot.js';
 const SAVE = 'fc-save2-';
+i18n.add({ th: { together_bad_snapshot: 'เข้าเกาะของเพื่อนไม่ได้ ตอนนี้ยังเล่นบนเกาะของตัวเองได้' },
+  en: { together_bad_snapshot: 'Couldn’t join your friend’s island. You can keep playing on your own island.' } });
 
 export class Game {
   constructor(canvas){
@@ -43,8 +47,9 @@ export class Game {
     Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); this.scene.add(sun, sun.target);
     const water = this.water = new THREE.Mesh(new THREE.CircleGeometry(90, 48), new THREE.MeshStandardMaterial({ color: '#0fb0dd', roughness: .25, transparent: true, opacity: .86 })); water.rotation.x = -Math.PI / 2; water.position.y = SEA; water.receiveShadow = true; this.scene.add(water);
     const bed = this.seabed = new THREE.Mesh(new THREE.CircleGeometry(90, 48), clay('#ffd98a')); bed.rotation.x = -Math.PI / 2; bed.position.y = -.02; this.scene.add(bed);
-    this.sound = new Sound(); this.music = new Music(this.sound); this.ambience = new Ambience(this); this.particles = new Particles(this.scene); this.floaters = new Floaters(this.camera); this.npcs = new Npcs(this); this.anim = new Animator(this.scene);
+    this.sound = new Sound(); this.music = new Music(this.sound); this.ambience = new Ambience(this); this.particles = new Particles(this.scene); this.floaters = new Floaters(this.camera); this.npcs = new Npcs(this); this.anim = new Animator(this.scene); this.swordFx = new SwordFx(this); this.readouts = new Readouts(this);
     const $ = id => document.getElementById(id);
+    { const J = TUNING.joy || {}, st = document.documentElement.style; st.setProperty('--joy-idle', J.idleOpacity ?? .4); st.setProperty('--joy-fade', (J.fadeMs ?? 180) + 'ms'); }   /* walk stick look from tuning */
     this.input = new Input({ joy: $('joy'), knob: $('knob'), canvas, buttons: { jump: $('bJump'), bag: $('bUse'), sit: $('bSit') }, holds: { main: $('bMine') }, onAny: () => this.telemetry && this.telemetry.input() });
     addEventListener('resize', () => this.fit()); this.fit(); this.look = new SoftLook(this);   /* graphics style + quality from Settings (Classic = the plain render below) */
     this.clock = new THREE.Clock(); this.saveT = 0;
@@ -62,7 +67,8 @@ export class Game {
     this.learnedCrops = new Set(saved?.learnedCrops || []);
     // A dungeon visit can record progress before the home world has ever been created.
     if (room.id === 'home' && saved && !saved.world && !saved.rv) saved = null;
-    if (saved && (saved.rv || 1) !== (room.saveVer || 1)){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); const kept = { inv: saved.inv }; for (const k of room.carry || []) if (saved[k] !== undefined) kept[k] = saved[k]; saved = kept; }   // the room was rebuilt bigger: keep the old save aside, start a fresh world, but carry the inventory and the room's carry keys (no world, player, drops, farm or clock, so the player spawns on the pier)
+    if (saved && room.migrate){ const m = room.migrate(saved); if (m !== saved){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); saved = m; } }   /* a room that can carry an old save forward (home v5 -> v6 keeps what the family built) */
+    if (saved && (saved.rv || 1) !== (room.saveVer || 1)){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); const kept = { inv: saved.inv === undefined ? room.start : saved.inv }; for (const k of room.carry || []) if (saved[k] !== undefined) kept[k] = saved[k]; saved = kept; }   // the room was rebuilt bigger: keep the old save aside, start a fresh world, but carry the inventory and the room's carry keys (no world, player, drops, farm or clock, so the player spawns on the pier)
     this.inv = new Inventory(this.bus, saved ? saved.inv : room.start);
     this.coins = this.coins || new Coins(this); this.day = this.day || new Clock(this); this.day.show(room.id === 'home'); this.net = new Net(this); this.player = new Player(this); this.hud = new Hud(this);
     this.inv.collectCoins = n => { this.coins.add(n, 'dungeon_loot'); return n; };
@@ -81,7 +87,7 @@ export class Game {
     }
     this.hud.hearts(this.player.hp, this.player.maxHp);
     const inp = this.input;
-    inp.on('jump', () => this.talking || this.player.jump()); inp.on('use', () => this.talking || this.player.use()); inp.on('mineDown', () => this.talking || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
+    inp.on('jump', () => this.talking || this.held() || this.player.jump()); inp.on('use', () => this.talking || this.player.use()); inp.on('mineDown', () => this.talking || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
     inp.on('mainDown', () => { if (this.talking) return; this.hud.mainUses ? this.player.use() : this.player.mineDown(); }); inp.on('mainUp', () => this.player.mineUp());   // the on-screen main button: use what is held, or dig / hit
     inp.on('tap', p => this.player.tap(p.x, p.y)); inp.on('slot', i => this.inv.select(i)); inp.on('view', () => this.toggleView()); inp.on('sit', () => this.player.sit()); inp.on('craft', () => this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); inp.on('bag', () => this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
     this.bus.on('block_place', () => this.saveSoon()); this.bus.on('block_break', () => this.saveSoon()); this.bus.on('inv', () => this.saveSoon());
@@ -108,8 +114,19 @@ export class Game {
   toggleView(){ return;   // first-person view is off for now (owner, 2026-11-26)
     const m = this.cam.toggle(); if (m === 'first') this.cam.yaw = this.player.face; this.hud.view(m); this.track('setting_change', { key: 'view', value: m }); }
   saveSoon(){ this.saveT = 1.5; }
+  held(){ const R = this.room && this.room.fishing && this.room.fishing.reveal; return !!(R && R.active); }   /* the catch reveal is on screen: no walking, turning or jumping behind it (final review 2, M4) */
   holding(){ const s = this.inv.slots[this.inv.sel]; return s ? s.id : 'hand'; }
-  applySnapshot(m){ if (this.room.applySnapshot) this.room.applySnapshot(this, m); this.world.dirty = true; this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); }
+  applySnapshot(m){
+    const W = this.world, rle = m.world, size = W.N * W.N * W.H;
+    if (m.room !== this.room.id) return false;
+    if (!this.room.applySnapshot){ this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); return true; }   // rooms that share no world (skull island, dungeon) only need the right room
+    if (m.saveVer !== this.room.saveVer || m.N !== W.N || !Array.isArray(rle) || rle.length % 2 || rle.length > 2 * size) return false;
+    let total = 0;
+    for (let i = 0; i < rle.length; i += 2){ const b = rle[i], n = rle[i + 1];
+      if (!Number.isInteger(b) || b < 0 || b >= BLOCKS.length || !Number.isSafeInteger(n) || n <= 0 || (total += n) > size) return false; }
+    if (total !== size) return false;
+    this.room.applySnapshot(this, m); this.world.dirty = true; this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); return true;
+  }
   save(){
     if (!this.room.persist) return;
     const key = SAVE + this.room.id, learnedCrops = [...this.learnedCrops];
@@ -123,23 +140,23 @@ export class Game {
     }
     const P = this.player;
     store.set(key, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(),
-      player: { x: P.body.x, z: P.body.z, hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: P.face },
+      player: { x: P.seatSpot?.standX ?? P.body.x, z: P.body.z, hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: P.face },
       farm: this.farm.save(), learnedCrops, ...(this.room.id === 'home' && { cropSeedsGift: true }), ...this.room.save(this) });
   }
   loop(){
     if (this.dressing){ this.clock.getDelta(); requestAnimationFrame(() => this.loop()); return; }   /* start screen or dressing room is up: the island holds still and is not drawn */
     let dt = Math.min(this.clock.getDelta(), .05); const t = this.clock.elapsedTime, impactPaused = this.stopT > 0; if (this.stopT > 0){ this.stopT -= dt; dt *= .03; } this.roomTime += dt;   // stopT: a freeze frame when a hit lands (hitStop)
-    this.input.update(); const look = this.input.takeLook(); if (this.talking){ this.input.move.x = this.input.move.y = 0; look.dx = look.dy = look.zoom = 0; }
+    this.input.update(); const look = this.input.takeLook(); if (this.talking || this.held()){ this.input.move.x = this.input.move.y = 0; look.dx = look.dy = look.zoom = 0; }
     this.player.update(dt, t, impactPaused);   /* a swing that has landed holds its contact pose through the freeze frame */ this.net.update(dt, t); this.drops.update(dt, t); this.mobs.update(dt); this.farm.update(dt, t);
     this.room.update && this.room.update(this, dt, t); this.npcs.update(dt, t);
-    this.world.rebuild(); this.particles.update(dt); this.floaters.update(dt); this.minimap && this.minimap.update(dt);
+    this.world.rebuild(); this.particles.update(dt); this.swordFx.update(dt); this.floaters.update(dt); this.readouts.update(dt); this.minimap && this.minimap.update(dt);
     this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.hud.headTag(); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;
     this.room.boss?.camera?.(this.camera, t);
     this.room.positionChests?.();
     this.day.update(dt); this.ambience.update(dt); const p = this.player.body, D = this.day.dir; this.day.follow(this.camera, p); this.sun.position.set(p.x + D.x * 27, D.y * 27, p.z + D.z * 27); this.sun.target.position.set(p.x, 0, p.z);
     this.telemetry.tick(dt); if (this.saveT > 0 && (this.saveT -= dt) <= 0) this.save();
     if (!this.room.shouldRender || this.room.shouldRender()){
-      if (this.look.on) this.look.render(t); else this.renderer.render(this.scene, this.camera);
+      if (this.look.on) this.look.render(t); else this.renderer.render(this.scene, this.camera); this.swordFx.render(this.renderer);
       this.cam.renderHand(this.renderer);
     }
     requestAnimationFrame(this.frame);

@@ -7,8 +7,8 @@ import { receiveReward } from '../ui/reward.js';
 //
 // Messages (all small JSON, `f` = sender id):
 //   hello {name, av}            a device arrived (host answers with snap)
-//   snap  {world, trees, stars, drops, room, hr, boat}   the host's island, hour of day and whether its family boat is built, for a newcomer
-//   st    {x,y,z,fa,sp,ph,g,vy,a,at,h,av,nm,hr}  player state, 10 per second (hr: host's hour of day)
+//   snap  {world, farm, stars, drops, room, saveVer, N, hr, dy, boat}   the host's island (checked by the guest before use), hour of day, island day (dy) and whether its family boat is built, for a newcomer
+//   st    {x,y,z,fa,sp,ph,g,vy,a,at,chair,h,av,nm,hr}  player state, 10 per second (hr: host's hour of day)
 //   blk   {x,y,z,b}             a block changed (b = 0 dug)
 //   drop  {id,i,x,y,z}          an item fell     | took {id}  someone picked it up
 //   star  {n}                   star number n was collected
@@ -26,6 +26,7 @@ import { receiveReward } from '../ui/reward.js';
 //   dbest {sec}                 host's recorded best time
 //   reward {id,items}          items received by a family member
 //   dexit {}                    guest asked the host to lead the party out of the dungeon (to the skull island)
+//   fish  {e,id,x,z,fi,d}       fishing: e = cast|bite|catch|miss|reel, x/z the bobber (world), fi the animal id on a catch (f is the sender), d its difficulty; shown only
 //   boat  {}                    the host built the family boat (guests show it too)
 //   sail  {}                    the host's boat set sail (guests on the deck ride along)
 import * as THREE from 'three';
@@ -36,7 +37,7 @@ import { ITEMS } from '../items/items.js';
 import { BLOCKS } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
 import { wifiQueue } from './wifi-queue.js';
-const SWING_CLIP_OK = new Set(['FC_Tap', 'FC_Strike', 'FC_Spin', 'FC_TapSlash', 'Dig', 'Pickaxing', 'Digging', 'Working_A', 'Melee_1H_Attack_Slice_Horizontal', 'Melee_1H_Attack_Stab', 'Melee_Unarmed_Attack_Punch_A']);
+const SWING_CLIP_OK = new Set(['FC_Chop', 'FC_ChopAxe', 'FC_Hoe', 'FC_Shovel', 'FC_Tap', 'FC_Strike', 'FC_Spin', 'FC_TapSlash', 'Dig', 'Pickaxing', 'Digging', 'Working_A', 'Melee_1H_Attack_Slice_Horizontal', 'Melee_1H_Attack_Stab', 'Melee_Unarmed_Attack_Punch_A']);
 const fin = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 /* a swing descriptor from the wire is used only if every number is sane and the clip is one of ours */
 function okSwing(w){ return !!w && Number.isInteger(w.i) && w.i > 0 && SWING_CLIP_OK.has(w.c) && typeof w.p === 'string' && w.p.length < 16 && fin(w.ph, 0, 1) && fin(w.d, .05, 5) && fin(w.cp, .01, .99) && fin(w.s0, 0, 20) && fin(w.sc, 0, 20) && fin(w.se, 0, 20) && (!w.se || w.s0 <= w.se); }
@@ -105,7 +106,7 @@ class Remote {        // another player as seen on this device
       else if (!o || !o.id || w.i > o.id) act = this.act = { id: w.i, type: s.a, clip: w.c, pose: w.p, tool: w.tl, dur: w.d, contactPhase: w.cp, clipStart: w.s0, clipContact: w.sc, clipEnd: w.se, t: w.ph * w.d, level: s.lv, w0: null };
       else act = o;
       act.phase = Math.min(1, act.t / act.dur); }
-    else if (s.a){ const o = this.act; act = o && !o.id && o.type === s.a && s.at >= o.t - .05 ? o : (this.act = { type: s.a, t: s.at, dur: 1 }); act.t = s.at; act.level = s.lv; act.full = !!s.fu; } else this.act = null;
+    else if (s.a){ const o = this.act; act = o && !o.id && o.type === s.a && s.at >= o.t - .05 ? o : (this.act = { type: s.a, t: s.at, dur: 1 }); act.t = s.at; act.level = s.lv; act.full = !!s.fu; act.chair = s.a === 'sit' && s.chair; } else this.act = null;
     this.anim.update(dt, { model: this.model, speed: s.sp, phase: this.phase, ground: !!s.g, vy: s.vy, action: act, hold: s.h, face: this.face, t });
     const v = this.pos.clone().add(new THREE.Vector3(0, (this.def ? this.def.size : 1.25) + .35, 0)).project(this.net.g.camera);
     const on = v.z < 1; this.tag.style.display = on ? '' : 'none'; if (on) this.tag.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`;
@@ -120,20 +121,23 @@ export class Net {
   onStatus(f){ this.listeners.push(f); }
   setStatus(s){ this.status = s; this.listeners.forEach(f => f(s)); }
   async start(code, host){
-    this.leave(); this.code = code; this.host = host; this.setStatus('connecting');
+    this.leave(); if (this.shared) return false; this.code = code; this.host = host; this.setStatus('connecting');
     this.tx = await openTransport(code, this.id, m => this.recv(m));
     if (!this.tx){ this.setStatus('fail'); return false; }
     this.via = this.tx.via; this.lan = this.tx.lan || '';
+    if (!host){ this.g.guest = true; this.joinTimer = setTimeout(() => { if (this.status === 'joining') this.setStatus('nohost'); }, 9000); }
     this.setStatus(host ? 'waiting' : 'joining'); this.send({ k: 'hello', av: this.g.player.avatar && this.g.player.avatar.id, nm: this.name() });
     this.g.track('together_start', { role: host ? 'host' : 'guest', via: this.via });
     addEventListener('pagehide', this.byeFn = () => this.tx?.unload ? this.tx.unload() : this.send({ k: 'bye' }));
-    if (!host){ this.g.guest = true; this.joinTimer = setTimeout(() => { if (this.status === 'joining') this.setStatus('nohost'); }, 9000); }
     return true;
   }
   make(){ return this.start(rid(4), true); }
   join(code){ return this.start(code.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4), false); }
-  leave(){ if (!this.tx) return; removeEventListener('pagehide', this.byeFn); this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear();
-    if (this.started) this.g.track('together_end', { sec: Math.round((Date.now() - this.started) / 1000) }); this.started = 0; this.g.guest = false; this.setStatus('off'); }
+  leave(){ if (!this.tx) return; removeEventListener('pagehide', this.byeFn); this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear(); this.g.room.fishing?.clearRemotes();
+    clearTimeout(this.joinTimer);
+    if (this.started) this.g.track('together_end', { sec: Math.round((Date.now() - this.started) / 1000) }); this.started = 0; this.setStatus('off');
+    if (this.shared){ const url = new URL(location.href); if (url.searchParams.has('join')){ url.searchParams.delete('join'); location.replace(url.href); } else location.reload(); }   // keep guest saving blocked through pagehide
+    else this.g.guest = false; }
   name(){ const a = this.g.player.avatar; return a ? a[i18n.lang] : ''; }
   send(m){ if (!this.tx) return; m.f = this.id; try{ this.tx.send(m); }catch(e){} }
   peer(id){ let r = this.remotes.get(id); if (!r){ r = new Remote(this, id); this.remotes.set(id, r); if (!this.started) this.started = Date.now(); this.setStatus('together'); this.g.sound.play('pop'); } return r; }
@@ -146,7 +150,7 @@ export class Net {
   }
 
   recv(m){
-    if (!m || m.f === this.id || typeof m.k !== 'string') return; const g = this.g, W = g.world;
+    if (!this.tx || !m || m.f === this.id || typeof m.k !== 'string' || (!this.host && !this.shared && m.k !== 'snap' && m.k !== 'hello')) return; const g = this.g, W = g.world;
     const num = v => Number.isFinite(v) ? v : 0, int = v => Number.isInteger(v) ? v : -1;
     switch (m.k){
       case 'hello':
@@ -183,12 +187,14 @@ export class Net {
             }
           }
         }
-      case 'snap': if (!this.host && m.room === g.room.id){ clearTimeout(this.joinTimer); g.applySnapshot(m); this.peer(m.f); this.hour(m.hr); } break;
-      case 'st': if (!this.host && m.f === this.hostId) this.hour(m.hr);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
-        this.peer(m.f).set({ x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till'].includes(m.a) ? m.a : null, at: num(m.at), lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16), year: isSchoolYear(m.year) ? m.year : null });
+      case 'snap': if (!this.host && m.room === g.room.id){
+        if (!g.applySnapshot(m)){ this.shared = false; this.leave(); g.hud.say(g.t('together_bad_snapshot'), 5000); break; }
+        this.shared = true; clearTimeout(this.joinTimer); this.peer(m.f); this.hour(m.hr, m.dy, m.mv, true); } break;
+      case 'st': if (!this.host && m.f === this.hostId) this.hour(m.hr, m.dy, m.mv);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
+        this.peer(m.f).set({ x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till'].includes(m.a) ? m.a : null, at: num(m.at), chair: m.a === 'sit' && m.chair === 1, lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16), year: isSchoolYear(m.year) ? m.year : null });
         if (m.bq) this.bossAnswer(m.f, int(m.bq.seq), int(m.bq.choice));
         break;
-      case 'blk': { const x = int(m.x), y = int(m.y), z = int(m.z), b = int(m.b); if (W.inside(x, y, z) && b >= 0 && b < BLOCKS.length && BLOCKS[b].id !== 'bedrock'){ W.set(x, y, z, b); g.deco.clear(x, z); g.bus.emit(b ? 'block_place' : 'block_break', { x, y, z, b, remote: true }); } break; }
+      case 'blk': { const x = int(m.x), y = int(m.y), z = int(m.z), b = int(m.b); if (W.inside(x, y, z) && b >= 0 && b < BLOCKS.length && BLOCKS[b].id !== 'bedrock'){ const was = W.get(x, y, z); W.set(x, y, z, b); g.deco.clear(x, z); g.bus.emit(b ? 'block_place' : 'block_break', { x, y, z, b, was, remote: true }); } break; }
       case 'drop': if (typeof m.id === 'string' && ITEMS[m.id] && typeof m.uid === 'string') g.drops.spawn(m.id, num(m.x), num(m.y), num(m.z), { uid: m.uid, n: Math.max(1, Math.min(64, int(m.n))), remote: true }); break;
       case 'took': g.drops.remove(String(m.uid)); break;
       case 'farm': { const x = int(m.x), y = int(m.y), z = int(m.z); if (!W.inside(x, y, z)) break;
@@ -297,6 +303,7 @@ export class Net {
       case 'dexit':
         if (this.host && g.room.canExit?.(this.remotes.get(m.f)?.s)) leadTravel(g, 'skull');
         break;
+      case 'fish': g.room.fishing?.recvRemote(m); break;   /* another player's cast, bite, catch pop or cheer: shown only, never decides a catch; older clients ignore the unknown k */
       case 'bye':
         if (!this.traveling && this.host) g.room.dropKey?.(this.remotes.get(m.f));
         if (!this.traveling && !this.host && SHARED.includes(g.room.id) && m.f === this.hostId && this.remotes.has(m.f)){
@@ -307,21 +314,24 @@ export class Net {
           }, 2300);
         }
         // Fall through to the existing peer cleanup.
-      case 'bye': { const r = this.remotes.get(m.f); if (r){ r.remove(); this.remotes.delete(m.f); } if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); break; }
+      case 'bye': { g.room.fishing?.dropRemote(m.f); const r = this.remotes.get(m.f); if (r){ r.remove(); this.remotes.delete(m.f); } if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); break; }
     }
   }
   bossAnswer(id, seq, choice){
     if (this.host && this.remotes.has(id)) this.g.room.boss?.talk?.answer(seq, choice);
   }
   // the host's island clock is the shared one: guests take its hour from snap and from every host st message
-  hour(h){ const d = this.g.day; h = Number(h); if (!d || !Number.isFinite(h)) return; d.sync(((h % 24) + 24) % 24); }
-  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, boat: g.room.boatBuilt ? 1 : 0, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
+  hour(h, dy, mv, snap){ const d = this.g.day; h = Number(h); if (!d || !Number.isFinite(h)) return; if (Number.isInteger(dy) && dy >= 0) d.d = dy;
+    if (Number.isInteger(mv) && mv >= 0) d.hostMv = snap || !Number.isInteger(d.hostMv) ? mv : Math.max(d.hostMv, mv);   /* mv: the host's Fishy Cat move (2 x day + half), one-way: a late or old message never sends him back (final review 2, I2) */
+    d.sync(((h % 24) + 24) % 24); }   /* dy: the host's island day (the Fishy Cat's stall stop); older hosts send neither dy nor mv */
+  hostMove(){ const k = this.g.room && this.g.room.kradok; return this.host && k ? k.sched().m : null; }   /* the move the host's own clock gives now (sent with every 'st' and the snapshot) */
+  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */
-    if ((this.sendT -= dt) <= 0){ this.sendT = .1; const a = P.action;
-      this.send({ k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, ...(a && a.id ? { sw: { i: a.id, c: a.clip, p: a.pose, tl: a.tool, ph: +a.phase.toFixed(3), d: a.dur, cp: a.contactPhase, s0: a.clipStart, sc: a.clipContact, se: a.clipEnd } } : {}), h: a && a.id ? a.itemId : this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name(), year: this.g.profile?.year, bq: this.g.room.boss?.talk?.pendingAnswer, ...(this.host && this.g.day ? { hr: +this.g.day.h.toFixed(3) } : {}) }); }
-    if (this.host && this.remotes.size && (this.mobT -= dt) <= 0){ this.mobT = .1; this.send({ k: 'mobs', l: this.g.mobs.list.map(m => [+m.body.x.toFixed(2), +m.body.y.toFixed(2), +m.body.z.toFixed(2), +m.g.rotation.y.toFixed(2), m.dead ? 1 : 0, ...(m.raider ? [m.kind] : [])]) }); }
+    if ((this.sendT -= dt) <= 0){ this.sendT = .1; const a = P.seatSpot ? P.sitPose : P.action || P.sitPose;   // (owner 2026-12-09)
+      this.send({ k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, ...(a?.chair ? { chair: 1 } : {}), at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, ...(a && a.id ? { sw: { i: a.id, c: a.clip, p: a.pose, tl: a.tool, ph: +a.phase.toFixed(3), d: a.dur, cp: a.contactPhase, s0: a.clipStart, sc: a.clipContact, se: a.clipEnd } } : {}), h: a && a.id ? a.itemId : this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name(), year: this.g.profile?.year, bq: this.g.room.boss?.talk?.pendingAnswer, ...(this.host && this.g.day ? { hr: +this.g.day.h.toFixed(3), dy: this.g.day.d, ...(Number.isInteger(this.hostMove()) ? { mv: this.hostMove() } : {}) } : {}) }); }
+    if (this.host && this.remotes.size && (this.mobT -= dt) <= 0){ this.mobT = .1; this.send({ k: 'mobs', l: this.g.mobs.list.map(m => [+m.body.x.toFixed(2), +m.body.y.toFixed(2), +m.body.z.toFixed(2), +m.g.rotation.y.toFixed(2), m.dead ? 1 : 0, m.raider ? m.kind : 0, +((m.hp ?? 1) / (m.maxHp || 1)).toFixed(2), +(m.fightT || 0).toFixed(1)]) }); }   /* 6th: a night raider's kind (0 = not a raider), 7th: HP left 0-1 and 8th: seconds the fight readout still shows (engine/ui/readouts.js), so both children see one gauge */
     for (const [id, r] of this.remotes){
       r.update(dt, t);
       if (performance.now() - r.seen > 12000) this.recv({ k: 'bye', f: id });

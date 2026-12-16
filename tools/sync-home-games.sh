@@ -19,6 +19,7 @@ rsync -a --delete --exclude tests --exclude '*.md' --exclude 'scene-test.html' $
 cp $S/art/bridge-v3/*.webp $S/art/bridge-v3/*.json $D/art/bridge-v3/; cp $S/art/bridge-v3/kaykit/*.{gltf,bin,png} $D/art/bridge-v3/kaykit/
 cp $S/art/scene-v5/bg-paper.webp $D/art/scene-v5/; cp $S/art/scene-v5/tex/*.webp $D/art/scene-v5/tex/
 cp $S/art/bridgelab/cut/*.png $D/art/bridgelab/cut/; cp $S/art/bridge-v4/kit/*.svg $D/art/bridge-v4/kit/
+mkdir -p $D/art/card-v6 $D/art/ui-v6; cp $S/art/card-v6/job-*.webp $D/art/card-v6/; cp $S/art/ui-v6/*.webp $D/art/ui-v6/; rm -f $D/art/ui-v6/*-v1.webp   # v6 look (default since 2026-12-16)
 cp $S/art/card-v5/job-*.webp $D/art/card-v5/; cp $S/art/stars-v5/*.webp $D/art/stars-v5/; cp $S/art/ui-wood/oak-tile.webp $D/art/ui-wood/
 cp $S/art/bridge-v5talk/bust-*.webp $D/art/bridge-v5talk/; cp $S/art/beaver/beaver-faces-web.webp $D/art/beaver/
 cp $S/voice/beaver/*.mp3 $D/voice/beaver/; cp $S/audio/bridge/* $D/audio/bridge/

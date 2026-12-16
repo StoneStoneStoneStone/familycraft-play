@@ -28,6 +28,7 @@
 //   setCfg(cfg, opts)                     rebuild for another job;  rapierOk (true / false, null while loading);  busy;  dispose()
 //   test hooks: pause(bool), step(n), render(), debris(), runwayBlockers(), rollLog() ([x, y, v] per roll tick), stage
 // Grid: cell (x, y) has its centre at world (x, y, 0); the left bank fills x <= -1, rows 0..HL-1; the right bank x >= G.
+import { LOOK6 } from './look6.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -104,6 +105,15 @@ function look() {
     ropeLine: new THREE.MeshStandardMaterial({ color: 0x9C7442, roughness: .9 }) };
   const grassSide = clay(T.grassSide, { roughness: 1 });
   M.bankGrass = [grassSide, M.grass];
+  if (LOOK6) {   // look v6 preview: top blocks green on every side, warm caramel soil (owner 2026-12-09)
+    const lime = tex((g, n) => { g.fillStyle = '#86C23C'; g.fillRect(0, 0, n, n); speck(g, n, ['#7AB534', '#95CF48', '#8BC640'], 220, 2); });
+    const limeSide = tex((g, n) => { const gr = g.createLinearGradient(0, 0, 0, n); gr.addColorStop(0, '#86C23C'); gr.addColorStop(1, '#6FAA32'); g.fillStyle = gr; g.fillRect(0, 0, n, n); speck(g, n, ['#7AB534', '#93CC46'], 200, 2); });
+    limeSide.wrapT = THREE.ClampToEdgeWrapping;
+    M.grass = clay(lime, { roughness: 1 });
+    M.bankGrass = [clay(limeSide, { roughness: 1 }), M.grass];
+    const warm = tex((g, n) => { g.fillStyle = '#C47A42'; g.fillRect(0, 0, n, n); speck(g, n, ['#B86F3A', '#CC8650'], 70, 2); speck(g, n, ['#A9622F'], 10, 3); });
+    M.soil = clay(warm, { roughness: 1 });
+  }
   LOOK = { T, M, tex, clay };
   return LOOK;
 }
@@ -180,7 +190,7 @@ const BDENS = { beach: .06, marble: 2.6, wood: .6, stone: 2.4, iron: 7.8 };
 
 // ---------------------------------------------------------------- the scene
 export function createScene(canvas, cfg0, opts = {}) {
-  const sound = name => opts.sound?.(name);
+  const sound = (name, o) => opts.sound?.(name, o), sfxRoll = () => opts.sound?.roll;
   const { M, tex, clay } = look();
   let cfg = cfg0, band = opts.band || 'a', secret = opts.secret || null;
   let ballName = opts.ball || 'wood', covered = false;
@@ -194,8 +204,9 @@ export function createScene(canvas, cfg0, opts = {}) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(20, 1, 1, 400);
-  scene.add(new THREE.HemisphereLight(0xFFF4DC, 0x7FA8C8, 1.25));
-  const sun = new THREE.DirectionalLight(0xFFF1D6, 1.9);
+  scene.add(new THREE.HemisphereLight(LOOK6 ? 0xFFF1D8 : 0xFFF4DC, LOOK6 ? 0x9CC08A : 0x7FA8C8, LOOK6 ? 1.5 : 1.25));
+  const sun = new THREE.DirectionalLight(LOOK6 ? 0xFFE6BE : 0xFFF1D6, LOOK6 ? 1.75 : 1.9);
+  if (LOOK6) sun.shadow.radius = 6;
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .02;
   Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 10, bottom: -8, near: 1, far: 50 });
   scene.add(sun, sun.target);
@@ -279,7 +290,7 @@ export function createScene(canvas, cfg0, opts = {}) {
     const G = cfg.G, HL = cfg.HL, HR = cfg.HR;
     const bed = box(G + 26, 6, 12.5, M.sand, .1); bed.position.set(G / 2 - .5, VISUAL_BED - 3, (ZB - .5 + 5) / 2); bankG.add(bed);   // reaches down and toward the camera: no sky under the stage
     const bankSide = (x0, x1, H) => {
-      for (let x = x0; x <= x1; x++) for (let y = -1; y < H; y++) { const b = box(1, 1, 1, y === H - 1 ? M.bankGrass : M.soil, .14); b.position.set(x, y, 0); bankG.add(b); }
+      for (let x = x0; x <= x1; x++) for (let y = -1; y < H; y++) { const b = box(1, 1, 1, y === H - 1 ? M.bankGrass : M.soil, LOOK6 ? .26 : .14); b.position.set(x, y, 0); bankG.add(b); }
       const w = x1 - x0 + 1, slab = box(w, H + 1, -ZB - .4, M.soil, .2); slab.position.set((x0 + x1) / 2, (H - 2) / 2 - .02, (ZB - .6) / 2); bankG.add(slab);
       const top = box(w, .3, -ZB - .4, M.bankGrass, .12); top.position.set((x0 + x1) / 2, H - .5 - .12, (ZB - .6) / 2); bankG.add(top);
     };
@@ -618,8 +629,10 @@ export function createScene(canvas, cfg0, opts = {}) {
     }
     fitted = bx;
     // the sun sits in the sky inside the HUD-free rect (never under the top bar): 62% across, just under its top edge
-    const sr = Math.min(.075, (s.r - s.l) / ch * .05), sy = s.t + ch * (sr + .03), sx = s.l + (s.r - s.l) * .62;
-    stage.backdrop(camera, { x: sx / cw * 2 - 1, y: 1 - sy / ch * 2, r: sr });
+    let sr = Math.min(.075, (s.r - s.l) / ch * .05), sy = s.t + ch * (sr + .03), sx = s.l + (s.r - s.l) * .62;
+    if (LOOK6) { sr = .065; sx = s.l + (s.r - s.l) * .15; sy = s.t + ch * (sr + .05); }   // look v6: sun high on the light (left) side, clear of the centre toast
+    if (LOOK6 && ch < 500) { sr = .055; sx = s.l + (s.r - s.l) * .47; sy = s.t + ch * (sr + .015); }   // short phone screens: the tower and trees fill both ends of the thin sky, so the sun takes the open middle above the creek (a tip banner covers it only for a moment)
+    stage.backdrop(camera, { x: sx / cw * 2 - 1, y: 1 - sy / ch * 2, r: sr, phone: ch < 500 });
   }
   function setSafeRect(r) { safe = r ? { ...r } : null; frame(); }
   function worldToScreen(x, y, z = .5) { const p = proj0(x, y, z), cr = canvas.getBoundingClientRect(); return { x: p.x + cr.left, y: p.y + cr.top }; }
@@ -680,8 +693,8 @@ export function createScene(canvas, cfg0, opts = {}) {
   const fx = [];
   const dropGeo = new THREE.SphereGeometry(.07, 8, 6), dropM = new THREE.MeshStandardMaterial({ color: 0xDFF4FF, transparent: true, opacity: .9 });
   const bubM = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, transparent: true, opacity: .75, roughness: .1 });
-  function splash(x, k) { sound('water'); for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(dropGeo, dropM); m.position.set(x, WT, .3); fxG.add(m); fx.push({ m, vx: (i - 5.5) * .4 * (.5 + k), vy: 3 + (i % 3) * 1.2 * (.5 + k), life: 40, kind: 'drop' }); } }
-  function bubble(x, y, n) { const m = new THREE.Mesh(new THREE.SphereGeometry(.06 + (n % 4) * .02, 10, 8), bubM); m.position.set(x, y, .6); fxG.add(m); fx.push({ m, vx: 0, vy: .9, life: 90, kind: 'bubble' }); }
+  function splash(x, k, w) { sound('splash', { k, w }); for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(dropGeo, dropM); m.position.set(x, WT, .3); fxG.add(m); fx.push({ m, vx: (i - 5.5) * .4 * (.5 + k), vy: 3 + (i % 3) * 1.2 * (.5 + k), life: 40, kind: 'drop' }); } }
+  function bubble(x, y, n) { sound('bubbles'); const m = new THREE.Mesh(new THREE.SphereGeometry(.06 + (n % 4) * .02, 10, 8), bubM); m.position.set(x, y, .6); fxG.add(m); fx.push({ m, vx: 0, vy: .9, life: 90, kind: 'bubble' }); }
   function sparkleAt(x, y, z, i) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(.09), new THREE.MeshBasicMaterial({ color: 0xFFE27A })); s.position.set(x, y, z + .2); fxG.add(s); fx.push({ m: s, vx: Math.cos(i * .8) * 1.6, vy: 2 + Math.sin(i * .8) * 1.5, life: 45, kind: 'confetti', spin: .2 }); }
   function bits(x, y, col, n = 8) {   // straw / wood splinters (look only)
     const mat = new THREE.MeshStandardMaterial({ color: col, roughness: .8 });
@@ -781,7 +794,7 @@ export function createScene(canvas, cfg0, opts = {}) {
     else for (const b of S.bodies) b.wf = tweenStep(b);
     for (const b of S.bodies) {
       syncBody(S, b); const s = bodyState(b);
-      if (b.prevY > WT + .1 && s.y <= WT + .1 && s.x > -.5 && s.x < cfg.G - .5) splash(s.x, Math.min(1.4, Math.abs(b.wf.v.y) / 6));
+      if (b.prevY > WT + .1 && s.y <= WT + .1 && s.x > -.5 && s.x < cfg.G - .5) splash(s.x, Math.min(1.4, Math.abs(b.wf.v.y) / 6), b.ball ? (S.res.ball || ballName) : 'debris');
       if (b.heavy && s.y < WT - .2 && S.tick % 7 === 0 && Math.hypot(b.wf.v.x, b.wf.v.y) > .12) bubble(s.x + ((S.tick % 3) - 1) * .15, s.y, S.tick);
       b.prevY = s.y;
     }
@@ -810,11 +823,14 @@ export function createScene(canvas, cfg0, opts = {}) {
 
   function play(result, onDone, onMoment) {
     const runs = result && Array.isArray(result.balls) ? result.balls.map(b => b.res).filter(Boolean) : [result];
-    return api.ready.then(() => new Promise((resolve) => {
-      clearShow(); endWeldFx();
+    return readyOrTimeout().then(() => new Promise((resolve) => {
+      clearShow(); endWeldFx(); opts.sound?.state?.('test');
       show = { runs, ri: 0, tick: 0, bodies: [], resolve, onDone, onMoment, leverK: 0, log: [] };
       startRun(true);
     }));
+  }
+  function readyOrTimeout() {
+    return Promise.race([api.ready.catch(() => api), new Promise(resolve => setTimeout(resolve, 9000))]);
   }
   function startRun(first) {
     const S = show, res = S.runs[S.ri]; S.res = res; S.phase = 'lever'; S.leverK = 0; S.t0 = S.tick; S.vy = 0;   // every ball: Beaver pulls before the cup tips
@@ -862,8 +878,9 @@ export function createScene(canvas, cfg0, opts = {}) {
       S.snapped = true; debrisSnap = S.bodies.map(b => { const s = bodyState(b); return [s.x, s.y, s.a]; });
     }
     if (S.phase === 'lever') {   // Uncle Beaver grabs the lever and pulls it (ready -> grab -> pull)
+      if (S.leverK === 0) sound('lever');
       S.leverK = Math.min(1, S.leverK + 1 / 30); stage.pull(S.leverK);
-      if (S.leverK >= 1) { sound('lever'); if (S.ri > 0) { phasePre(S); return; } S.phase = S.revealed ? 'start' : 'reveal'; S.t0 = S.tick; }
+      if (S.leverK >= 1) { if (S.ri > 0) { phasePre(S); return; } if (!S.revealed) sound('reveal'); S.phase = S.revealed ? 'start' : 'reveal'; S.t0 = S.tick; }
       return;
     }
     if (S.phase === 'reveal') {
@@ -877,22 +894,23 @@ export function createScene(canvas, cfg0, opts = {}) {
     if (S.phase === 'boat') {
       const bonk = res.outcome === 'boat', zStop = bonk ? -1.0 : 99;
       if (!S.bonkT) {
+        if (!S.horn) { S.horn = true; sound('horn'); }
         duck.position.z = Math.min(zStop, duck.position.z + .11); duck.rotation.z = Math.sin(S.tick / 6) * .06; duck.position.y = WT - .08 + Math.sin(S.tick / 5) * .02;
-        if (bonk && duck.position.z >= zStop) { S.bonkT = S.tick; bonkFx(res.boat.blocked); sound('hit-soft'); moment(S, 'bonk'); }
+        if (bonk && duck.position.z >= zStop) { S.bonkT = S.tick; bonkFx(res.boat.blocked); sound('bonk'); sound('quack', { delay: .12 }); moment(S, 'bonk'); }
         if (!bonk && duck.position.z > 3.6) { duck.visible = false; phasePre(S); }
         return;
       }
       if (bonkAnim(S, S.tick - S.bonkT, zStop)) return finish();
       return;
     }
-    if (S.phase === 'pre') { if (--S.wait <= 0) { S.phase = 'tip'; S.t0 = S.tick; } return; }
+    if (S.phase === 'pre') { if (--S.wait <= 0) { S.phase = 'tip'; S.t0 = S.tick; sound('release'); } return; }
     const r = R_OF(res.ball || ballName);
     if (S.phase === 'tip') {   // the cup tips the ball onto the slide top
       const k = Math.min(1, (S.tick - S.t0) / 30), p = stage.tipCup(k), px = ballMesh.position.x;
       ballMesh.position.set(p.x, p.y, 0); ballMesh.rotation.z -= Math.max(0, p.x - px) / r;
       if (k >= 1) {
         S.rp = rollPath(S); S.s = 0; S.v = V0; S.i = 0; S.prevBY = ballMesh.position.y; S.phase = 'roll'; S.cupBack = 1; stage.pose('ready', { keepLever: true });
-        sound('roll');
+        sfxRoll()?.start(res.ball || ballName, 'wood');
         if (!S.rolled) { S.rolled = true; moment(S, 'roll'); }
         if (S.rp.n < 2) endRoll(S);
       }
@@ -931,10 +949,10 @@ export function createScene(canvas, cfg0, opts = {}) {
       const A = S.air; A.vy -= G_ACC * DT; const x = A.x + A.vx * DT; let y = A.y + A.vy * DT;
       const q = x >= P.X[P.n - 1] ? null : pathAtX(P, x);
       if (!q) { A.x = x; A.y = y; ballMesh.position.set(x, y, 0); S.s = P.len; S.v = Math.hypot(A.vx, A.vy); S.air = null; return endRoll(S); }
-      if (y <= q.y) { y = q.y; S.s = q.s; S.i = q.i; S.v = Math.max(VMIN, Math.min(VMAX, Math.abs(A.vx) * .9)); S.air = null; }
+      if (y <= q.y) { sound('bounce', { ball: name, k: Math.abs(A.vy) / 6 }); y = q.y; S.s = q.s; S.i = q.i; S.v = Math.max(VMIN, Math.min(VMAX, Math.abs(A.vx) * .9)); S.air = null; }
       else { A.x = x; A.y = y; }
       ballMesh.position.set(x, y, 0); ballMesh.rotation.z -= (x - px) / r;
-      splashCheck(S, x, y); S.log.push([x, y, S.v]);
+      splashCheck(S, x, y); S.log.push([x, y, S.v]); rollSfx(S, x, !!S.air);
       return;
     }
     while (S.i < P.n - 2 && P.S[S.i + 1] <= S.s) S.i++;
@@ -949,16 +967,28 @@ export function createScene(canvas, cfg0, opts = {}) {
     while (S.i < P.n - 2 && P.S[S.i + 1] <= S.s) S.i++;
     const j = S.i, u = Math.max(0, Math.min(1, (S.s - P.S[j]) / ((P.S[j + 1] - P.S[j]) || 1))), x = P.X[j] + (P.X[j + 1] - P.X[j]) * u, y = P.Y[j] + (P.Y[j + 1] - P.Y[j]) * u;
     ballMesh.position.set(x, y, 0); ballMesh.rotation.z -= Math.hypot(x - px, y - py) / r;
-    splashCheck(S, x, y); S.log.push([x, y, S.v]);
+    splashCheck(S, x, y); S.log.push([x, y, S.v]); rollSfx(S, x);
     if (S.s >= P.len - 1e-9) endRoll(S);
   }
-  function splashCheck(S, x, y) { if (y < WT && S.prevBY >= WT) splash(x, .6); S.prevBY = y; }
+  function splashCheck(S, x, y) { if (y < WT && S.prevBY >= WT) { sfxRoll()?.stop(); splash(x, .6, S.res.ball || ballName); } S.prevBY = y; }
+  // sound only: the roll loop follows the ball's speed, the material under it and how hard that column is loaded (creak)
+  function rollSfx(S, x, air = false) {
+    const roll = sfxRoll(); if (!roll || !roll.on) return;
+    const res = S.res;
+    if (S.surfFor !== res) {
+      S.surfFor = res; S.surf = {};
+      for (const p of (res.pre && res.pre.stay) || []) for (const c of (p.m === 'plank' || p.m === 'rampL') ? [p.x, p.x + 1] : [p.x]) if (!S.surf[c] || S.surf[c].y < p.y) S.surf[c] = { y: p.y, m: p.m };
+      for (const k of cfg.ROCKS || []) if (k && !S.surf[k.x]) S.surf[k.x] = { y: -1, m: 'rock' };
+    }
+    const c = Math.round(x), on = x < -.5 || x > cfg.G - .5 ? null : S.surf[c], ck = on && (res.checks || []).find(k => k.c === c);
+    roll.update(S.v, on ? on.m : 'road', { air, strain: ck ? ck.load / ck.cap : 0 });
+  }
   // into the goal box: on along the road, over the rim, down the hole, a small bounce, then the flag + stars pop
   function goalStep(S, r) {
     const g = stage.goal, G = S.goal, name = S.res.ball || ballName, px = ballMesh.position.x;
     if (!G.fall) {
-      S.v = Math.max(VMIN, S.v - (DRAG[name] || .2) * DT); G.x += S.v * DT;
-      if (G.x >= g.dropX) { G.fall = true; G.vx = Math.min(S.v, 2.2); G.vy = 0; }
+      S.v = Math.max(VMIN, S.v - (DRAG[name] || .2) * DT); G.x += S.v * DT; sfxRoll()?.update(S.v, 'road');
+      if (G.x >= g.dropX) { sfxRoll()?.stop(); G.fall = true; G.vx = Math.min(S.v, 2.2); G.vy = 0; }
     } else {
       G.vy -= G_ACC * DT; G.x += G.vx * DT; G.y += G.vy * DT; G.vx *= .97;
       const xr = g.x + g.holeR - r - .02, xl = g.x - g.holeR + r + .02;
@@ -966,19 +996,19 @@ export function createScene(canvas, cfg0, opts = {}) {
       const rest = g.restY(r);
       if (G.y <= rest) {
         G.y = rest;
-        if (G.vy < -1.4) { G.vy = -G.vy * .28; G.bounces = (G.bounces || 0) + 1; }
+        if (G.vy < -1.4) { sound('bounce', { ball: name, k: -G.vy / 6 }); G.vy = -G.vy * .28; G.bounces = (G.bounces || 0) + 1; }
         else { G.vy = 0; G.vx *= .8; if (!G.inT) G.inT = S.tick; }
       }
     }
     ballMesh.position.set(G.x, G.y, 0); ballMesh.rotation.z -= (G.x - px) / r;
-    if (G.inT && S.tick - G.inT === 4) { S.phase = 'pass'; S.endT = S.tick; sound('goal'); sound('flag'); stage.goalPop(true); stage.pose('cheer'); confetti(); moment(S, 'pass'); }
+    if (G.inT && S.tick - G.inT === 4) { S.phase = 'pass'; S.endT = S.tick; if (S.ri < S.runs.length - 1) sound('plop'); else { sound('goal'); sound('flag'); } stage.goalPop(true); stage.pose('cheer'); confetti(); moment(S, 'pass'); }
   }
   function endRoll(S) {
     const res = S.res; S.endT = S.tick;
     if (res.outcome === 'pass') { S.phase = 'goal'; S.goal = { x: ballMesh.position.x, y: ballMesh.position.y }; S.endT = null; return; }
-    if (res.outcome === 'wall') { S.phase = 'wall'; S.wallT = S.tick; moment(S, 'wall'); return; }
-    if (res.outcome === 'hole') { S.phase = 'fall'; ballToPhysics(S, Math.max(VMIN, S.v) * .9, S.air ? S.air.vy : -.2); moment(S, 'hole'); return; }
-    if (res.outcome === 'break') { S.phase = 'crack'; S.crackT = S.tick; S.crackM = crackMesh(res.crack); fxG.add(S.crackM); sound(res.crack.m === 'straw' ? 'break-soft' : 'break-wood'); moment(S, 'crack'); return; }
+    if (res.outcome === 'wall') { sfxRoll()?.stop(); sound('bank-stop'); S.phase = 'wall'; S.wallT = S.tick; moment(S, 'wall'); return; }
+    if (res.outcome === 'hole') { sfxRoll()?.stop(); S.phase = 'fall'; ballToPhysics(S, Math.max(VMIN, S.v) * .9, S.air ? S.air.vy : -.2); moment(S, 'hole'); return; }
+    if (res.outcome === 'break') { S.phase = 'crack'; S.crackT = S.tick; S.crackM = crackMesh(res.crack); fxG.add(S.crackM); sfxRoll()?.stop(); sound('crack-warn'); moment(S, 'crack'); return; }
     S.phase = 'fall';
   }
   function ballToPhysics(S, vx, vy) {
@@ -990,7 +1020,7 @@ export function createScene(canvas, cfg0, opts = {}) {
   }
   function breakNow(S) {
     const res = S.res, p = res.crack;
-    fxG.remove(S.crackM); removeStatic(S, p.id);
+    fxG.remove(S.crackM); removeStatic(S, p.id); sound('snap', { m: p.m });
     renderBuild(res.after.stay, true);   // the weld splits: what stays re-welds without the cracked piece (held parts hang on)
     dropGroups(S, res.after.fall);
     const [x, y] = pieceCenter(p), hw = two(p.m) ? .5 : .25, rope = p.m === 'rope', hh = rope ? .14 : .47;
@@ -1036,11 +1066,13 @@ export function createScene(canvas, cfg0, opts = {}) {
   function moment(S, kind) { try { if (S.onMoment) S.onMoment(kind); } catch (e) { console.error(e); } }
   function finish() {
     const S = show; if (!S || S.finished) return; S.finished = true; S.phase = 'done';
+    sfxRoll()?.stop(); opts.sound?.state?.('build');
     const info = { outcome: S.res.outcome, ball: S.res.ball, run: S.ri };
     try { if (S.onDone) S.onDone(info); } finally { S.resolve(info); }
   }
   function clearDyn(S) { for (const b of S.bodies) fxG.remove(b.g); S.bodies = []; if (S.world) { S.world.free(); } S.world = undefined; S.physT0 = undefined; S.snapped = false; }
   function clearShow() {
+    sfxRoll()?.stop();
     if (show) { if (show.world) show.world.free(); if (!show.finished) { show.finished = true; show.resolve({ outcome: 'cancelled' }); } }
     show = null;
     for (const f of fx) fxG.remove(f.m); fx.length = 0;
@@ -1049,7 +1081,7 @@ export function createScene(canvas, cfg0, opts = {}) {
   }
   // the duck alone: sails under the bridge, or bonks (blocked) -- for the page's own use (the lever plays it inside play())
   function showBoat(blocked) {
-    return api.ready.then(() => new Promise((resolve) => {
+    return readyOrTimeout().then(() => new Promise((resolve) => {
       if (!duck) return resolve({ outcome: 'noLane' });
       clearShow(); endWeldFx();
       const ids = blocked ? (Array.isArray(blocked) ? blocked : pieces.filter(p => cellsOf(p).some(([x, y]) => cfg.CH.includes(x) && y < cfg.CLEAR)).map(p => p.id)) : [];
@@ -1063,7 +1095,10 @@ export function createScene(canvas, cfg0, opts = {}) {
   function tick() {
     idleT += DT;
     opts.onTick?.(DT);
-    if (show && !show.finished) { if (show.boatOnly) tickBoatOnly(); else tickShow(); }
+    if (show && !show.finished) {
+      try { if (show.boatOnly) tickBoatOnly(); else tickShow(); }
+      catch (error) { console.error('bridge show failed', error); if (show.boatOnly) { show.finished = true; show.resolve({ outcome: 'boat' }); } else finish(); }
+    }
     else if (show && show.world && show.physT0 !== undefined) { show.tick++; physStep(show); }   // debris keeps floating after the end
     if (weldFx) tickWeldFx();
     tickFx(); tickFlash(); stage.tick(DT);
@@ -1078,8 +1113,9 @@ export function createScene(canvas, cfg0, opts = {}) {
     const S = show; S.tick++;
     const bonk = S.res.outcome === 'boat', zStop = bonk ? -1.0 : 99;
     if (!S.bonkT) {
+      if (!S.horn) { S.horn = true; sound('horn'); }
       duck.position.z = Math.min(zStop, duck.position.z + .11); duck.rotation.z = Math.sin(S.tick / 6) * .06;
-      if (bonk && duck.position.z >= zStop) { S.bonkT = S.tick; bonkFx(S.res.boat.blocked); sound('hit-soft'); }
+      if (bonk && duck.position.z >= zStop) { S.bonkT = S.tick; bonkFx(S.res.boat.blocked); sound('bonk'); sound('quack', { delay: .12 }); }
       if (!bonk && duck.position.z > 3.6) { duck.visible = false; S.finished = true; S.resolve({ outcome: 'pass' }); resetDuck(); }
       return;
     }
@@ -1150,16 +1186,16 @@ export function createScene(canvas, cfg0, opts = {}) {
       ballMesh.position.set(x, y, 0);
       ballMesh.visible = true;
     },
-    resetTruss() { stage.pose('ready'); stage.tipCup(0); stage.goalPop(false); placeIdleBall(); },
+    resetTruss() { stage.pose('ready'); stage.tipCup(0); stage.goalPop(false); placeIdleBall(); if (duck) { resetDuck(); duck.visible = true; } },
     ballRadius: () => R_OF(ballName),
     moveTrussBoat(progress, blocked = false) {
       if (!duck) return;
       duck.visible = progress < 1 || blocked;
       duck.position.z = -5.5 + (blocked ? 4.5 : 9.1) * progress;
       duck.rotation.z = Math.sin(progress * (blocked ? 32 : 16)) * .07;
-      if (blocked && progress === 1) sound('hit-soft');
+      if (blocked && progress === 1) { sound('bonk'); sound('quack', { delay: .12 }); }
     },
-    splashBall(x) { splash(x, .6); ballMesh.visible = false; },
+    splashBall(x) { sfxRoll()?.stop(); splash(x, .6, ballName); ballMesh.visible = false; },
     celebrate() { sound('goal'); sound('flag'); stage.goalPop(true); stage.pose('cheer'); confetti(); },
   });
   buildBanks(); renderBuild(pieces, false); frame();

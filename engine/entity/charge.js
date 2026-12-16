@@ -27,7 +27,7 @@ export function swingProfile({ tool = 'hand', type = 'tap', kind = 'tap', cut = 
     else { key = SWORD_CUTS[cut % 3] || 'straight'; clip = SWING_CLIPS[key]; pose = key; } }
   else if (tool === 'hand' || type === 'punch'){ if (legacy){ key = 'legacy'; clip = 'Working_A'; pose = 'tool'; } else { key = 'punch'; clip = 'Melee_Unarmed_Attack_Punch_A'; pose = 'punch'; } tool = 'hand'; }
   else if (legacy){ key = 'legacy'; clip = tool === 'shovel' || tool === 'hoe' ? 'Digging' : 'Pickaxing'; pose = 'tool'; }
-  else { key = kind === 'tap' ? 'tap' : 'strike'; clip = tool === 'shovel' ? 'Dig' : kind === 'tap' ? 'FC_Tap' : 'FC_Strike'; pose = tool === 'shovel' ? 'scoop' : 'tool'; }
+  else { key = kind === 'tap' ? 'tap' : 'strike'; clip = tool === 'shovel' ? 'FC_Shovel' : tool === 'pickaxe' ? 'FC_Chop' : tool === 'hoe' ? 'FC_Hoe' : tool === 'axe' ? 'FC_ChopAxe' : kind === 'tap' ? 'FC_Tap' : 'FC_Strike';   /* pickaxe and axe: their own chop clip for tap and charged strike (the strike starts it from the lift, tuning sourceStartSec) */ pose = tool === 'shovel' ? 'fcshovel' : tool === 'pickaxe' || tool === 'axe' || tool === 'hoe' ? 'fcchop' : 'tool'; }   /* fcchop: the chop clips already land in front, so the chest is not turned to centre them */
   rec = (P[tool] || {})[key] || {};
   const chop = TUNING.dig?.chopSec || .5;
   let dur, contactPhase;

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tuning } from '../v2/rules.js';
+import { LOOK6 } from '../v2/look6.js';
 import { DECK_SURFACE } from './show.js';
 
 const PLANK_PITCH = .24;
@@ -114,8 +115,10 @@ export function createTrussView(scene, canvas, job) {
   const brokenMat = material(0xff4266, 0x8e1424);
   const flashMats = Array.from({ length: 12 }, (_, i) => material(0xff4266, 0x8e1424, .6 + 1.3 * i / 11));
   const splitMat = material(0xff385c, 0x62121b);
+  // v6: load shown as a traffic light (owner 2026-12-10): green = easy, yellow = coping, red = close to breaking.
+  const LOAD_LIGHT = (i) => i / 12 < .6 ? 0x4CB85A : i / 12 < .85 ? 0xFFC94D : 0xE5484D;
   const forces = [0x408bff, 0xffa34d].map(hex => [0, 0x6a420f].map(glow =>
-    Array.from({ length: 13 }, (_, i) => material(new THREE.Color(hex).multiplyScalar(1 - i / 12 * .45), glow))));
+    Array.from({ length: 13 }, (_, i) => LOOK6 ? material(LOAD_LIGHT(i), glow || LOAD_LIGHT(i), glow ? 1 : .5) : material(new THREE.Color(hex).multiplyScalar(1 - i / 12 * .45), glow))));
   const pulleyGeo = new THREE.TorusGeometry(.18, .046, 8, 20);
   const bars = new Map(), bolts = new Map(), points = new Map();
   const labels = document.createElement('div');

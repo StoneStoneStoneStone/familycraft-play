@@ -1,6 +1,7 @@
 // On-screen interface: profile chip with hearts, goal counter, hint sign, 6-slot hotbar + bag, action
 // buttons (jump, dig/hit held, use/place) and view switch, settings. It shows state and forwards taps.
 import { ITEMS, HOTBAR, RECIPES } from '../items/items.js';
+import { TUNING } from '../data/tuning.js';
 import { cards } from '../data/cards.js';
 import { BLOCKS, blockMaterials } from '../world/voxel.js';
 import * as THREE from 'three';
@@ -9,6 +10,7 @@ import { vaultIcon } from '../rooms/dungeon/vault-ui.js';
 import { store } from '../core/core.js';
 import { profiles, profilesOn, ROLES } from '../data/profiles.js';
 import { gemIcon } from './dressing-room.js';
+import { initBtnSize, apply as applyBtnSize } from './btn-size.js';
 
 const SVG = {
   plan: '<svg viewBox="0 0 32 32"><path d="M6 5h16l4 4v18H6Z" fill="#A7D8FF" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M10 21v-7l6-4 6 4v7Z" fill="none" stroke="#FFF8EC" stroke-width="2" stroke-linejoin="round"/><path d="M14 21v-4h4v4" fill="none" stroke="#FFF8EC" stroke-width="2"/></svg>',
@@ -19,10 +21,12 @@ const SVG = {
   shovel: '<svg viewBox="0 0 32 32"><path d="M6 27 18 15" stroke="#5a3414" stroke-width="5" stroke-linecap="round"/><path d="M6 27 18 15" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M17 11.5 21.5 7c2-2 5-.6 5.5.9.5 1.5 1.9 3.5-.1 5.5L22.5 18Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>',
   axe: '<svg viewBox="0 0 32 32"><path d="M7 28 21 10" stroke="#5a3414" stroke-width="5" stroke-linecap="round"/><path d="M7 28 21 10" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M17.5 6.5C20 3 26 3 28.5 7.5L22.5 14 16 9.5Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>',
   rope: '<svg viewBox="0 0 32 32"><ellipse cx="16" cy="17" rx="10" ry="8" fill="none" stroke="#5a3414" stroke-width="6"/><ellipse cx="16" cy="17" rx="10" ry="8" fill="none" stroke="#d9b27a" stroke-width="3.5"/><ellipse cx="16" cy="17" rx="5" ry="3.6" fill="none" stroke="#5a3414" stroke-width="4.5"/><ellipse cx="16" cy="17" rx="5" ry="3.6" fill="none" stroke="#e8c690" stroke-width="2.4"/><path d="M24 22l4 5" stroke="#5a3414" stroke-width="4" stroke-linecap="round"/><path d="M24 22l4 5" stroke="#d9b27a" stroke-width="2" stroke-linecap="round"/></svg>',
+  straw: '<svg viewBox="0 0 32 32"><g stroke-linecap="round"><path d="M9 27L14 6M13 27l3-22M17 27l1-21M21 27l-1-21M24 26l-3-20" stroke="#7a4a08" stroke-width="4.2"/><path d="M9 27L14 6M13 27l3-22M17 27l1-21M21 27l-1-21M24 26l-3-20" stroke="#f2c14e" stroke-width="2.4"/></g><path d="M8 17h17" stroke="#5a3414" stroke-width="4.6" stroke-linecap="round"/><path d="M8 17h17" stroke="#b57a4e" stroke-width="2.6" stroke-linecap="round"/></svg>',
   gel: '<svg viewBox="0 0 32 32"><path d="M16 6c5 5 10 9 10 14a10 10 0 0 1-20 0c0-5 5-9 10-14Z" fill="#7fd7ff" stroke="#1f5d80" stroke-width="2" stroke-linejoin="round"/><path d="M11 19a5 5 0 0 1 3-5" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>',
   hoe: '<svg viewBox="0 0 32 32"><path d="M7 28 21 12" stroke="#5a3414" stroke-width="5" stroke-linecap="round"/><path d="M7 28 21 12" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M17 8.5 25.5 4.5 28 9l-5 3.5-5.5-1.5Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>',
   can: '<svg viewBox="0 0 32 32"><path d="M8 13h13v12a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3Z" fill="#7fb3d9" stroke="#2a4a66" stroke-width="2" stroke-linejoin="round"/><path d="M21 16 29 9" stroke="#2a4a66" stroke-width="3.4" stroke-linecap="round"/><path d="M11 13a4 4 0 0 1 7 0" fill="none" stroke="#2a4a66" stroke-width="2.4"/><path d="M27 6.5l3-1M28.5 9.5l2.5.8" stroke="#7fd7ff" stroke-width="2" stroke-linecap="round"/></svg>',
   seeds: '<svg viewBox="0 0 32 32"><path d="M9 11c0-3 3-4 7-4s7 1 7 4l2 14a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3Z" fill="#e9c98a" stroke="#6b4a12" stroke-width="2" stroke-linejoin="round"/><path d="M11 11h10" stroke="#6b4a12" stroke-width="2"/><circle cx="14" cy="19" r="1.6" fill="#6b4a12"/><circle cx="18.5" cy="21.5" r="1.6" fill="#6b4a12"/><circle cx="16" cy="24.5" r="1.6" fill="#6b4a12"/><path d="M16 7c-1-3 1-5 4-5-1 2-1 4-4 5Z" fill="#4fcf5e" stroke="#1f6a2c" stroke-width="1.2"/></svg>',
+  corn: '<svg viewBox="0 0 32 32"><path d="M17 5c4 1 6 5 5 11l-2 9c-1 3-4 3-5 0l-2-9c-1-6 1-10 4-11Z" fill="#ffc94d" stroke="#7a4a08" stroke-width="2" stroke-linejoin="round"/><path d="M15 10h5M14.5 14h6.5M15 18h5.5M16 22h3.5M17.5 7v17" stroke="#d9952a" stroke-width="1.4" stroke-linecap="round"/><path d="M13 27c-4-2-6-7-5-12 2 3 4 6 6 8M22 27c3-2 5-6 4-10-2 2-3 5-5 7" fill="#6baf5d" stroke="#2f6e28" stroke-width="1.8" stroke-linejoin="round"/></svg>',
   carrot: '<svg viewBox="0 0 32 32"><path d="M20 9c3 0 5 2 4 5L11 28c-1 1-3 0-2-2l7-14c1-2 2-3 4-3Z" fill="#ff8a2a" stroke="#7a3a08" stroke-width="2" stroke-linejoin="round"/><path d="M14 19l2 1M12.5 23l2 1M17 14.5l2 1" stroke="#7a3a08" stroke-width="1.6" stroke-linecap="round"/><path d="M21 8c-1-3 0-5 2-6M23 9c1-3 4-4 6-3M22.5 8.5C24 6 27 6 28 8" fill="none" stroke="#2f9a3c" stroke-width="2.4" stroke-linecap="round"/></svg>',
   pickaxe: '<svg viewBox="0 0 32 32"><path d="M7 28 21 12" stroke="#5a3414" stroke-width="5" stroke-linecap="round"/><path d="M7 28 21 12" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M6.5 9C12 3 21 2 28 6c-3-.5-7 .2-10.5 3.2L23 15c-3-1-6.5-4-7.5-5.5C12.5 8 9 8.2 6.5 9Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>'
 };
@@ -41,7 +45,6 @@ i18n.add({
     seeds: 'Carrot seeds', crop_days: '{crop} takes about {days} days to grow in real life.', did_you_know: 'Did you know?', waterspinach: 'Water spinach', carrot: 'Carrot', tomato: 'Tomato', corn: 'Corn',
     seeds_waterspinach: 'Water spinach seeds', seeds_tomato: 'Tomato seeds', seeds_corn: 'Corn seeds' }
 });
-const HEART = '<svg viewBox="0 0 24 24"><path d="M12 21C5 15.5 2.5 12 2.5 8.5 2.5 5.5 4.8 3.5 7.3 3.5c1.9 0 3.6 1 4.7 2.7C13.1 4.5 14.8 3.5 16.7 3.5c2.5 0 4.8 2 4.8 5C21.5 12 19 15.5 12 21Z"/><path class="sh" d="M6 8.5c0-1.5 1-2.5 2.2-2.6"/></svg>';
 const $ = id => document.getElementById(id);
 
 // a little isometric cube drawn with the block's own pixel textures
@@ -60,7 +63,9 @@ const PAINTED = new Set(['apple', 'axe', 'bed', 'can', 'carrot', 'copper', 'diam
 PAINTED.add('bone_bud_bone').add('sword_bone');
 for (const id of ['waterspinach', 'tomato', 'corn', 'seeds_waterspinach', 'seeds_tomato', 'seeds_corn']) PAINTED.add(id);
 for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat) PAINTED.add(id);   /* material tier icons, including the watering cans (owner 2026-12-05) */
-export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(`../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' || ITEMS[id]?.crop || ITEMS[id]?.food?.buff ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
+for (const [id, it] of Object.entries(ITEMS)) if (it.fish || it.bait || it.junk) PAINTED.add(id);   /* fishing (2026-12-10): the painted fish and bait icons (rods come in through line + mat above) */
+const FISHING = new Set(Object.entries(ITEMS).filter(([, it]) => it.fish || it.bait || it.junk).map(([id]) => id));   /* premium pass (2026-12-10): the bag shows the same clay icon as the shop and the book (img/fishing/items) */
+export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(FISHING.has(id) ? `../../img/fishing/items/${id}.png` : `../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' || ITEMS[id]?.crop || ITEMS[id]?.food?.buff ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
 
 export class Hud {
   constructor(game){
@@ -73,7 +78,7 @@ export class Hud {
     this.heartsEl.replaceWith(vitals); vitals.append(this.heartsEl);
     this.buffEl = document.createElement('span'); this.buffEl.className = 'foodBuff';
     this.buffEl.hidden = true; this.buffEl.setAttribute('role', 'img'); vitals.append(this.buffEl);
-    this.heartsEl.classList.add('hpbar'); this.heartsEl.innerHTML = '<i></i><u></u>';   /* hearts became one plain red bar (owner 2026-12-15: easier to read) */ $('stam').innerHTML = '<i></i><u></u>';
+    this.heartsEl.innerHTML = '<i></i><u></u>'; this.heartsEl.classList.add('hpStrip'); $('stam').innerHTML = '<i></i><u></u>';   /* HP is a red strip like the stamina strip (owner 2026-12-16: no hearts) */
     if (!document.getElementById('hdefs')) document.body.insertAdjacentHTML('beforeend', '<svg id="hdefs" width="0" height="0" style="position:absolute"><defs><linearGradient id="halfHeart"><stop offset=".5" stop-color="#ff3f4d"/><stop offset=".5" stop-color="#5a3a2a"/></linearGradient></defs></svg>');
     const cr = document.createElement('div'); cr.className = 'slot bagbtn'; cr.id = 'bCraft'; cr.innerHTML = '<svg viewBox="0 0 32 32"><path d="M6 26 17 15" stroke="#4a2a0e" stroke-width="5" stroke-linecap="round"/><path d="M6 26 17 15" stroke="#c98a52" stroke-width="2.6" stroke-linecap="round"/><path d="M14.5 8.5 20 3l9 9-5.5 5.5Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round"/></svg>'; cr.onclick = () => this.craft(true); this.bar.appendChild(cr);
     game.bus.on('inv', e => { this.slots(); if (e.gained > 0 && e.slot >= 0) this.bump(e.slot); });
@@ -86,6 +91,7 @@ export class Hud {
     $('sOn').onclick = () => { game.sound.set(true); this.syncSet(); }; $('sOff').onclick = () => { game.sound.set(false); this.syncSet(); };
     document.querySelectorAll('#skins button').forEach(b => b.onclick = () => this.skin(b.dataset.s));
     this.skin((location.search.match(/skin=([abc])/) || [])[1] || store.get('fc-skin', 'c'));
+    initBtnSize((part, k) => game.track('setting_change', { key: part === 'joy' ? 'btn_size_joy' : 'btn_size_act', value: k }));   /* touch-button size per player (owner pick A 2026-12-16) */
     i18n.onChange(() => { this.syncSet(); this.who(); this.buff(); });
     const dressOn = profilesOn(), db = $('dressBtn'); db.hidden = !dressOn; const sw = document.querySelector('#who .swap'); if (sw) sw.hidden = dressOn; db.onclick = e => { e.stopPropagation(); game.openDress && game.openDress(); };   /* the dressing room opens from the player card (owner pick A) */
     $('who').onclick = () => dressOn ? game.openDress && game.openDress() : game.nextAvatar();
@@ -98,7 +104,7 @@ export class Hud {
     /* Graphics: art style (Classic / Soft painted) and quality; engine/fx/softlook.js applies them at once and saves them */
     document.querySelectorAll('#gfxStyle button').forEach(b => b.onclick = () => { if (!game.look) return; game.look.setStyle(b.dataset.v); this.syncSet(); game.track('setting_change', { key: 'gfx_style', value: b.dataset.v }); });
     document.querySelectorAll('#gfxQ button').forEach(b => b.onclick = () => { if (!game.look) return; game.look.setQuality(b.dataset.v); this.syncSet(); game.track('setting_change', { key: 'gfx_quality', value: b.dataset.v }); });
-    $('bagX').onclick = () => this.bag(false); $('bagP').addEventListener('pointerdown', e => { if (e.target === $('bagP')) this.bag(false); });
+    $('bagX').onclick = () => this.bag(false); $('bagXT').onclick = () => this.bag(false); $('bagP').addEventListener('pointerdown', e => { if (e.target === $('bagP')) this.bag(false); });
     this.slots(); this.syncSet(); this.view(game.cam ? game.cam.mode : 'third');
   }
   skin(k){ document.body.classList.remove('skin-a', 'skin-b', 'skin-c'); document.body.classList.add('skin-' + k); store.set('fc-skin', k); document.querySelectorAll('#skins button').forEach(b => b.classList.toggle('on', b.dataset.s === k)); }
@@ -112,12 +118,35 @@ export class Hud {
     for (let i = 0; i < HOTBAR; i++){ const c = this.bar.children[i]; c.innerHTML = this.slotHtml(inv.slots[i]); c.classList.toggle('on', i === inv.sel); c.classList.toggle('none', !inv.slots[i]); }
     // one main button whose picture follows what is held (owner, 2026-11-26): hammer = digging tools, sword = weapons, hand = nothing,
     // watering can = watering, box = things you place, sprout = seeds, apple = food. The pictures are painted buttons in img/ui/b/.
-    const it = inv.item, kind = it.melee && !it.tool ? 'sword' : it.tool ? 'hammer' : it.farm === 'water' ? 'water' : it.farm === 'plant' ? 'sprout' : it.food ? 'apple' : it.place !== undefined ? 'box' : 'hand';
+    const it = inv.item, kind = it.kind === 'rod' ? 'rod' : it.melee && !it.tool ? 'sword' : it.tool ? 'hammer' : it.farm === 'water' ? 'water' : it.farm === 'plant' ? 'sprout' : it.food ? 'apple' : it.place !== undefined ? 'box' : 'hand';
     const m = $('bMine'); if (m.dataset.kind !== kind){ m.dataset.kind = kind; m.innerHTML = ''; m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap'); }
-    this.mainUses = ['water', 'sprout', 'apple', 'box'].includes(kind);   // these act once per press (place, plant, water, eat); the rest dig or hit while held
+    this.ring(m);
+    this.mainUses = ['water', 'sprout', 'apple', 'box', 'rod'].includes(kind);   // these act once per press (place, plant, water, eat, cast the rod); the rest dig or hit while held
     if ($('bagP').classList.contains('on')) this.drawBag(); if ($('craftP').classList.contains('on')) this.drawCraft();
   }
-  bag(open){ $('bagP').classList.toggle('on', open); if (open){ this.pick = null; this.drawBag(); } }
+  // the ring round the main button (owner pick A 2026-12-16): a can's water in blue; for anything else that wears out (tools,
+  // swords, rods) the wear left in green / yellow / red once it has been used; nothing for items that never run out
+  ring(m = $('bMine')){ let r = $('actRing'); if (!r){ r = document.createElement('i'); r.id = 'actRing'; } if (r.parentNode !== m) m.appendChild(r);
+    const inv = this.g.inv, s = inv.slots[inv.sel], it = s && ITEMS[s.id], w = inv.water(); let k = null, c = '';
+    if (w){ k = w.w / w.cap; c = '#3fb6ff'; r.dataset.kind = 'water'; }
+    else if (it && it.dur && s.d !== undefined && s.d < it.dur){ k = s.d / it.dur; c = k > .5 ? '#6BCB4F' : k > .2 ? '#FFC94D' : '#E5484D'; r.dataset.kind = 'wear'; }
+    r.hidden = k === null; if (k !== null){ r.style.setProperty('--k', k.toFixed(3)); r.style.setProperty('--c', c); r.style.setProperty('--fill', (w && this.filling ? TUNING.can.fillSec : .25) + 's'); }
+    m.classList.toggle('dry', !!w && w.w <= 0); this.filling = false; }
+  // facing water with a can that is not full: a small "Fill" tag sits over the main button
+  fillChip(on){ const m = $('bMine'); let f = $('fillChip'); if (!on){ if (f) f.hidden = true; return; } if (!f){ f = document.createElement('b'); f.id = 'fillChip'; } if (f.parentNode !== m) m.appendChild(f);
+    const tx = i18n.t('can_fill'); if (f.textContent !== tx) f.textContent = tx; f.hidden = false; }
+  // the can is full: the ring fills up over fillSec and a word pops up over the player
+  canFull(){ const e = document.createElement('div'); e.className = 'canPop'; e.textContent = i18n.t('can_full'); document.body.appendChild(e); setTimeout(() => e.remove(), 1300); }
+  bag(open){ $('bagP').classList.toggle('on', open); if (open){ this.pick = null; this.drawBag(); this.bagRail(); } }
+  /* the bag's own scroll rail (owner 2026-12-10: phones hide the browser scrollbar): shows how far down you are, drag it or tap it to scroll */
+  bagRail(){ const G = $('bagGrid'), R = $('bagRail'), T = $('bagThumb'); if (!G || !R) return;
+    const sync = () => { const over = G.scrollHeight - G.clientHeight; R.classList.toggle('off', over <= 2); if (over <= 2) return;
+      const h = Math.max(28, R.clientHeight * G.clientHeight / G.scrollHeight); T.style.height = h + 'px'; T.style.top = (R.clientHeight - h) * G.scrollTop / over + 'px'; };
+    if (!this.bagRailOn){ this.bagRailOn = true; G.addEventListener('scroll', sync, { passive: true }); addEventListener('resize', sync);
+      const go = e => { const r = R.getBoundingClientRect(), h = T.offsetHeight, u = Math.min(1, Math.max(0, (e.clientY - r.top - h / 2) / Math.max(1, r.height - h))); G.scrollTop = u * (G.scrollHeight - G.clientHeight); };
+      R.addEventListener('pointerdown', e => { e.preventDefault(); R.setPointerCapture(e.pointerId); go(e); R.onpointermove = go; });
+      R.addEventListener('pointerup', () => { R.onpointermove = null; }); R.addEventListener('pointercancel', () => { R.onpointermove = null; }); }
+    requestAnimationFrame(sync); }
   drawBag(){
     const inv = this.g.inv, el = this.bagEl; el.innerHTML = '';
     inv.slots.forEach((s, i) => { const d = document.createElement('div'); d.className = 'slot' + (i < HOTBAR ? ' hot' : '') + (i === this.pick ? ' on' : ''); d.innerHTML = this.slotHtml(s);
@@ -138,9 +167,9 @@ export class Hud {
   fade(mid){ const f = $('fade'); f.classList.add('on'); setTimeout(() => { mid && mid(); setTimeout(() => f.classList.remove('on'), 600); }, 900); }
   bump(i){ const c = this.bar.children[i]; if (!c) return; c.classList.remove('got'); void c.offsetWidth; c.classList.add('got'); }
   shake(i){ const c = i === undefined ? this.bar : this.bar.children[i]; if (!c) return; c.classList.remove('no'); void c.offsetWidth; c.classList.add('no'); }
-  hearts(hp, max){ const was = this.hpWas; this.hpWas = hp; const k = Math.max(0, Math.min(1, hp / (max || 1))), [fill, ghost] = this.heartsEl.children;
-    fill.style.width = ghost.style.width = (k * 100).toFixed(1) + '%'; this.heartsEl.classList.toggle('low', k <= .25);   /* the pale ghost behind the red trails down after a hit */
-    if (was !== undefined && was !== hp){ const c = hp < was ? 'lost' : 'gain'; this.heartsEl.classList.remove('lost', 'gain'); void this.heartsEl.offsetWidth; this.heartsEl.classList.add(c); setTimeout(() => this.heartsEl.classList.remove(c), 600); } }
+  hearts(hp, max){ const was = this.hpWas; this.hpWas = hp; const k = Math.max(0, Math.min(1, hp / (max || 1))), w = (k * 100).toFixed(1) + '%', el = this.heartsEl;
+    el.firstChild.style.width = el.lastChild.style.width = w;   /* the pale <u> trail drains a moment later (css/wood.css), like stamina */
+    el.classList.toggle('low', k <= .25); if (was !== undefined && was !== hp){ const c = hp < was ? 'lost' : 'gain'; el.classList.remove('lost', 'gain'); void el.offsetWidth; el.classList.add(c); clearTimeout(this.hpFx); this.hpFx = setTimeout(() => el.classList.remove(c), 700); } }
   /* the player's own name floats above the head (owner 2026-12-15: name only, no bars); a switch in settings turns it off */
   headTag(){ const g = this.g, e = this.headEl || (this.headEl = Object.assign(document.createElement('div'), { className: 'headtag' })); if (!e.isConnected) document.body.appendChild(e);
     const P = g.player && g.player.body, show = P && store.get('fc-head-name', true) && !g.talking && !g.dressing && !g.fp; if (!show){ e.style.display = 'none'; return; }
@@ -153,7 +182,7 @@ export class Hud {
     requestAnimationFrame(() => requestAnimationFrame(() => { e.style.transform = `translate(${r.left + r.width / 2}px,${r.top + r.height / 2}px) translate(-50%,-50%) scale(.7)`; e.style.opacity = '.85'; }));
     setTimeout(() => { e.remove(); this.bump(slot); }, 380); }
   hurt(){ this.heartsEl.classList.remove('hit'); void this.heartsEl.offsetWidth; this.heartsEl.classList.add('hit'); $('hurt').classList.add('on'); setTimeout(() => $('hurt').classList.remove('on'), 120); }
-  who(){ const d = this.g.player.avatar; if (!d) return; const p = profilesOn() && profiles.active(), on = p && ROLES[p.role].base() === d.id;
+  who(){ applyBtnSize(); const d = this.g.player.avatar; if (!d) return; const p = profilesOn() && profiles.active(), on = p && ROLES[p.role].base() === d.id;
     $('whoName').textContent = on ? profiles.label(p, i18n.lang) : d[i18n.lang]; $('faceImg').src = on ? ROLES[p.role].pic : 'img/face-' + d.id + '.png';
     const db = $('dressBtn'); if (db && !db.hidden) db.innerHTML = gemIcon('hanger') + `<span>${i18n.lang === 'en' ? 'Dress up' : 'แต่งตัว'}</span>`; }
   view(mode){ document.body.classList.toggle('fp', mode === 'first'); }
@@ -185,7 +214,7 @@ export class Hud {
     this.buffArc.setAttribute('stroke-dasharray', (this.g.day.hoursUntil(buff.until) / 24).toFixed(3) + ' 1');
   }
   cropCard(id, crop){
-    this.say(i18n.t('crop_days', { crop: i18n.t(id), days: crop.realDays }) + ' ' + crop.fact[i18n.lang], 6500, { icon: 'img/items/' + id + '.png', title: i18n.t('did_you_know') });
+    this.say(i18n.t('crop_days', { crop: i18n.t(id), days: crop.realDays }) + ' ' + crop.fact[i18n.lang], 6500, { icon: 'img/ui/fact-bulb.png', fact: true }   /* a fun fact: the origami paper bulb on the card's left edge, no crop picture and no heading tag (owner 2026-12-16) */);
   }
   /* Owner 2026-12-08 (sign design C): a cream card with dark text; optional topic icon that pops up on the left
      (no circle) and an optional heading on its own brown tag with white text. */
@@ -201,7 +230,7 @@ export class Hud {
       $('hint').dataset.vaultGoal = 'true';
     } else $('hint').style.opacity = 0;
   }
-  say(text, ms = 0, { icon, title, plain } = {}){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
+  say(text, ms = 0, { icon, title, plain, fact } = {}){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
     const h = $('hint'), parts = [];
     delete h.dataset.vaultGoal;
     if (document.body.classList.contains('vault-ui')){
@@ -213,6 +242,6 @@ export class Hud {
     if (icon){ const im = document.createElement('img'); im.className = 'hIcon'; im.src = icon; im.alt = ''; parts.push(im); }
     if (title){ const hd = document.createElement('span'); hd.className = 'hHead'; hd.textContent = title; parts.push(hd); }
     const tx = document.createElement('span'); tx.className = 'hTxt'; tx.textContent = text; parts.push(tx);
-    h.replaceChildren(...parts); h.classList.toggle('hasIcon', !!icon); h.classList.toggle('hasHead', !!title); h.classList.toggle('noRope', !!plain);   /* plain: a character calling out, a sign with no hanging ropes (owner 2026-12-09) */ h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
+    h.replaceChildren(...parts); h.classList.toggle('hasIcon', !!icon); h.classList.toggle('hasHead', !!title); h.classList.toggle('noRope', !!plain); h.classList.toggle('fact', !!fact);   /* plain: a character calling out, a sign with no hanging ropes (owner 2026-12-09) */ h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
   hideHint(ms = 0){ clearTimeout(this.sayT); this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
 }

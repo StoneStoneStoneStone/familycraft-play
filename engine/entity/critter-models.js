@@ -76,8 +76,16 @@ const BUILD = {
     const b = mesh(new THREE.LatheGeometry(prof, 36), bm, 0, 0, 0); g.add(b);
     const hl = mesh(new THREE.SphereGeometry(.5, 14, 10), std({ color: '#FFFFFF', transparent: true, opacity: .75, roughness: .1 }), -.13, .4, .19); hl.scale.set(.09, .05, .03); hl.rotation.z = .6; g.add(hl); U.day.push(hl);
     const horn = mesh(new THREE.ConeGeometry(.04, .12, 12), std({ color: '#5AB8EE', roughness: .15 }), .2, .4, 0); horn.rotation.z = -.9; horn.visible = false; g.add(horn); U.night.push(horn);
-    face(g, [0, .2, .3], 1); }
+    const n0 = g.children.length; face(g, [0, .2, .3], 1); hug(g, n0, .3, (x, y) => Math.sqrt(Math.max(0, dropR(y / .62) ** 2 - x * x))); }
 };
+/* owner 2026-12-08: "the eyes pop out of the model". The face is laid out for a flat front, but the drop is round, so its eyes floated in front of the body
+   (side view). hug() moves every face part added since child n0 onto the curved surface: same layer order as before (glint in front of the eye, blush
+   just under), sunk in by EYE_SINK, and turned to follow the curve. */
+const EYE_SINK = .012;
+function hug(g, n0, fz, surf){ for (const o of g.children.slice(n0)){ const { x, y } = o.position, sz = surf(x, y), lay = o.position.z - fz;
+    if (o.isSprite){ o.position.z = sz; o.scale.multiplyScalar(.7); continue; }   /* the night glow: on the surface and smaller, so it does not hang off the face from the side */
+    const eye = g.userData.pupils.includes(o) || g.userData.glints.includes(o);   /* eyes and glints sink in; blush, smile and fangs just sit on the skin */
+    o.position.z = eye ? sz + lay - EYE_SINK : sz + Math.max(lay, .003); o.rotation.y = Math.atan2(x, Math.max(.05, sz)); } }
 // teardrop radius along its height t (0 bottom .. 1 tip): a round belly that narrows to a soft point
 function dropR(t){ const u = .06 + t * .94; return .31 * Math.pow(Math.sin(Math.PI * Math.pow(u, .78)), .9) * (1 - .1 * t); }   // round belly low down, narrowing to a soft point
 
@@ -102,6 +110,7 @@ export const NIGHT_EYES = {
   corn: [[-.163, .257, .447, .056], [.161, .259, .447, .056]],
   lava: [[-.26, .233, .671, .078], [.18, .23, .67, .078]],
   drop: null };
+const NIGHT_SINK = .35;   /* how far (in eye radii) the glowing night eye sinks into the sculpt's face */
 const SCULPTED = new Set(['moss', 'corn', 'lava']);   // the water drop is being redone
 function sculpt(look){ if (!SCULPTED.has(look)) return Promise.resolve(null); return SCULPT[look] || (SCULPT[look] = boot.later().then(() => new Promise(res => loader.load(new URL(`../../models/mon-${look}.glb`, import.meta.url).href, gl => res(gl.scene), undefined, () => res(null))))); }   /* sculpts wait until the island is playing */
 export function upgrade(g, kind, height){ const look = MODEL_KIND[kind]; if (!look) return;
@@ -112,8 +121,8 @@ export function upgrade(g, kind, height){ const look = MODEL_KIND[kind]; if (!lo
     for (const c of [...inner.children]) inner.remove(c);
     const U = inner.userData; U.pupils = []; U.glints = []; U.day = []; U.glow = []; U.night = []; U.body = body; inner.add(m);
     const E = NIGHT_EYES[look]; if (E){ for (const [x, y, z, r] of E){   // glowing night eyes sit on top of the painted ones
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(r * height, 16, 12), new THREE.MeshStandardMaterial({ color: '#ff4a3a', emissive: '#ff2010', emissiveIntensity: 3, toneMapped: false })); eye.scale.z = .45; eye.position.set(x * height, y * height, z * height); eye.visible = false; inner.add(eye); U.night.push(eye);
-        const halo = new THREE.Sprite(HALO); halo.scale.setScalar(r * height * 5.5); halo.position.copy(eye.position); halo.position.z += .01; halo.visible = false; inner.add(halo); U.night.push(halo); }
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(r * height, 16, 12), new THREE.MeshStandardMaterial({ color: '#ff4a3a', emissive: '#ff2010', emissiveIntensity: 3, toneMapped: false })); eye.scale.z = .45; eye.position.set(x * height, y * height, (z - NIGHT_SINK * r) * height);   /* sunk so it does not stand out of the face (owner 2026-12-08) */ eye.visible = false; inner.add(eye); U.night.push(eye);
+        const halo = new THREE.Sprite(HALO); halo.scale.setScalar(r * height * 4); halo.position.copy(eye.position); halo.visible = false; inner.add(halo); U.night.push(halo); }
       const mx = (E[0][0] + E[1][0]) / 2 * height, my = (Math.min(E[0][1], E[1][1]) - E[0][3] * 1.6) * height, mz = Math.max(E[0][2], E[1][2]) * height;
       for (const sg of [-1, 1]){ const f = new THREE.Mesh(new THREE.ConeGeometry(.016, .04, 10), clay('#FFF8EC', { roughness: .3 })); f.rotation.x = Math.PI; f.position.set(mx + sg * .028, my, mz); f.visible = false; inner.add(f); U.night.push(f); } }
     Object.assign(g.userData, { pupils: U.pupils, glints: U.glints, day: U.day, glow: U.glow, night: U.night, body: U.body });
