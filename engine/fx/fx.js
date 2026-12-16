@@ -91,7 +91,7 @@ export class Sound {
     /* made to order with ElevenLabs sound effects (owner's plan, 2026-12-04), 3 takes each; see audio/CREDITS.md */
     const made = ['swing', 'hit-soft', 'hit-bone', 'mob-hurt', 'mob-die', 'hurt', 'till', 'water', 'plant', 'harvest', 'jump', 'eat', 'ting', 'slam', 'levelup', 'ui-pop', 'spin'];
     this.sfx = {}; this.sfxLast = {};
-    return this.sfxLoading = Promise.all([...names.map(n => [n, n === 'pickup-cloth' ? 4 : 5]), ...made.map(n => [n, 3]), ['slice', 2], ['steel', 3], ['chop', 2], ['clang', 5], ['knock', 3]].flatMap(([n, k]) => Array.from({ length: k }, (_, i) => i).map(i => fetch(new URL(`${n}-${i}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+    return this.sfxLoading = Promise.all([...names.map(n => [n, n === 'pickup-cloth' ? 4 : 5]), ...made.map(n => [n, 3]), ['slice', 2], ['steel', 3], ['chop', 2], ['clang', 5], ['knock', 3], ['splash', 5], ['splash-big', 5], ['slosh', 5], ['plop', 3]].flatMap(([n, k]) => Array.from({ length: k }, (_, i) => i).map(i => fetch(new URL(`${n}-${i}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
       .then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))).then(buf => { (this.sfx[n] = this.sfx[n] || [])[i] = buf; }).catch(() => {})))); }
   has(n){ return !!(this.sfx && this.sfx[n] && this.sfx[n].filter(Boolean).length); }
   sample(n, { rate = 1, vol = 1, delay = 0 } = {}){ if (!this.on || !this.ctx || !this.has(n)) return false; const takes = this.sfx[n].map((b, i) => b && i).filter(i => i !== false && i !== this.sfxLast[n]);
@@ -155,10 +155,15 @@ export class Sound {
   npcLine(id, text, { opt, charMs = 24, recorded = false } = {}){ this.npcStop(); if (!this.on || !this.ctx) return 0; const V = TUNING.npcVoice;
     this.voiceLine = playLine(this.ctx, this.master, id, opt || V[id], text, { vol: V.volume, charMs, every: V.everyLetters, max: recorded ? V.recordedMax : V.maxPerLine }); return this.voiceLine ? this.voiceLine.n : 0; }
   npcStop(){ if (this.voiceLine){ this.voiceLine.stop(); this.voiceLine = null; } }
-  /* water (owner 2026-12-16), code-made in water-sounds.js: splash = jumping or falling in, slosh = a step in the water, plop = a critter landing in it. Loudness: TUNING.wade */
-  splash(size = 1, vol = 1){ if (!this.on || !this.ctx || vol <= .001) return; WS.splash(this.ctx, this.master, this.ctx.currentTime + .005, size, TUNING.wade.splashVol * vol); }
-  slosh(run = false, vol = 1){ if (!this.on || !this.ctx || vol <= .001) return; WS.slosh(this.ctx, this.master, this.ctx.currentTime + .005, run, TUNING.wade.stepVol * vol); }
-  plop(vol = 1){ if (!this.on || !this.ctx || vol <= .001) return; WS.plop(this.ctx, this.master, this.ctx.currentTime + .005, TUNING.wade.plopVol * vol); }
+  /* water (owner 2026-12-16). Recorded takes first (owner: "อยากได้เสียงลงน้ำจริง"; rubberduck's CC0 water pack, see audio/CREDITS.md):
+     splash = jumping or falling in (a high fall gets the big splash), slosh = a step in the water, plop = a critter landing in it.
+     The code-made versions in water-sounds.js stay as the fallback while the files load. Loudness: TUNING.wade */
+  splash(size = 1, vol = 1){ if (!this.on || !this.ctx || vol <= .001) return; const v = TUNING.wade.splashVol * vol, big = size >= 1.4;
+    if (this.one(big ? 'splash-big' : 'splash', v * Math.min(1, .6 + size * .3), big ? .95 : 1.04)) return; WS.splash(this.ctx, this.master, this.ctx.currentTime + .005, size, v); }
+  slosh(run = false, vol = 1){ if (!this.on || !this.ctx || vol <= .001) return; const v = TUNING.wade.stepVol * vol;
+    if (this.one('slosh', v * (run ? 1 : .75), run ? 1.08 : .96)) return; WS.slosh(this.ctx, this.master, this.ctx.currentTime + .005, run, v); }
+  plop(vol = 1){ if (!this.on || !this.ctx || vol <= .001) return; const v = TUNING.wade.plopVol * vol;
+    if (this.one('plop', v, .9 + Math.random() * .3)) return; WS.plop(this.ctx, this.master, this.ctx.currentTime + .005, v); }
   noise(dur, freq = 900, vol = .4){
     if (!this.on || !this.ctx) return; const c = this.ctx, n = c.sampleRate * dur, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();

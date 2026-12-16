@@ -1,5 +1,6 @@
 // Water sounds (owner 2026-12-16: "jumping into the water makes no sound, running in the water has no splash, the critters bounce in the water
-// without a sound, the falls should sound like falls"). All made by the synth, no files, like the sounds of the place (ambience.js):
+// without a sound, the falls should sound like falls"). Made by the synth, no files. Since the owner asked for real recordings the same day, these are only
+// the fallback while the recorded takes (audio/sfx splash-*, splash-big-*, slosh-*, plop-*, falls-loop) load; the falls keep a soft synth layer under the recording:
 //   splash: jumping or falling into water. A wide burst of noise whose brightness drops as the water closes, then a few bubbles.
 //   slosh:  one step through water. A short, softer burst and one bubble.
 //   plop:   a critter landing in the water. A small round "bloop" and a little spray.
@@ -48,10 +49,10 @@ export function plop(c, dest, t, vol = 1){
 }
 /* the falls: a steady rush (low roar + bright hiss, each swelling a little), returned as a gain node to turn up near the falls */
 export function fallsLoop(c, dest){
-  const out = c.createGain(); out.gain.value = 0; out.connect(dest);
+  const out = c.createGain(); out.gain.value = 0; out.connect(dest); const syn = out.syn = c.createGain(); syn.connect(out);   /* syn: the code-made layers, turned down once the recording plays */
   const layer = (rate, type, freq, q, lfoHz, base, depth) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain();
     s.buffer = noiseBuf(c); s.loop = true; s.playbackRate.value = rate; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = base;
-    l.frequency.value = lfoHz; lg.gain.value = depth; l.connect(lg); lg.connect(g.gain); s.connect(f); f.connect(g); g.connect(out); s.start(); l.start(); };
+    l.frequency.value = lfoHz; lg.gain.value = depth; l.connect(lg); lg.connect(g.gain); s.connect(f); f.connect(g); g.connect(syn); s.start(); l.start(); };
   layer(1, 'lowpass', 700, .4, .37, .7, .12);          // the roar of water landing
   layer(.9, 'bandpass', 2600, .5, .53, .32, .08);      // the hiss of spray
   layer(1.1, 'bandpass', 1200, .8, 1.7, .22, .1);      // the quick bubbling churn

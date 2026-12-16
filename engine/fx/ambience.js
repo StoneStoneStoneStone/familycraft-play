@@ -19,6 +19,9 @@ export class Ambience {
     this.sea = c.createGain(); this.sea.gain.value = 0; this.sea.connect(out); wash(1, 'lowpass', 480, .5, .11, .55, .45, this.sea); wash(.83, 'bandpass', 2200, .6, .17, .1, .09, this.sea);
     this.forest = c.createGain(); this.forest.gain.value = 0; this.forest.connect(out); wash(.7, 'bandpass', 3400, .5, .23, .5, .4, this.forest);
     this.falls = fallsLoop(c, out);   /* the creek's little falls (owner 2026-12-16), louder the closer you stand (TUNING.wade.fallsVol, fallsRange) */
+    /* a real recorded water loop on top (CC0, audio/sfx/falls-loop.wav); the code-made rush stays underneath, softer, for body */
+    fetch(new URL('../../audio/sfx/falls-loop.wav', import.meta.url)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => new Promise((ok, no) => c.decodeAudioData(b, ok, no)))
+      .then(buf => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.loop = true; g.gain.value = 1.1; s.connect(g); g.connect(this.falls); s.start(); this.falls.syn.gain.value = .4; }).catch(() => {});
   }
   blip(f, at, dur, vol, glide){ const c = this.s.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.frequency.setValueAtTime(glide || f, t); if (glide) o.frequency.exponentialRampToValueAtTime(f, t + dur * .6);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.02, dur * .3)); g.gain.setTargetAtTime(0, t + dur * .4, dur * .25); o.connect(g); g.connect(this.out); o.start(t); o.stop(t + dur + .4); }
