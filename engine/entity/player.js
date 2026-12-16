@@ -402,8 +402,8 @@ export class Player {
     if (maxSp !== this.maxSp){ this.maxSp = maxSp; this.sp = Math.min(this.sp, maxSp); g.hud.stamina(this.sp, maxSp); }
     const mag = Math.min(1, Math.hypot(inp.move.x, inp.move.y));
     if (mag > .12 && this.sitting) this.stand();
-    const P = TUNING.player; this.running = mag > .12 && mag >= P.runAt && this.sp > 0 && !this.mining;   /* stick pushed (almost) all the way = run (owner 2026-12-05) */
-    if (mag > .12){ const dir = g.cam.yaw + Math.atan2(-inp.move.x, -inp.move.y), sp = (this.running ? P.run : (this.sp > 0 ? P.walk : P.tiredWalk) * mag) * stats.spd * this.wadeK('speed'); this.tire(dt * (this.running ? TUNING.stamina.sprintPerSec : TUNING.stamina.runPerSec * mag)); b.vx = Math.sin(dir) * sp; b.vz = Math.cos(dir) * sp;
+    const P = TUNING.player, swinging = !!this.action?.tool; this.running = mag > .12 && mag >= P.runAt && this.sp > 0 && !this.mining && !swinging;   /* mid-swing: no running, and the walk slows to P.swingMove so the body never glides under the swing (owner 2026-12-16) */   /* stick pushed (almost) all the way = run (owner 2026-12-05) */
+    if (mag > .12){ const dir = g.cam.yaw + Math.atan2(-inp.move.x, -inp.move.y), sp = (this.running ? P.run : (this.sp > 0 ? P.walk : P.tiredWalk) * mag) * stats.spd * this.wadeK('speed') * (swinging ? (P.swingMove ?? .3) : 1); this.tire(dt * (this.running ? TUNING.stamina.sprintPerSec : TUNING.stamina.runPerSec * mag)); b.vx = Math.sin(dir) * sp; b.vz = Math.cos(dir) * sp;
       if (!first) this.face += angDiff(this.face, dir) * Math.min(1, dt * 12); this.speed = sp; this.phase += dt * Math.min(1, mag * 1.4) * 7.6 * (this.running ? P.runSteps : 1); }   /* about 2.4 steps a second whatever the speed; the foot plants at each half turn of the phase */
     else { b.vx = b.vz = 0; this.speed = 0; }
     if (first && !this.seatSpot) this.face = g.cam.yaw;
