@@ -183,6 +183,7 @@ export class Mobs {
   update(dt){
     if (this.g.room.boss?.talk?.paused) return;
     const P = this.g.player.body, guest = this.g.net && this.g.net.guest, T = TUNING.mob, night = this.g.day && this.g.day.on ? this.g.day.night : 0;
+    if (!this.dmg) this.dmg = new Map(); this.houseTick(dt);   /* skeletons crack house blocks: crack pictures, dawn clear (hunters.js) */
     if (!guest && this.g.day && this.g.day.on) this.hunt(dt);
     const N = nightNow(), ps = guest ? null : this.players();   /* the night mode's numbers for ordinary critters; everyone in the room, so critters go for the nearest player, not only the host's (co-op fix 2026-12-16) */
     for (const m of this.list){

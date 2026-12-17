@@ -10,6 +10,9 @@ import { makeSkeleton } from './skeleton-model.js';
 import { cards } from '../data/cards.js';
 import { BLOCK, BLOCKS } from '../world/voxel.js';
 import { plan, standCell } from './night-path.js';
+import { breakHits, crackStage, pickSpot } from './house-damage.js';
+import { WallCracks } from '../world/wall-cracks.js';
+import { tint } from './player.js';
 
 /* the kind's fixed parts (its numbers come from the night mode when it rises) */
 export const NIGHTBONE = { hp: 8, speed: 2.6, hop: false, drop: null, r: .3, h: 1.1, sight: 99, respawn: 1e9, roam: 999, look: 'skeleton', hunter: true, top: '#F2E6CF', base: '#F2E6CF', dark: '#8A5A2E' };
@@ -126,35 +129,65 @@ export const HunterMethods = {
   planTo(m, p){ const W = this.g.world, w = { solid: (x, y, z) => W.solid(x, y, z), tall: (x, y, z) => !!(BLOCKS[W.get(x, y, z)] || {}).tall };
     const a = W.cellOf(m.body.x, m.body.y + .05, m.body.z), b = W.cellOf(p.x, p.y + .05, p.z), from = standCell(w, ...a), to = standCell(w, ...b);
     return from && to ? plan(w, from, to, { wallR: TUNING.night.prowlR }) : null; },
-  /* the next place to stand by the house: a shut door first, then other spots near the player, never the one just used */
-  nextSpot(m, n){ const W = this.g.world, sp = n.plan.spots, kindOf = s => (BLOCKS[W.get(s.wall.x, s.wall.y, s.wall.z)] || {}).piece;
+  /* the next place to stand by the house: knock on a shut door first, peek in at a window, then hit the walls (pickSpot in
+     house-damage.js: walls before doors and windows, finish a hole it started, every other visit back to the most cracked
+     block, softer blocks more often, never a block another skeleton is on) */
+  nextSpot(m, n){ const W = this.g.world, T = TUNING.night, sp = n.plan.spots, kindOf = s => (BLOCKS[W.get(s.wall.x, s.wall.y, s.wall.z)] || {}).piece, K = w => w.x + ',' + w.y + ',' + w.z;
+    const recent = n.recent || (n.recent = []), go = (s, hit) => { n.spot = s; n.hitIt = hit; recent.push(s.wall); if (recent.length > 2) recent.shift(); n.route = n.plan.pathTo(s) || []; n.i = 0; n.act = null; };
     const door = !n.knocked && sp.find(s => { const P = kindOf(s); return P && (P.kind === 'door' || P.kind === 'gate') && !P.open; });
-    const recent = n.recent || (n.recent = []), near = sp.slice(0, 14).filter(s => recent.every(w => Math.hypot(s.wall.x - w.x, s.wall.z - w.z) > 2.5));   /* a fresh bit of wall, not the last two */
-    const s = door || (near.length ? near[Math.floor(Math.random() * near.length)] : sp[Math.floor(Math.random() * sp.length)]);
-    if (door) n.knocked = true; else if (Math.random() < .35) n.knocked = false;   /* comes back to knock now and then */
-    n.spot = s; recent.push(s.wall); if (recent.length > 2) recent.shift(); n.route = n.plan.pathTo(s) || []; n.i = 0; n.act = null; },
-  /* at a spot: knock on a door, peek at a window or hit the wall, then move on */
+    if (door){ n.knocked = true; return go(door, false); }
+    const win = !n.peeked && sp.find(s => kindOf(s)?.kind === 'window'); if (win){ n.peeked = true; return go(win, false); }
+    const claimed = new Set(this.list.filter(o => o !== m && o.hunter && !o.dead && o.nav && o.nav.spot).map(o => K(o.nav.spot.wall)));
+    n.turn = (n.turn || 0) + 1;
+    const s = pickSpot(sp, w => { const id = W.get(w.x, w.y, w.z), b = BLOCKS[id] || {}, e = this.dmg.get(W.idx(w.x, w.y, w.z));
+      return { piece: !!b.piece, hard: b.hard, frac: e && e.id === id ? e.h / breakHits(b.hard, T) : 0, claimed: claimed.has(K(w)), recent: recent.some(r => K(r) === K(w)) }; }, { focus: n.turn % 2 === 0 });
+    if (Math.random() < .2){ n.knocked = false; n.peeked = false; }   /* comes back to knock and peek now and then */
+    if (!s){ n.spot = null; n.route = []; return; }
+    go(s, true); },
+  /* at a spot: knock on a door, peek in at a window or hit the block, then move on. A door or window only takes damage when
+     the skeleton picked it to hit (nothing else left to break) */
   act(m, n, dt){ const T = TUNING.night, W = this.g.world, c = n.spot.wall, a = n.act, id = W.get(c.x, c.y, c.z), P = (BLOCKS[id] || {}).piece;
     m.g.rotation.y = Math.atan2(W.wx(c.x) - m.body.x, W.wx(c.z) - m.body.z); a.t += dt;
-    if (!W.solid(c.x, c.y, c.z)){ n.act = null; n.redo = true; n.route = null; return [0, 0]; }   /* opened or dug away: maybe a way in now */
-    if (P && P.kind === 'window'){ if (a.t >= T.peekSec) this.nextSpot(m, n); return [0, 0]; }
+    if (!W.solid(c.x, c.y, c.z)){ n.act = null; n.redo = true; n.route = null; return [0, 0]; }   /* opened or broken: maybe a way in now */
+    if (P && P.kind === 'window' && !n.hitIt){ if (a.t >= T.peekSec) this.nextSpot(m, n); return [0, 0]; }
     const door = P && (P.kind === 'door' || P.kind === 'gate'), every = door ? T.knockEvery : T.siegeHitEvery, times = door ? T.knockN : T.siegeHits;
-    a.hitT -= dt; if (a.hitT <= 0){ a.hitT = every; if (door) this.knock(m, c); else this.bash(m, c); if (++a.hits >= times){ a.hitT = 1e9; a.done = a.t + .7; } }
+    a.hitT -= dt; if (a.hitT <= 0){ a.hitT = every; if (door) this.knock(m, c, false, n.hitIt); else this.bash(m, c); if (++a.hits >= times){ a.hitT = 1e9; a.done = a.t + .7; } }
     if (a.done && a.t >= a.done) this.nextSpot(m, n);
     return [0, 0]; },
   /* is there a wall between this hunter and its player? (a straight line at knee and chest height meets a block) */
   walled(m, p){ const W = this.g.world, a = new THREE.Vector3(), b = new THREE.Vector3();
     for (const h of [.4, 1]){ a.set(m.body.x, m.body.y + h, m.body.z); b.set(p.x, p.y + h, p.z); if (W.lineHit(a, b) !== null) return true; } return false; },
   /* one knock: the club swing, the door rocks, a hollow knock (friends see and hear it too) */
-  knock(m, c, remote){ const g = this.g, U = m && m.g.userData; if (U){ U.want = 'attack'; U.play('attack'); }
+  knock(m, c, remote, hurt){ const g = this.g, U = m && m.g.userData; if (U){ U.want = 'attack'; U.play('attack'); }
     g.pieces && g.pieces.wobble(c.x, c.y, c.z); g.sound.piece && g.sound.piece('knock', g.world.center(c.x, c.y, c.z));
+    if (hurt && !remote) this.hurtBlock(m, c);   /* nothing else left to break: the door takes it */
     if (!remote && g.net && g.net.on) g.net.send({ k: 'knock', x: c.x, y: c.y, z: c.z }); },
 
   /* one hit on a wall: the club swing, a puff of dust off the block and a heavy thwack (the house never breaks) */
-  bash(m, c, remote, from){ const g = this.g, U = m && m.g.userData, pos = g.world.center(c.x, c.y, c.z); if (U){ U.want = 'attack'; U.play('attack'); }
+  bash(m, c, remote, from, st){ const g = this.g, U = m && m.g.userData, pos = g.world.center(c.x, c.y, c.z); if (U){ U.want = 'attack'; U.play('attack'); }
     const f = m ? m.body : from; if (f && f.x !== undefined) pos.lerp(new THREE.Vector3(f.x, pos.y, f.z), .45);   /* the face of the block it hit */
-    g.particles.burst(pos, { color: '#CDB892', n: 9, speed: 1.7 }); g.sound.piece && g.sound.piece('bash', pos);
-    if (!remote && g.net && g.net.on) g.net.send({ k: 'bash', x: c.x, y: c.y, z: c.z, mx: m ? +m.body.x.toFixed(2) : undefined, mz: m ? +m.body.z.toFixed(2) : undefined }); },
+    const b = BLOCKS[g.world.get(c.x, c.y, c.z)] || {}; g.particles.burst(pos, { color: b.piece ? '#CDB892' : tint(b.id), n: 9, speed: 1.7 }); g.sound.piece && g.sound.piece('bash', pos);
+    if (remote){ if (st !== undefined) this.cracks.set(c.x, c.y, c.z, st); return; }
+    const s = this.hurtBlock(m, c);
+    if (g.net && g.net.on) g.net.send({ k: 'bash', x: c.x, y: c.y, z: c.z, s, mx: m ? +m.body.x.toFixed(2) : undefined, mz: m ? +m.body.z.toFixed(2) : undefined }); },
+  /* host: one hit's damage on a block (a big skeleton hits bigBash times as hard); shows the crack stage, breaks it when done */
+  hurtBlock(m, c){ const g = this.g, W = g.world, T = TUNING.night, id = W.get(c.x, c.y, c.z), b = BLOCKS[id] || {}, need = breakHits(b.hard, T), i = W.idx(c.x, c.y, c.z);
+    if (!Number.isFinite(need) || !b.solid) return -1;
+    let e = this.dmg.get(i); if (!e || e.id !== id){ e = { id, h: 0 }; this.dmg.set(i, e); }
+    e.h += m && m.big ? T.bigBash : 1; const st = crackStage(e.h, need);
+    if (e.h >= need){ this.dmg.delete(i); this.breakWall(c, b); return -1; }
+    this.cracks.set(c.x, c.y, c.z, st); return st; },
+  /* host: a block gives way (a door goes with its other half): chunks, the crumble, it drops as an item; the world edit is shared and saved like any break */
+  breakWall(c, b){ const g = this.g, W = g.world, p = W.center(c.x, c.y, c.z), cells = [[c.x, c.y, c.z]];
+    if (b.piece && b.piece.kind === 'door'){ const oy = b.piece.upper ? c.y - 1 : c.y + 1; if ((BLOCKS[W.get(c.x, oy, c.z)] || {}).piece?.kind === 'door') cells.push([c.x, oy, c.z]); }
+    for (const [x, y, z] of cells){ const was = W.get(x, y, z); W.set(x, y, z, 0); this.cracks.set(x, y, z, -1); g.bus.emit('block_break', { x, y, z, b: 0, was }); }
+    g.deco && g.deco.clear(c.x, c.z);
+    g.particles.bigChunks && g.particles.bigChunks(p, b.piece ? '#d29a5c' : tint(b.id), 6, .8); g.particles.burst(p, { color: b.piece ? '#d29a5c' : tint(b.id), n: 8, speed: 2.5 });
+    g.sound.crumble && g.sound.crumble(b.id, false);
+    const item = typeof b.drop === 'function' ? b.drop() : b.drop === undefined ? b.id : b.drop; if (item && g.drops) g.drops.spawn(item, p.x, p.y, p.z); },
+  /* every frame, host and friends: cracks follow the world, gone by day; the host forgets the damage at dawn */
+  houseTick(dt){ const g = this.g, T = TUNING.night, night = !!(g.day && g.day.on) && huntHour(g.day.h, T.from, T.to);
+    if (!this.cracks) this.cracks = new WallCracks(g); this.cracks.update(dt, night); if (!night && this.dmg.size) this.dmg.clear(); },
 
   /* what a beaten mob leaves where it fell; a hunter rolls the night loot table, the night card goes to whoever beat it */
   dropLoot(m, pos, byGuest){ const g = this.g;
