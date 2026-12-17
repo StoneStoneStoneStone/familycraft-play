@@ -103,7 +103,8 @@ export function buildTerrain(game, tree){
   for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) layColumn(W, x, z, r);
   addOres(W, r);
   deckCells(W);   // pier + boardwalk floor (buildPier sets it again on every load, so saved worlds get it too). The yard slip stays planks.
-  const [dx, dz] = LAYOUT.yard.dockEnd; for (let x = LAYOUT.yard.slip[0]; x <= dx + 1; x++) for (let z = dz; z <= dz + 1; z++) if (!W.top(x, z)) W.set(x, 2, z, BLOCK.planks);
+  /* the old plank slip over the sea is gone (owner 2026-12-18); older saves lose its one-block planks too */
+  { const [dx, dz] = LAYOUT.yard.dockEnd; for (let x = LAYOUT.yard.slip[0]; x <= dx + 1; x++) for (let z = dz; z <= dz + 1; z++) if (W.get(x, 2, z) === BLOCK.planks && !W.get(x, 1, z) && !W.get(x, 3, z)) W.set(x, 2, z, 0); }
   const rock = foxSpots().rock; if (rock) { const y = W.top(rock[0], rock[1]); if (y) W.set(rock[0], y, rock[1], BLOCK.stone); }
   islandTrees().forEach(([x, z, h]) => tree(W, x, z, h, r));
   W.lock = lock;
@@ -271,12 +272,12 @@ function pierGrass(){
   return pot;
 }
 // The same octagonal lantern sits on a taller gateway stem (owner 2026-12-09, plan A).
-function pierLantern(stem){
+function pierLantern(stem, openRibSides){   /* camp ribs have hidden ends: open triangular rods save 288 triangles across the pair */
   const lamp = new THREE.Group(); lamp.name = 'pier octagonal lantern';
   pierMesh(lamp, pierLathe([[0, 0], [.158, 0], [.168, .022], [.166, .068], [.114, .098], [.087, .126], [.071, stem - .049], [.109, stem - .038], [.119, stem - .021], [.116, stem], [0, stem]], 8), C.oak);
   const glass = new THREE.Mesh(new THREE.CylinderGeometry(.104, .111, .206, 8), new THREE.MeshStandardMaterial({ color: C.cream, emissive: C.sun, emissiveIntensity: TUNING.pier.lampGlow, roughness: .5 }));
   glass.name = 'opal glass'; glass.position.y = stem + .103; lamp.add(glass);
-  const ribs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.005, .006, .21, 6), mat(C.oak), 8);
+  const ribs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.005, .006, .21, openRibSides ?? 6, 1, openRibSides != null), mat(C.oak), 8);
   const rib = new THREE.Object3D();
   for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4; rib.position.set(.108 * Math.sin(a), glass.position.y, .108 * Math.cos(a)); rib.updateMatrix(); ribs.setMatrixAt(i, rib.matrix); }
   lamp.add(ribs);
@@ -567,8 +568,99 @@ export function buildYard(game){
   // flags: bunting over the leg between two poles, and a flag on each mooring pile at the slip's end
   const flagRun = (a, b, n) => { rope(g, a, b, .22, C.cream, .016); for (let i = 1; i < n; i++){ const t = i / n, p = a.clone().lerp(b, t); p.y -= .22 * 4 * t * (1 - t); const m = new THREE.Mesh(new THREE.ConeGeometry(.11, .24, 3), mat(C.teal)); m.rotation.x = Math.PI; m.scale.z = .2; m.rotation.y = Math.PI / 2; m.position.set(p.x, p.y - .12, p.z); g.add(m); } };
   const p1 = wcol(game, fx + 1, fz - 1), p2 = wcol(game, fx + 1, fz + 2); [p1, p2].forEach(p => cyl(g, .06, 2, C.bark, p.x, p.y + 1, p.z, 8)); flagRun(V3(p1.x, p1.y + 1.95, p1.z), V3(p2.x, p2.y + 1.95, p2.z), 6);
-  [ez, ez + 1].forEach(z => { const x = ex + 1; cyl(g, .11, 1.5, C.bark, wx(x), 2.75, wx(z), 10); cyl(g, .13, .06, C.oakL, wx(x), 3.53, wx(z), 10); });
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(.5, .32), new THREE.MeshStandardMaterial({ color: C.teal, side: THREE.DoubleSide, roughness: .8 })); fl.position.set(wx(ex + 1) - .25, 3.4, wx(ez)); g.add(fl); cyl(g, .02, .5, C.cream, wx(ex + 1), 3.65, wx(ez), 6);
+  game.scene.add(g); return g;
+}
+
+// The captain's camp on the sand south of the yard path (owner pick B 2026-12-18): his crate stage, two lanterns, a striped tent,
+// a sea chest, a brass telescope on the skull island, bunting, and KayKit crates, barrels, planks, rope and storm junk
+export function buildCaptainCamp(game){
+  const H = TUNING.harbour, P = H.camp, [fx, fz] = LAYOUT.yard.frame, g = new THREE.Group(), navy = '#2C3E66';
+  g.name = 'captain camp';
+  const at = (key, offsets = P) => {
+    const p = new THREE.Group(); p.name = key; p.position.copy(wcol(game, fx + offsets[key + 'Dx'], fz + offsets[key + 'Dz'])); g.add(p); return p;
+  };
+  const face = (p, target) => p.rotation.y = Math.atan2(target.x - p.position.x, target.z - p.position.z);
+  const knob = (p, x, y, z, c) => { const m = pierMesh(p, new THREE.IcosahedronGeometry(H.knobR), c); m.position.set(x, y, z); };
+  // Flat cloth and inlaid braces only need a front and a back, even up close.
+  const sheet = (p, c, a, b, d, e) => {
+    const geo = new THREE.BufferGeometry(), points = e ? [a,b,d,a,d,e] : [a,b,d];
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3)); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, clay(c, { side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; p.add(m);
+  };
+  const crate = (p, y, scale) => {
+    const q = new THREE.Group(), w = H.crateW, h = H.crateH, s = H.slat, r = w / 2 - s, t = s / 2;
+    q.position.y = y; q.scale.setScalar(scale); p.add(q);
+    box(q, w - s, h - 2*s, w - s, C.oakL, 0, h/2, 0);
+    for (const edge of [t, h-t]) box(q, w, s, w, C.bark, 0, edge, 0);
+    for (const sign of [-1,1]) for (const side of [-1,1]){
+      box(q, s, h - 2*s, s, C.bark, sign*(r+t), h/2, side*(r+t));
+      const panel = new THREE.Group(); q.add(panel); panel.rotation.y = Math.atan2(sign, side) + Math.PI/4;
+      for (const k of [-1,1]){
+        const z = r + t + (k+2)*t/4;
+        sheet(panel, C.bark, [-k*r,s,z], [-k*r,s+s,z], [k*r,h-s,z], [k*r,h-s-s,z]);
+      }
+    }
+  };
+  const dais = at('captain', H); crate(dais, 0, 1);
+  for (const key of ['westLamp','eastLamp']){
+    const p = at(key), lamp = pierLantern(H.lampStem, H.lampRibSides), glass = lamp.getObjectByName('opal glass');
+    lamp.scale.setScalar(H.lampScale); p.add(lamp);
+    game.day?.lamp(p.position.clone().add(V3(0, glass.position.y * H.lampScale + H.lampLift, 0)), glass.material, H.lampRange);
+  }
+  const tent = at('tent'), w = H.tentW/2, h = H.tentH, d = H.tentD/2, r = H.poleR, step = H.tentD/H.stripes;
+  face(tent, tent.position.clone().add(V3(-1, 0, .25)));   /* door (navy flaps) looks west, at kids coming up the x70 path */
+  bar(tent, V3(0,h,-d-r), V3(0,h,d+r), r, C.oak);
+  sheet(tent, C.cream, [-w,0,-d], [w,0,-d], [0,h,-d]);
+  for (const k of [-1,1]){
+    knob(tent, 0, h, k*(d+r), C.cream);
+    for (let i = 0; i < H.stripes; i++){
+      const z = i*step-d;
+      sheet(tent, i%2 ? C.cream : C.berry, [0,h,z], [k*w,0,z], [k*w,0,z+step], [0,h,z+step]);
+    }
+    const x = k*w*H.tieX, y = h*H.tieY, tie = [x,y,d];
+    sheet(tent, navy, [0,h,d], [k*w,0,d], tie, [0,h-H.knobR,d]);
+    sheet(tent, navy, tie, [k*w,0,d], [x,0,d]);
+    knob(tent, x, y, d, C.sun);
+  }
+  const chest = at('chest'), a = H.chestW, b = H.chestH, lid = H.lidR, band = H.band;
+  face(chest, dais.position);
+  const lidPiece = (x, width, radius, c) => {
+    const m = pierMesh(chest, new THREE.CylinderGeometry(radius, radius, width, H.facets, 1, false, 0, Math.PI), c);
+    m.rotation.z = Math.PI/2; m.position.set(x,b,0);
+  };
+  box(chest, a,b,lid*2, navy, 0,b/2,0); lidPiece(0,a,lid,navy);
+  for (const x of [band-a/2,a/2-band]){
+    box(chest, band,b,lid*2+r, C.sun, x,b/2,0); lidPiece(x,band,lid+r/2,C.sun);
+  }
+  box(chest, band*2,band*2,band, C.sun, 0,b,lid); box(chest, r,band,r, C.bark, 0,b,lid+band/2);
+  // KayKit pieces (owner 2026-12-18: real crates and wreckage, not a recipe sign)
+  const kit = (p, name, size) => propInto(p, name, { size });
+  kit(at('cargo'), 'kk-crates', H.cargoH); kit(at('barrel'), 'kk-barrels', H.barrelH);
+  H.wreck.forEach(([name, dx, dz, size, yaw], i) => { const p = new THREE.Group(); p.name = 'wreck ' + i; p.position.copy(wcol(game, fx + dx, fz + dz)); p.rotation.y = yaw; g.add(p); kit(p, name, size); });
+  // Sight along local +z to the actual horizon prop, even if the dock or tripod moves.
+  const scope = at('scope'), pivot = V3(0,H.tripodH,0), tube = new THREE.Group(), l = H.tubeL/2;
+  face(scope, game.scene.getObjectByName('skull island far away').position);
+  for (let i = 0; i < H.legs; i++){
+    const angle = i*2*Math.PI/H.legs;
+    bar(scope, V3(Math.sin(angle)*H.tripodR,r*H.tripodR/Math.hypot(H.tripodR,H.tripodH),Math.cos(angle)*H.tripodR), pivot, r, C.oak);
+  }
+  scope.add(tube); tube.position.copy(pivot); tube.rotation.x = Math.PI/2-H.pitch;
+  cyl(tube,H.tubeR-r,H.tubeL,C.sun,0,0,0,H.ringSides,H.tubeR);
+  cyl(tube,H.tubeR,band,C.oak,0,0,0,H.ringSides);
+  cyl(tube,H.tubeR+r/2,band,C.cream,0,l,0,H.ringSides);
+  cyl(tube,H.tubeR-r/2,r,C.teal,0,l+band/2,0,H.ringSides);
+  kit(at('boards'), 'kk-planks', H.boardsH); kit(at('coil'), 'kk-rope', H.coilH);   /* what the boat needs, piled beside its frame */
+  const [left,right] = ['westPole','eastPole'].map(key => {
+    const p = at(key); cyl(p,r,H.lineH,C.bark,0,H.lineH/2,0,H.facets); knob(p,0,H.lineH,0,C.sun);
+    return p.position.clone().add(V3(0,H.lineH,0));
+  });
+  rope(g,left,right,H.lineSag,C.cream,H.lineR);
+  const point = t => { const v = left.clone().lerp(right,t); v.y -= H.lineSag*(1-Math.abs(2*t-1)); return v; };
+  const half = H.flagW/(2*(left.distanceTo(right) || H.flagW)), colours = [navy,C.sun,C.teal];
+  for (let i = 0; i < H.flags; i++){
+    const t = (i+1)/(H.flags+1), tip = point(t); tip.y -= H.flagH;
+    sheet(g, colours[i%colours.length], point(t-half).toArray(), point(t+half).toArray(), tip.toArray());
+  }
   game.scene.add(g); return g;
 }
 

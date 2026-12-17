@@ -18,7 +18,7 @@ import { Fishing } from './fishing.js';
 import { Kradok, KradokShop, KRADOK, KRADOK_PROPS } from './kradok.js';
 import { registerNpc } from '../entity/npc.js';
 import { SPOT_HABITAT } from './fishing-rules.js';
-import { ISLAND, locked, deckLocked, columnNatural, buildTerrain, scatter, buildPier, buildRacePlot, buildHostScenes, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, buildJetty, buildPlatform, platformTop, signSpots, foxSpots, TREE_GROUND, addOres, buildMinePortal, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
+import { ISLAND, locked, deckLocked, columnNatural, buildTerrain, scatter, buildPier, buildRacePlot, buildHostScenes, buildWater, buildSites, buildTrailArch, buildYard, buildCaptainCamp, buildCatPads, buildJetty, buildPlatform, platformTop, signSpots, foxSpots, TREE_GROUND, addOres, buildMinePortal, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
 import { LAYOUT, isWater, lockedBase, topAt, bankLocked, robotSpots } from './island-layout.js';
 import { layoutEnv, castCell, stopPlans, jettyPlans, stopRing, treeShade, aimCells } from './stop-ring.js';
 import { leadTravel } from './dungeon/travel.js';
@@ -142,12 +142,12 @@ export default {
     if (!joining && Object.keys(pending).length) game.saveSoon();
     if (joining && progress.mineLoot){ delete progress.mineLoot; store.set(HOME_SAVE, progress); }   /* a guest never saves the home, so the mine's gains are taken off once they are in the bag (never added twice) */
     // places that wait for their islanders (mole, pangolin, frog sites; the rabbit and turtle plot: the robots' tinker yard stands there, see below), the boatyard and the cat shelves: props only, no NPCs yet
-    this.sites = TUNING.sites.show ? buildSites(game) : []; this.robotYard = buildRobotYard(game); this.yardSound = createYardSound(game.sound); this.robotYard.onPress = () => this.yardSound.press();   /* the robots' tinker yard replaces the trail arch (owner 2026-12-10) */ this.yard = buildYard(game);
+    this.sites = TUNING.sites.show ? buildSites(game) : []; this.robotYard = buildRobotYard(game); this.yardSound = createYardSound(game.sound); this.robotYard.onPress = () => this.yardSound.press();   /* the robots' tinker yard replaces the trail arch (owner 2026-12-10) */ this.yard = buildYard(game); this.skull = skullProxy(game); buildCaptainCamp(game);
     this.fishJetty = buildJetty(game); this.platforms = LAYOUT.platforms.map(p => p && buildPlatform(game, p));   /* fishing stop 1's beach jetty and the platforms at stops 2-5 (owner 2026-12-10) */
     this.catPads = buildCatPads(game); this.buildFishSpots(game);
     this.fishing = new Fishing(game, saved && saved.fishing, LAYOUT.catPads);   /* the fishing loop (owner 2026-12-09): cast, nibbles, bite, catch card, fish book */
     /* the family boat (owner 2026-12-05): built at the yard from planks and rope, moored at the end of the yard's jetty, sails to the skull island */
-    this.boatBuilt = !!(saved?.boat ?? saved?.boatBuilt); this.skull = skullProxy(game); this.buildBoard(game);
+    this.boatBuilt = !!(saved?.boat ?? saved?.boatBuilt); this.buildBoard(game);
     if (this.boatBuilt) this.placeBoat(game);
     const arrive = sessionStorage.getItem('fc-arrive'); sessionStorage.removeItem('fc-arrive');
     const sp = saved && saved.player, off = sp && (Math.abs(sp.x) > W.H0 - 1 || Math.abs(sp.z) > W.H0 - 1 || this.deckCell(Math.round(sp.x + W.H0), Math.round(sp.z + W.H0)));
@@ -222,8 +222,8 @@ export default {
   stopCellFree(W, x, z){ const J = LAYOUT.jetty.deck;
     return x >= J[0] && x <= J[1] && z >= J[2] && z <= J[3] ? deckLocked(W, x, z) : columnNatural(W, x, z); },
   deckCell(x, z){ const [cx, cz] = this.dock; return x >= cx - 2 && x <= cx + 2 && z >= cz && z <= cz + 1; },
-  get dock(){ const [ex, ez] = LAYOUT.yard.dockEnd; return [ex + 4, ez]; },   /* the middle of the deck: five cells long, its stern against the jetty's end */
-  deckY(game){ const [ex, ez] = LAYOUT.yard.dockEnd; return game.world.top(ex + 1, ez) - 1; },   /* one step down from the jetty */
+  get dock(){ const [ex, ez] = LAYOUT.yard.dockEnd; return [ex, ez]; },   /* the middle of the deck: five cells long, its stern against the yard's shore (the old plank slip is gone, owner 2026-12-18) */
+  deckY(game){ const [ex, ez] = LAYOUT.yard.dockEnd; return game.world.top(ex - 3, ez) + 1; },   /* one step up from the shore cell at its stern */
   buildBoard(game){
     const W = game.world, [fx, fz] = LAYOUT.yard.frame, bx = fx - 1, bz = fz + 1;
     this.boardAt = { x: W.wx(bx), y: W.top(bx, bz), z: W.wx(bz) + .3 };
@@ -238,7 +238,7 @@ export default {
     if (key === this.boardKey) return; this.boardKey = key;
     if (this.board){ this.board.removeFromParent(); this.board.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); }); }
     const lines = this.boatBuilt ? ['เรือครอบครัว / Family boat', 'พร้อมออกเรือ / Ready to sail'] : ['ต่อเรือ / Build a boat', `ไม้แผ่น Planks ${p}/${T.planks}`, `เชือก Rope ${r}/${T.rope}`];
-    const b = this.board = islandSign(lines, 2.1, this.boatBuilt ? .7 : .95, .6); b.position.set(this.boardAt.x, this.boardAt.y, this.boardAt.z); b.rotation.y = -Math.PI / 2; game.scene.add(b);
+    /* no recipe sign any more (owner 2026-12-18: it looked bad); Captain Walrus tells the counts and the Build button still shows beside the frame */ void lines;
   },
   tryBuildBoat(game){
     if (this.boatBuilt) return false; const T = TUNING.boat, I = game.inv, P = game.player.body;
@@ -345,7 +345,7 @@ export default {
     if (m.boat) this.showBoat(game);
     else if (!m.boat && this.boatBuilt){ this.boatBuilt = false; if (this.boat) this.boat.visible = false; if (this.boatRing){ this.boatRing.dispose(); this.boatRing = null; } const f = this.yard.getObjectByName('boat frame'); if (f) f.visible = true; this.drawBoard(game); }
   },
-  jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 1), z: W.wx(ez) + .5 }; },
+  jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 4), z: W.wx(ez) + .5 }; },   /* the yard shore beside the boat */
   save(game){ const P = game.player;
     return { ...(this.sail && { player: { ...this.jetty(game), hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: -Math.PI / 2 } }), boat: !!this.boatBuilt, walrus: this.walrus?.save() ?? this.saved?.walrus, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
     dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, day: game.day.d, regrow: this.regrow ? this.regrow.save() : undefined, oreRegrow: this.oreRegrow ? this.oreRegrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, field3: 1, beach2: 1, minePad: 1, mineRoad: 1, banks1: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), robots: this.robots ? this.robots.save() : (this.saved && this.saved.robots), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade), fishing: this.fishing ? this.fishing.save() : (this.saved && this.saved.fishing) }; }

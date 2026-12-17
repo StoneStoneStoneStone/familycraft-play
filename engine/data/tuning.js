@@ -132,7 +132,23 @@ export const TUNING = {
   npcVoice: { beaver: 'A', sing: 'A', otter: 'A', buffy: 'C', volume: .3, everyLetters: 4, maxPerLine: 8, recordedMax: 1 },   // islander voice blips as talk lines appear (owner 2026-12-16, fx/voices.js, listen on sounds.html): option per islander (beaver A hum / B bwom, sing = Zoomy Fox A chirp / B yip, otter A bossy blub / B bubbles, buffy A grunt / B hmph / C grunt + anvil tink), loudness, one blip every N letters, most blips per line, blips on a line that also has a recorded voice clip
   leaves: { drop: .6 },   /* chance a broken leaf block gives a leaf (when no apple fell); 3 leaves twist into 2 rope */
   boat: { planks: 12, rope: 3, speed: 5, offshore: 28, sail: 14, ring: 1.6, giveUp: 14 },   /* family boat (owner 2026-12-05): recipe, sailing speed in cells per second, how far out the skull island sits on the horizon, how many cells the boat sails before the skull island loads (less than offshore, so it never sails into the far silhouette), radius of the boarding ring on the deck, seconds before a trip that never started brings the boat back to the jetty */
-  harbour: { captainDx: -3, captainDz: -1, captainSize: 1.6, captainYaw: -.9 },   /* beside the bow, looking back along the slip */
+  harbour: { captainDx: -4, captainDz: 2, captainSize: 1.6, captainYaw: -.64,   /* faces south-west, down the brick path kids walk up (x70) */
+    crateH: .5, crateW: .9, slat: .07, lampStem: .14, lampScale: 1.45,
+    lampLift: .15, lampRange: 3.9, lampRibSides: 3, tentW: 2.2, tentD: 1.8, tentH: 1.6, stripes: 5,
+    tieX: .54, tieY: .32, poleR: .055, knobR: .1, chestW: .87, chestH: .38,
+    lidR: .27, band: .085, barrelH: .8, cargoH: 1.05, boardsH: .42, coilH: .32,
+    wreck: [['kk-box', -1, -1, .7, .3], ['kk-pallet', 1, -1, .22, .6], ['kk-log', 2, -2, .36, 1.2], ['kk-plank', 3, -1, .12, -.5], ['kk-box', -2, -2, .55, -.4]],   /* KayKit storm junk north of the frame: [model, dx, dz, height, turn] */
+    tripodH: .92,
+    tripodR: .39, tubeL: 1.05, tubeR: .115, pitch: .18, lineH: 2.2,
+    lineSag: .22, lineR: .02, flags: 7, flagW: .59, flagH: .48, facets: 6,
+    ringSides: 8, legs: 3,
+    camp: {   /* cell offsets from the frame; the dais shares the captain's own offsets */
+      westLampDx: -6, westLampDz: 2, eastLampDx: -2, eastLampDz: 2, tentDx: -3, tentDz: 7,
+      chestDx: -5, chestDz: 5, cargoDx: -1, cargoDz: 8, barrelDx: -1, barrelDz: 6,
+      scopeDx: -1, scopeDz: 4, coilDx: -1, coilDz: 2, boardsDx: -1, boardsDz: 3,
+      westPoleDx: 0, westPoleDz: 4, eastPoleDx: 0, eastPoleDz: 9,
+    }
+  },
   dungeonRoom: { fillLight: 1.25, brazierLight: 24, reach: 1.35, loadingFogNear: 12, loadingFogFar: 30 },   // dungeon ambient light, brazier light and interaction radius
   dungeonExplore: { reach: 1.35, hintAfterTries: 2, assistAfterTries: 3 },
   dungeonKeySpot: { plateReach: .43, plateFootHeight: .24, plateDrop: .06, pressSec: .3, splitSec: .5, riseSec: .8, glideSec: 1.4,
@@ -166,6 +182,7 @@ export const FIELDS = {
   critter:['hp', 'speed', 'sight', 'respawn', 'roam'],
   tuning: Object.fromEntries(Object.entries(TUNING).map(([k, v]) => [k, Object.keys(v)]))
 };
+export const signedHarbour = key => key === 'captainYaw' || key === 'pitch' || /D[xz]$/.test(key);
 const num = v => typeof v === 'number' && isFinite(v) && v >= 0 && v < 1e5, HEX = /^#[0-9a-fA-F]{6}$/, OPT = /^[A-Z]$/;
 
 // the current values, as plain data (what the editor shows and what gets saved)
@@ -189,8 +206,16 @@ export function apply(d){
   if (Array.isArray(d.recipes) && d.recipes.length){ const ok = d.recipes.filter(r => r && ITEMS[r.out] && num(r.n) && r.n >= 1 && r.need && Object.keys(r.need).length && Object.entries(r.need).every(([i, n]) => ITEMS[i] && num(n) && n >= 1));
     if (ok.length) RECIPES.splice(0, RECIPES.length, ...ok.map(r => ({ out: r.out, n: Math.round(r.n), need: Object.fromEntries(Object.entries(r.need).map(([i, n]) => [i, Math.round(n)])) }))); }
   restoreBoneSwordRecipe();
-  // numbers copy over at any depth (TUNING.bridge.cap.wood ...); only keys TUNING already has, only finite non-negative numbers
-  const deep = (dst, src) => { for (const k of Object.keys(dst)){ const v = src && src[k]; if (dst[k] && typeof dst[k] === 'object') deep(dst[k], v); else if (typeof dst[k] === 'string' ? (OPT.test(dst[k]) ? OPT.test(v) : HEX.test(v)) : num(v)) dst[k] = v; } };   /* colours (fish shadows) copy as #rrggbb only; sound options (fishing.reelSound, npcVoice.beaver...) as one capital letter */
+  // numbers copy over at any depth (TUNING.bridge.cap.wood ...); only keys TUNING already has, only harbour angles and cell offsets can go negative
+  const deep = (dst, src) => {
+    for (const k of Object.keys(dst)){
+      const v = src?.[k];
+      if (dst[k] && typeof dst[k] === 'object') deep(dst[k], v);
+      else if ((dst === TUNING.harbour || dst === TUNING.harbour.camp) && signedHarbour(k)){
+        if (typeof v === 'number' && num(Math.abs(v)) && (!/D[xz]$/.test(k) || Number.isInteger(v))) dst[k] = v;
+      } else if (typeof dst[k] === 'string' ? (OPT.test(dst[k]) ? OPT.test(v) : HEX.test(v)) : num(v)) dst[k] = v;
+    }
+  };
   if (d.tuning) deep(TUNING, d.tuning);
   if (KINDS.bonelet){ KINDS.bonelet.hp = TUNING.boss.minionHp; KINDS.bonelet.speed = TUNING.bossFx.minionSpeed; }
 }

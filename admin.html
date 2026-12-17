@@ -60,7 +60,7 @@ input.changed{border-color:var(--fc-sun);background:#fff7dc}
 <main id="main"></main>
 <div class="toast" id="toast"></div>
 <script type="module">
-import { snapshot, apply, TUNING, fetchPublished } from './engine/data/tuning.js';
+import { snapshot, apply, TUNING, signedHarbour, fetchPublished } from './engine/data/tuning.js';
 import { BLOCKS } from './engine/world/voxel.js';
 import { ITEMS, MATS } from './engine/items/items.js';
 
@@ -164,7 +164,28 @@ Object.assign(TUNE_TH, {
 Object.assign(TUNE_TH.bossFxFields ??= {}, { cameraRadius:'ระยะกล้องจากจุดเล็ง', cameraHeight:'ความสูงกล้องเหนือจุดเล็ง', cameraAim:'สัดส่วนการเล็งกล้องเข้าหาบอส', cameraFollow:'ความเร็วการติดตามของกล้อง', cameraFov:'มุมมองกล้องในห้องบอส (องศา)', cameraLift:'ความสูงเพิ่มของจุดเล็งกล้อง' });
 Object.assign(TUNE_TH, { leaves:'ใบไม้', leavesFields:{ drop:'โอกาสได้ใบไม้เมื่อทุบใบไม้ (0-1; ใบไม้ 3 ใบ บิดเป็นเชือก 2 เส้น)' } });
 Object.assign(TUNE_TH, { boat:'เรือครอบครัว', boatFields:{ planks:'ไม้แผ่นที่ใช้ต่อเรือ', rope:'เชือกที่ใช้ต่อเรือ', speed:'ความเร็วเรือ (ช่องต่อวินาที)', offshore:'เกาะกระดูกอยู่ห่างฝั่งกี่ช่อง', sail:'เรือแล่นกี่ช่องก่อนถึงเกาะกระดูก', ring:'รัศมีวงขึ้นเรือบนดาดฟ้า', giveUp:'ออกเรือไม่สำเร็จ พาเรือกลับท่าหลัง (วินาที)' } });
-Object.assign(TUNE_TH, { harbour:'ท่าเรือผจญภัย', harbourFields:{ captainDx:'ระยะกัปตันจากโครงเรือตามแกน X (ช่อง)', captainDz:'ระยะกัปตันจากโครงเรือตามแกน Z (ช่อง)', captainSize:'ความสูงกัปตัน (ช่อง)', captainYaw:'มุมหันของกัปตันขณะยืนรอ (เรเดียน)' } });
+Object.assign(TUNE_TH, { harbour:'ท่าเรือผจญภัย', harbourFields:{ captainDx:'ระยะกัปตันจากโครงเรือตามแกน X (ช่อง)', captainDz:'ระยะกัปตันจากโครงเรือตามแกน Z (ช่อง)', captainSize:'ความสูงกัปตัน (ช่อง)', captainYaw:'มุมหันของกัปตันขณะยืนรอ (เรเดียน)',
+  crateH: 'ความสูงลังที่กัปตันยืน (ช่อง)', crateW: 'ความกว้างลัง (ช่อง)', slat: 'ความหนาไม้ขอบลัง (ช่อง)',
+  lampStem: 'ความสูงฐานตะเกียง (ช่อง)', lampScale: 'ขนาดตะเกียง (เท่า)',
+  lampRibSides: 'จำนวนเหลี่ยมซี่ตะเกียง (ด้าน)', lampLift: 'ระยะยกแสงเหนือแก้ว (ช่อง)', lampRange: 'ระยะแสงตะเกียง (ช่อง)', tentW: 'ความกว้างเต็นท์ (ช่อง)',
+  tentD: 'ความลึกเต็นท์ (ช่อง)', tentH: 'ความสูงสันเต็นท์ (ช่อง)', stripes: 'จำนวนแถบผ้า (แถบ)',
+  tieX: 'ตำแหน่งผูกม่านตามความกว้างครึ่งเต็นท์ (สัดส่วน)', tieY: 'ความสูงปมผ้าต่อความสูงเต็นท์ (สัดส่วน)', poleR: 'รัศมีเสาไม้ (ช่อง)',
+  knobR: 'รัศมีหัวเสา (ช่อง)', chestW: 'ความกว้างหีบ (ช่อง)', chestH: 'ความสูงตัวหีบ (ช่อง)',
+  lidR: 'รัศมีฝาหีบ (ช่อง)', band: 'ความกว้างแถบทอง (ช่อง)', barrelH: 'ความสูงกองถัง KayKit', cargoH: 'ความสูงกองลัง KayKit', boardsH: 'ความสูงกองไม้แผ่น KayKit ข้างโครงเรือ', coilH: 'ความสูงขดเชือก KayKit', wreck: 'ซากหลังพายุ KayKit [รุ่น, dx, dz, สูง, หมุน] นับจากโครงเรือ', tripodH: 'ความสูงขาตั้งกล้อง (ช่อง)',
+  tripodR: 'ระยะกางขากล้อง (ช่อง)', tubeL: 'ความยาวกล้อง (ช่อง)', tubeR: 'รัศมีกล้อง (ช่อง)',
+  pitch: 'มุมเงยกล้อง (เรเดียน)', lineH: 'ความสูงราวธง (ช่อง)',
+  lineSag: 'ระยะหย่อนราวธง (ช่อง)', lineR: 'รัศมีเชือกราวธง (ช่อง)', flags: 'จำนวนธง (ผืน)',
+  flagW: 'ความกว้างธง (ช่อง)', flagH: 'ความยาวธง (ช่อง)', facets: 'จำนวนเหลี่ยมไม้กลม (ด้าน)',
+  ringSides: 'จำนวนเหลี่ยมขดเชือก (ด้าน)',
+  legs: 'จำนวนขากล้อง (ขา)', westLampDx: 'ระยะตะเกียงตะวันตกจากโครงเรือแกน X (ช่อง)', westLampDz: 'ระยะตะเกียงตะวันตกจากโครงเรือแกน Z (ช่อง)',
+  eastLampDx: 'ระยะตะเกียงตะวันออกจากโครงเรือแกน X (ช่อง)', eastLampDz: 'ระยะตะเกียงตะวันออกจากโครงเรือแกน Z (ช่อง)', tentDx: 'ระยะเต็นท์จากโครงเรือแกน X (ช่อง)',
+  tentDz: 'ระยะเต็นท์จากโครงเรือแกน Z (ช่อง)', chestDx: 'ระยะหีบจากโครงเรือแกน X (ช่อง)', chestDz: 'ระยะหีบจากโครงเรือแกน Z (ช่อง)',
+  cargoDx: 'ระยะลังเสบียงจากโครงเรือแกน X (ช่อง)', cargoDz: 'ระยะลังเสบียงจากโครงเรือแกน Z (ช่อง)', barrelDx: 'ระยะถังจากโครงเรือแกน X (ช่อง)',
+  barrelDz: 'ระยะถังจากโครงเรือแกน Z (ช่อง)', scopeDx: 'ระยะกล้องส่องทางไกลจากโครงเรือแกน X (ช่อง)', scopeDz: 'ระยะกล้องส่องทางไกลจากโครงเรือแกน Z (ช่อง)',
+  coilDx: 'ระยะขดเชือกจากโครงเรือแกน X (ช่อง)', coilDz: 'ระยะขดเชือกจากโครงเรือแกน Z (ช่อง)', boardsDx: 'ระยะกองไม้จากโครงเรือแกน X (ช่อง)',
+  boardsDz: 'ระยะกองไม้จากโครงเรือแกน Z (ช่อง)', westPoleDx: 'ระยะเสาธงตะวันตกจากโครงเรือแกน X (ช่อง)', westPoleDz: 'ระยะเสาธงตะวันตกจากโครงเรือแกน Z (ช่อง)',
+  eastPoleDx: 'ระยะเสาธงตะวันออกจากโครงเรือแกน X (ช่อง)', eastPoleDz: 'ระยะเสาธงตะวันออกจากโครงเรือแกน Z (ช่อง)',
+} });
 Object.assign(TUNE_TH, { dungeonWaves:'คลื่นมอนสเตอร์ในดันเจี้ยน', largeParty:'จำนวนผู้เล่นขั้นต่ำของทีมใหญ่', smallJellies:'จำนวนเจล M1 ทีมเล็ก', largeJellies:'จำนวนเจล M1 ทีมใหญ่', smallSpikies:'จำนวนตัวหนาม M1 ทีมเล็ก', largeSpikies:'จำนวนตัวหนาม M1 ทีมใหญ่', firstReds:'จำนวนก้อนลาวาคลื่นแรก', smallReds:'จำนวนก้อนลาวาคลื่นสองทีมเล็ก', largeReds:'จำนวนก้อนลาวาคลื่นสองทีมใหญ่', mixedJellies:'จำนวนเจลในคลื่นผสม', waveRestSec:'พักระหว่างคลื่น (วินาที)', cueGapSec:'ช่วงห่างระหว่างสัญญาณเตือน (วินาที)', redHp:'พลังชีวิตก้อนลาวา', redWarnSec:'เวลาเตือนของก้อนลาวา (วินาที)', redChargeCells:'ระยะพุ่งของก้อนลาวา (ช่อง)', redHeartDamage:'ความเสียหายจากก้อนลาวา (2 = 1 หัวใจ)', redRestSec:'เวลาพักของก้อนลาวา (วินาที)', redChargeSpeed:'ความเร็วพุ่งของก้อนลาวา (ช่องต่อวินาที)', jellyWarnSec:'เวลาเตือนของเจล (วินาที)', jellyLeapCells:'ระยะกระโดดของเจล (ช่อง)', jellyLeapLift:'แรงกระโดดของเจล', spikyWarnSec:'เวลาเตือนของตัวหนาม (วินาที)', spikyRushCells:'ระยะพุ่งของตัวหนาม (ช่อง)', lightStepSec:'ช่วงเวลาระหว่างไฟนำทางแต่ละดวง (วินาที)', waveRushSpeedFactor:'ตัวคูณความเร็วพุ่งของเจลและตัวหนาม', waveRushDamage:'ความเสียหายจากเจลและตัวหนาม', waveHitHeight:'ระยะต่างระดับที่โดนท่าพุ่ง (ช่อง)' });
 Object.assign(TUNE_TH, { dungeonLoot:'กล่องและถังในดันเจี้ยน', propHits:'จำนวนครั้งที่ฟันจนแตก', emptyChance:'โอกาสไม่เจอของ', coinChance:'โอกาสเจอเหรียญ', appleChance:'โอกาสเจอแอปเปิล', coinMin:'เหรียญขั้นต่ำต่อกล่อง', coinMax:'เหรียญสูงสุดต่อกล่อง', gelShare:'สัดส่วนเจลเมื่อสุ่มได้เจลหรือเมล็ด', creamMix:'สัดส่วนสีครีมบนของที่แตกได้', stoneMix:'สัดส่วนสีหินบนของตกแต่ง', woodGlow:'แสงเรืองบนเนื้อไม้', rimRange:'ระยะที่เริ่มเห็นขอบเรืองแสง', rimGlow:'ความสว่างของขอบเรืองแสง', propReach:'ระยะฟันกล่อง', propHitHeight:'ความสูงต่างกันสูงสุดที่ยังฟันโดน', remoteReachPad:'ระยะเผื่อการส่งตำแหน่งของแขก', wobbleSec:'เวลาที่กล่องสั่น (วินาที)', wobbleSize:'แรงสั่นของกล่อง', chunkCount:'จำนวนเศษไม้', chunkSize:'ขนาดเศษไม้', chunkSec:'เวลาที่เศษไม้จางหาย (วินาที)', lootLift:'ความสูงที่ของตกออกมา' });
 Object.assign(TUNE_TH, { dungeonRoom:'ห้องดันเจี้ยน', fillLight:'ความสว่างโดยรวม', brazierLight:'ความสว่างของกระถางไฟ', reach:'ระยะใช้งาน' });
@@ -297,11 +318,11 @@ function colorInp(path, val){ const i = document.createElement('input'); i.type 
 function choiceInp(path, val){ const i = document.createElement('select'); (SOUND_OPTS[path.at(-1)] || [val]).forEach(o => i.add(new Option(o, o))); i.value = val; const def = path.reduce((o, k) => o?.[k], DEF); i.classList.toggle('changed', def !== undefined && val !== def);
   i.onchange = () => { let o = D; path.slice(0, -1).forEach(k => o = o[k] ??= {}); o[path.at(-1)] = i.value; i.classList.toggle('changed', def !== undefined && i.value !== def); outs(); };
   return i; }
-function inp(path, val, step = .1, w){ const i = document.createElement('input'); i.type = 'number'; i.step = step; i.min = path.at(-1) === 'stack' ? 1 : 0; i.value = val; if (w) i.style.width = w;
+function inp(path, val, step = .1, w){ const i = document.createElement('input'); i.type = 'number'; i.step = step; if (path[1] !== 'harbour' || !signedHarbour(path.at(-1))) i.min = path.at(-1) === 'stack' ? 1 : 0; i.value = val; if (w) i.style.width = w;
   if (path[1] === 'dungeonLight' && typeof val === 'string'){ i.type = 'text'; i.value = val; i.readOnly = true; return i; }
   if (path[1] === 'bossAura' && path[2] === 'auraSmokeColor'){ i.type = 'text'; i.value = val; i.readOnly = true; return i; }
   const def = path.reduce((o, k) => o?.[k], DEF); if (def !== undefined && +val !== +def) i.classList.add('changed');
-  i.oninput = () => { const v = parseFloat(i.value); if (!isFinite(v) || v < +i.min) return; let o = D; path.slice(0, -1).forEach(k => o = o[k] ??= {}); o[path.at(-1)] = v; i.classList.toggle('changed', def !== undefined && v !== +def); outs(); };
+  i.oninput = () => { const v = parseFloat(i.value); if (!isFinite(v) || (i.min && v < +i.min) || (path[1] === 'harbour' && step === 1 && !Number.isInteger(v))) return; let o = D; path.slice(0, -1).forEach(k => o = o[k] ??= {}); o[path.at(-1)] = v; i.classList.toggle('changed', def !== undefined && v !== +def); outs(); };
   return i; }
 const chip = (txt, n, cls = '') => `<span class="chip ${cls}">${txt} <b>${n}</b></span>`;
 let outs = () => {};
@@ -355,7 +376,7 @@ function render(){
     const tb = tbl(['ค่า', 'ตัวเลข', 'ผลลัพธ์']);
     const flat = (o, path) => Object.entries(o).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, [...path, k]) : [[[...path, k], v]]);   // nested groups (bridge.cap.wood) show as one row each
     for (const [path, v] of flat(D.tuning, [])){ const g = path[0], f = path.at(-1), th = k => (g === 'swing' && SWING_TH[k]) || TUNE_TH[k] || k, label = path.length > 2 ? path.slice(1).map(th).join(' · ') : th(f);
-      row(tb, [`<div class="name"><b>${label}</b><small>${TUNE_TH[g] || g} · ${path.slice(1).join('.')}</small></div>`, typeof v === 'string' && /^[A-Z]$/.test(v) ? choiceInp(['tuning', ...path], v) : typeof v === 'string' && !['dungeonLight', 'bossAura'].includes(g) ? colorInp(['tuning', ...path], v) : inp(['tuning', ...path], v, g === 'swing' ? .001 : g === 'pier' || g === 'fishing' || ['gear', 'gearItems', 'gearMobs'].includes(g) ? .01 : g === 'crops' && f === 'guardReduction' ? .01 : .1)], () => {
+      row(tb, [`<div class="name"><b>${label}</b><small>${TUNE_TH[g] || g} · ${path.slice(1).join('.')}</small></div>`, typeof v === 'string' && /^[A-Z]$/.test(v) ? choiceInp(['tuning', ...path], v) : typeof v === 'string' && !['dungeonLight', 'bossAura'].includes(g) ? colorInp(['tuning', ...path], v) : inp(['tuning', ...path], v, g === 'harbour' ? (Number.isInteger(path.reduce((o, k) => o[k], DEF.tuning)) ? 1 : .001) : g === 'swing' ? .001 : g === 'pier' || g === 'fishing' || ['gear', 'gearItems', 'gearMobs'].includes(g) ? .01 : g === 'crops' && f === 'guardReduction' ? .01 : .1)], () => {
         const T = D.tuning; if (g === 'player' && f === 'hp') return chip('หัวใจ', (T.player.hp / 2) + ' ดวง');
         if (g === 'stamina' && f === 'hit') return chip('ตีได้ก่อนหมดแรง', Math.floor(T.player.stamina / Math.max(.01, v)) + ' ที');
         if (g === 'stamina' && f === 'runPerSec') return chip('วิ่งได้นาน', Math.round(T.player.stamina / Math.max(.01, v)) + ' วิ');

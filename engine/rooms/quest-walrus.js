@@ -13,20 +13,21 @@ export const WALRUS = {
       worry: 'ไม่มีใครมาช่วยเลย ฉันออกเรือไม่ได้ คิดถึงการผจญภัยจัง!',
       point: 'เห็นเกาะโน้นไหม? ช่วยต่อเรือไปเกาะหัวกะโหลกกันเถอะ',
       cheer: 'ไชโย! เปิดเมนูประดิษฐ์ ใช้ท่อนไม้ทำไม้แผ่น ใช้ใบไม้ทำเชือก หรือซื้อเชือกจากเถ้าแก่นากก็ได้',
-      talk: 'ของครบแล้วก็กดต่อเรือที่ป้ายนะ เราจะได้ออกไปผจญภัยด้วยกัน!',
+      talk: 'ของครบแล้วก็ไปยืนข้างโครงเรือ แล้วกดปุ่มต่อเรือนะ เราจะได้ออกไปผจญภัยด้วยกัน!',
       planks: 'ไม้แผ่น', rope: 'เชือก', wink: 'เรือพร้อมแล้ว! ยืนบนเรือเพื่อออกเดินทาง' },
     en: { closer: 'Come a little closer!', later: 'Not now', next: 'Next', close: 'Close', help: 'Help',
       fuss: 'That storm wrecked my harbour! And my ship floated away!',
       worry: 'Nobody came to help, so I’m stuck here. I miss going on adventures!',
       point: 'See that island? Let’s sail there together! Build the boat to go to Skull Island!',
       cheer: 'Hooray! In the Craft menu, turn logs into planks and leaves into rope. Boss Otter sells rope too!',
-      talk: 'Got everything? Tap Build the boat by the sign and we’ll sail off together!',
+      talk: 'Got everything? Stand by the boat frame and tap Build the boat, then we’ll sail off together!',
       planks: 'Planks', rope: 'Rope', wink: 'The boat is ready! Stand on the boat to sail' }
   }
 };
 
 export class WalrusQuest {
   constructor(game, npc, saved){
+    npc.p.y += TUNING.harbour.crateH; npc.m.position.y = npc.p.y;   /* both the talk target and his boots ride the crate */
     this.g = game; this.npc = npc; npc.quest = this; this.accepted = !!saved?.accepted;
     // loadCharacter keeps only the scene. Play the captain’s own clips on its clone so the coat stays in one piece.
     new GLTFLoader().load(npc.def.file, gl => {

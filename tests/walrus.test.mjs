@@ -40,17 +40,20 @@ try {
     await Promise.all(busts.map(im => im.decode()));
     const portraits = busts.filter(im => im.naturalWidth > 0).map(im => im.getAttribute('src'));
     g.npcs.end();
-    return { clips, advanced, fixed, feet, expected: [W.wx(cx), W.top(cx, cz), W.wx(cz)], onYard: W.top(cx, cz) >= 3, dry: water == null || feet[1] >= water,
+    const camp = g.scene.getObjectByName('captain camp'); let triangles = 0;
+    camp?.traverse(o => { if (o.isMesh) triangles += (o.geometry.index || o.geometry.attributes.position).count / 3 * (o.isInstancedMesh ? o.count : 1); });
+    return { children: camp?.children.length, triangles, clips, advanced, fixed, feet, expected: [W.wx(cx), W.top(cx, cz) + TUNING.harbour.crateH, W.wx(cz)], onYard: W.top(cx, cz) >= 3, dry: water == null || feet[1] >= water,
       draws, width: icon?.naturalWidth, portraits, harbour: TUNING.harbour };
   });
   assert.deepEqual(r.feet, r.expected); assert.ok(r.dry, 'feet above water on the slip'); assert.ok(r.onYard, 'captain stands up on the yard, not down on the beach');
+  assert.ok(r.children >= 8 && r.triangles > 0 && r.triangles < 8000, 'captain camp with KayKit props under budget');
   assert.deepEqual(r.clips, ['Fuss','Idle','Talk','Waddle']);
   assert.ok(r.advanced, 'Idle advances'); assert.ok(r.fixed, 'the captain stays in place');
   assert.deepEqual(r.draws, ['mini','full']); assert.ok(r.width > 0, 'decoded map face');
   assert.equal(r.portraits.length, 1); assert.match(r.portraits[0], /^img\/npc\/walrus\/(fuss|talk|point|worry|cheer|wink)\.webp$/);
   const admin = readFileSync('admin.html', 'utf8'), fields = admin.match(/\bharbourFields\s*:\s*\{([^}]*)\}/)?.[1];
   assert.match(admin, /\bharbour\s*:\s*['"]ท่าเรือผจญภัย['"]/); assert.ok(fields, 'TUNE_TH.harbourFields');
-  for (const [key, v] of Object.entries(r.harbour)) if (typeof v === 'number')
+  for (const [key, v] of Object.entries({ ...r.harbour, ...r.harbour.camp })) if (typeof v === 'number')
     assert.match(fields, new RegExp(`(?:^|,)\\s*['"]?${key}['"]?\\s*:\\s*['"][^'"]*[ก-๙]`), 'Thai label for harbour.' + key);
   assert.deepEqual(errs, []); console.log('PASS Captain Walrus at the boatyard and on both maps');
 } finally { await b.close(); }
