@@ -346,18 +346,27 @@ export class Player {
   mobInReach(){ const g = this.g, b = this.body, reach = this.activeMelee(g.inv.item).reach;
     if (g.room.fight === 'on' && g.room.boss?.brain.hp > 0 && this.bossInReach(g.room.boss, reach)) return true;
     return !!g.mobs?.list.some(c => !c.dead && Math.hypot(c.body.x - b.x, c.body.z - b.z) < reach && Math.abs(c.body.y - b.y) < (b.ground ? 1.3 : TUNING.crit.airReachY)); }
-  /* the first-find lift (crop harvest 2026-12-16): both arms up (character.js 'lift' = the 'raise' pose) with a copy of the ripe plant over the head
-     for TUNING.harvest.liftSec and the 'find' cue; the held tool is hidden meanwhile (update). Returns the action, so the card popup knows when it ends. */
-  lift(id, giant = false){ const g = this.g, mesh = cropModel(id); mesh.scale.setScalar(giant ? 1.3 : .95); g.scene.add(mesh);
-    this.action = { type: 'lift', t: 0, dur: TUNING.harvest.liftSec, at: 1e9, crop: id, giant, deg: 165, liftMesh: mesh }; g.sound.play('find'); return this.action; }
-  /* the lifted plant follows the head; gone once the lift ends (or a hurt cuts it short) */
+  /* the first-find lift (crop harvest 2026-12-16/17): the keyed FC_Lift hop (character.js) with a big copy of the ripe plant above the head
+     for TUNING.harvest.liftSec and the 'find' cue; the held tool is hidden meanwhile (update). Returns the action, so the card popup knows when it ends.
+     The chibi arms cannot reach over the big head (Blender 2026-12-17), so the plant is not pinned to the hands: it pops in over the head at the
+     hold (.25 s), large enough to read from the camera behind him, and pops out at the end. */
+  lift(id, giant = false){ const g = this.g, mesh = cropModel(id); g.scene.add(mesh);
+    const box = new THREE.Box3().setFromObject(mesh), top = this.model ? new THREE.Box3().setFromObject(this.model).max.y - this.root.getWorldPosition(new THREE.Vector3()).y : 1.45;
+    this.action = { type: 'lift', t: 0, dur: TUNING.harvest.liftSec, at: 1e9, crop: id, giant, deg: 165, liftMesh: mesh, cropLo: box.min.y, cropH: Math.max(.2, box.max.y - box.min.y), headTop: top > .5 && top < 4 ? top : 1.45 };
+    mesh.scale.setScalar(0); g.sound.play('find'); return this.action; }
+  /* the lifted plant: large above the head during the hold; gone once the lift ends (or a hurt cuts it short) */
   liftFollow(){ const a = this.action, L = this.liftOn;
     if (L && L !== a){ L.liftMesh.removeFromParent(); this.liftOn = null; }
-    if (!a || a.type !== 'lift' || !a.liftMesh) return; this.liftOn = a; const m = a.liftMesh, B = this.model?.userData.bones, head = B?.head?.b, v = this._lv || (this._lv = new THREE.Vector3());
-    if (head) head.getWorldPosition(v); else v.set(this.body.x, this.body.y + 1.3, this.body.z);
-    const up = Math.min(1, a.t / Math.max(.01, TUNING.harvest.liftSec * .3)), k = 1 - (1 - up) ** 3;   /* rises from chest height to over the head in the first 30% */
-    m.position.set(v.x, v.y - .6 + (1.2 + (a.giant ? .15 : 0)) * k, v.z); m.rotation.y = a.t * 1.5; m.visible = !this.g.cam || this.g.cam.mode !== 'first';
-    const cam = this.g.cam; if (cam && cam.mode !== 'first') this.root.rotation.y = this.face + angDiff(this.face, cam.yaw + Math.PI) * k; }   /* he turns to show it to the camera (the body only: his facing and aim stay, so a row cut right after still goes the way he faced) */
+    if (!a || a.type !== 'lift' || !a.liftMesh) return; this.liftOn = a; const m = a.liftMesh, v = this.root.getWorldPosition(this._lv || (this._lv = new THREE.Vector3()));
+    const S = 1.6 * (a.giant ? 1.25 : 1), dur = a.dur || TUNING.harvest.liftSec, t = a.t, IN = .25, POP = .12;
+    const pin = Math.max(0, Math.min(1, (t - IN) / POP)), pout = Math.max(0, Math.min(1, (dur - t) / POP));
+    const back = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;   /* ease-out-back: a little overshoot on the pop */
+    const k = Math.min(pin < 1 ? back(pin) : 1, pout < 1 ? pout * pout * (3 - 2 * pout) : 1), sc = S * Math.max(0, k);
+    m.scale.setScalar(sc); m.visible = sc > .01 && (!this.g.cam || this.g.cam.mode !== 'first');
+    const mid = Math.max(1.5, a.headTop + a.cropH * S * .5);   /* the plant's middle: head top + half its height, never below 1.5 over the root */
+    m.position.set(v.x, v.y + mid - (a.cropLo + a.cropH * .5) * sc, v.z); m.rotation.y = t * 1.5;
+    const turn = Math.min(1, t / Math.max(.01, dur * .3)), e = 1 - (1 - turn) ** 3, cam = this.g.cam;
+    if (cam && cam.mode !== 'first') this.root.rotation.y = this.face + angDiff(this.face, cam.yaw + Math.PI) * e; }   /* he turns to show it to the camera (the body only: his facing and aim stay, so a row cut right after still goes the way he faced) */
   needSickle(){ this.nope(); const n = performance.now(); if (this.sickleT && n - this.sickleT < 2500) return; this.sickleT = n; this.g.hud.say(this.g.t('need_sickle'), 2500); }
   /* the host's harvest of one ripe crop; `by` (a peer id, default me) gets the produce: it flies to them and only they can take it */
   harvest(c, by = this.g.net.id){

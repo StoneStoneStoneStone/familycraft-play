@@ -22,6 +22,7 @@ try {
     const tuning = await import('./engine/data/tuning.js'), { TUNING } = tuning;
     const { heldMesh } = await import('./engine/entity/character.js');
     const g = window.__g, P = g.player, F = g.farm, I = g.inv, W = g.world, wait = ms => new Promise(r => setTimeout(r, ms));
+    { const { cards } = await import('./engine/data/cards.js'); for (const id of ['carrot', 'corn', 'tomato', 'waterspinach']) for (const k of ['', '_giant']) cards.own('crop_' + id + k); }   /* cards already owned: no first-find lift or card interrupts these harvest checks (harvest-card covers that) */
     const checks = {}, detail = {};
     const MATS = ['wood', 'stone', 'iron', 'copper', 'silver', 'gold', 'diamond'], ids = MATS.map(m => m === 'wood' ? 'sickle' : 'sickle_' + m);
 

@@ -163,7 +163,7 @@ const HOLD_TURN = { axe: [0, Math.PI, 0], shovel: [2.6, 0, 0], rod: [.5, 0, .35]
 const HOLD_LEAN = .5;
 /* the held fishing rod (Task 10, owner review 2026-12-10: too thin, tiers alike, reel hidden behind the fist): its size on the slot, how much fatter
    its shaft is drawn, and (HOLD_TURN.rod) the tip raised forward-up and the rod turned so the reel hangs below the rod on the outer side, clear of the fist */
-const SWING_FALLBACK = { FC_Sickle: 'FC_Tap', FC_Pick: 'Interact' };   /* crop harvest (2026-12-16): keyed clips not loaded yet (assets/anim/FC_Sickle.glb, FC_Pick.glb) -> a clip that is */
+const SWING_FALLBACK = { FC_Sickle: 'FC_Tap', FC_Pick: 'Interact' };   /* crop harvest: if a keyed clip (assets/anim/FC_Sickle.glb, FC_Pick.glb) failed to load, play a clip that did */
 const FISH_CLIP = { cast: 'FC_Cast', fishwait: 'FC_FishWait', reel: 'FC_Reel', holdup: 'FC_HoldUp' };   /* player action type -> clip in assets/anim/FC_Fish.glb */
 const ROD_HOLD = { scale: .75, grip: -.12 };
 /* during the thrust the blade tips this far along the swing grip toward the forearm line (1 = the charge grip), so the point leads */
@@ -697,7 +697,8 @@ export class Animator {
     else if (A && A.type === 'punch'){ clip = 'Melee_Unarmed_Attack_Punch_A'; loop = false; speed = 1.6; }
     else if (A && A.type === 'eat'){ clip = 'Use_Item'; }
     else if (A && A.type === 'wave'){ clip = 'Waving'; }
-    else if (A && (A.type === 'raise' || A.type === 'lift' || A.type === 'cheer')){ clip = 'Cheering'; }   /* lift: the first-find crop held overhead (player.js lift); on the short chibi arms a true overhead hold hides behind the head (tried 2026-12-16), so he cheers under it */
+    else if (A && A.type === 'lift' && U.kay.clips.FC_Lift){ clip = 'FC_Lift'; loop = false; }   /* first find: the keyed hop + V lift (Blender 2026-12-17); the crop itself floats large above the head (player.js liftFollow), the short arms present it */
+    else if (A && (A.type === 'raise' || A.type === 'lift' || A.type === 'cheer')){ clip = 'Cheering'; }
     else if (A && A.type === 'hurt'){ clip = 'Hit_A'; loop = false; }
     else if (moving) { clip = s.speed > 4.2 ? 'Running_A' : 'Walking_A'; speed = Math.max(.7, Math.min(1.6, s.speed / 3)); }
     else if (tool) clip = 'Idle_A';   /* everything held low at the side: KayKit's Holding_A/B/C raise the item in front of our big chibi face (owner 2026-12-02) */
@@ -783,7 +784,7 @@ export class Animator {
          way down, held at contact and let go in recovery. TUNING.swing.centerMaxDeg caps the turn; centerHead is how much the head turns back. */
       /* pickaxe and axe: our own overhead chop, straight down in front (engine/entity/chop.js, GPT design 2026-12-09); the hoe keeps the turn below */
       if (K && K.w > .001) chopPose(this, m, B, U, A.type === 'charge' ? { ...A, face: s.face ?? A.face } : A, K, it, s.hold);
-      const ctr = SW && A.pose === 'tool' && !K && B.chest ? 1 : 0;
+      const ctr = SW && A.pose === 'tool' && !K && B.chest && A.type !== 'reap' && A.type !== 'pick' ? 1 : 0;   /* not the sickle sweep or the hand pull: their keyed clips aim themselves, and the turn fought the sideways sweep (2026-12-17) */
       if (ctr || this.ctrY){ const cp = A ? A.contactPhase : 1, u = A ? (A.phase ?? 0) : 1;
         const env = ctr ? (u <= cp ? (x => x * x * (3 - 2 * x))(Math.min(1, u / Math.max(.05, cp * .6))) : Math.max(0, 1 - (u - cp) / Math.max(.05, (1 - cp) * .8))) : 0;
         let want = 0; const G = ctr && env > .001 && this.swingGeometry(s.hold);

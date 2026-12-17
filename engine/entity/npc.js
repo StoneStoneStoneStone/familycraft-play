@@ -144,7 +144,7 @@ export class Npcs {
     // a tap or click on an islander's body talks to them; it is checked before the world gets the press
     game.canvas.addEventListener('pointerdown', e => { const n = this.hit(e.clientX, e.clientY); if (!n || this.talking) return; e.stopImmediatePropagation(); e.preventDefault(); this.tryTalk(n); }, true);
     addEventListener('resize', () => this.fitBust());   /* a turned phone or a resized window: the bust is fitted again */
-    addEventListener('keydown', e => { if (e.code === 'KeyE' && this.near && !this.talking && !(e.target.closest && e.target.closest('input,textarea'))) this.talk(this.near); if (e.code === 'Escape' && this.talking && !this.frameEl) this.end(); });
+    addEventListener('keydown', e => { if (e.code === 'KeyE' && this.near && !this.talking && !this.g.cardHeld?.() && !(e.target.closest && e.target.closest('input,textarea'))) this.talk(this.near); if (e.code === 'Escape' && this.talking && !this.frameEl) this.end(); });
     addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return; if (e.data.type === 'fc-race-result') this.result = e.data; if (e.data.type === 'fc-game-back') this.closeGame();
       if (e.data.type === 'fc-bridge-result' && this.onBridge) this.onBridge(e.data);   // paid by the island's beaver quest, never from msg.coins, and kept apart from the fox's race result
       if (e.data.type === 'fc-track' && typeof e.data.e === 'string') this.g.track(e.data.e, e.data.d || {}); });

@@ -45,12 +45,17 @@ try {
     stand(10, 10); const c1 = crop(11, 10, 'carrot'); hold(null); P.target = { x: c1.x, y: c1.y, z: c1.z, n: [0, 1, 0] };
     await wait(200); P.action = null; P.use();
     const lifted = await until(() => P.action?.type === 'lift', 2500);
-    await wait(150);
     const A = P.action, lm = A?.liftMesh;
+    const hiddenEarly = !!lm && (!lm.visible || lm.scale.x < .05);   /* the plant pops in at the hold (.25 s), not before */
+    await until(() => P.action !== A || A.t > .4, 2000);
+    const clipName = P.model.userData.kay?.cur?.getClip().name;
     const head = P.model.userData.bones?.head?.b; const hy = head ? head.getWorldPosition(new (await import('three')).Vector3()).y : P.body.y + 1.2;
     const my = lm ? lm.getWorldPosition(new (await import('three')).Vector3()).y : -1;
     detail.firstLift = [lifted, A?.type, A?.dur, A?.crop, !!lm?.parent, lm?.visible, my.toFixed(2), hy.toFixed(2), played.includes('find'), !!g.anim.held && Object.values(g.anim.held).some(m => m.visible)].join(',');
+    const ry = P.root.getWorldPosition(new (await import('three')).Vector3()).y;
+    detail.liftKeyed = [hiddenEarly, clipName, lm?.scale.x.toFixed(2), (my - ry).toFixed(2)].join(',');
     checks.firstLift = lifted && A.dur === TUNING.harvest.liftSec && A.crop === 'carrot' && !!lm?.parent && lm.visible && my > hy + .2 && played.includes('find') && !popOpen();
+    checks.liftKeyed = hiddenEarly && clipName === 'FC_Lift' && lm.scale.x > 1.4 && lm.scale.x < 1.9 && my - ry > 1.2;   /* keyed hop, big plant over the head (Task 2b) */
     checks.toolHidden = !Object.values(g.anim.held).some(m => m.visible);
 
     // popup: after the lift, the card with TH name, part, 75 days, vitamin A and the fact
@@ -71,6 +76,10 @@ try {
     await wait(150);
     detail.keys = [document.getElementById('craftP').classList.contains('on'), document.getElementById('bagP').classList.contains('on'), !!P.sitting, !!P.seatSpot].join(',');
     checks.keysUnderCard = detail.keys === 'false,false,false,false' && popOpen();
+    // E next to an islander must not start a talk under the card (npc.js)
+    { const N = g.npcs, n0 = N.list[0], near0 = N.near; let talked = 0; const t0 = N.talk; N.talk = () => { talked++; }; N.near = n0 || { id: 'fake' };
+      dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' })); await wait(60);
+      N.talk = t0; N.near = near0; checks.noTalkUnderCard = talked === 0 && popOpen(); }
 
     // owned: the button puts it in the book; the second carrot gives no lift and no popup
     await press(); await until(() => !popOpen(), 1500);
