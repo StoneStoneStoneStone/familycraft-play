@@ -32,12 +32,12 @@ const game = new Game(document.getElementById('c'));
 // start screen (who is playing) + dressing room; the island keeps loading behind it (start-screen PLAN-dressing-room.md)
 let ready = () => {}; const readyP = new Promise(r => { ready = r; }); if (profilesOn()) mountStart(game, readyP);
 if (/[?&]debug/.test(location.search)) window.__g = game;
-if (/[?&]fresh/.test(location.search)) localStorage.removeItem('fc-save-' + id);
+if (/[?&]fresh/.test(location.search)) for (const k of ['fc-save-', 'fc-save2-']) localStorage.removeItem(k + id);   // fc-save2- is the live key (game.js SAVE); ?fresh used to miss it (bug 2026-12-17)
 loadData().then(() => { boot.progress(.45, 'island'); return game.enter(ROOMS[id] || home); }).then(() => {
   const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 700);
   mountTogether(game); i18n.apply();
   ready();
-  const join = (location.search.match(/join=([A-Za-z]{4})/) || [])[1]; if (join) game.net.join(join);
+  const join = (location.search.match(/[?&]join=([A-Za-z]{4})(?:&|$)/) || [])[1];   // exactly 4 letters: ?join=ABCDE no longer joins ABCD if (join) game.net.join(join);
   const host = QS.get('host'); if (!join && /^[A-Za-z]{4}$/.test(host || '')) game.net.start(host.toUpperCase(), true);
 });
 
