@@ -13,7 +13,8 @@ assert.equal(boatPhase(3, T), 'away'); assert.equal(boatPhase(6.2, T), 'arriving
 assert.equal(boatPhase(18.2, T), 'leavingSoon'); assert.equal(boatPhase(18.7, T), 'leaving'); assert.equal(boatPhase(20, T), 'away');
 assert.deepEqual(dailyStock(7, T), dailyStock(7, T));
 assert.notDeepEqual(dailyStock(7, T).map(s => s.id), dailyStock(8, T).map(s => s.id));
-assert.equal(new Set(dailyStock(7, T).map(s => s.id)).size, 3);
+assert.equal(new Set(dailyStock(7, T).map(s => s.id)).size, 4);   // three of the day + the special fertiliser, always on offer (crop harvest Task 3)
+assert.equal(dailyStock(7, T).at(-1).id, 'fertiliser');
 assert.ok(dailyStock(7, T).every(s => s.price > 0));
 for (let d = 1; d < 40; d++){ const o = newOrder(d, T), total = Object.values(o.need).reduce((a, b) => a + b, 0), k = Object.keys(o.need).length;
   assert.ok(total >= T.orderMin && total <= T.orderMax, 'total ' + total); assert.ok(k >= 1 && k <= 2); assert.ok(Object.keys(o.need).every(id => CROPS.includes(id))); assert.equal(o.done, false); }

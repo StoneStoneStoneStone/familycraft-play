@@ -34,6 +34,7 @@ export const ITEMS = {
   seeds_waterspinach: { icon: 'seeds_waterspinach', stack: 64, farm: 'plant', crop: 'waterspinach' },
   seeds_tomato: { icon: 'seeds_tomato', stack: 64, farm: 'plant', crop: 'tomato' },
   seeds_corn: { icon: 'seeds_corn', stack: 64, farm: 'plant', crop: 'corn' },
+  fertiliser: { icon: 'fertiliser', stack: 16, farm: 'fert' },   // special fertiliser (crop harvest Task 3): one sack = one plot for one growing round, a better chance of a giant carrot; sold on the trading boat
   carrot: { icon: 'carrot', food: cropFood('carrot', 'nightEyes'), stack: 32 },
   waterspinach: { icon: 'waterspinach', food: cropFood('waterspinach', 'swim'), stack: 32 },
   tomato: { icon: 'tomato', food: cropFood('tomato', 'guard'), stack: 32 },

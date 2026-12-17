@@ -280,7 +280,7 @@ export class Player {
     g.sound.crumble(b.id, rare); g.cam.shake = Math.max(g.cam.shake, J.breakShake); g.hitStop(J.breakStopMs);
     const item = drops ? (typeof b.drop === 'function' ? b.drop() : b.drop) : null; if (item) g.drops.spawn(item, p.x, p.y, p.z, { hop: rare ? J.rareHop : 1 });
     if (b.id === 'grass' && Math.random() < .3) g.drops.spawn('seeds', p.x, p.y, p.z);
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .5, p.z); g.farm.remove(crop); }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .5, p.z); g.farm.remove(crop); g.farm.clearFert(t.x, t.y, t.z); }
     g.track('block_break', { block: b.id, x: t.x, y: t.y, z: t.z, tool: g.inv.item.id, dropped: !!item }); g.bus.emit('block_break', { x: t.x, y: t.y, z: t.z, b: 0, was: BLOCK[b.id] });
   }
   // use button / right mouse: place the held block on the aimed face, or eat
@@ -303,6 +303,7 @@ export class Player {
   }
   farmUse(it, t){
     if (it.farm === 'water') return this.waterStrike(0, t);
+    if (it.farm === 'fert') return this.fertUse(t);
     const g = this.g, F = g.farm;
     if (!t || !g.rules.build) return this.nope();
     if (g.world.lock && g.world.lock(t.x, t.z)){ this.lockedSay(); return this.nope(); }
@@ -318,15 +319,15 @@ export class Player {
   cropHit(crop, t, now = false){ const g = this.g, F = g.farm;
     if (F.ripe(crop) || crop.giant){ if (!this.reapWith(harvestAction(this, t), now)) this.nope(); return; }
     if (F.wild(crop)) return this.nope();
-    const p = crop.m.position; F.remove(crop); F.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((F.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); }
-  /* act on what harvestAction said: no sickle says so, a giant waits for the pull bar (Task 3), a trunk shakes (Task 4). hand and sickle
+    const p = crop.m.position; F.remove(crop); F.clearFert(t.x, t.y, t.z); F.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((F.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); }
+  /* act on what harvestAction said: no sickle says so, a giant opens the pull bar (Task 3), a trunk shakes (Task 4). hand and sickle
      (crop harvest Task 1) are swings: a hand pull (FC_Pick, about .3 s) or a sickle sweep (FC_Sickle) whose contact frame asks game.reap
      (the host resolves it), so the produce appears when the hand or blade reaches the crop, not at the press. A sickle cuts the row
      ahead (sickleRow, TUNING.harvest.sickleCells by tier). false = nothing to harvest here. */
   reapWith(a, now = false){ const g = this.g;
     if (!a || !a.kind) return false;
     if (a.kind === 'need_sickle'){ this.needSickle(); return true; }
-    if (a.kind === 'giant') return true;
+    if (a.kind === 'giant'){ g.pulls?.request(...a.cells[0]); return true; }   /* a giant opens the pull bar (crop harvest Task 3): the host runs the session */
     if (a.kind === 'shake'){ g.reap({ kind: a.kind, cells: a.cells, tree: a.tree, by: g.net.id }); return true; }
     const c0 = a.cells[0], busy = !now && this.action && this.action.type !== 'charge', st = now || busy ? null : this.stepPlan(c0, a.kind);
     const reap = { kind: a.kind, cells: a.kind === 'sickle' ? sickleRow(g, { x: c0[0], y: c0[1], z: c0[2] }, this.face, sickleCells(g.inv.item)) : a.cells };
@@ -409,12 +410,28 @@ export class Player {
     const dur = a.dur || TUNING.harvest.liftSec, t = a.t; placeLift(a.lift, v, t, dur, !this.g.cam || this.g.cam.mode !== 'first');
     const turn = Math.min(1, t / Math.max(.01, dur * .3)), e = 1 - (1 - turn) ** 3, cam = this.g.cam;
     if (cam && cam.mode !== 'first') this.root.rotation.y = this.face + angDiff(this.face, cam.yaw + Math.PI) * e; }   /* he turns to show it to the camera (the body only: his facing and aim stay, so a row cut right after still goes the way he faced) */
+  /* special fertiliser (crop harvest Task 3): one sack on one plot for one growing round. The host applies it (farm.fertilise) and the sack is used
+     only when that works; a guest asks (net 'fert') and its sack goes when the host's farm 'fert' answer for this plot comes back (fertHeard). */
+  fertUse(t){ const g = this.g, F = g.farm; if (!t || !g.rules.build) return this.nope();
+    if (g.world.lock && g.world.lock(t.x, t.z)){ this.lockedSay(); return this.nope(); }
+    const why = F.fertWhy(t.x, t.y, t.z); if (why !== 'ok'){ this.nope(); if (why !== 'no') g.hud.say(g.t(why === 'ripe' ? 'fert_ripe' : 'fert_already'), 2200); return; }
+    this.swing = .3;
+    if (g.net.guest){ this.fertAsk = { k: F.key(t.x, t.y, t.z), at: performance.now() }; g.net.send({ k: 'fert', x: t.x, y: t.y, z: t.z }); return; }
+    if (!F.fertilise(t.x, t.y, t.z)) return this.nope();
+    this.fertDone(t.x, t.y, t.z, true); }
+  fertDone(x, y, z, fromSel){ const g = this.g, I = g.inv;
+    if (fromSel && I.slots[I.sel]?.id === 'fertiliser') I.takeSel(); else I.remove('fertiliser', 1);
+    g.sound.play('plant'); g.particles.burst(g.world.center(x, y, z).add(new THREE.Vector3(0, .6, 0)), { color: '#e8c13a', n: 10, speed: 1.4, up: 1.6, size: .6 });
+    g.particles.burst(g.world.center(x, y, z).add(new THREE.Vector3(0, .6, 0)), { color: '#9ccc3c', n: 6, speed: 1.2, up: 1.4, size: .5 });
+    g.hud.say(g.t('fert_done'), 2200); g.track('farm', { action: 'fert', crop: g.farm.at(x, y, z)?.type || '' }); g.saveSoon(); }
+  fertHeard(x, y, z){ const a = this.fertAsk; if (!a || a.k !== x + ',' + y + ',' + z || performance.now() - a.at > 5000) return; this.fertAsk = null; this.fertDone(x, y, z, false); }
   needSickle(){ this.nope(); const n = performance.now(); if (this.sickleT && n - this.sickleT < 2500) return; this.sickleT = n; this.g.hud.say(this.g.t('need_sickle'), 2500); }
   /* the host's harvest of one ripe crop; `by` (a peer id, default me) gets the produce: it flies to them and only they can take it */
   harvest(c, by = this.g.net.id){
     const g = this.g, F = g.farm, K = CROPS[c.type], H = TUNING.crops.harvest, mine = by === g.net.id;
     if (F.at(c.x, c.y, c.z) !== c || !F.ripe(c)) return;
     const p = c.m.position.clone().add(new THREE.Vector3(0, c.type === 'corn' ? 1 : .3, 0)), wild = F.wild(c);
+    F.useFert(c.x, c.y, c.z);   /* the special fertiliser lasted this growing round (crop harvest Task 3) */
     if (wild){ c.stage = 1; c.t = 0; c.regrowing = false; F.draw(c); F.share(c.x, c.y, c.z, 'crop', c); }   // free field corn (island v6) is never pulled up: it goes back to a young plant
     else if (K.regrow){
       F.set(c.x, c.y, c.z, c.type, 2, true);

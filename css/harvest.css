@@ -34,3 +34,34 @@
 @keyframes cpSlide{from{opacity:0;transform:translateX(24px)}}
 @keyframes cpInvite{50%{transform:scale(1.04)}}
 @media (prefers-reduced-motion: reduce){#cardPop .cpCard,#cardPop .cpPanel,#cardPop .cpDim,#cardPop.ready .cpGo{animation:none}}
+
+/* The giant pull bar (crop harvest Task 3, engine/ui/pull-bar.js; mockups fc-harvest-design/design/harvest/gen/bar.png + markers.png): the empty wooden
+   bar (img/ui/harvest/bar.png, 1446 x 192) with its cream track, gold zones from zone.png stretched by border-image (the corners keep their shape),
+   the carrot marker, helper hands above, the round cancel button at the right end. Lower middle, above the hotbar; JS (fit) sets left/width/bottom. */
+#pullBar{position:fixed;z-index:30;display:none;font-family:'Mitr','Prompt',sans-serif;color:#3A1F08;user-select:none;-webkit-user-select:none;touch-action:manipulation;--w:460px;--cancel:44px}
+#pullBar.on{display:block;animation:pbIn .25s cubic-bezier(.2,1.4,.4,1) both}
+#pullBar .pbTop{display:flex;align-items:flex-end;justify-content:space-between;height:calc(var(--w) * .052 + 14px);margin:0 calc(var(--cancel) + 6px) 2px 6px}
+#pullBar .pbHint{display:inline-flex;align-items:baseline;gap:6px;height:calc(var(--w) * .052 + 12px);padding:0 4px;border:solid transparent;border-width:0 14px;border-image:url(../img/ui/dlg/name-plate.svg) 0 24 fill / 0 14px / 0 stretch;white-space:nowrap;line-height:calc(var(--w) * .052 + 12px);filter:drop-shadow(0 2px 0 rgba(58,31,8,.3))}
+#pullBar .pbHint b{font:700 calc(var(--w) * .026 + 2px)/1 Fredoka,Mitr,sans-serif}
+#pullBar .pbHint small{font-size:calc(var(--w) * .02 + 1px);font-weight:600;color:#7a5532}
+#pullBar .pbHands{display:flex;gap:2px}
+#pullBar .pbHands img{width:calc(var(--w) * .052 + 12px);height:auto;filter:drop-shadow(0 2px 2px rgba(40,20,4,.4));animation:pbHand .5s cubic-bezier(.2,1.6,.4,1) both}
+#pullBar .pbRow{display:flex;align-items:center;gap:6px}
+#pullBar .pbBar{position:relative;width:var(--w);aspect-ratio:1446/192;background:url(../img/ui/harvest/bar.png) center/100% 100% no-repeat;filter:drop-shadow(0 4px 4px rgba(40,20,4,.45));cursor:pointer}
+#pullBar .pbTrack{position:absolute;left:5.3%;right:5.3%;top:23%;bottom:23%}
+#pullBar .pbZones{position:absolute;inset:0;overflow:visible}
+#pullBar .pbZone{position:absolute;top:-2%;bottom:-2%;box-sizing:border-box;border:solid transparent;border-width:calc(var(--w) * .014) calc(var(--w) * .016);border-image:url(../img/ui/harvest/zone.png) 60 70 fill / calc(var(--w) * .014) calc(var(--w) * .016) stretch;transition:left .3s ease,width .3s ease}
+#pullBar.over .pbZone{filter:brightness(1.12) drop-shadow(0 0 4px #ffe58a)}
+#pullBar .pbMarker{position:absolute;top:50%;left:0;height:150%;width:auto;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 2px rgba(40,20,4,.45));pointer-events:none}
+#pullBar .pbCancel{width:var(--cancel);height:var(--cancel);padding:0;border:0;background:none;cursor:pointer;flex:none}
+#pullBar .pbCancel img{display:block;width:100%;height:100%;filter:drop-shadow(0 3px 2px rgba(40,20,4,.45))}
+#pullBar .pbCancel:active{transform:scale(.92)}
+#pullBar.press .pbMarker{animation:pbPress .16s ease-out}
+#pullBar.miss .pbBar{animation:pbMiss .35s ease-out}
+#pullBar.grow .pbZone{animation:pbGrow .45s cubic-bezier(.2,1.5,.4,1)}
+@keyframes pbIn{from{opacity:0;transform:translateY(14px) scale(.9)}}
+@keyframes pbHand{from{opacity:0;transform:translateY(8px) scale(.5)}}
+@keyframes pbPress{50%{transform:translate(-50%,-38%) scale(.86,1.08)}}
+@keyframes pbMiss{20%{transform:translateX(-6px) rotate(-1deg)}45%{transform:translateX(5px) rotate(.8deg)}70%{transform:translateX(-3px)}}
+@keyframes pbGrow{0%{transform:scaleX(.6)}100%{transform:scaleX(1)}}
+@media (prefers-reduced-motion: reduce){#pullBar.on,#pullBar .pbHands img,#pullBar.press .pbMarker,#pullBar.miss .pbBar,#pullBar.grow .pbZone{animation:none}}

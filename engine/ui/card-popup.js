@@ -39,7 +39,8 @@ export class CardPopup {
   }
   /* a first find on THIS device: queue the lift + card once per card id (nothing if this device already owns it) */
   discover(id, { giant = false } = {}){
-    if (!CROPS[id]) return; const key = 'crop_' + id + (giant ? '_giant' : '');
+    if (!Object.hasOwn(CROPS, id)) return; giant = !!giant && !!CROPS[id].giant;   /* only crops with a gold picture (CROPS[id].giant: card-<id>-giant.png) have a giant card */
+    const key = 'crop_' + id + (giant ? '_giant' : '');
     if (cards.has(key) || this.pending.has(key)) return;
     this.pending.add(key); this.queue.push({ id, giant: !!giant, key });
     new Image().src = cardArt(id, giant);   /* load the picture during the lift */

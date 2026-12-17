@@ -261,6 +261,10 @@ export class Sound {
       case 'pop':    if (this.one('ui-pop', 1)) return; return this.tone(500, 900, .1, 'sine', .2);
       case 'find':   /* a first find (crop harvest 2026-12-16): three short rising notes as the crop goes up overhead */
         [[523, 600], [659, 760], [784, 1050]].forEach(([a, z], i) => this.tone(a, z, .12, 'triangle', .22, i * .12)); return;
+      /* the giant pull bar (crop harvest Task 3): an "oomph" on every press, a deep "pop" when it comes out, a rubber-band "boing" on a miss */
+      case 'oomph':  if (at('hit-soft', .55, .9)) return; this.tone(150 * r, 70, .14, 'sine', .4); return this.noise(.08, 380, .2);
+      case 'giantpop': if (!at('crit-pop', .7, 1)) this.tone(240, 90, .16, 'sine', .45); this.tone(130, 40, .3, 'sine', .55, .03); return this.noise(.22, 420, .35);
+      case 'boing':  this.tone(170, 520, .09, 'sine', .32); this.tone(520, 210, .16, 'sine', .28, .09); return this.tone(300, 360, .1, 'triangle', .12, .22);
       case 'fill':   /* the can dipped in the sea/creek/pond (owner 2026-12-16): a splash, three rising glugs as it fills, a bright pop when full */
         this.noise(.12, 1600, .22); [[260, 420], [320, 520], [390, 640]].forEach(([a, z], i) => this.tone(a, z, .09, 'sine', .3, .1 + i * .14)); return this.tone(880, 1320, .07, 'triangle', .22, .55);
       case 'water':  if (this.one('water', .9)) return; for (let i = 0; i < 9; i++){ setTimeout(() => this.noise(.09, 2200 + Math.random() * 1800, .1), i * 80); this.tone(700 + Math.random() * 500, 1100 + Math.random() * 500, .05, 'sine', .07, i * .08 + .03); } return;   /* a trickle: soft hiss bursts with little drips */

@@ -45,13 +45,18 @@ i18n.add({
     seeds: 'Carrot seeds', need_sickle: 'You need a sickle for this.', sickle: 'Wood sickle', sickle_stone: 'Stone sickle', sickle_iron: 'Iron sickle', sickle_copper: 'Copper sickle', sickle_silver: 'Silver sickle', sickle_gold: 'Gold sickle', sickle_diamond: 'Diamond sickle', crop_days: '{crop} takes about {days} days to grow in real life.', did_you_know: 'Did you know?', waterspinach: 'Water spinach', carrot: 'Carrot', tomato: 'Tomato', corn: 'Corn',
     seeds_waterspinach: 'Water spinach seeds', seeds_tomato: 'Tomato seeds', seeds_corn: 'Corn seeds' }
 });
+/* special fertiliser and the pull bar (crop harvest Task 3) */
+i18n.add({
+  th: { fertiliser: 'ปุ๋ยพิเศษ', fert_done: 'โรยปุ๋ยแล้ว แปลงนี้มีโอกาสได้ผักยักษ์', fert_already: 'แปลงนี้โรยปุ๋ยไว้แล้ว', fert_ripe: 'เก็บผักก่อน แล้วค่อยโรยปุ๋ยนะ', pull_hint: 'กดตอนอยู่บนสีทอง', pull_cancel: 'เลิกดึง' },
+  en: { fertiliser: 'Special fertiliser', fert_done: 'Fertilised! This plot may grow a giant.', fert_already: 'This plot already has fertiliser.', fert_ripe: 'Pick the crop first, then fertilise.', pull_hint: 'Tap on the gold', pull_cancel: 'Stop pulling' }
+});
 /* the first-find card (engine/ui/card-popup.js, crop harvest 2026-12-16): part words, slot words, title, button */
 i18n.add({
   th: { part_root: 'ราก', part_fruit: 'ผล', part_leafstem: 'ใบและลำต้น', part_seed: 'เมล็ด', card_new: 'ได้การ์ดใหม่!', card_gold: 'ผักยักษ์! การ์ดทอง', card_book: 'เก็บเข้าสมุด',
     card_eat: 'เรากิน “{part}”', card_days: '{n} วัน', card_vit: 'วิต {v}', card_good: 'ประโยชน์', card_rare: 'หายาก', card_know: 'รู้ไหม', card_fert: 'ปุ๋ย', card_giant: '{crop}ยักษ์',
     card_giant_fact: 'ผักยักษ์ได้จากดินที่โรยปุ๋ยพิเศษ ดินดีพืชก็โตดี' },
   en: { part_root: 'Root', part_fruit: 'Fruit', part_leafstem: 'Leaf & stem', part_seed: 'Seed', card_new: 'New card!', card_gold: 'Giant! Gold card', card_book: 'Put in the book',
-    card_eat: 'We eat the {part}', card_days: '{n} days', card_vit: 'Vit {v}', card_good: 'Good for you', card_rare: 'Rare', card_know: 'Did you know?', card_fert: 'Feed', card_giant: 'Giant {crop}',
+    card_eat: 'We eat the {part}', card_days: '{n} days', card_vit: 'Vit {v}', card_good: 'Good for you', card_rare: 'Rare', card_know: 'Did you know?', card_fert: 'Fert.', card_giant: 'Giant {crop}',
     card_giant_fact: 'Giant crops come from soil with special fertiliser. Good soil, strong plants.' }
 });
 const $ = id => document.getElementById(id);
@@ -69,7 +74,7 @@ function cube(blockId){
 }
 // painted item pictures (owner 2026-11-27: the drawn icons looked cheap); items without one keep their drawn icon or block cube
 const PAINTED = new Set(['apple', 'axe', 'bed', 'can', 'carrot', 'copper', 'diamond', 'gel', 'hoe', 'iron', 'log', 'pickaxe', 'plan_beaver', 'planks', 'rope', 'seeds', 'shovel', 'silver', 'sword', 'sword_copper', 'sword_diamond', 'sword_gold', 'sword_iron', 'sword_silver', 'sword_stone']);   /* every item icon drawn by GPT (owner 2026-11-27), cut by tools/iconcut.py */
-PAINTED.add('bone_bud_bone').add('sword_bone');
+PAINTED.add('bone_bud_bone').add('sword_bone'); PAINTED.add('fertiliser');   /* the GPT sack icon (crop harvest Task 3) */
 for (const id of ['waterspinach', 'tomato', 'corn', 'seeds_waterspinach', 'seeds_tomato', 'seeds_corn']) PAINTED.add(id);
 for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat) PAINTED.add(id);   /* material tier icons, including the watering cans (owner 2026-12-05) */
 for (const [id, it] of Object.entries(ITEMS)) if (it.fish || it.bait || it.junk) PAINTED.add(id);   /* fishing (2026-12-10): the painted fish and bait icons (rods come in through line + mat above) */
@@ -133,7 +138,7 @@ export class Hud {
   // Crop harvest (2026-12-16): at a ripe crop the harvest resolver wins: a hand at a carrot or tomato, a sickle at corn when one is held.
   // Called on every bag change and every frame (player.update), so it follows the aim.
   mainButton(){ const g = this.g, it = g.inv.item, reap = g.player && !g.player.mobInReach() ? harvestAction(g.player).kind : null;   /* a critter in melee reach: combat keeps the button (Task 1 review) */
-    const held = it.kind === 'rod' ? 'rod' : it.melee && !it.tool ? 'sword' : it.tool ? 'hammer' : it.farm === 'water' ? 'water' : it.farm === 'plant' ? 'sprout' : it.food ? 'apple' : it.place !== undefined ? 'box' : 'hand';
+    const held = it.kind === 'rod' ? 'rod' : it.melee && !it.tool ? 'sword' : it.tool ? 'hammer' : it.farm === 'water' ? 'water' : it.farm === 'plant' || it.farm === 'fert' ? 'sprout' : it.food ? 'apple' : it.place !== undefined ? 'box' : 'hand';
     const kind = reap === 'sickle' ? 'sickle' : reap === 'hand' || reap === 'giant' || reap === 'shake' ? 'hand' : held;
     const m = $('bMine'); if (m.dataset.kind !== kind){ m.dataset.kind = kind; m.innerHTML = ''; m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap'); this.ring(m); }
     this.mainUses = !!reap || ['water', 'sprout', 'apple', 'box', 'rod'].includes(held); }   // these act once per press (harvest, place, plant, water, eat, cast the rod); the rest dig or hit while held

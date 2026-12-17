@@ -11,6 +11,9 @@ import { receiveReward } from '../ui/reward.js';
 //   blk   {x,y,z,b}             a block changed (b = 0 dug)
 //   drop  {id,i,x,y,z,to}       an item fell (to: the only player who may take it, it flies to them) | took {id}  someone picked it up
 //   reap  {kind,cells,tree}     a guest asks the host to harvest (crop harvest 2026-12-16); the host resolves each cell once
+//   fert  {x,y,z}               a guest asks the host to fertilise a plot (crop harvest Task 3); the host's farm 'fert' answer (by = the guest) uses up the sack
+//   farm  {x,y,z,w,ty,st,rg,gi,fr,by}  a farm change; gi = a giant crop, w 'fert' with fr = fertiliser rounds left (both only believed from the host)
+//   pullOpen {id,x,y,z,by} | pullHit {id,at} | pullLeave {id}   the giant pull bar, asked of the host; pull {...} the host's session (engine/world/harvest.js Pulls)
 //   star  {n}                   star number n was collected
 //   tree  {x,z}                 a tree was hit (shake)
 //   mobs  {l:[[x,y,z,ry,dead]]} critter positions from the host | hit {i,dmg,x,z}  a guest hit a critter
@@ -42,6 +45,18 @@ const SWING_CLIP_OK = new Set(['FC_Chop', 'FC_ChopAxe', 'FC_Hoe', 'FC_Shovel', '
 const fin = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 /* a swing descriptor from the wire is used only if every number is sane and the clip is one of ours */
 function okSwing(w){ return !!w && Number.isInteger(w.i) && w.i > 0 && SWING_CLIP_OK.has(w.c) && typeof w.p === 'string' && w.p.length < 16 && fin(w.ph, 0, 1) && fin(w.d, .05, 5) && fin(w.cp, .01, .99) && fin(w.s0, 0, 20) && fin(w.sc, 0, 20) && fin(w.se, 0, 20) && (!w.se || w.s0 <= w.se); }
+
+/* the host's pull session as a guest may use it (crop harvest Task 3): ids are 'x,y,z' cells, every number checked, at most 8 players and 4 zones */
+const PULL_ID = /^-?\d{1,4},-?\d{1,4},-?\d{1,4}$/, pid = v => typeof v === 'string' && v.length <= 16 ? v : null;
+function cleanPull(m){
+  if (typeof m.id !== 'string' || !PULL_ID.test(m.id)) return null; const [x, y, z] = m.id.split(',').map(Number), id = m.id;
+  if (m.miss !== undefined) return pid(m.miss) ? { id, miss: m.miss } : null;
+  if (m.closed === 1) return { id, closed: 1, players: [] };
+  if (m.done === 1) return { id, x, y, z, done: 1, by: pid(m.by), st: pid(m.st), ty: typeof m.ty === 'string' && Object.hasOwn(CROPS, m.ty) ? m.ty : null };
+  if (!Array.isArray(m.zones) || m.zones.length > 4 || !Array.isArray(m.players) || m.players.length > 8 || !fin(m.age, 0, 36000)) return null;
+  const zones = m.zones.filter(r => Array.isArray(r) && fin(r[0], 0, 1) && fin(r[1], 0, 1) && r[0] < r[1]).map(r => [r[0], r[1]]), players = m.players.filter(pid);
+  return { id, x, y, z, age: m.age, zones, players, st: pid(m.st) };
+}
 
 const SHARED = ['home', 'skull', 'dungeon'];   /* rooms a family plays in together; the host leads between them */
 const rid = n => { let s = ''; for (let i = 0; i < n; i++) s += 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]; return s; };
@@ -202,10 +217,17 @@ export class Net {
       case 'blk': { const x = int(m.x), y = int(m.y), z = int(m.z), b = int(m.b); if (W.inside(x, y, z) && b >= 0 && b < BLOCKS.length && BLOCKS[b].id !== 'bedrock'){ const was = W.get(x, y, z); W.set(x, y, z, b); g.deco.clear(x, z); g.bus.emit(b ? 'block_place' : 'block_break', { x, y, z, b, was, remote: true }); } break; }
       case 'drop': if (typeof m.id === 'string' && ITEMS[m.id] && typeof m.uid === 'string') g.drops.spawn(m.id, num(m.x), num(m.y), num(m.z), { uid: m.uid, n: Math.max(1, Math.min(64, int(m.n))), remote: true, to: typeof m.to === 'string' ? m.to.slice(0, 16) : undefined }); break;
       case 'reap': if (this.host) g.reap({ kind: m.kind, cells: m.cells, tree: m.tree, by: m.f }); break;   /* only the host resolves; `by` is the sender, never a field it wrote */
+      case 'fert': if (this.host){ const x = int(m.x), y = int(m.y), z = int(m.z), r = this.remotes.get(m.f); if (!W.inside(x, y, z) || !r?.pos || (W.lock && W.lock(x, z))) break;
+        const c = W.center(x, y, z); if (Math.hypot(c.x - r.pos.x, c.z - r.pos.z) < 3.5 && Math.abs(c.y - r.pos.y) < 3) g.farm.fertilise(x, y, z, m.f); } break;   /* the guest stands by the plot; the sack goes only when the host's answer comes back */
+      case 'pullOpen': if (this.host && this.remotes.has(m.f)) g.pulls?.open(m.f, int(m.x), int(m.y), int(m.z)); break;
+      case 'pullHit': if (this.host && typeof m.id === 'string' && g.pulls && Object.hasOwn(g.pulls.sessions, m.id)) g.pulls.hostHit(m.f, m.id, num(m.at)); break;
+      case 'pullLeave': if (this.host && typeof m.id === 'string' && g.pulls && Object.hasOwn(g.pulls.sessions, m.id)) g.pulls.drop(m.f, m.id); break;
+      case 'pull': if (!this.host && m.f === this.hostId && g.pulls){ const p = cleanPull(m); if (p) g.pulls.apply(p); } break;
       case 'took': g.drops.remove(String(m.uid)); break;
       case 'farm': { const x = int(m.x), y = int(m.y), z = int(m.z); if (!W.inside(x, y, z)) break;
         if (m.w === 'till') g.farm.till(x, y, z); else if (m.w === 'water') g.farm.water(x, y, z); else if (m.w === 'dry'){ if (W.get(x, y, z) === BLOCKS.findIndex(b => b.id === 'farmwet')) W.set(x, y, z, BLOCKS.findIndex(b => b.id === 'farmland')); }
-        else if (m.w === 'crop' && typeof m.ty === 'string' && Object.hasOwn(g.farm.CROPS, m.ty)){ g.player.reapHeard?.(x, y, z, m.ty); g.farm.set(x, y, z, m.ty, Math.max(-1, Math.min(3, int(m.st))), m.rg === 1); } break; }   /* reapHeard: a guest hears the rustle of a crop it asked to reap only now */
+        else if (m.w === 'fert'){ if (!this.host && m.f === this.hostId){ g.farm.setFert(x, y, z, Math.max(0, int(m.fr))); if (m.by === this.id) g.player.fertHeard?.(x, y, z); } }   /* fertiliser comes only from the host */
+        else if (m.w === 'crop' && typeof m.ty === 'string' && Object.hasOwn(g.farm.CROPS, m.ty)){ g.player.reapHeard?.(x, y, z, m.ty); g.farm.set(x, y, z, m.ty, Math.max(-1, Math.min(3, int(m.st))), m.rg === 1, m.gi === 1 && !this.host && m.f === this.hostId); } break; }   /* a giant only from the host (it rolls them) */   /* reapHeard: a guest hears the rustle of a crop it asked to reap only now */
       case 'star': g.room.collect && g.room.collect(g, int(m.n), true); break;
       case 'mobs':
         if (!this.host && (!g.room.waves || m.f === this.hostId) && Array.isArray(m.l)){
@@ -319,7 +341,7 @@ export class Net {
           }, 2300);
         }
         // Fall through to the existing peer cleanup.
-      case 'bye': { g.room.fishing?.dropRemote(m.f); const r = this.remotes.get(m.f); if (r){ r.remove(); this.remotes.delete(m.f); } if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); break; }
+      case 'bye': { g.room.fishing?.dropRemote(m.f); if (this.host) g.pulls?.dropPeer(m.f); const r = this.remotes.get(m.f); if (r){ r.remove(); this.remotes.delete(m.f); } if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); break; }
     }
   }
   // the host's island clock is the shared one: guests take its hour from snap and from every host st message
