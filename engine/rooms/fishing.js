@@ -47,9 +47,12 @@ export class Fishing {
     this.ring = new THREE.Mesh(geo, ringMat); this.ring.visible = false; this.ring.name = 'fishing ring'; game.scene.add(this.ring);
     /* the aim marker (owner 2026-12-16, aim A): a gold ring on the water where the float will land, a second ripple when the cast reaches far */
     this.aimMark = new THREE.Group(); this.aimMark.name = 'aim ring'; this.aimMark.visible = false; game.scene.add(this.aimMark);
-    const aimMat = new THREE.MeshBasicMaterial({ color: '#ffc94d', transparent: true, opacity: .95, depthWrite: false, side: THREE.DoubleSide });
-    this.aimIn = new THREE.Mesh(new THREE.RingGeometry(.3, .42, 40), aimMat); this.aimIn.rotation.x = -Math.PI / 2; this.aimMark.add(this.aimIn);
-    this.aimFar = new THREE.Mesh(new THREE.RingGeometry(.52, .58, 40), aimMat.clone()); this.aimFar.rotation.x = -Math.PI / 2; this.aimFar.material.color.set('#fff6dc'); this.aimMark.add(this.aimFar);
+    /* GPT's glow rings (design/fishing/redesign-2026-12-16/ui/parts): drawn as screen ellipses, laid on a square they read as round rings on the water; tinted gold so they don't go pale over the teal */
+    const ringTex = f => { const t = new THREE.TextureLoader().load(new URL('../../img/fx/' + f, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; return t; },
+      aimMat = f => new THREE.MeshBasicMaterial({ map: ringTex(f), color: '#ffd166', transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }), sq = new THREE.PlaneGeometry(1.25, 1.25);
+    this.aimIn = new THREE.Mesh(sq, aimMat('fish-aim-near.png')); this.aimIn.rotation.x = -Math.PI / 2; this.aimMark.add(this.aimIn);
+    this.aimFar = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), aimMat('fish-aim-far.png')); this.aimFar.rotation.x = -Math.PI / 2; this.aimMark.add(this.aimFar);
+    this.aimIn.renderOrder = this.aimFar.renderOrder = 20;   /* drawn after the see-through water, so the creek and pond never wash it out */
     /* the line is a thin 5-sided tube stretched each frame from the rod tip to the bobber (a GL line is 1 px and vanished on phones, Task 10 fix) */
     const lg = new THREE.CylinderGeometry(LINE_R, LINE_R, 1, 5, 1, true); lg.translate(0, .5, 0); lg.rotateX(Math.PI / 2);
     this.line = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: '#fffaf0' })); this.line.name = 'fishing line';
@@ -124,14 +127,14 @@ export class Fishing {
     ray.sort((p, q) => p.a - q.a);
     const k = this.charge(this.t), c = ray[Math.round(k * (ray.length - 1))], far = ray.length > 1 && ray.indexOf(c) / (ray.length - 1) >= (TUNING.fishing.aimFar ?? .67);
     if (!this.aimAt || this.aimAt[0] !== c.x || this.aimAt[1] !== c.z){ if (this.aimAt) this.g.sound.play('tick'); this.aimAt = [c.x, c.z]; }
-    this.aimIsFar = far; this.aimMark.position.set(W.wx(c.x), this.waterY(c.x, c.z) + .04, W.wx(c.z));
+    this.aimIsFar = far; this.aimMark.position.set(W.wx(c.x), this.waterY(c.x, c.z) + .06, W.wx(c.z));
   }
   stepAim(dt){
     const g = this.g, P = g.player, b = P.body, st = this.stick; this.t += dt;
     if (st && Math.hypot(st.x, st.y) > .3) this.aimHead = this.clampHead(g.cam.yaw + Math.atan2(-st.x, -st.y), this.spot);   /* the stick turns the child while the feet stay put */
     this.pickAim();
     const W = g.world, tx = this.aimMark.position.x, tz = this.aimMark.position.z; P.face += angDiff(P.face, Math.atan2(tx - b.x, tz - b.z)) * Math.min(1, dt * 14);   /* the body and the rod turn to the ring */
-    const pulse = 1 + Math.sin(this.t * 9) * .06; this.aimIn.scale.setScalar(pulse); this.aimFar.visible = this.aimIsFar; this.aimFar.scale.setScalar(1 + (this.t * 1.6 % 1) * .35); this.aimFar.material.opacity = .85 * (1 - this.t * 1.6 % 1);
+    const pulse = 1 + Math.sin(this.t * 9) * .06; this.aimIn.scale.setScalar(pulse); this.aimFar.visible = this.aimIsFar; this.aimIn.visible = !this.aimIsFar; this.aimFar.scale.setScalar(pulse);   /* far: the double ring (owner pick A) */
   }
   cast(spot, rod, at = spot.cast){
     const g = this.g, W = g.world, P = g.player.body, [cx, cz] = at, I = g.inv, it = ITEMS[rod.id];

@@ -12,7 +12,7 @@ const run = (p, code) => p.evaluate(new Function('return (async()=>{const g=wind
 /* standing at spot i with a wood rod selected, time driven by hand, rolls fixed */
 const SETUP = `window.T = window.T || { at(i){ const s=g.room.fishSpots[i], x=s.stand[0], z=s.stand[1]; B.x=Wd.wx(x); B.z=Wd.wx(z); B.y=Wd.top(x,z)+.01; B.vx=B.vz=B.vy=0; },
   rod(){ let k=I.slots.findIndex((s,i)=>i<8&&s&&s.id==='rod_wood'); if(k<0){ k=I.slots.findIndex((s,i)=>i<8&&!s); if(k<0)k=7; I.slots[k]={id:'rod_wood',n:1,d:36}; } I.select(k); },
-  go(i,rnd){ F.reelIn(); F.reveal.clear(); F.manual=true; F.debugRnd=()=>rnd; this.at(i); this.rod(); g.player.use(); g.player.mineDown(); g.player.mineUp(); },
+  go(i,rnd){ F.reelIn(); F.reveal.clear(); F.manual=true; F.debugRnd=()=>rnd; this.at(i); this.rod(); g.player.use(); F.aimAt=[...F.spot.cast]; g.player.mineUp(); },
   bite(){ F.skip(.4); F.skip(F.wait-F.t+.05); return F.state; } };
 window.evs = window.evs || []; if(!window.evsOn){ window.evsOn=1; for(const e of ['fish_cheer','fish_remote_cast','fish_remote_pop']) g.bus.on(e, d=>window.evs.push([e,d])); }`;
 const A = await open(BASE + 'game.html?debug&fresh&skin=c'), Bp = await open(BASE + 'game.html?debug&fresh&skin=c');
