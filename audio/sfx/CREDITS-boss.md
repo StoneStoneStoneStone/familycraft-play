@@ -6,3 +6,4 @@ Made with ffmpeg (mix + compressor + limiter) from Kenney Impact Sounds (CC0, LI
 - boss-stomp-0..2: slam + punch at 0.62 speed + low rumble
 - boss-wind-0..2: swing slowed to 0.55 speed, low-passed, fade in (attack wind-up, replaces the hit-bone rattle)
 - player-hurt-0..2: medium punch + hurt take
+- boss-hit-0..4 (remade 2026-12-18 for variety): Kenney Impact Sounds CC0 impactPunch_heavy_000/002/004 + medium_001/003, each pitched differently with a white-noise crack, compressor + limiter.

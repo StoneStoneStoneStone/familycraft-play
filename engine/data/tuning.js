@@ -150,7 +150,7 @@ export const TUNING = {
 };
 TUNING.bossPunch = {
   comboStep: .055,
-  pitchJitter: .018,
+  pitchJitter: .025,   /* owner 2026-12-18: one tone sounded dull and samey; 5 different punch takes, a bit more pitch wobble (kept under half the combo step so combos still rise) */
   clackVol: 1.8,
   crackSec: .045,
   crackHz: 3600,
