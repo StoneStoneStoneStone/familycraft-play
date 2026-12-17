@@ -1,6 +1,6 @@
 // The Night Minion (owner pick 2026-12-16, design/night-hunters/img/skel.png left): KayKit Skeleton_Minion (CC0, the stock Rig_Medium,
 // so KayKit clips play on it as they are), its shirt repainted moss green, eye sockets glowing red, a clay bone club in the right hand.
-// The random big one (elite.png option A) is the same skeleton 1.5x bigger holding the KayKit Skeleton_Axe.
+// The random big one (elite.png option A) is the same skeleton 1.5x bigger holding the KayKit Skeleton_Axe tinted to old bone.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
@@ -34,6 +34,8 @@ export function loadSkeleton(){ return LOAD || (LOAD = Promise.all([
   /* share one repainted material between every part (they all use the same atlas) */
   let shared = null; gl.scene.traverse(o => { if (o.isMesh && o.material?.userData.moss){ shared = shared || o.material; o.material = shared; } });
   const box = new THREE.Box3().setFromObject(gl.scene), h = box.max.y - box.min.y;
+  /* the KayKit axe is dark steel: make it an old bone axe (cream blade, brown haft) like the approved picture */
+  axe?.scene.traverse(o => { if (o.isMesh && o.material){ o.material = o.material.clone(); o.material.metalness = 0; o.material.roughness = .8; o.material.color.set('#E9CFA4'); o.material.emissive = new THREE.Color('#3A2610'); o.castShadow = true; } });
   return { scene: gl.scene, axe: axe?.scene || null, clips, h }; })); }
 
 /* the clay bone club (held items in this game are built from clay shapes, like the bone sword in character.js) */

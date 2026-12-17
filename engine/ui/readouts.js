@@ -39,11 +39,11 @@ export class Readouts {
       return r.width && r.height && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > .05 ? r : null; }).filter(Boolean); }
     const P = g.player.body, dist = m => Math.hypot(m.body.x - P.x, m.body.z - P.z);
     if ((this.candT -= dt) <= 0){ this.candT = 1 / Math.max(1, T.candidateHz);
-      this.list = mobs.map((m, i) => ({ m, i, d: m.dead || !m.body || m.kind === 'boss' ? 1e9 : dist(m) }))
+      this.list = mobs.map((m, i) => ({ m, i, d: m.dead || m.leaving || !m.body || m.kind === 'boss' ? 1e9 : dist(m) }))
         .filter(c => c.d <= T.tagShowDist || (c.d <= T.tagHideDist && (this.groups.has(c.m) || c.m.fightT > 0)))
         .sort((a, b) => ((b.m.fightT > 0) - (a.m.fightT > 0)) || a.d - b.d || a.i - b.i).slice(0, Math.max(0, T.tagMax | 0)); }
-    const want = new Set(this.list.map(c => c.m).filter(m => !m.dead)), placed = [], W = innerWidth, H = innerHeight;
-    for (const [m, e] of this.groups) if (!want.has(m)) this.drop(m, e, m.dead || !m.g.parent);   /* died or despawned: gone at once; walked away: fades */
+    const want = new Set(this.list.map(c => c.m).filter(m => !m.dead && !m.leaving)), placed = [], W = innerWidth, H = innerHeight;
+    for (const [m, e] of this.groups) if (!want.has(m)) this.drop(m, e, m.dead || m.leaving || !m.g.parent);   /* died, despawned or a night skeleton crumbling at dawn: gone at once; walked away: fades */
     for (const m of want){
       let e = this.groups.get(m); const fresh = !e; if (fresh){ e = this.take(m); this.groups.set(m, e); }
       const fight = m.fightT > 0 && !m.K.dummy; e.classList.toggle('fight', fight); e.classList.toggle('big', (m.big || 1) > 1); e.classList.toggle('glow', m.glowT > 0);
