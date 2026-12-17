@@ -7,12 +7,13 @@ import { TUNING } from '../data/tuning.js';
 import { ITEMS } from '../items/items.js';
 import { i18n } from '../core/i18n.js';
 import { SEA } from '../physics/body.js';
-import { ROD_POWER, FISH, JUNK, tapWindow, pickCatch, rollWait, shadowSize, hourAfter, junkWindow, junkEligible, countBite } from './fishing-rules.js';
+import { ROD_POWER, FISH, JUNK, tapWindow, pickCatch, rollSize, rollWait, shadowSize, hourAfter, junkWindow, junkEligible, countBite } from './fishing-rules.js';
 import { FishShadows } from './fish-shadows.js';
 import { bobber, fishModel, baitModel, hookModel } from './fishing-look.js';
 import { FishBook } from '../ui/fishbook.js';
 import { CatchReveal } from '../ui/catch-reveal.js';
 import { angDiff } from '../core/core.js';
+import { ReelBar, reelSpec } from '../ui/reel-bar.js';
 
 /* the player's rod clips (assets/anim/FC_Fish.glb, keyed in Blender at 24 fps, Task 10): seconds each one-shot runs, and when in the cast the
    rod whips forward and lets the bobber go (frame 5 of FC_Cast); until then the bobber rides on the rod tip */
@@ -46,6 +47,7 @@ export class Fishing {
     const geo = new THREE.RingGeometry(.42, .5, 40); geo.rotateX(-Math.PI / 2);
     this.ring = new THREE.Mesh(geo, ringMat); this.ring.visible = false; this.ring.name = 'fishing ring'; game.scene.add(this.ring);
     /* the aim marker (owner 2026-12-16, aim A): a gold ring on the water where the float will land, a second ripple when the cast reaches far */
+    this.reel = new ReelBar();   /* the reel bar (owner pick A): tap while the peg is in the green gate */
     this.aimMark = new THREE.Group(); this.aimMark.name = 'aim ring'; this.aimMark.visible = false; game.scene.add(this.aimMark);
     /* GPT's glow rings (design/fishing/redesign-2026-12-16/ui/parts): drawn as screen ellipses, laid on a square they read as round rings on the water; tinted gold so they don't go pale over the teal */
     const ringTex = f => { const t = new THREE.TextureLoader().load(new URL('../../img/fx/' + f, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; return t; },
@@ -99,7 +101,7 @@ export class Fishing {
     if (this.state === 'aim') return this.release();   /* a key or a click has no lift: its second press casts */
     if (this.state === 'cast') return true;
     if (this.state === 'wait'){ this.reelIn(); this.say('fish_scared'); g.sound.play('water'); return true; }   /* a nibble or an early tap: the fish is scared, bait and rod untouched */
-    if (this.state === 'bite'){ this.resolve(true); return true; }
+    if (this.state === 'bite'){ const r = this.reel.tap(() => this.rnd()); if (r === 'hit') this.resolve(true); else if (r === 'miss') this.resolve(false); else if (r === 'next') g.sound.play('pop'); return true; }
     const spot = this.spotHere(); if (!spot || this.panelOpen()) return false;
     return this.startAim(spot, rod);
   }
@@ -110,9 +112,10 @@ export class Fishing {
     this.pickAim(); this.aimMark.visible = true; g.sound.play('pop'); return true;
   }
   /* tests: one press that casts at the stop's straight-out cell, as before aiming existed */
-  tapCast(){ const r = this.press(); if (this.state === 'aim'){ this.aimAt = [...this.spot.cast]; return this.release(); } return r; }
+  tapCast(){ if (this.state === 'bite'){ let r; for (let k = 0; k < 3 && this.state === 'bite'; k++){ this.reel.aim(); r = this.press(); } return r; }   /* a sure catch: the peg put in the gate for each beat */
+    const r = this.press(); if (this.state === 'aim'){ this.aimAt = [...this.spot.cast]; return this.release(); } return r; }
   /* the button lifts (or a second key press): cast at the ring */
-  release(){ if (this.state !== 'aim') return false; const rod = this.rodSlot(), c = this.aimAt, spot = this.spot; this.state = 'idle'; this.aimMark.visible = false;
+  release(){ if (this.state !== 'aim') return false; const rod = this.rodSlot(), c = this.aimAt, spot = this.spot; this.castFar = this.aimK || 0; this.state = 'idle'; this.aimMark.visible = false;
     if (!rod || !c || !spot) return true; return this.cast(spot, rod, c); }
   /* the heading kept inside the stop's fan round its straight line out */
   clampHead(h, spot){ const a0 = Math.atan2(spot.out[0], spot.out[1]), fan = (TUNING.fishing.aimFanDeg ?? 65) * Math.PI / 180, d = angDiff(a0, h); return a0 + Math.max(-fan, Math.min(fan, d)); }
@@ -127,7 +130,7 @@ export class Fishing {
     ray.sort((p, q) => p.a - q.a);
     const k = this.charge(this.t), c = ray[Math.round(k * (ray.length - 1))], far = ray.length > 1 && ray.indexOf(c) / (ray.length - 1) >= (TUNING.fishing.aimFar ?? .67);
     if (!this.aimAt || this.aimAt[0] !== c.x || this.aimAt[1] !== c.z){ if (this.aimAt) this.g.sound.play('tick'); this.aimAt = [c.x, c.z]; }
-    this.aimIsFar = far; this.aimMark.position.set(W.wx(c.x), this.waterY(c.x, c.z) + .06, W.wx(c.z));
+    this.aimIsFar = far; this.aimK = ray.length > 1 ? ray.indexOf(c) / (ray.length - 1) : 0; this.aimMark.position.set(W.wx(c.x), this.waterY(c.x, c.z) + .06, W.wx(c.z));
   }
   stepAim(dt){
     const g = this.g, P = g.player, b = P.body, st = this.stick; this.t += dt;
@@ -152,7 +155,8 @@ export class Fishing {
   tip(out){ const P = this.g.player.body; return (this.g.anim && this.g.anim.rodTip && this.g.anim.rodTip(out)) || out.set(P.x, P.y + 1.3, P.z); }
   /* the player's rod clip for this moment (character.js FISH_CLIP): never over a swing, a bite of food or a hurt, only over another fishing clip */
   act(type){ const P = this.g.player, a = P.action; if (a && !/^(cast|fishwait|reel|holdup)$/.test(a.type)) return; P.action = type ? { type, t: 0, dur: type === 'fishwait' ? 1e9 : CLIP_SEC[type], at: 1e9 } : null; }
-  reelIn(quiet){ if (this.state === 'aim'){ this.state = 'idle'; this.aimMark.visible = false; return; }
+  reelIn(quiet){ if (this.reel.on && !this.reel.result) this.reel.hide();
+    if (this.state === 'aim'){ this.state = 'idle'; this.aimMark.visible = false; return; }
     if (this.state === 'wait' || this.state === 'bite') this.shadows.escape(); if (this.state !== 'idle' && !quiet){ this.tell('reel', this.to.x, this.to.z); this.act('reel'); this.reelSound(null); } else if (this.g.player.action?.type === 'fishwait') this.act(null); this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
   /* the reel's ratchet while the line comes in (TUNING.fishing.reelSound): with a fish on it clicks slower for a bigger fish, an empty line spins fast; local only */
   reelSound(f){ const F = TUNING.fishing, s = this.g.sound; if (!s.reel) return; s.reel(f ? F.reelSecCatch : CLIP_SEC.reel, f ? F.reelSpeedCatch * ({ S: 1.15, L: .85 }[shadowSize(f)] || 1) : F.reelSpeedEmpty); }
@@ -165,7 +169,7 @@ export class Fishing {
       if (!rod || I.sel !== this.slot || rod.id !== this.rodId || this.spotHere() !== this.spot || this.panelOpen()) this.reelIn();
     }
     if ((this.state === 'wait' || this.state === 'bite') && !this.g.player.action) this.act('fishwait');   /* rod held out over the water while waiting */
-    this.updateRemotes(dt, t); this.updatePops(dt); this.reveal.update(dt); this.step(this.manual ? 0 : dt, t); this.updateHang(t); this.shadows.update(dt, t);
+    this.reel.update(this.manual ? 0 : dt); this.updateRemotes(dt, t); this.updatePops(dt); this.reveal.update(dt); this.step(this.manual ? 0 : dt, t); this.updateHang(t); this.shadows.update(dt, t);
   }
   /* the bait the next cast puts on the hook: the best one in the bag */
   hookBait(){ const I = this.g.inv; return BAIT_ORDER.find(k => I.count('bait_' + k) > 0) || 'none'; }
@@ -209,23 +213,26 @@ export class Fishing {
      with the right size; the same catch then bites (design/fishing/shadows/motion.md). Wait, nibbles, odds, window and costs are unchanged */
   land(){
     const g = this.g, hour = hourAfter(g.day.h, this.wait, TUNING.clock.dayMinutes);
-    this.eligible = junkEligible(this.stats, this.bait); this.fish = pickCatch(this.spot.habitat, hour, this.bait, () => this.rnd(), this.stats, () => this.jrnd());
+    this.eligible = junkEligible(this.stats, this.bait); this.lastBy = this.lastBy || {}; const hab = this.spot.habitat, f = pickCatch(hab, hour, this.bait, () => this.rnd(), this.stats, () => this.jrnd(), this.lastBy[hab]);
+    this.fish = f && !f.junk ? { ...f, size: rollSize(this.castFar || 0, this.rnd()) } : f;   /* a far cast brings bigger fish more often (owner pick A) */
     this.shadows.approach(this.to, shadowSize(this.fish), Math.min(this.wait, this.nibbles.length ? this.nibbles[0] : this.wait), this.spot.i);
   }
   bite(){
     const g = this.g; if (this.bait !== 'none' && g.inv.count('bait_' + this.bait) < 1) this.bait = BAIT_ORDER.find(k => g.inv.count('bait_' + k) > 0) || 'none';   /* the cast's bait left the bag during the wait: the best bait still there (or none) is used up; the reserved catch stays */
     if (!this.fish) this.land();   /* (a bite with no landing never happens in play; kept safe for tests that jump states) */
     this.shadows.bite();
-    const f = this.fish; this.window = f.junk ? junkWindow(this.power) : tapWindow(this.power, f.diff, f.time === 'both'); this.state = 'bite'; this.t = 0;
+    const f = this.fish, spec = reelSpec(f.diff || 1, this.power, { junk: !!f.junk, first: !Object.keys(this.bookData || {}).length }); if (!f.junk && shadowSize(f) === 'L') spec.beats = 2;
+    this.reel.start(spec, () => this.rnd()); this.window = TUNING.fishing.tapTimeout ?? 5.8; this.state = 'bite'; this.t = 0;   /* the reel bar replaces the old tap window (owner pick A, 2026-12-16) */
     this.stats = countBite(this.stats, !!f.junk);   /* a real bite: counts for the opening protection and the gap, landed or missed */
     this.splash(1, 6); if (!(g.sound.bite && g.sound.bite())) g.sound.play('water'); this.pulse(true);   /* the bite cue (plop + ding, TUNING.fishing.biteSound) with the button pulse: a child can tell it from a splash */ g.hud.say(g.t('fish_bite'), Math.round(this.window * 1000) + 300);
     g.bus.emit('fish_bite', { id: f.id, spot: this.spot.i, junk: !!f.junk }); this.track('bite', { id: f.id, window: Math.round(this.window * 100) / 100, junk: !!f.junk, eligible: !!this.eligible, size: shadowSize(f), water: this.spot.habitat, night: g.day && g.day.night > .5 ? 1 : 0 }); this.tell('bite', this.to.x, this.to.z);
   }
   /* a real bite ends: caught (tapped in the window) or lost. Order: the fish into the bag, then bait, then the rod's use, so a rod breaking on this bite still lands the catch */
-  resolve(caught){
+  resolve(caught){ if (this.reel.on && !this.reel.result) this.reel.finish(caught);
     const g = this.g, I = g.inv, f = this.fish, P = g.player.body, at = this.to.clone(), bait = this.bait, rodId = this.rodId, win = this.window; if (caught) this.shadows.caught(); else this.shadows.escape(); this.reelIn(true); this.act(caught ? 'holdup' : 'reel'); this.reelSound(caught ? f : null);   /* landed: he lifts the rod and the catch up; lost: he pulls the empty line in */
     let first = false, full = false;
     if (caught){
+      if (!f.junk) (this.lastBy = this.lastBy || {})[this.spot ? this.spot.habitat : ''] = f.id;   /* the same fish is less likely next time here */
       const D = f.junk ? this.oddData : this.bookData; first = !D[f.id]; D[f.id] = (D[f.id] || 0) + 1;   /* odd finds go to their own page: the fish totals stay separate */
       full = I.add((f.junk ? 'junk_' : 'fish_') + f.id, 1) < 1; if (full) this.say('fish_full', 3000);
       this.popFish(f.id, at, full); this.reveal.push({ f, first, full }); g.sound.play('star');   /* the reveal shows every landed catch; the bag and book are already updated */

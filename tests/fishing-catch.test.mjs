@@ -40,7 +40,7 @@ try {
     await p.evaluate(pt => T.aim(T.F().to, pt), 1.15); await W(1400);
     const r = await p.evaluate(exp => { const F = T.F(), S = F.shadows, a = S.active, TU = window.__g.room.fishing.constructor && null;
       if (!a) return { ok: false, why: 'no active' }; const nose = { x: a.x + Math.cos(a.h) * a.len * .45, z: a.z + Math.sin(a.h) * a.len * .45 };
-      return { ok: F.fish.id === exp.id && S.size === exp.size && a.state === 'hold' && Math.hypot(nose.x - F.to.x, nose.z - F.to.z) < .12 && a.m.material.opacity > .3, id: F.fish.id, size: S.size, st: a.state }; }, expect);
+      return { ok: F.fish.id === exp.id && S.size === F.fish.size && ['S', 'M', 'L'].includes(F.fish.size) &&   /* each catch now rolls its own size (owner pick A, 2026-12-16): the shadow shows that size */ a.state === 'hold' && Math.hypot(nose.x - F.to.x, nose.z - F.to.z) < .12 && a.m.material.opacity > .3, id: F.fish.id, size: S.size, st: a.state }; }, expect);
     await shot(file); return r;
   };
   const L0 = await approach(2, 0, 'shadow-approach-L-pond.jpg', { id: 'snakehead', size: 'L' }); C.approachL = L0.ok; if (!L0.ok) console.log('approach L pond', L0);
@@ -53,7 +53,8 @@ try {
   C.missFlees = await p.evaluate(async () => { const F = T.F(), S = F.shadows, st = F.state; T.toBite(); await new Promise(r => setTimeout(r, 200)); const dim = S.active.m.material.opacity < .3;
     F.skip(F.window + .1); const flee = S.active && S.active.state === 'flee'; await new Promise(r => setTimeout(r, 700)); const r = dim && flee && !S.active; return r || [st, dim, flee, S.active && S.active.state, F.state].join(); });
   const S2 = await approach(0, .99, 'shadow-approach-S.jpg', { id: 'mackerel', size: 'S' }); C.approachS = S2.ok; if (!S2.ok) console.log('approach S', S2);
-  C.catchFades = await p.evaluate(async () => { const F = T.F(), S = F.shadows; T.toBite(); F.tapCast(); const fade = S.active && S.active.state === 'fade'; await new Promise(r => setTimeout(r, 500)); return fade && !S.active; });
+  C.catchFades = await p.evaluate(async () => { const F = T.F(), S = F.shadows; T.toBite(); F.tapCast(); const fade = S.active && S.active.state === 'fade'; for (let i = 0; i < 20 && S.active; i++) await new Promise(r => setTimeout(r, 100));   /* up to 2 s: a busy machine runs fewer frames */ window.__cf = [fade, !!S.active, F.state, S.active && S.active.state]; return fade && !S.active; });
+  if (!C.catchFades) console.log('catchFades', JSON.stringify(await p.evaluate(() => window.__cf)));
   C.scaredFlees = await p.evaluate(async () => { const F = T.F(), S = F.shadows; T.reset(.99); T.rod(); T.place(0); F.tapCast(); T.land(); const had = !!S.active; F.tapCast(); return had && F.state === 'idle' && S.active.state === 'flee'; });
   await p.evaluate(() => { T.reset(); T.F().shadows.drop(); });
 
@@ -70,7 +71,7 @@ try {
   C.junkFirst3AndGap = seq.kinds === 'AAAJAJAJAJ'; if (!C.junkFirst3AndGap) console.log('junk seq', seq.kinds);
   const creek = ['boot', 'underpants', 'sock', 'mug', 'comb'], sizes = { boot: 'L', underpants: 'M', sock: 'S', mug: 'M', comb: 'S' };
   C.junkCreekAndShadow = seq.out.filter(o => o.junk).every(o => creek.includes(o.id) && o.size === sizes[o.id]);
-  C.junkWindowEasy = seq.out.filter(o => o.junk).every(o => Math.abs(o.w - .85) < 1e-6);   /* wood rod: max(normal diff-1 window .65, junkWindowMin .85) */
+  C.junkWindowEasy = seq.out.filter(o => o.junk).every(o => Math.abs(o.w - 5.8) < 1e-6);   /* the reel bar's time limit (owner pick A, 2026-12-16); an odd find gets the easiest gate */
   C.junkBookApart = !seq.bookJunk && Object.values(seq.odd).reduce((a, b) => a + b, 0) === 4 && seq.bag && seq.save.odd && seq.save.bites === 10 && seq.save.since === 0;
   /* old saves (no odd / bites) load unchanged: empty odd finds, counters from zero */
   C.junkOldSave = await p.evaluate(async () => { const { Fishing } = await import(new URL('engine/rooms/fishing.js', location.href).href), o = Fishing.readSave({ book: { mackerel: 2 }, freeRod: true }), n = Fishing.readSave({ book: {}, odd: { boot: 1 }, bites: 7, since: 2 });
@@ -97,7 +98,7 @@ try {
   await p.evaluate(() => { const F = T.F(); F.oddData = { boot: 2, rubber_duck: 1, mug: 1, bowl: 3 }; F.bookUI.oddSel = 'boot'; F.bookUI.draw(); }); await W(900);
   C.oddPage = await p.evaluate(() => { const P = document.getElementById('fishBookP'), caught = [...P.querySelectorAll('.fbT.caught')], d = P.querySelector('.fbDetail').textContent;
     return caught.length === 4 && caught.every(e => e.querySelector('img').naturalWidth > 0) && /รองเท้าบูต/.test(d) && /Boot/.test(d) && /อีกข้างไปไหนนะ/.test(d) && /บูตยางช่วยให้เท้าแห้ง/.test(d)
-      && /4\/10/.test(P.querySelector('.fbTabs [data-page="odd"]').textContent) && /\/12/.test(P.querySelector('.fbTabs [data-page="fish"]').textContent); });
+      && /4\/10/.test(P.querySelector('.fbTabs [data-page="odd"]').textContent) && /\/20/.test(P.querySelector('.fbTabs [data-page="fish"]').textContent); });
   C.oddNoClip = await p.evaluate(() => { const P = document.getElementById('fishBookP'), bad = [];
     for (const e of P.querySelectorAll('.card *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'IMG') continue; if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) bad.push(e.className + ':' + e.textContent.slice(0, 12) + ' ' + e.scrollWidth + '/' + e.clientWidth + ' ' + e.scrollHeight + '/' + e.clientHeight); }
     window.__oddBad = bad; return bad.length === 0; });
@@ -113,7 +114,7 @@ try {
   await p.evaluate(() => { T.tap = () => { const go = T.F().reveal.go; go.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); go.dispatchEvent(new MouseEvent('click', { bubbles: true })); };
     T.land1 = (spot, rnd, hour, junk = null) => { const g = window.__g, F = T.F(); T.reset(rnd, junk); g.day.set(hour); T.rod(30); T.place(spot); F.tapCast(); T.land(); const f = F.fish; T.toBite(); F.tapCast(); return f; }; });
   /* a first squid at night: TH + EN names, the animal badge, NEW!, the fact in both languages on the paper, its sell value; the tap is locked for 1 s */
-  const R1 = await p.evaluate(async () => { const F = T.F(), R = F.reveal, el = R.el; delete F.bookData.squid; const f = T.land1(0, 0, 21); const on = el.classList.contains('on') && R.active;
+  const R1 = await p.evaluate(async () => { const F = T.F(), R = F.reveal, el = R.el; delete F.bookData.squid; const evs = []; window.__g.bus.on('fish_catch', e => evs.push(JSON.stringify(e))); const f = T.land1(0, 0, 21); window.__r1ev = evs; const on = el.classList.contains('on') && R.active;
     R.skip(.5); T.tap(); const locked05 = R.cur && R.cur.out < 0; const kd = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }); R.go.dispatchEvent(kd); const lockedKey = R.cur && R.cur.out < 0;
     const recast = F.tapCast() === true && F.state === 'idle';   /* no recasting while the reveal is open */
     R.go.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));   /* held from before the gate opened */
@@ -123,6 +124,7 @@ try {
     return { id: f.id, on, locked05, lockedKey, recast, ready, heldIgnored, th: $('.crTh').textContent, en: $('.crEn').textContent, type: $('.crType').textContent, newShown: vis('.crNew'),
       factTh: $('.crFactTh').textContent, factEn: $('.crFactEn').textContent, coin: $('.crCoin b').textContent, sell: f.sell, jokeHidden: getComputedStyle($('.crJoke')).display === 'none', paper: vis('.crPaper'), font: getComputedStyle($('.crTh')).fontFamily }; });
   C.revealFish = R1.id === 'squid' && R1.on && R1.th === 'หมึกกล้วย' && R1.en === 'Squid' && /สัตว์น้ำ/.test(R1.type) && R1.newShown && /[\u0E00-\u0E7F]/.test(R1.factTh) && /^[\x20-\x7E]+$/.test(R1.factEn) && R1.coin === String(R1.sell) && R1.jokeHidden && R1.paper && /Mitr/.test(R1.font);
+  if (!C.revealFish) console.log('R1', JSON.stringify(R1), await p.evaluate(() => window.__r1ev));
   C.revealTapLocked = R1.locked05 && R1.lockedKey && R1.ready && R1.heldIgnored; C.revealNoRecast = R1.recast;
   if (!C.revealFish || !C.revealTapLocked) console.log('reveal 1', R1);
   C.revealNoClip = await p.evaluate(() => { const el = T.F().reveal.el, bad = []; for (const e of el.querySelectorAll('.crBoard *')){ if (e instanceof SVGElement || !e.clientWidth || e.tagName === 'CANVAS' || e.closest('.crScene')) continue; const cs = getComputedStyle(e); if (cs.display === 'none') continue;

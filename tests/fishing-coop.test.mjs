@@ -77,7 +77,7 @@ C.farGuestNoCheer = (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_che
 await run(A, `T.go(1,.99); `); await W(700); const seen1 = await run(Bp, `return !!F.remote('${hostId}')`);
 await run(A, `F.reelIn()`); await W(700);
 C.reelRemovesBobber = seen1 && (await run(Bp, `return !F.remote('${hostId}')`));
-await run(A, `T.go(1,.99); T.bite(); F.skip(5)`); await W(700);   /* the window runs out: a miss */
+await run(A, `T.go(1,.99); T.bite(); F.skip(6)`); await W(700);   /* the reel bar's 5.8 s runs out: a miss */
 C.missRemovesBobber = (await run(Bp, `return !F.remote('${hostId}')`)) && (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_remote_pop').length`)) === 1;
 /* the safety timeout: no update for 30 s drops it */
 await run(A, `T.go(1,.99)`); await W(700);

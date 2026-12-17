@@ -1,0 +1,16 @@
+/* the reel bar (engine/ui/reel-bar.js): GPT's carved rail, green gate, star, white peg, beads (img/ui/reel). Left of centre, above the hotbar, clear of the stick */
+#reelBar { position: fixed; left: 50%; top: 24%; width: min(46vw, 620px); transform: translate(-50%, 0) scale(.9); opacity: 0; pointer-events: none; z-index: 40; transition: opacity .14s, transform .18s cubic-bezier(.3, 1.6, .5, 1); }
+#reelBar.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+#reelBar .rbRail { position: relative; width: 100%; aspect-ratio: 1481 / 224; background: url(../img/ui/reel/rail.png) center / 100% 100% no-repeat; filter: drop-shadow(0 4px 0 rgba(60, 30, 10, .35)); }
+#reelBar .rbTrack { position: absolute; left: 4.9%; right: 4.9%; top: 18.5%; bottom: 25%; }
+#reelBar .rbGate { position: absolute; top: 6%; bottom: 6%; box-sizing: border-box; border: solid transparent; border-width: 1.1vw; border-image: url(../img/ui/reel/gate.png) 40 fill / min(1.1vw, 14px) stretch; transition: filter .1s; }
+#reelBar .rbGate.hot { filter: brightness(1.22) saturate(1.15) drop-shadow(0 0 8px #fff3a8); }
+#reelBar .rbGate.miss { border-image-source: url(../img/ui/reel/gate-miss.png); }
+#reelBar .rbStar { position: absolute; left: 50%; top: 50%; height: 120%; transform: translate(-50%, -50%); }
+#reelBar .rbPeg { position: absolute; top: -26%; height: 152%; transform: translateX(-50%); filter: drop-shadow(0 2px 0 rgba(0, 0, 0, .35)); }
+#reelBar .rbBeads { position: absolute; left: 50%; top: 86%; transform: translate(-50%, -50%); display: flex; gap: .5vw; }   /* two small studs set into the rail's lower edge */
+#reelBar .rbBeads img { width: min(1.8vw, 22px); }
+#reelBar .rbFx { position: absolute; left: 50%; top: 50%; width: 30%; transform: translate(-50%, -50%) scale(.5); opacity: 0; }
+#reelBar .rbFx.go.hit { animation: rbHit .38s ease-out; }
+#reelBar .rbFx.go.snap { animation: rbHit .6s ease-out; width: 20%; }
+@keyframes rbHit { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.5); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); } }

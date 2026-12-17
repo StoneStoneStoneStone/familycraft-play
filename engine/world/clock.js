@@ -87,5 +87,5 @@ export class Clock {
     this.el.style.setProperty('--a', a.toFixed(1) + 'deg');
     let k = PHASES[PHASES.length - 1][1]; for (const [hh, key] of PHASES) if (h >= hh) k = key; if (h < h0) k = 'clk_night';
     if (k !== this.phase){ this.phase = k; const t = i18n.t(k), st = CLOCK_ART[k], q = s => this.el.querySelector(s);
-      this.el.className = 'hud ' + st; q('.disc').src = `img/ui/clock/${st}.png`; q('.tok').src = `img/ui/clock/${st === 'night' ? 'moon' : 'sun'}.png`; this.el.setAttribute('aria-label', t); } }
+      this.el.className = 'hud ' + st; q('.disc').src = `img/ui/clock/${st}.png`; q('.tok').src = `img/ui/clock/${st === 'night' ? 'moon-blue' : 'sun'}.png`; q('.tok').classList.toggle('moon', st === 'night');   /* owner 2026-12-17: a smaller, water-blue moon */ this.el.setAttribute('aria-label', t); } }
 }
