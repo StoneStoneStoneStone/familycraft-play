@@ -26,17 +26,39 @@ const loader = new GLTFLoader(), cache = new Map();
 // Each call returns a fresh copy (SkeletonUtils.clone), so two players can wear the same character.
 function template(def){
   const famA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') !== 'old';   /* the new KayKit-style family (design/family-v4) is the default since 2026-12-05 (owner: kids on the website still saw the old arms); ?fam=old brings back the old models */
-  const FAM_A = { boy: 'fam-boy-A2', man: 'fam-man-A3', woman: 'fam-woman-A3', girl4: 'fam-girl-A4' };   /* A4: one headband with the bow on it, back band sculpted away in Blender (owner 2026-12-05) */   /* the family on the new rig; the scripted face clean-up (fam-*-F) made the Son worse, so all four keep their original faces (owner 2026-12-05) */
+  const FAM_A = { boy: 'fam-boy-S1', man: 'fam-man-S1', woman: 'fam-woman-S1', girl4: 'fam-girl-S1' };   /* A4: one headband with the bow on it, back band sculpted away in Blender (owner 2026-12-05) */   /* the family on the new rig; the scripted face clean-up (fam-*-F) made the Son worse, so all four keep their original faces (owner 2026-12-05) */   /* S1 (owner 2026-12-18): starter outfit (KayKit Rogue base) + school bag B on the chest bone, v3 hair strands; Daughter = old head, new eyes, longer soft-lock back hair. Built by design/backpack-chest/scripts/game_export.py */
   const file = def.file || (famA && FAM_A[def.id] ? 'design/family-v4/' + FAM_A[def.id] + '.glb' : 'models/std-' + def.id + '.glb');
   if (!cache.has(def.id)) cache.set(def.id, new Promise(res => loader.load(file, gl => res(gl.scene), undefined, () => res(null))));
   return cache.get(def.id);
+}
+// Outfit S1 wear (bag B): Blender's node-built colours and straw weave do not travel in glTF, so they are set here by material name
+// (same recipe as design/backpack-chest/test/index.html dress()).
+let WEAVE = null;
+function weaveTex(a, b, line){ const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++){ const hz = (i + j) % 2 == 0; x.fillStyle = a; x.fillRect(i * 16, j * 16, 16, 16); x.fillStyle = b;
+    for (let k = 0; k < 4; k++){ hz ? x.fillRect(i * 16, j * 16 + k * 4 + 2, 16, 1.4) : x.fillRect(i * 16 + k * 4 + 2, j * 16, 1.4, 16); }
+    x.strokeStyle = line; x.lineWidth = 1; x.strokeRect(i * 16 + .5, j * 16 + .5, 15, 15); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+function boxUV(g, s){ g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++){ const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)); let u, v;
+    if (ay >= ax && ay >= az){ u = p.getX(i); v = p.getZ(i); } else if (ax >= az){ u = p.getZ(i); v = p.getY(i); } else { u = p.getX(i); v = p.getY(i); } uv[i * 2] = u * s; uv[i * 2 + 1] = v * s; }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; }
+const WEAR_FLAT = { 'racc_#6BAF5D': 0x6BAF5D, rpipe: 0xFFF4E4, band: 0x6BAF5D, leaf: 0x6BAF5D, strapw: 0xB9773F, rzip: 0x6E4424, rwood: 0x7A4A26 };
+function dressWear(o){ const m = o.material; if (!m || Array.isArray(m)) return;
+  if (m.metalness > .5 && !m.metalnessMap) m.metalness = 0;   // a re-exported head can come out as full metal
+  const n = (m.name || '').replace(/\.\d+$/, '');
+  if (/^(rstraw|hatweave|brimweave)/.test(n)){
+    if (typeof document === 'undefined') return;
+    WEAVE = WEAVE || [weaveTex('#EBCB7E', '#DDB767', '#C9A058'), weaveTex('#DDB767', '#CFA757', '#B48B45')];
+    o.geometry = boxUV(o.geometry, 40); o.material = new THREE.MeshStandardMaterial({ map: n === 'rstraw_d' ? WEAVE[1] : WEAVE[0], roughness: .85 });
+  } else if (WEAR_FLAT[n] !== undefined) o.material = new THREE.MeshStandardMaterial({ color: WEAR_FLAT[n], roughness: .7 });
 }
 export async function loadCharacter(def){
   const src = await template(def); if (!src) return null;
   const m = cloneSkinned(src), w = new THREE.Group(); w.add(m); w.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3());
   m.position.set(-c.x, -box.min.y, -c.z); w.scale.setScalar(def.size / (box.max.y - box.min.y));
-  m.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; if (/Head/.test(o.name + ' ' + (o.parent ? o.parent.name : ''))) o.receiveShadow = false; /* the hair's own shadow smeared dark blotches over the face (owner 2026-12-05) */ o.material = o.material.clone(); o.material.roughness = .8; o.material.metalness = 0; if (o.isSkinnedMesh) o.frustumCulled = false;
+  m.traverse(o => { if (o.isMesh){ dressWear(o); o.castShadow = true; o.receiveShadow = true; if (/Head/.test(o.name + ' ' + (o.parent ? o.parent.name : ''))) o.receiveShadow = false; /* the hair's own shadow smeared dark blotches over the face (owner 2026-12-05) */ o.material = o.material.clone(); o.material.roughness = .8; o.material.metalness = 0; if (o.isSkinnedMesh) o.frustumCulled = false;
     if (/^FC_(Eye|Mouth)/.test(o.material.name)){ /* flat painted eye and mouth patches (mouth: tools/face_clean.py) (tools/fc_build.py _eye_make): glossy, drawn just above the face, no shadow of their own; depth push kept small (factor 0) or the far eye showed through the cheek from the side, owner 2026-12-05 */ o.castShadow = false; o.receiveShadow = false; o.material.roughness = .5; o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = 0; o.material.polygonOffsetUnits = -1; o.renderOrder = 2; o.userData.fcEyes = true; } } });
   let rig = null; m.traverse(o => { if (o.userData && o.userData.fc_down !== undefined) rig = o.userData; });
   m.updateMatrixWorld(true); const bones = {};
