@@ -104,9 +104,10 @@ export function mineLayout(date, floors = [1, 2], opts = {}){
     let lift = null;
     if (floors.includes(1) && floors.includes(2)){ const a = MINE.floors[1].y, [s0, s1] = MINE.shaft; for (let x = s0; x <= s1; x++) carveRect(G, [x, x, exitZ, exitZ + 1], a - 1 - (x - s0));
       /* the lift (D5B): a landing beside the shaft on each floor, at least 4 cells from the stair, joined to the nearest room */
-      const zs = []; for (let z = 4; z <= 20; z++) if (Math.abs(z - exitZ) >= 4) zs.push(z); const lz = zs[Math.floor(rnd() * zs.length)];
-      const land = (f, rect, door) => { carveRect(G, [...rect.slice(0, 2), lz, lz + 1], f.y); const near = f.rooms.reduce((a, r) => { const c = centre(r), d = Math.abs(c[0] - door[0]) + Math.abs(c[1] - door[1]); return !a || d < a[1] ? [c, d] : a; }, null)[0]; tunnel(G, near, door, f.y); };
-      land(out[0], [22, 25], [22, lz]); land(out[1], [30, 32], [31, lz]);
+      /* a landing is 4 rows deep (owner 2026-12-17 QC: a 2-row nook boxed the camera in), the cage on its 2 middle rows; a rock row between it and the stair */
+      const zs = []; for (let z = 5; z <= 19; z++) if (z + 2 < exitZ - 1 || z - 1 > exitZ + 2) zs.push(z); const lz = zs[Math.floor(rnd() * zs.length)];
+      const land = (f, rect, door) => { carveRect(G, [...rect.slice(0, 2), lz - 1, lz + 2], f.y); const near = f.rooms.reduce((a, r) => { const c = centre(r), d = Math.abs(c[0] - door[0]) + Math.abs(c[1] - door[1]); return !a || d < a[1] ? [c, d] : a; }, null)[0]; tunnel(G, near, door, f.y); };
+      land(out[0], [21, 25], [22, lz]); land(out[1], [30, 33], [31, lz]);
       lift = { z: lz, f1: { cage: [24, lz], panel: [22, lz], y: out[0].y }, f2: { cage: [30, lz], y: out[1].y } }; }
     /* rubble (dig zone A): a plug across the tunnel into each side room off the entry -> exit route; kept only if the route and the lift stay open */
     const rub = new Set(), surf = (x, z) => rub.has(x + ',' + z) ? -1 : G.open[G.at(x, z)];

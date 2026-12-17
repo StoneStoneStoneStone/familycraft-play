@@ -23,9 +23,12 @@ export class MineLift {
     this.g = game; this.st = st; this.save = save; this.ride = null; this.hold = 0; this.say = 0;
     const { f1, f2 } = L.lift, mid = ([x, z], y) => at([x, z], y).add(new THREE.Vector3(.5, 0, .5));   /* a cage stands on 2 x 2 cells */
     this.cages = [{ p: mid(f1.cage, f1.y) }, { p: mid(f2.cage, f2.y) }];
-    for (const c of this.cages){ c.g = new THREE.Group(); c.g.position.copy(c.p); group.add(c.g); const stand = this.cageLook(); c.g.add(stand); propInto(c.g, 'prop-lift-cage', { axis: 'y', size: 2.6, stand }); }
+    for (const c of this.cages){ c.g = new THREE.Group(); c.g.position.copy(c.p); group.add(c.g); const stand = this.cageLook(); c.g.add(stand); propInto(c.g, 'prop-lift-cage', { axis: 'x', size: 1.7, stand }); }
     this.panelP = at(f1.panel, f1.y); const pg = new THREE.Group(); pg.position.copy(this.panelP); pg.rotation.y = Math.PI / 2; group.add(pg);   /* faces the cage (+x) */
     const ps = this.panelLook(); pg.add(ps); propInto(pg, 'prop-lift-panel', { axis: 'y', size: 1.5, stand: ps, glow: .2 });
+    /* each landing has a lantern hanging by the cage, so the family can see the cage before the lift has power (owner QC 2026-12-17: too dark) */
+    for (const c of this.cages){ const h = new THREE.Group(); h.position.set(c.p.x - 1.4, c.p.y + 2.1, c.p.z - 1.1); group.add(h); propInto(h, 'light-lantern', { axis: 'y', size: .5, glow: .9 });
+      const l = new THREE.PointLight('#FFB35C', 1.8, 7, 1.6); l.position.set(c.p.x - 1, c.p.y + 2, c.p.z); group.add(l); }
     this.lampLight = new THREE.PointLight(C.sun, 0, 5, 1.6); this.lampLight.position.set(this.panelP.x, this.panelP.y + 1.6, this.panelP.z); group.add(this.lampLight);
     this.fade = document.createElement('div'); Object.assign(this.fade.style, { position: 'fixed', inset: 0, background: '#120D0A', opacity: 0, pointerEvents: 'none', transition: 'opacity .35s', zIndex: 40 }); document.body.appendChild(this.fade);
     this.light();
