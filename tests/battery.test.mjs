@@ -15,7 +15,8 @@ const stub = {
   '../core/core.js': 'export const store = {}, angDiff = (a,b) => b-a;',
   './critter-models.js': 'export const critterModel = null, upgrade = null;',
   '../fx/materials.js': 'export const clay = null, shadowAll = null;',
-  './character.js': 'export const heldMesh = null;'
+  './character.js': 'export const heldMesh = null;',
+  '../entity/things.js': 'export const KINDS = {};'
 };
 const hooks = registerHooks({ resolve(spec, ctx, next){ return Object.hasOwn(stub, spec) ? { url: 'data:text/javascript,' + encodeURIComponent(stub[spec]), shortCircuit: true } : next(spec, ctx); } });
 const L = await import('../engine/rooms/battery-logic.js');

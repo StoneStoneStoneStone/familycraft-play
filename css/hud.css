@@ -288,3 +288,5 @@ body.skin-c #bSit{background:radial-gradient(circle at 50% 30%,#bfe3f5,#6a9fbf 6
 @keyframes canPop{0%{transform:translate(-50%,10px) scale(.6);opacity:0}15%{transform:translate(-50%,0) scale(1.15);opacity:1}30%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{transform:translate(-50%,-24px);opacity:0}}
 
 .npc-tag.under-sign,.nametag.under-sign{visibility:hidden!important}   /* hidden while the top sign covers them (hud.watchSign, owner 2026-12-17) */
+
+#hint:empty{opacity:0!important;visibility:hidden}   /* never a bare plank: an empty sign is never shown (owner rule; hint starts hidden in game.html) */
