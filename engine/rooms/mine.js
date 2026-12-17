@@ -12,7 +12,7 @@ import { TUNING } from '../data/tuning.js';
 import { HOME_SAVE } from './dungeon/rewards.js';
 import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
-import { mineLayout, bangkokDate, MINE } from './mine-layout.js';
+import { mineLayout, mineFrames, bangkokDate, MINE } from './mine-layout.js';
 import { mineGains } from './mine-bag.js';
 import { MINE_KEY, loadMine, recordDig, regrow } from './mine-save.js';
 import { MineLift } from './mine-lift.js';
@@ -93,17 +93,10 @@ export default {
   leave(game){ this.stage(game); leadTravel(game, 'home'); },
   // where you come back after a fall: F1's entry, lit by the sculpted lantern hanging beside the ladder (ladder()); this adds only its glow
   lantern(p){ const light = new THREE.PointLight(C.glow, TUNING.mine.lanternLight, 9, 1.4); light.position.set(p.x, p.y + 2, p.z); this.group.add(light); },
-  // timber frames over every tunnel mouth (2-3 wide openings in a room's edge), posts against the rock either side
+  // timber frames over tunnel mouths (mine-layout.js mineFrames, owner 2026-12-17: fewer, spaced out, posts against the rock): one marks each rubble plug
   doorFrames(L, at){
-    /* one frame per mouth: skip one closer than 3 blocks to another frame or to F1's ladder (two rooms sharing a short tunnel made twin frames) */
-    const placed = L.floors.filter(f => f.n === 1).map(f => f.entry.map(v => v + .5)), clear = c => placed.every(([x, z]) => Math.hypot(x - c[0], z - c[1]) >= 3);
-    for (const f of L.floors) for (const r of f.rooms){
-      const sides = [[r[0], r[1], r[2] - 1, 'x', 0], [r[0], r[1], r[3] + 1, 'x', 0], [r[2], r[3], r[0] - 1, 'z', Math.PI / 2], [r[2], r[3], r[1] + 1, 'z', Math.PI / 2]];
-      for (const [a0, a1, fixed, along, rot] of sides){ let run = [];
-        const flush = () => { if (run.length >= 2 && run.length <= 3){ const mid = (run[0] + run[run.length - 1]) / 2, inside = along === 'x' ? (fixed < r[2] ? r[2] : r[3]) : (fixed < r[0] ? r[0] : r[1]);
-            const edge = (fixed + inside) / 2, c = along === 'x' ? [mid, edge] : [edge, mid]; if (!clear(c)){ run = []; return; } placed.push(c); const g = new THREE.Group(); g.position.copy(at(c, f.y)); g.rotation.y = rot; this.group.add(g);
-            propInto(g, 'prop-frame', { axis: 'x', size: run.length + .6, glow: .3 }); } run = []; };
-        for (let k = a0; k <= a1 + 1; k++){ const [x, z] = along === 'x' ? [k, fixed] : [fixed, k]; if (k <= a1 && L.surface(x, z) === f.y) run.push(k); else flush(); } } }
+    for (const c of mineFrames(L)){ const g = new THREE.Group(); g.position.copy(at([c.x, c.z], c.y)); g.rotation.y = c.along === 'x' ? 0 : Math.PI / 2; this.group.add(g);
+      propInto(g, 'prop-frame', { axis: 'x', size: c.w + .6, glow: .3 }); }
   },
   // the ladder up to the portal, leaning on the wall behind it (local -z is the wall); no sign (owner 2026-12-16: not needed)
   ladder(p, rot = 0){

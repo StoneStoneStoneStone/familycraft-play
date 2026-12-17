@@ -53,3 +53,13 @@ test('rubbleGuardsSomething', () => { for (const key of [MINE.fixedKey, ...dates
 test('liftLandingsReachable', () => { for (const key of [MINE.fixedKey, ...dates(40)]){ const L = mineLayout(key, [1, 2], opts), B = blocked(L), { f1, f2 } = L.lift;
   assert.ok(canReach(B, 1, L.floors[0].entry, f1.cage), `${key} F1 cage`); assert.ok(canReach(B, 1, L.floors[0].entry, f1.panel), `${key} panel`);
   assert.ok(canReach(B, 2, L.floors[1].entry, f2.cage), `${key} F2 cage`); assert.equal(f1.y, 14); assert.equal(f2.y, 10); } });
+import { mineFrames } from '../engine/rooms/mine-layout.js';
+test('framesSpacedAndFew', () => { for (const key of [MINE.fixedKey, ...dates(30)]){ const L = mineLayout(key, [1, 2], opts), F = mineFrames(L);
+  for (const f of L.floors) assert.ok(F.filter(c => c.n === f.n && c.kind).length <= 4, `${key} F${f.n} cap`);
+  F.forEach((a, i) => F.forEach((b, j) => { if (i < j && a.kind && b.kind) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) >= 7, `${key} frames ${i},${j} too close`); })); } });
+test('everyRubbleFramed', () => { const L = FX(), F = mineFrames(L);
+  for (const f of L.floors){ const plugs = f.rubble.length / 2; assert.ok(F.filter(c => c.n === f.n && c.kind === 0).length >= Math.min(1, plugs), `F${f.n}`); } });
+test('framePostsAgainstRock', () => { for (const key of [MINE.fixedKey, ...dates(30)]){ const L = mineLayout(key, [1, 2], opts);
+  for (const c of mineFrames(L)){ const lo = (c.along === 'x' ? c.x : c.z) - (c.w - 1) / 2 - 1, hi = (c.along === 'x' ? c.x : c.z) + (c.w - 1) / 2 + 1, e = c.along === 'x' ? c.z : c.x;
+    const rock = k => [Math.floor(e), Math.ceil(e)].some(r => L.surface(...(c.along === 'x' ? [Math.round(k), r] : [r, Math.round(k)])) < 0);
+    assert.ok(rock(lo) && rock(hi), `${key} F${c.n} frame at ${c.x},${c.z} has a post in the open`); } } });

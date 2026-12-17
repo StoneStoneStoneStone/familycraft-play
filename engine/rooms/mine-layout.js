@@ -144,3 +144,32 @@ export function mineLayout(date, floors = [1, 2], opts = {}){
     cellAt: (x, y, z) => x < 0 || z < 0 || y < 0 || x >= N || z >= N || y >= H ? 'air' : NAMES[cells[idx(x, y, z)]],
     surface: (x, z) => G.open[G.at(x, z)] };
 }
+
+// Timber frames over tunnel mouths (owner 2026-12-17: they stood too close together and oddly). A mouth is a 2-3 cell opening in a room's edge
+// whose tunnel runs straight away from the room, with rock either side for the posts. Every rubble plug gets one (it marks "dig here"), then the
+// lift landings, then the rest, never closer than `gap` cells to another frame or to F1's entry, at most `cap` per floor.
+export function mineFrames(L, { gap = 7, cap = 4 } = {}){
+  const out = [], solid = (x, z) => L.surface(x, z) < 0, at = []; for (const f of L.floors) if (f.n === 1) at.push(f.entry.map(v => v + .5));
+  const far = (c, d) => [...at, ...out.map(o => [o.x, o.z])].every(([x, z]) => Math.hypot(x - c.x, z - c.z) >= d);
+  for (const f of L.floors){ const rub = new Set(f.rubble.map(([x, z]) => x + ',' + z)), cand = [];
+    /* each rubble plug: a frame on its open side, posts against the tunnel walls */
+    for (let i = 0; i < f.rubble.length; i += 2){ const [a, b] = [f.rubble[i], f.rubble[i + 1]], along = a[1] === b[1] ? 'x' : 'z', m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      /* the frame goes on the open side whose row has rock either side of the pair, so both posts stand against rock (a plug at a room corner
+         otherwise got a post floating in the room, owner 2026-12-17) */
+      const lo = along === 'x' ? [Math.min(a[0], b[0]) - 1, a[1]] : [a[0], Math.min(a[1], b[1]) - 1], hi = along === 'x' ? [Math.max(a[0], b[0]) + 1, a[1]] : [a[0], Math.max(a[1], b[1]) + 1];
+      const sides = [-1, 1].map(s => { const nb = c => along === 'x' ? [c[0], c[1] + s] : [c[0] + s, c[1]];
+        return { s, open: [a, b].every(c => L.surface(...nb(c)) === f.y && !rub.has(nb(c).join(','))), walled: solid(...nb(lo)) && solid(...nb(hi)) }; }).filter(o => o.open);
+      const pick = sides.find(o => o.walled);   /* no such side: no frame, the pale rubble marks it alone */
+      if (pick) cand.push({ x: along === 'x' ? m[0] : m[0] + pick.s * .5, z: along === 'x' ? m[1] + pick.s * .5 : m[1], along, w: 2, n: f.n, y: f.y, kind: 0 }); }
+    /* room mouths: a 2-3 cell opening whose tunnel runs straight away, rock either side */
+    for (const r of f.rooms) for (const [a0, a1, fixed, along, dir] of [[r[0], r[1], r[2] - 1, 'x', -1], [r[0], r[1], r[3] + 1, 'x', 1], [r[2], r[3], r[0] - 1, 'z', -1], [r[2], r[3], r[1] + 1, 'z', 1]]){
+      const cell = (k, o) => along === 'x' ? [k, fixed + dir * o] : [fixed + dir * o, k]; let run = [];
+      const flush = () => { const ok = run.length >= 2 && run.length <= 3 && solid(...cell(run[0] - 1, 0)) && solid(...cell(run[run.length - 1] + 1, 0)) && run.every(k => L.surface(...cell(k, 1)) === f.y && !rub.has(cell(k, 0).join(',')));
+        if (ok){ const mid = (run[0] + run[run.length - 1]) / 2, edge = fixed - dir * .5, c = along === 'x' ? [mid, edge] : [edge, mid];
+          const lift = L.lift && Math.abs(c[1] - L.lift.z - .5) < 3 && Math.abs(c[0] - (f.n === 1 ? 22 : 32)) < 5;
+          cand.push({ x: c[0], z: c[1], along, w: run.length, n: f.n, y: f.y, kind: lift ? 1 : 2 }); } run = []; };
+      for (let k = a0; k <= a1 + 1; k++){ const [x, z] = cell(k, 0); if (k <= a1 && L.surface(x, z) === f.y) run.push(k); else flush(); } }
+    cand.sort((a, b) => a.kind - b.kind); let n = 0;
+    for (const c of cand){ if (c.kind && n >= cap) continue; if (!far(c, c.kind ? gap : 2)) continue; out.push(c); if (c.kind) n++; } }
+  return out;
+}
