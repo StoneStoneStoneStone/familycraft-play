@@ -55,10 +55,18 @@ try {
   const sh = JSON.parse(await run(A, `const { harvestAction } = await import(new URL('engine/world/harvest.js', location.href).href);
     const I = g.inv; I.slots[0] = { id: 'shovel', n: 1, u: 99 }; I.select(0); standBy(2); const [x, y, z] = trunk(2); P.target = { x, y, z, n: [1, 0, 0] };
     const kind = harvestAction(P).kind; g.hud.mainButton?.(); const face = document.getElementById('bMine')?.dataset.kind;
-    spy(); const leaves0 = fruitIn(2); P.action = null; P.use(); await wait(1200);
-    return JSON.stringify({ kind, face, leaves0, spawned: window.spawned, after: fruitIn(2), ripe: FT().ripe(2), me: N.id })`));
+    await wait(2500); spy(); const leaves0 = fruitIn(2), old = new Set(g.drops.list.map(d => d.uid)); const a0 = g.inv.count('apple'); P.action = null; P.use();
+    /* the apples fall, bounce and roll in sight before they fly in: sample them every 50 ms */
+    const t0 = performance.now(), seen = { firstSpawn: null, landed: 0, gone: null, minDrop: 9 }; let ys = {};
+    while (performance.now() - t0 < 3500){ const ap = g.drops.list.filter(d => d.id === 'apple' && d.to === N.id && !old.has(d.uid)), ms = performance.now() - t0;
+      if (ap.length && seen.firstSpawn === null) seen.firstSpawn = ms;
+      for (const d of ap){ ys[d.uid] = Math.max(ys[d.uid] ?? -9, d.body.y); if (d.landT != null && !d.pull) seen.landed++; if (d.landT != null) seen.landT = Math.max(seen.landT || 0, d.landT); }
+      if (seen.firstSpawn !== null && !ap.length && seen.gone === null) seen.gone = ms; await wait(50); }
+    seen.fall = Math.min(...Object.values(ys).map(y => y - g.room.fruitTrees.base(2))); seen.got = g.inv.count('apple') - a0;
+    return JSON.stringify({ kind, face, leaves0, spawned: window.spawned, after: fruitIn(2), ripe: FT().ripe(2), me: N.id, seen })`));
   D.shake = JSON.stringify(sh);
   C.shake = sh.kind === 'shake' && sh.face === 'hand' && sh.leaves0 >= 3 && sh.spawned.length === 3 && sh.spawned.every(s => s[0] === 'apple' && s[1] === 1 && s[2] === sh.me) && sh.after === 0 && sh.ripe === false;
+  C.fallRoll = sh.seen.firstSpawn !== null && sh.seen.fall > 2.5 && sh.seen.landed > 0 && sh.seen.gone !== null && sh.seen.gone - sh.seen.firstSpawn >= 700 && sh.seen.got === 3;   /* seen falling from under the crown, lying on the ground, then taken (all 3) */
 
   // emptyHint: shaking the bare tree again gives nothing and says so (TH/EN words exist)
   const eh = JSON.parse(await run(A, `spy(); window.said = []; P.action = null; P.use(); await wait(1200);
@@ -109,10 +117,19 @@ try {
   const late = await run(Cp, `return [N.status, FT().ripe(0), fruitIn(0), FT().ripe(2)].join(',')`);
   D.late = late;
   C.lateJoin = late === 'together,false,0,true';
+  // capCount: admin asks for 20 apple trees -> at most 12 are drawn; a reload keeps the list and never re-ripens a bare tree
+  const cap = JSON.parse(await run(A, `const T0 = FT(); for (let i = 0; i < T0.trees.length; i++) T0.setFruit(i, false);
+    const { TUNING } = await import(new URL('engine/data/tuning.js', location.href).href); const was = TUNING.fruitTree.count; TUNING.fruitTree.count = 20;
+    const old = R.save(g); delete old.fruitTreesV1; delete old.fruitTrees; R.setupFruit(g, old); const n1 = FT().trees.length, list1 = JSON.stringify(FT().trees);
+    FT().shake(0, N.id); const s1 = JSON.parse(JSON.stringify(R.save(g))); R.setupFruit(g, s1);
+    const res = { n1, same: JSON.stringify(FT().trees) === list1, ripe0: FT().ripe(0), fruit0: fruitIn(0), flag: s1.fruitTreesV1, saved: s1.fruitTrees.t.length };
+    TUNING.fruitTree.count = was; return JSON.stringify(res)`));
+  D.cap = JSON.stringify(cap);
+  C.capCount = cap.n1 > 3 && cap.n1 <= 12 && cap.saved === cap.n1 && cap.same && cap.ripe0 === false && cap.fruit0 === 0 && cap.flag === 1;
 } finally {
   console.log(C); console.log(D); if (errs.length) console.log('page errors', errs.slice(0, 5));
   await b.close();
 }
-for (const [k, v] of Object.entries(C)) assert.equal(v, true, k + ' ' + (D[k.replace(/Stable|Hint|Once|Join|StillChops/, '')] || ''));
+for (const [k, v] of Object.entries(C)) assert.equal(v, true, k + ' ' + (D[k.replace(/Stable|Hint|Once|Join|StillChops|Count/, '').replace('fallRoll', 'shake').replace('guestShakes', 'guest')] || ''));
 assert.equal(errs.length, 0, 'page errors: ' + errs.join(' | '));
 console.log('Fruit trees passed');

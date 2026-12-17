@@ -1,13 +1,14 @@
 // Apple trees (crop harvest Task 4, spec docs/superpowers/specs/2026-12-16-crop-harvest-design.md section 2, owner picks 2026-12-16):
 // a few island trees carry apples. Their crowns show the `fruit_leaves` block (leaves with chunky red apple cubes, engine/world/voxel.js).
 // Tap the trunk with anything but an axe (engine/world/harvest.js `shake`): the tree wobbles, leaves fly, and TUNING.fruitTree.apples apples
-// drop, addressed to the shaker, so they fly to them. The crown turns back to plain leaves and the fruit grows again after
+// fall from under the crown, bounce once and roll toward the shaker (TUNING.pickup.fallSec), then fly to them (addressed drops, engine/entity/things.js). The crown turns back to plain leaves and the fruit grows again after
 // TUNING.fruitTree.regrowNights sunrises. A felled apple tree grows back through engine/world/regrow.js and comes back with fruit.
 // Host-authoritative: the host (or a lone player) decides; a guest asks through net 'reap' kind 'shake', and the host answers everyone with
 //   fruit {id, r, n, by, left}   tree `id` is now ripe (r 1) or bare (r 0); a shake also carries n = apples given, by = who shook, left = nights to wait
-// Tree ids are the index into the chosen list (FruitTrees.pick), which every device computes the same from the island layout.
+// Tree ids are the index into the chosen list. The host draws the list once (FruitTrees.pick, at most MAX_TREES) and saves it; guests get it in the snapshot.
 import { TUNING } from '../data/tuning.js';
 
+export const MAX_TREES = 12;   /* one cap for the draw, the saved list and what a guest accepts (admin fruitTree.count max) */
 const CROWN = (cb, x, z, top) => { for (let dy = -2; dy <= 1; dy++){ const rad = dy === 1 ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++) cb(x + dx, top + dy, z + dz); } };
 const hash = (x, y, z) => { let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return (h ^ (h >>> 16)) >>> 0; };
 
@@ -16,9 +17,9 @@ export class FruitTrees {
      among them. The host picks once (the first load with apple trees) and the list is saved and sent in the snapshot, so every device uses the same trees. */
   static pick(trees, count, { near = null, pool = 12, seed = 20261216, ok = () => true } = {}){
     let list = trees.filter(ok); if (near) list.sort((a, b) => Math.hypot(a[0] - near[0], a[1] - near[1]) - Math.hypot(b[0] - near[0], b[1] - near[1]) || a[0] - b[0] || a[1] - b[1]);
-    list = list.slice(0, Math.max(count, pool)); let s = seed >>> 0 || 1; const r = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+    count = Math.max(0, Math.min(MAX_TREES, Math.floor(count) || 0)); list = list.slice(0, Math.max(count, pool)); let s = seed >>> 0 || 1; const r = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
     for (let i = list.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-    return list.slice(0, Math.max(0, count));
+    return list.slice(0, count);
   }
   // world; trees [[x, z, h]] (the chosen ones); groundTop(x, z) = the first air cell above the layout ground; trunkH(h) = the built trunk height;
   // B = { log, leaves, fruit }; saved = { t: [[x, z, h]] the trees, s: { [id]: [ripe 0/1, nights waited] } }; g = the game (side effects: drops, net, sound) or null
@@ -28,7 +29,7 @@ export class FruitTrees {
   }
   setTrees(trees){ this.trees = trees; this.cols = new Map(trees.map((t, i) => [t[0] + ',' + t[1], i])); this.state = trees.map(() => ({ r: 0, n: 0 })); }
   /* a saved or sent tree list: at most 12 trees of three integers inside the world, or null */
-  static cleanTrees(t, N = 1e4){ return Array.isArray(t) && t.length <= 12 && t.every(e => Array.isArray(e) && e.length === 3 && e.every(Number.isInteger) && e[0] >= 0 && e[1] >= 0 && e[0] < N && e[1] < N && e[2] > 0 && e[2] < 20) ? t.map(e => e.slice()) : null; }
+  static cleanTrees(t, N = 1e4){ return Array.isArray(t) && t.length <= MAX_TREES && t.every(e => Array.isArray(e) && e.length === 3 && e.every(Number.isInteger) && e[0] >= 0 && e[1] >= 0 && e[0] < N && e[1] < N && e[2] > 0 && e[2] < 20) ? t.map(e => e.slice()) : null; }
   get T(){ return TUNING.fruitTree || {}; }
   save(){ return { t: this.trees.map(e => e.slice()), s: Object.fromEntries(this.state.map((s, i) => [i, [s.r, s.n]])) }; }
   load(saved){ const t = FruitTrees.cleanTrees(saved?.t, this.W.N || 1e4); if (t) this.setTrees(t);
@@ -62,7 +63,7 @@ export class FruitTrees {
   dress(){ this.trees.forEach((t, i) => { if (this.ripe(i) && this.intact(i) && !this.hasFruit(i)) this.setFruit(i, true); else if (!this.ripe(i)) this.setFruit(i, false); }); }
   hasFruit(id){ const [x, z] = this.trees[id]; let f = false; CROWN((a, b, c) => { if (this.W.get(a, b, c) === this.B.fruit) f = true; }, x, z, this.top(id)); return f; }
   /* a felled apple tree just grew back (regrow.js builds it): it comes with fruit */
-  regrown(x, z){ const i = this.cols.get(x + ',' + z); if (i === undefined) return []; this.state[i] = { r: 1, n: 0 }; return this.setFruit(i, true); }
+  regrown(x, z){ const i = this.cols.get(x + ',' + z); if (i === undefined) return []; this.state[i] = { r: 1, n: 0 }; const n = this.g?.net; if (n?.on) n.send({ k: 'fruit', id: i, r: 1 }); return this.setFruit(i, true); }   /* guests learn it is ripe too (the blocks follow as blk) */
   /* sunrise: each bare tree counts a night; after regrowNights its fruit is back. Returns the changed cells and the ids that ripened */
   dawn(){ const out = [], ids = [], need = Math.max(1, Math.round(this.T.regrowNights ?? 2));
     this.state.forEach((s, i) => { if (s.r) return; s.n++; if (s.n < need || !this.intact(i)) return; s.r = 1; s.n = 0; out.push(...this.setFruit(i, true)); ids.push(i); });
@@ -77,7 +78,10 @@ export class FruitTrees {
     if (!g) return n;
     const net = g.net; for (const [x, y, z, b] of cells) if (net.on) net.send({ k: 'blk', x, y, z, b });
     if (n){ const [x, z] = this.trees[id], t = this.top(id), W = g.world;
-      for (let i = 0; i < n; i++){ const a = i * 2.1 + id, c = W.center(x, t - 3, z);   /* just under the crown, beside the trunk */ g.drops.spawn('apple', c.x + Math.sin(a) * 1.1, c.y, c.z + Math.cos(a) * 1.1, { n: 1, to: by }); }
+      const who = by === net.id ? g.player.body : net.remotes?.get(by)?.pos, wait = Math.max(0, TUNING.pickup?.fallSec ?? 1.2);
+      for (let i = 0; i < n; i++){ const a = i * 2.1 + id, c = W.center(x, t - 3, z), px = c.x + Math.sin(a) * 1.1, pz = c.z + Math.cos(a) * 1.1;   /* just under the crown, beside the trunk */
+        const dx = (who?.x ?? px) - px, dz = (who?.z ?? pz) - pz, d = Math.hypot(dx, dz) || 1;   /* they fall, bounce once and roll toward the shaker, then fly in */
+        g.drops.spawn('apple', px, c.y - .45, pz, { n: 1, to: by, pop: false, wait: wait + i * .08, roll: [dx / d * 2.4, dz / d * 2.4] }); }
       g.track('farm', { action: 'shake', crop: 'apple', n }); g.saveSoon(); }
     const m = { k: 'fruit', id, r: this.state[id].r, n, by, left: this.left(id) };
     if (net.on) net.send(m); this.heard(m);

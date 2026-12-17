@@ -25,7 +25,7 @@ import { TradeBoatDay } from './trade-boat-day.js';
 import { TradeShop } from './trade-shop.js';
 import { Regrow, crossed, NIGHT_HOUR, DAWN_HOUR, liftTrees } from '../world/regrow.js';
 import { OreRegrow } from '../world/ore-regrow.js';
-import { FruitTrees } from '../world/fruit-trees.js';
+import { FruitTrees, MAX_TREES } from '../world/fruit-trees.js';
 import { islandTrees, relayFieldArea, relayBeachArea } from './home-island.js';
 import { columnAt, lavaAt } from './island-layout.js';
 import { migrateSave, overlayV5 } from './island-migrate.js';
@@ -77,7 +77,7 @@ export default {
     if (done){ this.fruitTrees = new FruitTrees({ ...opts, trees: [], saved: saved.fruitTrees }); this.fruitTrees.dress(); W.dirty = true; return; }
     /* the first load with apple trees: pick among the trees the island really built (standing whole, or felled and waiting to grow back) */
     const all = islandTrees().filter(([x, z]) => ground.includes(columnAt(x, z).surface)), probe = new FruitTrees({ ...opts, trees: all, g: null }), felled = new Set(Object.keys((saved && saved.regrow) || {}));
-    const trees = FruitTrees.pick(all, Math.max(0, Math.round(TUNING.fruitTree?.count ?? 3)), { near: [ISLAND.size / 2, ISLAND.size / 2], ok: t => probe.intact(probe.cols.get(t[0] + ',' + t[1])) || felled.has(t[0] + ',' + t[1]) });
+    const trees = FruitTrees.pick(all, Math.max(0, Math.min(MAX_TREES, Math.round(TUNING.fruitTree?.count ?? 3))), { near: [ISLAND.size / 2, ISLAND.size / 2], ok: t => probe.intact(probe.cols.get(t[0] + ',' + t[1])) || felled.has(t[0] + ',' + t[1]) });
     this.fruitTrees = new FruitTrees({ ...opts, trees });
     console.info('[fruit] apple trees', this.fruitTrees.migrate(), 'of', trees.length); W.dirty = true; },
   build(game, saved){ this.saved = saved;
