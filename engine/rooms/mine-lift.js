@@ -26,10 +26,11 @@ export class MineLift {
     this.cages = [{ p: mid(f1.cage, f1.y) }, { p: mid(f2.cage, f2.y) }];
     for (const c of this.cages){ c.g = new THREE.Group(); c.g.position.copy(c.p); group.add(c.g); const stand = this.cageLook(); c.g.add(stand); propInto(c.g, 'prop-lift-cage', { axis: 'x', size: 1.7, stand }); }
     this.panelP = at(f1.panel, f1.y); const pg = new THREE.Group(); pg.position.copy(this.panelP); pg.rotation.y = Math.PI / 2; group.add(pg);   /* faces the cage (+x) */
-    const ps = this.panelLook(); pg.add(ps); propInto(pg, 'prop-lift-panel', { axis: 'y', size: 1.5, stand: ps, glow: .2 });
+    const ps = this.panelLook(); pg.add(ps); propInto(pg, 'prop-lift-panel', { axis: 'y', size: 1.5, stand: ps }).then(m => { this.panelModel = m; this.light(); });   /* glows only when powered (playtest: the painted dome looked lit when off) */
     /* each landing has a lantern hanging by the cage, so the family can see the cage before the lift has power (owner QC 2026-12-17: too dark) */
-    for (const c of this.cages){ const h = new THREE.Group(); h.position.set(c.p.x - 1.4, c.p.y + 2.1, c.p.z - 1.1); group.add(h); propInto(h, 'light-lantern', { axis: 'y', size: .5, glow: .9 });
-      const l = new THREE.PointLight('#FFB35C', 1.8, 7, 1.6); l.position.set(c.p.x - 1, c.p.y + 2, c.p.z); group.add(l); }
+    /* F1's landing opens toward -x of its cage, F2's toward +x: the lantern hangs over the open floor (playtest: F2's was in the rock, too dim) */
+    this.cages.forEach((c, i) => { const sx = i ? 1 : -1, h = new THREE.Group(); h.position.set(c.p.x + sx * 1.4, c.p.y + 2.1, c.p.z - 1.1); group.add(h); propInto(h, 'light-lantern', { axis: 'y', size: .5, glow: .9 });
+      const l = new THREE.PointLight('#FFB35C', 1.8, 7, 1.6); l.position.set(c.p.x + sx * 1.2, c.p.y + 2, c.p.z); group.add(l); });
     this.lampLight = new THREE.PointLight(C.sun, 0, 5, 1.6); this.lampLight.position.set(this.panelP.x, this.panelP.y + 1.6, this.panelP.z); group.add(this.lampLight);
     this.fade = document.createElement('div'); Object.assign(this.fade.style, { position: 'fixed', inset: 0, background: '#120D0A', opacity: 0, pointerEvents: 'none', transition: 'opacity .35s', zIndex: 40 }); document.body.appendChild(this.fade);
     this.light();
@@ -47,7 +48,8 @@ export class MineLift {
     const slot = new THREE.Mesh(new THREE.BoxGeometry(.36, .26, .1), clay(C.stripe)); slot.position.set(-.18, .55, .3); g.add(slot);
     this.lamp = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: C.lampOff, emissive: C.sun, emissiveIntensity: 0, roughness: .4 }));
     this.lamp.position.y = .92; g.add(this.lamp); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; }
-  light(){ const on = this.on; this.lamp.material.color.set(on ? C.sun : C.lampOff); this.lamp.material.emissiveIntensity = on ? 1.4 : 0; this.lampLight.intensity = on ? 2.2 : 0; }
+  light(){ const on = this.on; this.lamp.material.color.set(on ? C.sun : C.lampOff); this.lamp.material.emissiveIntensity = on ? 1.4 : 0; this.lampLight.intensity = on ? 2.2 : 0;
+    this.panelModel?.traverse(o => { if (!o.isMesh) return; const M = o.material; M.emissiveMap = M.map; M.emissive.set('#FFB050'); M.emissiveIntensity = on ? .45 : 0; M.needsUpdate = true; }); }
   // the battery is used up: take one off the bag here and off the home bag too (the mine only ever adds gains to the home)
   useBattery(startBag){ const g = this.g; g.inv.remove('battery_small', 1); g.bus.emit('inv', { gained: -1, slot: -1 });
     const save = store.get(HOME_SAVE), one = [{ id: 'battery_small', n: 1 }];   /* an emptied slot becomes null, never a 0-count stack */
