@@ -5,7 +5,7 @@
 // the player tapped (phones), or else the block just in front of the feet. Reach is 4.5 blocks.
 import { vibrate } from '../rooms/dungeon/audio.js';
 import { mobColor } from './things.js';
-import { CROPS, cropModel } from '../world/farm.js';
+import { CROPS, cropModel, liftCrop, placeLift } from '../world/farm.js';
 import { applyDef, critChance, currentWear, gearBonus, maxStamina, playerStats, rollDodge } from '../data/gear.js';
 import { TUNING } from '../data/tuning.js';
 import * as THREE from 'three';
@@ -329,7 +329,7 @@ export class Player {
     if (a.kind === 'giant') return true;
     if (a.kind === 'shake'){ g.reap({ kind: a.kind, cells: a.cells, tree: a.tree, by: g.net.id }); return true; }
     const c0 = a.cells[0], busy = !now && this.action && this.action.type !== 'charge', st = now || busy ? null : this.stepPlan(c0, a.kind);
-    const reap = { kind: a.kind, cells: a.kind === 'sickle' ? sickleRow(g, { x: c0[0], y: c0[1], z: c0[2] }, st ? st.yaw : this.face, sickleCells(g.inv.item)) : a.cells };
+    const reap = { kind: a.kind, cells: a.kind === 'sickle' ? sickleRow(g, { x: c0[0], y: c0[1], z: c0[2] }, this.face, sickleCells(g.inv.item)) : a.cells };
     if (now){ this.reapStrike({ reap }); return true; }
     if (busy) return true;   /* still busy (a swing, eating): this press is spent */
     this.action = null; const sw = this.beginSwing({ type: a.kind === 'sickle' ? 'reap' : 'pick', effect: 'reap' }); sw.reap = reap;
@@ -362,6 +362,7 @@ export class Player {
      pickHoldsAt), then goes into the bag from his hands as the held copy goes. */
   pickHold(a, c){ const slot = this.model?.userData.bones?.slotR?.b; if (!c || !slot) return;
     const m = cropModel(c.type); m.scale.setScalar(.75); slot.add(m); a.held = { m, x: c.x, y: c.y, z: c.z }; this.pickOn = a;
+    (this.pulled || (this.pulled = [])).push({ x: c.x, y: c.y, z: c.z, until: performance.now() + (a.dur - a.t) * 1000 + 1000 });   /* a host answer arriving after the pull ended (ping): its produce still goes in from his hands, never from the plot */
     if (this.g.net.guest && c.m){ c.m.visible = false; setTimeout(() => { if (this.g.farm.at(c.x, c.y, c.z) === c && c.m) c.m.visible = true; }, 2500); } }   /* the host said no (or never answered): the plant comes back */
   pickFollow(){ const a = this.action, L = this.pickOn;
     if (L && L !== a){ L.held.m.removeFromParent(); this.pickOn = null; return; }
@@ -382,8 +383,10 @@ export class Player {
       k.m.quaternion.copy(q.setFromAxisAngle(k.ax, 1.3 * u * u)).multiply(k.q0); k.m.scale.copy(k.s0).multiplyScalar(w);
       if (w > 0) return true; k.m.removeFromParent(); return false; }); }
   /* seconds left of a hand pull holding the plant of the cell at (x, z), or 0 */
-  pickHoldsAt(x, z){ const a = this.pickOn; if (!a || a !== this.action) return 0; const c = this.g.world.center(a.held.x, a.held.y, a.held.z);
-    return Math.hypot(c.x - x, c.z - z) < 1 ? Math.max(.01, a.dur - a.t) : 0; }
+  pickHoldsAt(x, z){ const a = this.pickOn, W = this.g.world, near = p => { const c = W.center(p.x, p.y, p.z); return Math.hypot(c.x - x, c.z - z) < 1; };
+    if (a && a === this.action && near(a.held)) return Math.max(.01, a.dur - a.t);
+    const now = performance.now(); this.pulled = (this.pulled || []).filter(p => p.until > now);
+    return this.pulled.some(near) ? .01 : 0; }   /* pulled a moment ago (within ~1 s after the pull): straight from his hands into the bag */
   get reapAsk(){ return this._reapAsk || (this._reapAsk = new Map()); }
   /* a guest: the host's farm message for a cell this player asked to reap (within 5 s): now the plant rustles */
   reapHeard(x, y, z, type){ const k = x + ',' + y + ',' + z, t = this._reapAsk?.get(k); if (t === undefined) return; this._reapAsk.delete(k); if (performance.now() - t > 5000) return;
@@ -396,21 +399,14 @@ export class Player {
      for TUNING.harvest.liftSec and the 'find' cue; the held tool is hidden meanwhile (update). Returns the action, so the card popup knows when it ends.
      The chibi arms cannot reach over the big head (Blender 2026-12-17), so the plant is not pinned to the hands: it pops in over the head at the
      hold (.25 s), large enough to read from the camera behind him, and pops out at the end. */
-  lift(id, giant = false){ const g = this.g, mesh = cropModel(id); g.scene.add(mesh);
-    const box = new THREE.Box3().setFromObject(mesh), top = this.model ? new THREE.Box3().setFromObject(this.model).max.y - this.root.getWorldPosition(new THREE.Vector3()).y : 1.45;
-    this.action = { type: 'lift', t: 0, dur: TUNING.harvest.liftSec, at: 1e9, crop: id, giant, deg: 165, liftMesh: mesh, cropLo: box.min.y, cropH: Math.max(.2, box.max.y - box.min.y), headTop: top > .5 && top < 4 ? top : 1.45 };
-    mesh.scale.setScalar(0); g.sound.play('find'); return this.action; }
-  /* the lifted plant: large above the head during the hold; gone once the lift ends (or a hurt cuts it short) */
+  lift(id, giant = false){ const g = this.g, L = liftCrop(id, giant, this.model, this.root.getWorldPosition(new THREE.Vector3()).y); g.scene.add(L.mesh);
+    this.action = { type: 'lift', t: 0, dur: TUNING.harvest.liftSec, at: 1e9, crop: id, giant, deg: 165, liftMesh: L.mesh, lift: L };
+    g.sound.play('find'); return this.action; }
+  /* the lifted plant: large above the head during the hold (farm.js placeLift); gone once the lift ends (or a hurt cuts it short) */
   liftFollow(){ const a = this.action, L = this.liftOn;
     if (L && L !== a){ L.liftMesh.removeFromParent(); this.liftOn = null; }
-    if (!a || a.type !== 'lift' || !a.liftMesh) return; this.liftOn = a; const m = a.liftMesh, v = this.root.getWorldPosition(this._lv || (this._lv = new THREE.Vector3()));
-    const S = 1.6 * (a.giant ? 1.25 : 1), dur = a.dur || TUNING.harvest.liftSec, t = a.t, IN = .25, POP = .12;
-    const pin = Math.max(0, Math.min(1, (t - IN) / POP)), pout = Math.max(0, Math.min(1, (dur - t) / POP));
-    const back = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;   /* ease-out-back: a little overshoot on the pop */
-    const k = Math.min(pin < 1 ? back(pin) : 1, pout < 1 ? pout * pout * (3 - 2 * pout) : 1), sc = S * Math.max(0, k);
-    m.scale.setScalar(sc); m.visible = sc > .01 && (!this.g.cam || this.g.cam.mode !== 'first');
-    const mid = Math.max(1.5, a.headTop + a.cropH * S * .5);   /* the plant's middle: head top + half its height, never below 1.5 over the root */
-    m.position.set(v.x, v.y + mid - (a.cropLo + a.cropH * .5) * sc, v.z); m.rotation.y = t * 1.5;
+    if (!a || a.type !== 'lift' || !a.liftMesh) return; this.liftOn = a; const v = this.root.getWorldPosition(this._lv || (this._lv = new THREE.Vector3()));
+    const dur = a.dur || TUNING.harvest.liftSec, t = a.t; placeLift(a.lift, v, t, dur, !this.g.cam || this.g.cam.mode !== 'first');
     const turn = Math.min(1, t / Math.max(.01, dur * .3)), e = 1 - (1 - turn) ** 3, cam = this.g.cam;
     if (cam && cam.mode !== 'first') this.root.rotation.y = this.face + angDiff(this.face, cam.yaw + Math.PI) * e; }   /* he turns to show it to the camera (the body only: his facing and aim stay, so a row cut right after still goes the way he faced) */
   needSickle(){ this.nope(); const n = performance.now(); if (this.sickleT && n - this.sickleT < 2500) return; this.sickleT = n; this.g.hud.say(this.g.t('need_sickle'), 2500); }
@@ -513,7 +509,8 @@ export class Player {
     else { b.vx = b.vz = 0; this.speed = 0; }
     if (first && !this.seatSpot) this.face = g.cam.yaw;
     const lim = g.world.H0 + 3; b.x = Math.max(-lim, Math.min(lim, b.x)); b.z = Math.max(-lim, Math.min(lim, b.z));
-    const st = mag <= .12 && this.action && this.action.step, x0 = b.x, z0 = b.z;   /* reap / pick step-in (stepPlan): turn to the crop, slide toward it */
+    if (mag > .12 && this.action?.step) this.action.step = null;   /* the stick takes over: the step-in is called off for good (never resumed later from wherever he walked) */
+    const st = this.action && this.action.step, x0 = b.x, z0 = b.z;   /* reap / pick step-in (stepPlan): turn to the crop, slide toward it */
     if (st){ if (!first) this.face += angDiff(this.face, st.yaw) * Math.min(1, dt * 30);
       if (st.d > 0 && st.s < st.d){ const u = Math.min(1, (this.action.t + dt) / Math.max(.01, TUNING.harvest.stepSec ?? .12)), want = st.d * (u * u * (3 - 2 * u)) - st.s; b.vx = st.ux * want / dt; b.vz = st.uz * want / dt; } }
     const wasGround = b.ground, r = this.seatSpot ? null : b.step(g.world, dt);

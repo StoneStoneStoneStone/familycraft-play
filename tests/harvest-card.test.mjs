@@ -123,6 +123,15 @@ try {
     localStorage.removeItem('fc-cards'); const k = '20,' + Y + ',20'; P.reapAsk.set(k, performance.now()); P.reapHeard(20, Y, 20, 'tomato');
     checks.guestDiscovers = g.cardPopup.pending.has('crop_tomato'); await until(popOpen, 3500); await press(); await until(() => !popOpen(), 1500);
 
+    // a friend's lift: the 'st' state carries the crop id, so their copy of him shows the same big plant over his head
+    { const N = g.net, tx0 = N.tx, host0 = N.host; N.tx = { send(){} }; N.host = true;
+      const b = P.body; N.recv({ k: 'st', f: 'peerL', x: b.x + 2, y: b.y, z: b.z, fa: 0, sp: 0, g: 1, vy: 0, a: 'lift', at: .1, lc: 'corn', lg: 0, h: 'hand', av: '', nm: 'L' });
+      const R = N.remotes.get('peerL'); for (let i = 0; i < 12; i++) R.update(1 / 30, i / 30);
+      const L = R.lift; detail.remoteLift = [!!L?.mesh.parent, L?.id, L?.mesh.scale.x.toFixed(2), L ? (L.mesh.position.y - R.root.position.y).toFixed(2) : '-'].join(',');
+      checks.remoteLift = !!L?.mesh.parent && L.id === 'corn' && L.mesh.scale.x > 1.2 && L.mesh.position.y - R.root.position.y > 1;
+      R.s.a = null; R.update(1 / 30, 1); checks.remoteLift &&= !L?.mesh.parent;
+      R.remove(); N.remotes.delete('peerL'); N.tx = tx0; N.host = host0; }
+
     // legacy: prepare a save whose learnedCrops says tomato, then reload (the second phase checks it)
     localStorage.removeItem('fc-cards'); g.save(); const saved = JSON.parse(localStorage.getItem('fc-save2-home')); saved.learnedCrops = ['tomato']; delete saved.cardsMigrated; localStorage.setItem('fc-save2-home', JSON.stringify(saved)); g.save = () => {};
     W.lock = lock;

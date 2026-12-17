@@ -232,6 +232,18 @@ function bakeCrop(key, type, stage){
 }
 
 /* a loose copy of a ripe plant (no sparkle), for the first-find lift over the player's head (player.js lift) */
+/* the first-find lift's plant (crop harvest 2026-12-17), shared by the player and by friends' copies of him (net.js): a big copy of the ripe plant
+   whose middle sits at head top + half its height (never below 1.5 over the root); it pops in at the hold (.25 s) and shrinks out over the last .12 s */
+export function liftCrop(id, giant, model, rootY){ const mesh = cropModel(id), box = new THREE.Box3().setFromObject(mesh);
+  const top = model ? new THREE.Box3().setFromObject(model).max.y - rootY : 1.45; mesh.scale.setScalar(0);
+  return { mesh, giant: !!giant, cropLo: box.min.y, cropH: Math.max(.2, box.max.y - box.min.y), headTop: top > .5 && top < 4 ? top : 1.45 }; }
+export function placeLift(L, v, t, dur, show = true){ const m = L.mesh, S = 1.6 * (L.giant ? 1.25 : 1), IN = .25, POP = .12;
+  const pin = Math.max(0, Math.min(1, (t - IN) / POP)), pout = Math.max(0, Math.min(1, (dur - t) / POP));
+  const back = x => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;   /* ease-out-back: a little overshoot on the pop */
+  const k = Math.min(pin < 1 ? back(pin) : 1, pout < 1 ? pout * pout * (3 - 2 * pout) : 1), sc = S * Math.max(0, k);
+  m.scale.setScalar(sc); m.visible = sc > .01 && show;
+  const mid = Math.max(1.5, L.headTop + L.cropH * S * .5);
+  m.position.set(v.x, v.y + mid - (L.cropLo + L.cropH * .5) * sc, v.z); m.rotation.y = t * 1.5; }
 export function cropModel(type){
   const key = type + ':' + RIPE, g = new THREE.Group();
   if (!cropGeometries.has(key)) bakeCrop(key, type, RIPE);

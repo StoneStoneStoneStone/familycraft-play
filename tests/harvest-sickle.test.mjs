@@ -126,6 +126,12 @@ try {
     hold('sickle'); const sc = crop(40, 30, 'corn'); stand(39, 30, 0); aimAt(sc); await wait(200); let x0 = Bd.x, z0 = Bd.z; P.action = null; P.use(); await wait(500);
     const stepX = Bd.x - x0; detail.stepIn = [stepX.toFixed(3), (Bd.z - z0).toFixed(3), P.face.toFixed(2), !!F.at(40, Y, 30)].join(',');
     checks.stepIn = stepX > .3 && stepX <= HV.stepMax + .01 && Math.abs(Bd.z - z0) < .02 && Math.abs(P.face - Math.PI / 2) < .1 && !F.at(40, Y, 30);
+    // fix round: pushing the stick mid-step calls the step off; letting go never jumps him along the old step
+    clearDrops(); const kc = crop(40, 38, 'corn'); stand(39, 38); aimAt(kc); await wait(200); P.action = null; P.use(); g.input.stick.x = 1; await wait(250);
+    const relX = Bd.x, relZ = Bd.z, stepGone = !P.action?.step; g.input.stick.x = 0; await wait(400);
+    detail.stickCancels = [stepGone, (Bd.x - relX).toFixed(3), (Bd.z - relZ).toFixed(3)].join(',');
+    checks.stickCancels = stepGone && Math.hypot(Bd.x - relX, Bd.z - relZ) < .03;
+    if (F.at(40, Y, 38)) F.remove(F.at(40, Y, 38));
     // a wall just behind the crop: the step never takes him into the wall
     clearDrops(); const wc = crop(40, 32, 'corn'); W.set(41, Y + 1, 32, BLOCK.stone); W.set(41, Y + 2, 32, BLOCK.stone); stand(39, 32); aimAt(wc); await wait(200); x0 = Bd.x; P.action = null; P.use(); await wait(500);
     const wallFace = W.center(41, Y + 1, 32).x - .5;
@@ -196,6 +202,16 @@ try {
     g.sound.play = play;
     checks.guestFeedback = asked?.kind === 'hand' && !rustleEarly && unchanged && rustleLate && !F.at(20, Y, 50);
     detail.guestFeedback = [asked?.kind, rustleEarly, unchanged, rustleLate].join(',');
+    // fix round: a guest's pull answered 400 ms later (ping): the produce goes from his hands into the bag, never pops from the plot
+    clearDrops(); clearBag(); hold(null); const lc = crop(20, 52, 'carrot'); stand(19, 52); aimAt(lc); await wait(200); sent.length = 0; P.action = null; P.use();
+    await wait(400); const pulledGone = !P.action || P.action.type !== 'pick';
+    g.net.recv({ k: 'farm', f: 'hostH', x: 20, y: Y, z: 52, w: 'crop', ty: 'carrot', st: -1 });
+    const lp = W.center(20, Y + 1, 52); g.net.recv({ k: 'drop', f: 'hostH', uid: 'hLag1', id: 'carrot', n: 2, x: lp.x, y: lp.y, z: lp.z, to: g.net.id });
+    const ld = g.drops.list.find(d => d.uid === 'hLag1'), heldAtSpawn = !!ld && ld.holdT > 0 && !ld.m.visible;
+    await wait(250);
+    detail.lagPull = [pulledGone, heldAtSpawn, g.drops.list.some(d => d.uid === 'hLag1'), I.count('carrot')].join(',');
+    checks.lagPull = pulledGone && heldAtSpawn && !g.drops.list.some(d => d.uid === 'hLag1') && I.count('carrot') === 2;
+    clearDrops(); clearBag();
     g.net.remotes.delete('peerG'); g.net.shared = wasShared; g.net.host = wasHost; g.net.tx = null; W.lock = lock; clearBag();
 
     // oldSaveGetsSickle: write an old save (no gotSickle) for the next visit
