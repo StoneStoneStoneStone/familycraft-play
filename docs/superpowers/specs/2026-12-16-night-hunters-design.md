@@ -41,5 +41,12 @@ Shared: from 21, to 4.5, near 16, far 22 (Hard 14-20), homeSafe 7, respawnShield
 ## Part 2 (after Part 1 ships)
 Door (tap open/close, 1x2, skeletons cannot open; 4 planks -> 1), lattice window (4 planks -> 2, see-through, blocks mobs), fence 1.5 tall (2 planks -> 3) + gate (4 planks -> 1); low-poly check of the GPT sheet first; then the Hard button appears.
 
+### Part 2 as built (2026-12-17, owner pick A "cozy cottage", plan docs/superpowers/plans/2026-12-17-night-hunters-part2.md)
+- Houses are the family's own blocks (no prefab). Door / window / fence / gate are pieces placed into gaps; each is a block id (facing + open in the id), so save and co-op carry them. Models: engine/world/pieces.js (option A palette, rounded clay boxes).
+- Door 1x2, faces the builder, swings inward; tap it (screen or main button, within doorReach 2.5) to open/shut; never shuts on someone in the doorway; an axe digs it out (one door drops). Gate the same, 1 cell. Fence and shut gate block the cell above (1.5 tall, can't be jumped); rails join fences, gates and solid blocks.
+- Skeletons never open or break anything. One that stops getting closer for prowlStuck 3 s prowls: walks to the nearest shut door/gate within prowlR 6 of its player, knocks knockN 3 times every knockEvery 3 s (club swing, door rocks knockWobble .45 s, knock sound; 'knock' sent to friends), peeks at a window peekSec 2.5, wanders, comes back. Skeletons hop only at a 1-block step.
+- Recipes in TUNING.night (doorPlanks 4/doorGet 1, window 4/2, fence 2/3, gate 4/1). Hard mode on (hardOn 1). GPT icons (tools/night/icons-p2.py), real-recording sounds (tools/night/build-pieces.py: open, shut, knock, latch, place).
+- Left for later: hinge-side swap (always hinged on the left), host-validated piece edits (now any player's 'blk' counts, like other blocks).
+
 ## Not doing
 Bats, lit safe circles, glass/furnace, card art.
