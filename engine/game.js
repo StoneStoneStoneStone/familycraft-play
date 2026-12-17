@@ -67,6 +67,7 @@ export class Game {
     this.cam = new FollowCamera(this.camera, this.world, this.scene);
     let saved = room.persist ? store.get(SAVE + room.id) : null;
     this.learnedCrops = new Set(saved?.learnedCrops || []);
+    const cardsMigrated = !saved || !!saved.cardsMigrated;   /* the legacy card step runs once per save (crop harvest 2026-12-16): a find still waiting for its card is never owned quietly on a reload */
     // A dungeon visit can record progress before the home world has ever been created.
     if (room.id === 'home' && saved && !saved.world && !saved.rv) saved = null;
     if (saved && room.migrate){ const m = room.migrate(saved); if (m !== saved){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); saved = m; } }   /* a room that can carry an old save forward (home v5 -> v6 keeps what the family built) */
@@ -93,12 +94,12 @@ export class Game {
       this.saveSoon();
     }
     this.cardPopup = this.cardPopup || new CardPopup(this);   /* the first-find lift + teaching card (crop harvest 2026-12-16) */
-    for (const id of this.learnedCrops) if (CROPS[id] && !cards.has('crop_' + id)) cards.own('crop_' + id);   /* crops learned before the cards existed are owned quietly, no popup */
+    if (!cardsMigrated){ for (const id of this.learnedCrops) if (CROPS[id] && !cards.has('crop_' + id)) cards.own('crop_' + id); this.saveSoon(); }   /* crops learned before the cards existed are owned quietly, no popup; once (the save then carries cardsMigrated) */
     this.hud.hearts(this.player.hp, this.player.maxHp);
     const inp = this.input;
     inp.on('jump', () => this.talking || this.held() || this.player.jump()); inp.on('use', () => this.talking || this.cardHeld() || this.player.use()); inp.on('mineDown', () => this.talking || this.cardHeld() || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
     inp.on('mainDown', () => { if (this.talking || this.cardHeld()) return; this.hud.mainUses ? this.player.use() : this.player.mineDown(); }); inp.on('mainUp', () => this.player.mineUp());   // the on-screen main button: use what is held, or dig / hit
-    inp.on('tap', p => this.cardHeld() || this.player.tap(p.x, p.y)); inp.on('slot', i => this.inv.select(i)); inp.on('view', () => this.toggleView()); inp.on('sit', () => this.player.sit()); inp.on('craft', () => this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); inp.on('bag', () => this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
+    inp.on('tap', p => this.cardHeld() || this.player.tap(p.x, p.y)); inp.on('slot', i => this.inv.select(i)); inp.on('view', () => this.cardHeld() || this.toggleView()); inp.on('sit', () => this.cardHeld() || this.player.sit()); inp.on('craft', () => this.cardHeld() || this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); inp.on('bag', () => this.cardHeld() || this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
     this.bus.on('block_place', () => this.saveSoon()); this.bus.on('block_break', () => this.saveSoon()); this.bus.on('inv', () => this.saveSoon());
     const shareBlock = e => { if (!e.remote && this.net.on) this.net.send({ k: 'blk', x: e.x, y: e.y, z: e.z, b: e.b && this.world.get(e.x, e.y, e.z) ? e.b : 0 }); };
     this.bus.on('block_place', shareBlock); this.bus.on('block_break', e => shareBlock({ ...e, b: 0 }));
@@ -123,9 +124,9 @@ export class Game {
   toggleView(){ return;   // first-person view is off for now (owner, 2026-11-26)
     const m = this.cam.toggle(); if (m === 'first') this.cam.yaw = this.player.face; this.hud.view(m); this.track('setting_change', { key: 'view', value: m }); }
   saveSoon(){ this.saveT = 1.5; }
-  held(){ const R = this.room && this.room.fishing && this.room.fishing.reveal; return !!(R && R.active) || this.cardHeld(); }
+  held(){ const R = this.room && this.room.fishing && this.room.fishing.reveal; return !!(R && R.active) || this.cardHeld(); }   /* the catch reveal (final review 2, M4) or the first-find card is on screen: no walking, turning or jumping behind it */
   cardHeld(){ return !!this.cardPopup?.holding(); }   /* the first-find lift or card is up: no walking, swinging or using underneath (crop harvest 2026-12-16) */
-  discover(id, opts){ this.cardPopup?.discover(id, opts); }   /* a first find on this device: queue the lift + card (engine/ui/card-popup.js) */   /* the catch reveal is on screen: no walking, turning or jumping behind it (final review 2, M4) */
+  discover(id, opts){ this.cardPopup?.discover(id, opts); }   /* a first find on this device: queue the lift + card (engine/ui/card-popup.js) */
   // crop harvest (2026-12-16): the host resolves every reap (each cell once, produce addressed to `by`); a guest only asks and waits for the host's farm/drop messages
   reap(req){ const n = this.net; if (n.guest){ n.send({ k: 'reap', kind: req.kind, cells: req.cells, ...(req.tree && { tree: req.tree }) }); return 0; } return resolveReap(this, { ...req, by: req.by || n.id }); }
   holding(){ const s = this.inv.slots[this.inv.sel]; return s ? s.id : 'hand'; }
@@ -147,14 +148,14 @@ export class Game {
       if (learnedCrops.length){
         const local = store.get(key) || {};
         const learned = new Set([...(local.learnedCrops || []), ...learnedCrops]);
-        if (learned.size !== local.learnedCrops?.length) store.set(key, { ...local, learnedCrops: [...learned] });
+        if (learned.size !== local.learnedCrops?.length || !local.cardsMigrated) store.set(key, { ...local, learnedCrops: [...learned], cardsMigrated: true });
       }
       return;
     }
     const P = this.player;
     store.set(key, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(),
       player: { x: P.seatSpot?.standX ?? P.body.x, z: P.body.z, hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: P.face },
-      farm: this.farm.save(), learnedCrops, ...(this.room.id === 'home' && { cropSeedsGift: true, gotSickle: true }), ...this.room.save(this) });
+      farm: this.farm.save(), learnedCrops, cardsMigrated: true, ...(this.room.id === 'home' && { cropSeedsGift: true, gotSickle: true }), ...this.room.save(this) });
   }
   loop(){
     if (this.dressing){ this.clock.getDelta(); requestAnimationFrame(() => this.loop()); return; }   /* start screen or dressing room is up: the island holds still and is not drawn */

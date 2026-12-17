@@ -66,6 +66,11 @@ try {
     // input is captured while open: no swing, no walk underneath
     P.action = null; g.input.fire('use'); g.input.fire('mineDown'); g.input.fire('mainDown'); await wait(120); g.input.fire('mineUp');
     checks.captured = g.held() && !P.action && !P.mining;
+    // keys under the card: C (craft), E (bag), X (sit), V (view) do nothing while it is up
+    for (const code of ['KeyC', 'KeyE', 'KeyX', 'KeyV']){ dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); }
+    await wait(150);
+    detail.keys = [document.getElementById('craftP').classList.contains('on'), document.getElementById('bagP').classList.contains('on'), !!P.sitting, !!P.seatSpot].join(',');
+    checks.keysUnderCard = detail.keys === 'false,false,false,false' && popOpen();
 
     // owned: the button puts it in the book; the second carrot gives no lift and no popup
     await press(); await until(() => !popOpen(), 1500);
@@ -110,7 +115,7 @@ try {
     checks.guestDiscovers = g.cardPopup.pending.has('crop_tomato'); await until(popOpen, 3500); await press(); await until(() => !popOpen(), 1500);
 
     // legacy: prepare a save whose learnedCrops says tomato, then reload (the second phase checks it)
-    localStorage.removeItem('fc-cards'); g.save(); const saved = JSON.parse(localStorage.getItem('fc-save2-home')); saved.learnedCrops = ['tomato']; localStorage.setItem('fc-save2-home', JSON.stringify(saved)); g.save = () => {};
+    localStorage.removeItem('fc-cards'); g.save(); const saved = JSON.parse(localStorage.getItem('fc-save2-home')); saved.learnedCrops = ['tomato']; delete saved.cardsMigrated; localStorage.setItem('fc-save2-home', JSON.stringify(saved)); g.save = () => {};
     W.lock = lock;
     return { checks, detail };
   });
@@ -120,5 +125,17 @@ try {
   const legacy = await page.evaluate(async () => { const { cards } = await import('./engine/data/cards.js'); return { owned: cards.has('crop_tomato'), pop: !!document.getElementById('cardPop')?.classList.contains('on'), lift: window.__g.player.action?.type === 'lift' }; });
   console.log('legacy', legacy);
   assert.ok(legacy.owned && !legacy.pop && !legacy.lift, 'legacyQuiet');
+  // reload during a first find: harvest a carrot, save, reload before pressing the button -> the card is not owned quietly, the next carrot pops it
+  const harvestCarrot = async () => page.evaluate(async () => { const { BLOCK } = await import('./engine/world/voxel.js'); const g = window.__g, W = g.world, F = g.farm, Y = W.H - 2;
+    const lock = W.lock; W.lock = null; W.set(30, Y, 30, BLOCK.farmland); for (let y = Y + 1; y < Y + 5; y++) W.set(30, y, 30, 0); const old = F.at(30, Y, 30); if (old) F.remove(old);
+    F.plant(30, Y, 30, 'carrot', 3); g.player.harvest(F.at(30, Y, 30)); W.lock = lock; });
+  await page.evaluate(() => localStorage.removeItem('fc-cards')); await harvestCarrot();
+  await page.evaluate(() => window.__g.save());
+  await open(); await new Promise(r => setTimeout(r, 2500));
+  const reload1 = await page.evaluate(async () => { const { cards } = await import('./engine/data/cards.js'); return { owned: cards.has('crop_carrot'), learned: window.__g.learnedCrops.has('carrot'), migrated: JSON.parse(localStorage.getItem('fc-save2-home')).cardsMigrated }; });
+  await harvestCarrot();
+  const popped = await page.waitForFunction(() => document.getElementById('cardPop')?.classList.contains('on') && document.querySelector('#cardPop .cpArt').getAttribute('src') === 'img/cards/card-carrot.png', { timeout: 8000 }).then(() => true, () => false);
+  console.log('reload', reload1, 'popped', popped);
+  assert.ok(!reload1.owned && reload1.learned && reload1.migrated === true && popped, 'reloadKeepsFind');
   console.log('Harvest card passed');
 } finally { await browser.close(); }
