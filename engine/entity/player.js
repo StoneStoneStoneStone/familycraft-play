@@ -306,6 +306,7 @@ export class Player {
     const p = g.world.center(t.x, t.y, t.z).add(new THREE.Vector3(0, .5, 0)); let ok = false, what = it.farm;
     if (it.farm === 'till'){ if (this.action && this.action.type !== 'charge') return; this.beginSwing({ type: 'till', kind: 'tap', effect: 'till', target: t }); this.swing = .3; return; }   /* the soil turns when the hoe touches it (tillStrike at contact) */
     if (it.farm === 'plant'){ ok = F.plant(t.x, t.y, t.z, it.crop); if (ok){ g.inv.takeSel(); g.sound.play('plant'); } }
+    if (it.farm === 'grow'){ const c = F.at(t.x, t.y, t.z); if (c && !F.ripe(c)){ F.set(t.x, t.y, t.z, c.type, c.stage + 1); ok = true; what = 'plant'; g.inv.takeSel(); g.sound.play('plant'); g.particles.burst(p, { color: '#F2E6CF', n: 10, speed: 2, up: 2 }); } }   /* bone meal: the crop grows one stage at once (night hunters, owner 2026-12-16) */
     if (!ok) return this.nope(); this.swing = .3;
     F.share(t.x, t.y, t.z, what === 'plant' ? 'crop' : what, what === 'plant' ? F.at(t.x, t.y, t.z) : null);
     g.track('farm', { action: what, crop: it.crop || '' }); g.saveSoon();
@@ -353,7 +354,7 @@ export class Player {
     if (crit && !a.critDone){ a.critDone = true; a = { ...a, melee: { ...a.melee, dmg: Math.round(a.melee.dmg * CR.mult) } }; g.hitStop(CR.stopMs); if (!swordHit) g.particles.burst(pos, { color: '#ffd21f', n: CR.stars, shape: 'star', speed: 5.5 }); }
     if (swordHit) g.swordFx.hit(pos, toolTier(g.inv.item), a.crit, m.kind); else g.particles.burst(pos, { color: '#fff6c8', n: 8, shape: 'star', speed: 3.5 }); g.sound.mobHit(m.kind, a.crit, swordHit); if ((a.level || 0) >= 2) g.sound.play('slam'); g.cam.shake = a.crit ? TUNING.crit.shake : .3; g.floaters.add(pos, (a.crit ? '★' : '-') + a.melee.dmg, a.crit ? 'dmg crit' : 'dmg', (.9 + Math.min(a.melee.dmg, 6) * .12) * (a.crit ? TUNING.crit.textSize : 1));
     g.readouts && g.readouts.fight(m, true); if (g.net && g.net.guest){ m.flash = .2; g.sound.mobCry(m.kind, 'ouch') || g.sound.play('mob-hurt'); if (m.K.dummy) g.mobs.hit(m, a.melee.dmg, this.body); g.net.send({ k: 'hit', i: g.mobs.list.indexOf(m), dmg: a.melee.dmg, x: this.body.x, z: this.body.z }); return; }
-    this.wearTool(); const down = g.mobs.hit(m, a.melee.dmg, this.body, a.crit ? TUNING.crit.knock : 1); g.sound.mobCry(m.kind, down ? 'die' : 'ouch') || g.sound.play(down ? 'mob-die' : 'mob-hurt'); if (down){ g.drops.spawn(m.K.drop, pos.x, pos.y, pos.z); g.particles.burst(pos, { color: mobColor(m), n: 14, speed: 4 }); g.particles.burst(pos, { color: '#FFF8EC', n: 6, speed: 3 }); g.track('mob_defeat', { mob: m.kind, weapon: g.inv.item.id, hits: m.hits }); g.bus.emit('mob_defeat', m); }
+    this.wearTool(); const down = g.mobs.hit(m, a.melee.dmg, this.body, a.crit ? TUNING.crit.knock : 1); g.sound.mobCry(m.kind, down ? 'die' : 'ouch') || g.sound.play(down ? 'mob-die' : 'mob-hurt'); if (down){ g.mobs.dropLoot(m, pos); g.particles.burst(pos, { color: mobColor(m), n: 14, speed: 4 }); g.particles.burst(pos, { color: '#FFF8EC', n: 6, speed: 3 }); g.track('mob_defeat', { mob: m.kind, weapon: g.inv.item.id, hits: m.hits }); g.bus.emit('mob_defeat', m); }
   }
   setBuff(id){
     const g = this.g, B = TUNING.crops.buff;
@@ -381,7 +382,7 @@ export class Player {
     g.sound.play('hurt'); g.cam.shake = .5; g.hud.hurt(); g.floaters.add(new THREE.Vector3(this.body.x, this.body.y + 1.7, this.body.z), '-' + n, 'hurt', .9 + Math.min(n, 6) * .12); g.track('hurt', { cause, amount: n, hp: Math.max(0, this.hp) });
     if (this.hp <= 0){
       if (g.rules.balloon && g.room.balloon) return g.room.balloon(g, this);
-      g.track('respawn', { cause }); this.hp = this.maxHp; this.spawn(...g.room.spawn); g.hud.say(g.t('rest'), 3000); }
+      g.track('respawn', { cause }); this.hp = this.maxHp; this.spawn(...g.room.spawn); this.shieldT = TUNING.night.respawnShield; this.safe = Math.max(this.safe || 0, TUNING.night.respawnShield);   /* night hunters: a few seconds' peace after getting up (owner 2026-12-16) */ g.hud.say(g.t('rest'), 3000); }
     g.hud.hearts(this.hp, this.maxHp);
   }
   heal(n){ this.hp = Math.min(this.maxHp, this.hp + n); this.g.hud.hearts(this.hp, this.maxHp); this.g.floaters.add(new THREE.Vector3(this.body.x, this.body.y + 1.6, this.body.z), '+' + n, 'heal', 1 + Math.min(n, 6) * .1); this.g.sound.tone(660, 990, .18, 'sine', .3); }
@@ -439,6 +440,7 @@ export class Player {
       else ({ contact, finished: done } = this.advanceSwing(dt)); }
     else if (this.action){ const a = this.action; a.t += dt; if (!a.hit && a.t >= a.at){ a.hit = true; this.strike(a); } if (a.t >= a.dur) this.action = null; }
     if (this.swing > 0) this.swing -= dt;
+    if (this.shieldT > 0) this.shieldT -= dt;
     if (this.safe > 0){ this.safe -= dt; this.root.visible = !first && Math.sin(t * 40) > -.2; } else this.root.visible = !first;
     const hop = 0;   // the walk bob now comes from the Animator
     if (!hold){ this.root.position.set(b.x, b.y + hop, b.z); this.root.rotation.y = this.face; }

@@ -212,12 +212,13 @@ export class Net {
           if (death) g.sound.play('mob-die', { cue: 'critterDeath', rate: 1, vol: .5 });
         }
         break;
+      case 'card': if (m.to === this.id && m.id === 'nightbone') g.mobs.gotCard('nightbone', g.player.body); break;   /* the host rolled the night card for a skeleton I beat */
       case 'hit': if (this.host){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.min(TUNING.gear.guestMobDamageCap, num(m.dmg)), { x: num(m.x), z: num(m.z) });
         if (g.room.id === 'dungeon'){
           g.sound.mobHit(mob.kind);
           if (killed) g.sound.play('mob-die', { cue: 'critterDeath', rate: 1, vol: .5 });
         }
-        if (killed){ const p = mob.body; g.drops.spawn(mob.K.drop, p.x, p.y + .5, p.z); g.track('mob_defeat', { mob: mob.kind, weapon: 'partner', hits: mob.hits }); } } } break;
+        if (killed){ const p = mob.body; g.mobs.dropLoot(mob, { x: p.x, y: p.y + .5, z: p.z }, m.f); g.track('mob_defeat', { mob: mob.kind, weapon: 'partner', hits: mob.hits }); } } } break;
       case 'go':
         if (!this.host && m.f === this.hostId && SHARED.includes(g.room.id) && SHARED.includes(m.room) && m.room !== g.room.id)
           g.room.id === 'dungeon' ? this.followHome('join', m.room) : travel(g, m.room, 'join');
@@ -331,7 +332,7 @@ export class Net {
     if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */
     if ((this.sendT -= dt) <= 0){ this.sendT = .1; const a = P.seatSpot ? P.sitPose : P.action || P.sitPose;   // (owner 2026-12-09)
       this.send({ k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, ...(a?.chair ? { chair: 1 } : {}), at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, ...(a && a.id ? { sw: { i: a.id, c: a.clip, p: a.pose, tl: a.tool, ph: +a.phase.toFixed(3), d: a.dur, cp: a.contactPhase, s0: a.clipStart, sc: a.clipContact, se: a.clipEnd } } : {}), h: a && a.id ? a.itemId : this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name(), year: this.g.profile?.year, bq: this.g.room.boss?.talk?.pendingAnswer, ...(this.host && this.g.day ? { hr: +this.g.day.h.toFixed(3), dy: this.g.day.d, ...(Number.isInteger(this.hostMove()) ? { mv: this.hostMove() } : {}) } : {}) }); }
-    if (this.host && this.remotes.size && (this.mobT -= dt) <= 0){ this.mobT = .1; this.send({ k: 'mobs', l: this.g.mobs.list.map(m => [+m.body.x.toFixed(2), +m.body.y.toFixed(2), +m.body.z.toFixed(2), +m.g.rotation.y.toFixed(2), m.dead ? 1 : 0, m.raider ? m.kind : 0, +((m.hp ?? 1) / (m.maxHp || 1)).toFixed(2), +(m.fightT || 0).toFixed(1)]) }); }   /* 6th: a night raider's kind (0 = not a raider), 7th: HP left 0-1 and 8th: seconds the fight readout still shows (engine/ui/readouts.js), so both children see one gauge */
+    if (this.host && this.remotes.size && (this.mobT -= dt) <= 0){ this.mobT = .1; this.send({ k: 'mobs', l: this.g.mobs.list.map(m => [+m.body.x.toFixed(2), +m.body.y.toFixed(2), +m.body.z.toFixed(2), +m.g.rotation.y.toFixed(2), m.dead ? 1 : 0, m.raider || m.hunter ? m.kind : 0, +((m.hp ?? 1) / (m.maxHp || 1)).toFixed(2), +(m.fightT || 0).toFixed(1), m.hunter ? (m.isBig ? 2 : 1) + (m.leaving ? 4 : 0) : 0, m.hunter ? m.target : 0]) }); }   /* 6th: a night raider's or hunter's kind (0 = neither); 9th: a night hunter (1, 2 = big, +4 = crumbling at dawn), 10th: whom it hunts, 7th: HP left 0-1 and 8th: seconds the fight readout still shows (engine/ui/readouts.js), so both children see one gauge */
     for (const [id, r] of this.remotes){
       r.update(dt, t);
       if (performance.now() - r.seen > 12000) this.recv({ k: 'bye', f: id });

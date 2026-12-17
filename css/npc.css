@@ -420,3 +420,4 @@ body:has(> .bonebud-dialogue) :is(.hud,#joy,#act,#bossbar,.explore-hud,.explore-
   .bonebud-dialogue .heading {margin-bottom:-4px}
   .bonebud-dialogue .plank {margin-bottom:0}
 }
+.npc-tag.under-hud{visibility:hidden!important}   /* over the player card / coins / clock / map: hidden, the HUD stays readable (bug 2026-12-17) */
