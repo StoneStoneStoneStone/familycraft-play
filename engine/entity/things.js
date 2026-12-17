@@ -26,6 +26,7 @@ export class Drops {
     m.scale.setScalar(ITEMS[id].place !== undefined ? 1.1 : ITEMS[id].look !== undefined ? .8 : 1); m.position.set(x, y, z); this.g.scene.add(m);
     const d = { uid, id, n, m, body: new Body({ x, y, z, r: .15, h: .3 }), age: 0, bob: Math.random() * 6, to: typeof to === 'string' && to ? to : null };
     if (pop && !remote){ d.body.vy = 4 * hop; d.body.kx = (Math.random() - .5) * 2; d.body.kz = (Math.random() - .5) * 2; }
+    const hold = d.to && d.to === net?.id && this.g.player?.pickHoldsAt?.(x, z); if (hold){ d.holdT = hold; m.visible = false; }   /* produce from my own hand pull: unseen while the plant is in his hands, then it goes in from there (player.pickHold) */
     this.list.push(d); if (!remote && net && net.on) net.send({ k: 'drop', uid, id, n, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), ...(d.to && { to: d.to }) }); return d;
   }
   remove(uid){ const k = this.list.findIndex(d => d.uid === uid); if (k >= 0){ this.g.scene.remove(this.list[k].m); this.list.splice(k, 1); } }
@@ -35,7 +36,10 @@ export class Drops {
   update(dt, t){
     const P = this.g.player.body, net = this.g.net, me = net ? net.id : '';
     for (let k = this.list.length - 1; k >= 0; k--){
-      const d = this.list[k]; d.age += dt; d.body.step(this.g.world, dt, 14);
+      const d = this.list[k];
+      if (d.holdT > 0){ d.holdT -= dt; const h = this.g.player.handsMid(new THREE.Vector3()); d.body.x = h.x; d.body.y = h.y - .2; d.body.z = h.z; d.body.vx = d.body.vy = d.body.vz = d.body.kx = d.body.kz = 0;
+        if (d.holdT > 0) continue; d.m.visible = true; d.age = Math.max(d.age, .35); }
+      d.age += dt; d.body.step(this.g.world, dt, 14);
       const other = d.to && d.to !== me, far = other ? net?.remotes.get(d.to)?.pos : null; if (other && !far && d.age > 3) d.to = null;
       const T = far || P, dx = T.x - d.body.x, dz = T.z - d.body.z, dist = Math.hypot(dx, dz) || 1e-6, dy = d.body.y - T.y, sent = !!d.to && (!other || !!far);
       if (d.age > .35 && (sent || (!d.to && dist < TUNING.pickup.magnet && dy > -1 && dy < 1.9))){ d.pull = (d.pull || 0) + dt; const sp = 5 + d.pull * 22;

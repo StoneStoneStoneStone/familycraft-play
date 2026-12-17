@@ -121,6 +121,34 @@ try {
     checks.reapMotion &&= !F.at(20, Y, 42);
     clearDrops();
 
+    // Task 2c step-in: the reap slides him toward the crop so the blade reaches it (no further than stepMax), turned to the crop
+    const HV = TUNING.harvest, Bd = P.body;
+    hold('sickle'); const sc = crop(40, 30, 'corn'); stand(39, 30, 0); aimAt(sc); await wait(200); let x0 = Bd.x, z0 = Bd.z; P.action = null; P.use(); await wait(500);
+    const stepX = Bd.x - x0; detail.stepIn = [stepX.toFixed(3), (Bd.z - z0).toFixed(3), P.face.toFixed(2), !!F.at(40, Y, 30)].join(',');
+    checks.stepIn = stepX > .3 && stepX <= HV.stepMax + .01 && Math.abs(Bd.z - z0) < .02 && Math.abs(P.face - Math.PI / 2) < .1 && !F.at(40, Y, 30);
+    // a wall just behind the crop: the step never takes him into the wall
+    clearDrops(); const wc = crop(40, 32, 'corn'); W.set(41, Y + 1, 32, BLOCK.stone); W.set(41, Y + 2, 32, BLOCK.stone); stand(39, 32); aimAt(wc); await wait(200); x0 = Bd.x; P.action = null; P.use(); await wait(500);
+    const wallFace = W.center(41, Y + 1, 32).x - .5;
+    detail.wallBehind = [(Bd.x - x0).toFixed(3), (Bd.x + Bd.r).toFixed(3), wallFace.toFixed(3), Bd.hits(W, Bd.x, Bd.y + .01, Bd.z)].join(',');
+    checks.wallBehind = Bd.x + Bd.r <= wallFace + 1e-3 && !Bd.hits(W, Bd.x, Bd.y + .01, Bd.z) && !F.at(40, Y, 32);
+    W.set(41, Y + 1, 32, 0); W.set(41, Y + 2, 32, 0);
+    // a friend standing where he would step: the slide is blocked, the swing still plays and cuts where he stands
+    clearDrops(); const oc = crop(40, 34, 'corn'); stand(39, 34); aimAt(oc); await wait(200); x0 = Bd.x;
+    const had = g.net.remotes.get('peerS'); g.net.remotes.set('peerS', { pos: new (await import('three')).Vector3(Bd.x + .5, Bd.y, Bd.z), update(){}, remove(){} });
+    P.action = null; P.use(); const blkA = P.action?.type; await wait(500); had ? g.net.remotes.set('peerS', had) : g.net.remotes.delete('peerS');
+    detail.blockedStep = [(Bd.x - x0).toFixed(3), blkA, !!F.at(40, Y, 34)].join(',');
+    checks.blockedStep = Math.abs(Bd.x - x0) < .02 && blkA === 'reap' && !F.at(40, Y, 34);
+    // the hand pull: the plant is in his hands from the pull to the end, the plot is empty at the same moment, the produce goes in from his hands
+    clearDrops(); clearBag(); hold(null); const pc = crop(40, 36, 'carrot'); stand(39, 36); aimAt(pc); await wait(200); P.action = null; P.use(); const PA = P.action;
+    await new Promise(r => { const t0 = performance.now(), f = () => (PA.hit || performance.now() - t0 > 2000) ? r() : requestAnimationFrame(f); f(); });
+    const pm = PA.held?.m, heldDrops = g.drops.list.filter(d => d.holdT > 0);
+    const atPull = [!!pm?.parent, pm?.visible, !F.at(40, Y, 36), heldDrops.length > 0 && heldDrops.every(d => !d.m.visible), I.count('carrot')];
+    await wait(600);
+    const after = [!!pm?.parent, I.count('carrot'), g.drops.list.filter(d => d.id === 'carrot').length];
+    detail.pickHeld = JSON.stringify({ atPull, after });
+    checks.pickHeld = atPull[0] && atPull[1] && atPull[2] && atPull[3] && atPull[4] === 0 && !after[0] && after[1] >= 1 && after[2] === 0;
+    clearDrops(); clearBag();
+
     // combat wins: a critter in melee reach takes the main button back from a ripe crop
     const mob = g.mobs.list.find(m => !m.dead);
     if (mob){ hold('sickle'); const cc = crop(20, 44, 'corn'); stand(19, 44); aimAt(cc); g.hud.mainButton(); const k0 = document.getElementById('bMine').dataset.kind;

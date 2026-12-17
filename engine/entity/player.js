@@ -328,16 +328,62 @@ export class Player {
     if (a.kind === 'need_sickle'){ this.needSickle(); return true; }
     if (a.kind === 'giant') return true;
     if (a.kind === 'shake'){ g.reap({ kind: a.kind, cells: a.cells, tree: a.tree, by: g.net.id }); return true; }
-    const c0 = a.cells[0], reap = { kind: a.kind, cells: a.kind === 'sickle' ? sickleRow(g, { x: c0[0], y: c0[1], z: c0[2] }, this.face, sickleCells(g.inv.item)) : a.cells };
+    const c0 = a.cells[0], busy = !now && this.action && this.action.type !== 'charge', st = now || busy ? null : this.stepPlan(c0, a.kind);
+    const reap = { kind: a.kind, cells: a.kind === 'sickle' ? sickleRow(g, { x: c0[0], y: c0[1], z: c0[2] }, st ? st.yaw : this.face, sickleCells(g.inv.item)) : a.cells };
     if (now){ this.reapStrike({ reap }); return true; }
-    if (this.action && this.action.type !== 'charge') return true;   /* still busy (a swing, eating): this press is spent */
-    this.action = null; this.beginSwing({ type: a.kind === 'sickle' ? 'reap' : 'pick', effect: 'reap' }).reap = reap; return true; }
+    if (busy) return true;   /* still busy (a swing, eating): this press is spent */
+    this.action = null; const sw = this.beginSwing({ type: a.kind === 'sickle' ? 'reap' : 'pick', effect: 'reap' }); sw.reap = reap;
+    if (st){ sw.step = st; sw.face = st.yaw; } return true; }
+  /* the step-in (owner 2026-12-17: the blade and the hands must reach the crop): he turns to the first cell and slides up to TUNING.harvest.stepMax
+     toward it over stepSec, so the blade at contact (reachReap) or the hands at the pull (reachPick) land on the cell centre. Only forward, only
+     onto a free spot with ground under it, not into water or onto another player; blocked = the clip plays where he stands (the turn still happens).
+     The slide is ordinary body movement (update), so the usual position message shows it to friends. */
+  stepPlan(cell, kind){ const g = this.g, W = g.world, B = this.body, H = TUNING.harvest, c = W.center(cell[0], cell[1], cell[2]);
+    const dx = c.x - B.x, dz = c.z - B.z, dist = Math.hypot(dx, dz); if (dist < .05) return null;
+    const yaw = Math.atan2(dx, dz), ux = dx / dist, uz = dz / dist, reach = kind === 'sickle' ? H.reachReap ?? .55 : H.reachPick ?? .2;
+    let d = Math.max(0, Math.min(H.stepMax ?? .5, dist - reach));
+    if (d > .02 && B.ground){ const x = B.x + ux * d, z = B.z + uz * d, [cx, , cz] = W.cellOf(x, 0, z);
+      const blocked = B.hits(W, x, B.y + .01, z) || !B.hits(W, x, B.y - .12, z)   /* a block in the way / no ground under the new spot */
+        || (g.room.isWater?.(cx, cz) && !g.room.wades?.(cx, cz))
+        || [...(g.net?.remotes?.values() || [])].some(r => r.pos && Math.hypot(r.pos.x - x, r.pos.z - z) < B.r * 2 && Math.abs(r.pos.y - B.y) < 1.5);
+      if (blocked) d = 0; } else d = 0;
+    return { yaw, ux, uz, d, s: 0 }; }
   /* the contact of a reap or pick: the cells still ripe go to game.reap; one wear per accepted sickle swing (not per cell). A guest only
      asks; it remembers the cells so the harvest rustle plays when the host's farm message for one of them comes back (reapHeard). */
   reapStrike(a){ const g = this.g, F = g.farm, R = a.reap; if (!R) return;
     const cells = R.cells.filter(([x, y, z]) => { const c = F.at(x, y, z); return c && F.ripe(c) && !c.giant; }); if (!cells.length) return;
+    if (R.kind === 'hand' && a.type === 'pick' && this.action === a) this.pickHold(a, F.at(...cells[0]));
+    if (R.kind === 'sickle') this.cutFx(cells.map(c => F.at(...c)));
     if (g.net.guest){ const now = performance.now(); for (const [x, y, z] of cells) this.reapAsk.set(x + ',' + y + ',' + z, now); g.reap({ kind: R.kind, cells, by: g.net.id }); if (R.kind === 'sickle') this.wearTool(); return; }
     if (g.reap({ kind: R.kind, cells, by: g.net.id }) && R.kind === 'sickle') this.wearTool(); }
+  /* the hand pull (owner 2026-12-17: the carrot comes out in his hands): from the pull to the end of FC_Pick a copy of the plant sits between
+     his hands (on the right hand slot, kept at the middle of both hands, pickFollow); the plot plant goes at the same moment (the host's harvest;
+     a guest hides it until the host's answer). The produce addressed to me is held back unseen until the pull ends (Drops.spawn asks
+     pickHoldsAt), then goes into the bag from his hands as the held copy goes. */
+  pickHold(a, c){ const slot = this.model?.userData.bones?.slotR?.b; if (!c || !slot) return;
+    const m = cropModel(c.type); m.scale.setScalar(.75); slot.add(m); a.held = { m, x: c.x, y: c.y, z: c.z }; this.pickOn = a;
+    if (this.g.net.guest && c.m){ c.m.visible = false; setTimeout(() => { if (this.g.farm.at(c.x, c.y, c.z) === c && c.m) c.m.visible = true; }, 2500); } }   /* the host said no (or never answered): the plant comes back */
+  pickFollow(){ const a = this.action, L = this.pickOn;
+    if (L && L !== a){ L.held.m.removeFromParent(); this.pickOn = null; return; }
+    if (!L) return; const B = this.model.userData.bones, m = L.held.m, slot = m.parent, v = this._pv || (this._pv = new THREE.Vector3());
+    this.handsMid(v); v.y -= .12; slot.updateWorldMatrix(true, false); slot.worldToLocal(v); m.position.copy(v); m.scale.setScalar(.75 / (slot.getWorldScale(new THREE.Vector3()).x || 1));   /* the plant's root end just under the fists, the same size in the world whatever the rig's scale */
+    m.quaternion.copy(slot.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(this.root.quaternion)); m.visible = !this.g.cam || this.g.cam.mode !== 'first'; }
+  handsMid(v){ const B = this.model?.userData.bones; if (!B?.slotR || !B?.slotL) return v.set(this.body.x, this.body.y + .4, this.body.z);
+    const l = B.slotL.b.getWorldPosition(new THREE.Vector3()); return B.slotR.b.getWorldPosition(v).add(l).multiplyScalar(.5); }
+  /* the sickle's cut (owner 2026-12-17: the blade must be seen going through the stalk): each cut plant stays as a copy for a moment after the
+     contact, tips over away from him and shrinks away, so the blade is seen in the stalk on the contact frame. A guest hides the real plant at once
+     (the host's answer removes it; no answer = it comes back). */
+  cutFx(list){ const g = this.g, fx = Math.sin(this.face), fz = Math.cos(this.face);
+    for (const c of list){ if (!c?.m) continue; const m = c.m.clone(true); m.position.copy(c.m.position); m.quaternion.copy(c.m.quaternion); m.scale.copy(c.m.scale); g.scene.add(m);
+      (this.cuts || (this.cuts = [])).push({ m, t: 0, ax: new THREE.Vector3(fz, 0, -fx), q0: m.quaternion.clone(), s0: m.scale.clone() });
+      if (g.net.guest){ c.m.visible = false; setTimeout(() => { if (g.farm.at(c.x, c.y, c.z) === c && c.m) c.m.visible = true; }, 2500); } } }
+  cutFollow(dt){ if (!this.cuts?.length) return; const q = this._cq || (this._cq = new THREE.Quaternion());
+    this.cuts = this.cuts.filter(k => { k.t += dt; const u = Math.min(1, k.t / .3), w = Math.max(0, 1 - Math.max(0, k.t - .08) / .3);
+      k.m.quaternion.copy(q.setFromAxisAngle(k.ax, 1.3 * u * u)).multiply(k.q0); k.m.scale.copy(k.s0).multiplyScalar(w);
+      if (w > 0) return true; k.m.removeFromParent(); return false; }); }
+  /* seconds left of a hand pull holding the plant of the cell at (x, z), or 0 */
+  pickHoldsAt(x, z){ const a = this.pickOn; if (!a || a !== this.action) return 0; const c = this.g.world.center(a.held.x, a.held.y, a.held.z);
+    return Math.hypot(c.x - x, c.z - z) < 1 ? Math.max(.01, a.dur - a.t) : 0; }
   get reapAsk(){ return this._reapAsk || (this._reapAsk = new Map()); }
   /* a guest: the host's farm message for a cell this player asked to reap (within 5 s): now the plant rustles */
   reapHeard(x, y, z, type){ const k = x + ',' + y + ',' + z, t = this._reapAsk?.get(k); if (t === undefined) return; this._reapAsk.delete(k); if (performance.now() - t > 5000) return;
@@ -467,7 +513,11 @@ export class Player {
     else { b.vx = b.vz = 0; this.speed = 0; }
     if (first && !this.seatSpot) this.face = g.cam.yaw;
     const lim = g.world.H0 + 3; b.x = Math.max(-lim, Math.min(lim, b.x)); b.z = Math.max(-lim, Math.min(lim, b.z));
-    const wasGround = b.ground, r = this.seatSpot ? null : b.step(g.world, dt);   // Chair anchors support the body (owner 2026-12-09).
+    const st = mag <= .12 && this.action && this.action.step, x0 = b.x, z0 = b.z;   /* reap / pick step-in (stepPlan): turn to the crop, slide toward it */
+    if (st){ if (!first) this.face += angDiff(this.face, st.yaw) * Math.min(1, dt * 30);
+      if (st.d > 0 && st.s < st.d){ const u = Math.min(1, (this.action.t + dt) / Math.max(.01, TUNING.harvest.stepSec ?? .12)), want = st.d * (u * u * (3 - 2 * u)) - st.s; b.vx = st.ux * want / dt; b.vz = st.uz * want / dt; } }
+    const wasGround = b.ground, r = this.seatSpot ? null : b.step(g.world, dt);
+    if (st && st.d > 0){ const moved = (b.x - x0) * st.ux + (b.z - z0) * st.uz; st.s += moved; if (r?.bumped) st.d = st.s; b.vx = b.vz = 0; }   // Chair anchors support the body (owner 2026-12-09).
     if (r?.landed > 3.4) this.hurt(Math.min(6, Math.floor(r.landed - 2.4)), 'fall');
     if (!wasGround && b.ground) g.sound.play('land');
     // footsteps sound when a foot lands (each half walk cycle), with the sound of the ground under it
@@ -502,7 +552,7 @@ export class Player {
     if (!hold){ this.root.position.set(b.x, b.y + hop, b.z); this.root.rotation.y = this.face; }
     const [sx, , sz] = g.world.cellOf(b.x, 0, b.z); this.shadow.position.set(b.x, g.world.top(sx, sz) + .03, b.z); this.shadow.visible = false;
     if (!hold) g.anim.update(dt, { model: this.model, speed: this.speed, phase: this.phase, ground: b.ground, vy: b.vy, action: this.seatSpot ? this.sitPose : this.action || this.sitPose, hold: sw ? sw.itemId : g.holding(), face: this.face, t, hideHeld: first || this.action?.type === 'lift' });
-    this.liftFollow();
+    this.liftFollow(); this.pickFollow(); this.cutFollow(dt);
     if (contact){ sw.hit = true; if (sw.effect !== 'none') this.strike(sw); }   /* the pose above is the contact pose: the hit lands now */
     if (done) this.finishSwing(sw);
     this.feet(dt);
