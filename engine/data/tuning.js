@@ -133,6 +133,7 @@ export const TUNING = {
   leaves: { drop: .6 },   /* chance a broken leaf block gives a leaf (when no apple fell); 3 leaves twist into 2 rope */
   boat: { planks: 12, rope: 3, speed: 5, offshore: 28, sail: 14, ring: 1.6, giveUp: 14 },   /* family boat (owner 2026-12-05): recipe, sailing speed in cells per second, how far out the skull island sits on the horizon, how many cells the boat sails before the skull island loads (less than offshore, so it never sails into the far silhouette), radius of the boarding ring on the deck, seconds before a trip that never started brings the boat back to the jetty */
   harbour: { captainDx: -4, captainDz: 2, captainSize: 1.6, captainYaw: -.64,   /* faces south-west, down the brick path kids walk up (x70) */
+    nudgeMs: 5000, pulseSec: 1.2, pulseGain: .18,
     crateH: .5, crateW: .9, slat: .07, lampStem: .14, lampScale: 1.45,
     lampLift: .15, lampRange: 3.9, lampRibSides: 3, tentW: 2.2, tentD: 1.8, tentH: 1.6, stripes: 5,
     tieX: .54, tieY: .32, poleR: .055, knobR: .1, chestW: .87, chestH: .38,
