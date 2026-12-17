@@ -286,3 +286,5 @@ body.skin-c #bSit{background:radial-gradient(circle at 50% 30%,#bfe3f5,#6a9fbf 6
 @keyframes fillIn{from{transform:translate(-50%,6px) scale(.8);opacity:0}}
 .canPop{position:fixed;left:50%;top:30%;transform:translateX(-50%);z-index:60;pointer-events:none;font-weight:900;font-size:22px;color:#fff;-webkit-text-stroke:5px #0f5a8a;paint-order:stroke fill;text-shadow:0 3px 0 #0f5a8a;animation:canPop 1.3s ease-out forwards}
 @keyframes canPop{0%{transform:translate(-50%,10px) scale(.6);opacity:0}15%{transform:translate(-50%,0) scale(1.15);opacity:1}30%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{transform:translate(-50%,-24px);opacity:0}}
+
+.npc-tag.under-sign,.nametag.under-sign{visibility:hidden!important}   /* hidden while the top sign covers them (hud.watchSign, owner 2026-12-17) */

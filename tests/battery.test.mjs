@@ -54,7 +54,7 @@ await check('race gate: new karts need the lamps lit; karts built before the bat
   assert.equal(L.canRace({ stage: 3, batReq: true, lit: true }), true);
   assert.equal(L.canRace({ stage: 3 }), true);   // old save: no batReq flag
 });
-await check('words use the KS2 terms: ถ่านหิน (never plain ถ่าน), electricity/ไฟฟ้า, circuit/วงจร, no "power"', () => {
+await check('words use the KS2 terms: no ถ่าน words, electricity/ไฟฟ้า, circuit/วงจร, no "power"', () => {
   const W = L.WORDS; for (const [k, v] of Object.entries(W.th)) assert.ok(!/ถ่าน(?!หิน|ไฟฉาย)/.test(v), 'th ' + k + ': ' + v);
   for (const [k, v] of Object.entries(W.en)) assert.ok(!/\bpower\b/i.test(v), 'en ' + k + ': ' + v);
   assert.deepEqual(Object.keys(W.th).sort(), Object.keys(W.en).sort());

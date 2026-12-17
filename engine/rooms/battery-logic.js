@@ -34,13 +34,13 @@ export const WORDS = {
   th: { bench: 'ทำแบตเตอรี่', order: 'ใส่ทีละชิ้นตามลำดับ', circuit: 'ต่อวงจรให้ครบ', pick: 'เลือกชิ้นที่ใช่', next: 'ต่อไป', close: 'ปิด',
         b_copper: 'ทองแดง นำไฟฟ้าได้', b_paste: 'ครีมเคมีคั่นกลาง', b_iron: 'เหล็ก โลหะอีกชนิดหนึ่ง', b_lid: 'ได้แบตเตอรี่แล้ว!',
         b_hint: 'โลหะ 2 ชนิด มีครีมเคมีคั่นกลาง', b_wrong: 'ลองชิ้นที่กะพริบนะ',
-        c_gap: 'มีช่องว่าง 1 ที่ ไฟฟ้าไหลไม่ได้', c_ins: '{p} ไม่นำไฟฟ้า เป็นฉนวน ลองชิ้นอื่นนะ', c_ok: 'วงจรครบแล้ว! กดสวิตช์เลย',
+        c_gap: 'มีช่องว่าง 1 ที่ ไฟฟ้าไหลไม่ได้', c_ins: '{p} เป็นฉนวน ไฟฟ้าผ่านไม่ได้', c_ok: 'วงจรครบแล้ว! กดสวิตช์เลย',
         c_lit: 'ไฟติด! ไฟฟ้าไหลครบวงจร', c_safe: 'อย่าแกะแบตเตอรี่จริงนะ ข้างในอันตราย',
-        fact: 'โลหะ 2 ชนิดที่ต่างกัน มีครีมเคมีคั่นกลาง \u2060ก็\u2060ทำ\u2060ไฟฟ้า\u2060ได้ เหมือนแบตมะนาว ไฟฟ้าไหลได้เมื่อวงจรครบเท่านั้น'   /* \u2060 word joiners keep ก็ทำไฟฟ้าได้ on one line */ },
+        fact: 'โลหะ 2 ชนิดที่ต่างกัน มีครีมเคมีคั่นกลาง|ก็ทำไฟฟ้าได้ เหมือนแบตมะนาว|ไฟฟ้าไหลได้ เมื่อวงจรครบเท่านั้น' },
   en: { bench: 'Make a battery', order: 'Add the parts in order', circuit: 'Complete the circuit', pick: 'Pick the right piece', next: 'Next', close: 'Close',
         b_copper: 'Copper carries electricity', b_paste: 'Paste goes in between', b_iron: 'Iron, a different metal', b_lid: 'You made a battery!',
         b_hint: 'Two different metals, paste between', b_wrong: 'Try the blinking piece',
-        c_gap: "One gap, so electricity can't flow", c_ins: "{p} doesn't let electricity through. It's an insulator. Try another!", c_ok: 'Circuit complete! Flip the switch',
+        c_gap: "One gap, so electricity can't flow", c_ins: "{p} is an insulator. Electricity can't pass.", c_ok: 'Circuit complete! Flip the switch',
         c_lit: 'Light on! Electricity flows all the way round', c_safe: 'Never open a real battery. The inside is harmful',
-        fact: 'Two different metals with a paste between make electricity, like a lemon battery. Electricity flows only round a complete circuit.' }
+        fact: 'Two different metals with a paste between|make electricity, like a lemon battery.|Electricity flows only round a complete circuit.' }
 };

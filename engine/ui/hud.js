@@ -66,6 +66,12 @@ for (const [id, it] of Object.entries(ITEMS)) if (it.fish || it.bait || it.junk)
 const FISHING = new Set(Object.entries(ITEMS).filter(([, it]) => it.fish || it.bait || it.junk).map(([id]) => id));   /* premium pass (2026-12-10): the bag shows the same clay icon as the shop and the book (img/fishing/items) */
 export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(FISHING.has(id) ? `../../img/fishing/items/${id}.png` : `../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' || ITEMS[id]?.crop || ITEMS[id]?.food?.buff ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
 
+// a sign shows one short page at a time: "|" marks pages by hand, otherwise sentences, then words packed up to a page length (Thai lines are denser)
+export function signPages(text, lang){ const max = lang === 'th' ? 46 : 64; text = String(text);
+  const bits = text.includes('|') ? text.split('|') : text.split(/(?<=[.!?])\s+/);
+  const out = []; for (let b of bits){ b = b.trim(); if (!b) continue; if (b.length <= max){ out.push(b); continue; }
+    let cur = ''; for (const w of b.split(' ')){ if (cur && (cur + ' ' + w).length > max){ out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; } if (cur) out.push(cur); }
+  return out.length ? out : [text]; }
 export class Hud {
   constructor(game){
     this.g = game; if (game._coinOff) game._coinOff(); game._coinOff = game.bus.on('coins', e => game.hud && game.hud.coins(e)); queueMicrotask(() => this.coins());
@@ -221,7 +227,7 @@ export class Hud {
     if (this.dungeonGoal){
       this.say(this.dungeonGoal);
       $('hint').dataset.vaultGoal = 'true';
-    } else $('hint').style.opacity = 0;
+    } else { clearInterval(this.pageT); $('hint').style.opacity = 0; }
   }
   say(text, ms = 0, { icon, title, plain, fact } = {}){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
     const h = $('hint'), parts = [];
@@ -234,7 +240,30 @@ export class Hud {
     }
     if (icon){ const im = document.createElement('img'); im.className = 'hIcon'; im.src = icon; im.alt = ''; parts.push(im); }
     if (title){ const hd = document.createElement('span'); hd.className = 'hHead'; hd.textContent = title; parts.push(hd); }
-    const tx = document.createElement('span'); tx.className = 'hTxt'; tx.textContent = text; parts.push(tx);
-    h.replaceChildren(...parts); h.classList.toggle('hasIcon', !!icon); h.classList.toggle('hasHead', !!title); h.classList.toggle('noRope', !!plain); h.classList.toggle('fact', !!fact);   /* plain: a character calling out, a sign with no hanging ropes (owner 2026-12-09) */ h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
-  hideHint(ms = 0){ clearTimeout(this.sayT); this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
+    // long text is shown a short sentence at a time (owner 2026-12-17: split it so it stays short and never runs into the HUD)
+    const pages = signPages(text, i18n.lang), tx = document.createElement('span'); tx.className = 'hTxt'; tx.textContent = pages[0]; parts.push(tx);
+    h.replaceChildren(...parts); h.classList.toggle('hasIcon', !!icon); h.classList.toggle('hasHead', !!title); h.classList.toggle('noRope', !!plain); h.classList.toggle('fact', !!fact);   /* plain: a character calling out, a sign with no hanging ropes (owner 2026-12-09) */ h.style.opacity = 1;
+    clearTimeout(this.sayT); clearInterval(this.pageT); this.fitSign();
+    const per = ms ? Math.max(3200, ms / pages.length) : 4500; let i = 0;
+    if (pages.length > 1) this.pageT = setInterval(() => { i = (i + 1) % pages.length; if (ms && i === 0) return clearInterval(this.pageT); tx.textContent = pages[i]; this.fitSign(); }, per);
+    if (ms) this.sayT = setTimeout(() => { clearInterval(this.pageT); this.restoreDungeonGoal(); }, ms > per * pages.length ? ms : per * pages.length);
+    this.watchSign(); }
+  hideHint(ms = 0){ clearTimeout(this.sayT); this.sayT = setTimeout(() => { clearInterval(this.pageT); this.restoreDungeonGoal(); }, ms); }
+  // keep the sign in the free gap between the left HUD (player card) and the right HUD (coins, clock, map), and below them when the gap is too small
+  fitSign(){ const h = $('hint'); if (!h) return; this.fitKey = innerWidth + 'x' + innerHeight + document.body.classList.contains('talking'); if (document.body.classList.contains('talking')) return;   /* the HUD is hidden while talking: measure after, watchSign refits */ for (const k of ['max-width', 'left', 'top']) h.style.removeProperty(k);
+    const vw = innerWidth, M = 10, obs = ['pcard', 'coins', 'stars', 'clock', 'set', 'gear', 'togChip'].map(id => $(id)).concat([...document.querySelectorAll('.mm-mini,.mm-tucked')])
+      .filter(e => e && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).opacity !== '0').map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+    const r0 = h.getBoundingClientRect(), band = obs.filter(r => r.top < r0.bottom + 40 && r.bottom > r0.top);
+    let L = M, R = vw - M; for (const r of band){ if (r.left + r.width / 2 < vw / 2) L = Math.max(L, r.right + M); else R = Math.min(R, r.left - M); }
+    const icon = h.querySelector('.hIcon'), pad = icon ? Math.max(0, r0.left - icon.getBoundingClientRect().left) : 0;   // the fact bulb hangs off the card's left edge
+    L += pad;
+    if (R - L >= 240){ h.style.setProperty('max-width', (R - L) + 'px', 'important'); h.style.setProperty('left', ((L + R) / 2 - pad / 2) + 'px', 'important'); return; }
+    const low = Math.max(...obs.filter(r => r.top < 160).map(r => r.bottom), 0) + M;   // no room beside them: drop under the top HUD row
+    h.style.setProperty('top', low + 'px', 'important'); h.style.setProperty('max-width', (vw * .7) + 'px', 'important'); }
+  // name tags floating over islanders and players hide while the sign covers them
+  watchSign(){ clearInterval(this.watchT); const h = $('hint');
+    const tick = () => { const on = h && +getComputedStyle(h).opacity > .05; if (on && this.fitKey !== innerWidth + 'x' + innerHeight + document.body.classList.contains('talking')) this.fitSign();   /* phone turned, window resized or a dialog closed */ const r = on && h.getBoundingClientRect();
+      for (const t of document.querySelectorAll('.npc-tag,.nametag')){ const q = t.getBoundingClientRect(); t.classList.toggle('under-sign', !!(on && q.width && q.left < r.right + 12 && q.right > r.left - 12 && q.top < r.bottom + 12 && q.bottom > r.top - 12)); }
+      if (!on && !document.body.classList.contains('talking')){ clearInterval(this.watchT); for (const t of document.querySelectorAll('.under-sign')) t.classList.remove('under-sign'); } };
+    tick(); this.watchT = setInterval(tick, 250); }
 }

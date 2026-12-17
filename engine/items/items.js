@@ -42,7 +42,7 @@ export const ITEMS = {
   straw:   { icon: 'straw', stack: 64 },   // shaken out of the scarecrow in the corn field; craft it into hay bales
   hay:     { place: BLOCK.hay, stack: 64 },   // a hay bale block: build with it, tap it to sit, two side by side make a bed
   rope:    { icon: 'rope', stack: 64 },   // for Uncle Beaver's workshop roof; twisted from leaves
-  battery_small: { icon: 'battery_small', stack: 16 },   // a small toy cell: copper + paste + coal (Zoomy Fox's kart lamps 2026-12-16, the mine lift later); recipe in TUNING.mine.battery.small
+  battery_small: { icon: 'battery_small', stack: 16 },   // a small toy cell: copper + paste + iron (Zoomy Fox's kart lamps 2026-12-16, the mine lift later); recipe in TUNING.mine.battery.small
   plan_beaver: { icon: 'plan', stack: 1, quest: true }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
 };
 // Crafting: what you put in -> what you get. Shown in the craft panel in this order.

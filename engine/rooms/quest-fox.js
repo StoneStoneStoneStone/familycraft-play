@@ -28,7 +28,7 @@ const T = {
         B1: 'รถเสร็จแล้ว แต่ไฟหน้ายังมืดตื๋อ ไม่มีไฟฟ้าเลย!', B2: 'เคล็ดลับนะ: ทองแดงกับเหล็ก โลหะสองชนิดที่ต่างกัน มีครีมเคมีคั่นกลาง กลายเป็นแบตเตอรี่!',
         H1: 'เหล็กสีเทาซ่อนอยู่ใต้หิน ใช้อีเต้อขุดลงไปนะ!', H2: 'ทองแดงสีส้มซ่อนอยู่ใต้หิน ขุดลงไปเลย!', B3: 'ของครบแล้ว! ไปที่รถแล้วกดทำแบตเตอรี่เลย!',
         B5: 'ทำแบตเองได้ด้วย! เก่งกว่าฉันอีกนะเนี่ย', B6: 'ใส่แบตแล้วต่อวงจรให้ครบ ไฟฟ้าจะไหลครบวงเลย!', B7: 'ไฟติดแล้ว! รถฉันตาโตกว่าฉันอีก!',
-        J1: 'รถเราแข่งได้แล้ว แต่ไฟหน้ายังมืดอยู่ ช่วยทำแบตเตอรี่ให้หน่อยได้ไหม?', helpBat: 'ช่วยทำ', race: 'แข่งเลย',
+        J1: 'รถเราแข่งได้แล้ว แต่ไฟหน้ายังมืดอยู่ ช่วยทำแบตเตอรี่ให้หน่อยได้ไหม?', helpBat: 'ช่วยทำ', race: 'แข่งเลย', bagFull: 'กระเป๋าเต็มแล้ว ทิ้งของบางชิ้นก่อนนะ',
         make: 'ทำแบตเตอรี่', fitBat: 'ใส่แบตเตอรี่', g_bat: 'ทำแบตเตอรี่: เหล็ก {a}/{b} · ทองแดง {c}/{d}', g_make: 'ไปที่รถแล้วกดทำแบตเตอรี่', g_fit: 'ใส่แบตเตอรี่ที่รถ' },
   en: { O1: "I'm fast, but my kart is still in pieces!", O2: 'Will you find the bits to build my kart?', A1: "Let's start with the frame!",
         T1: 'Use your axe on a tree past the pit!', T2: 'Turn a log into planks in the crafting menu!', T3: 'Use your pickaxe on the rock south of the pit!',
@@ -40,7 +40,7 @@ const T = {
         B1: "The kart's built, but the lamps are dead dark. No electricity!", B2: 'Secret trick: copper and iron, two different metals, with paste between. That makes a battery!',
         H1: 'Grey iron hides under the rock. Dig down with your pickaxe!', H2: 'Orange copper hides under the rock. Dig down!', B3: 'Got it all! Go to the kart and press Make battery!',
         B5: 'You made a battery yourself! Even cleverer than me!', B6: 'Fit it and complete the circuit, and electricity flows all the way round!', B7: "Lamps on! My kart's got bigger eyes than me!",
-        J1: 'The kart races, but its lamps are still dark. Will you make it a battery?', helpBat: 'Help', race: 'Race now',
+        J1: 'The kart races, but its lamps are still dark. Will you make it a battery?', helpBat: 'Help', race: 'Race now', bagFull: 'Your bag is full. Make some room first.',
         make: 'Make battery', fitBat: 'Fit battery', g_bat: 'Make a battery: iron {a}/{b} · copper {c}/{d}', g_make: 'Go to the kart and press Make battery', g_fit: 'Fit the battery in the kart' }
 };
 const FACE = { O1: 'grin', O2: 'wow', A1: 'grin', T1: 'grin', T2: 'wow', T3: 'grin', R1: 'wow', D0: 'grin', D1: 'clap', D2: 'clap', D3: 'wow', F1: 'clap', F2: 'grin', W1: 'clap', B1: 'oops', B2: 'explain', H1: 'point', H2: 'point', B3: 'grin', B5: 'battery', B6: 'dare', B7: 'laugh', J1: 'oops' };
@@ -64,13 +64,13 @@ export class FoxQuest {
   // kart looks: fitted parts solid, the next one glowing, later ones faint
   paint(){ PARTS.forEach((p, i) => this.kart.userData.parts[p.id].traverse(o => { if (!o.isMesh) return; const solid = i < this.s.stage; o.material = solid ? o.userData.solid : i === this.s.stage && this.s.accepted ? this.glow : this.ghost; o.castShadow = solid && o.userData.shadow; })); }
   goal(){ const s = this.s; if (this.batOn()) return this.batGoal(); if (s.stage >= 3 || !s.accepted) return '';   /* open world (owner 2026-12-03): the sign shows only a quest the player took, never 'go talk to...' */ const p = this.part(); return this.w('g_' + p.id, { a: Math.min(this.have(), p.n()), b: p.n() }); }
-  refresh(){ if (this.g.hud) this.g.hud.say(this.goal()); this.btnKey = ''; }
+  refresh(){ if (this.g.hud && !(performance.now() < (this.factUntil || 0))) this.g.hud.say(this.goal()); this.btnKey = ''; }   // a pickup never cuts the fun-fact sign short
   card(id, extra){ return Object.assign({ face: FACE[id], text: this.w(id), voice: 'quest/' + id }, extra); }   // voice: <npc voice>/quest/<id>-<th|en>.mp3 (ElevenLabs, 2026-12-05; battery lines B*/H*/J1 2026-12-17, voice 'FamilyCraft - จิ้งจอกซิ่ง')
   // what is still missing decides the hint: no logs and no planks -> chop; logs in the bag -> craft; stone -> dig
   hint(){ const p = this.part(), inv = this.g.inv; if (p.item === 'stone') return 'T3'; return inv.count('log') > 0 ? 'T2' : 'T1'; }
   // the cards Talk shows in the current state; null hands over to the islander's own mini-game challenge
   script(){
-    const s = this.s; if (this.batOn()) return this.batScript();
+    const s = this.s; if (this.batOn() && !(s.batJob && !s.batReq && this.batLater)) return this.batScript();   // the bonus lamps job never blocks the race: 'race now' skips it
     if (s.stage >= 3 && !s.lit && !s.batReq && !this.batLater) return [this.card('J1', { ok: this.w('helpBat'), later: this.w('race'),   // older kart: offer the lamps once as a bonus job
       onOk: () => { s.batJob = true; this.refresh(); this.g.saveSoon(); return this.batScript(); }, onLater: () => { this.batLater = true; setTimeout(() => this.g.npcs.talk(this.npc), 60); } })];   // asked again next visit, never blocks the race
     if (s.stage >= 3) return null;
@@ -108,7 +108,7 @@ export class FoxQuest {
     const g = this.g, s = this.s, P = g.player.body, K = this.kart.position, p = this.part();
     if (this.pop > 0){ this.pop -= dt; const k = 1 + Math.sin(Math.max(0, this.pop) / .45 * Math.PI) * .12; this.kart.scale.setScalar(TUNING.fox.kartScale * k); }
     if (canRace(s) && !this.batOn() && !(this.pop > 0)) this.drive(dt, t);   // an older kart doing the lamps job parks so it can be reached
-    if (this.factDue && !g.talking){ this.factDue = false; g.hud.say(BW[i18n.lang].fact, 14000, { icon: 'img/ui/fact-bulb.png', fact: true }); }
+    if (this.factDue && !g.talking){ this.factDue = false; this.factUntil = performance.now() + 14000; g.hud.say(BW[i18n.lang].fact, 14000, { icon: 'img/ui/fact-bulb.png', fact: true }); }
     if (s.accepted && p){ this.glow.opacity = .38 + Math.sin(t * 4) * .16; }
     const up = canRace(s) ? 1 : 0; this.rise += (up - this.rise) * Math.min(1, dt * 2.2); this.banner.position.y = this.bannerY - (1 - this.rise) * 3.4; this.banner.visible = this.rise > .02;
     // "Fit part" button near the kart
@@ -131,19 +131,22 @@ export class FoxQuest {
   batHint(){ const h = this.batHave(); return h.iron < h.n.iron ? 'H1' : 'H2'; }
   batGoal(){ const h = this.batHave(); if (h.cell) return this.w('g_fit'); if (this.batReady()) return this.w('g_make');
     return this.w('g_bat', { a: Math.min(h.iron, h.n.iron), b: h.n.iron, c: Math.min(h.copper, h.n.copper), d: h.n.copper }); }
-  batScript(){ if (this.batHave().cell) return [this.card('B6')]; if (this.batReady()) return [this.card('B3')]; return [this.card(this.batHint())]; }
+  batScript(){ const c = this.batHave().cell ? this.card('B6') : this.batReady() ? this.card('B3') : this.card(this.batHint());
+    if (this.s.batJob && !this.s.batReq) Object.assign(c, { ok: this.w('helpBat'), later: this.w('race'), onLater: () => { this.batLater = true; setTimeout(() => this.g.npcs.talk(this.npc), 60); } });   // old saves: the bonus job can be left for a race any time
+    return [c]; }
   batButton(){ const h = this.batHave(), ready = h.cell || this.batReady(); this.btn.classList.toggle('short', !ready);
     const icon = h.cell ? '<img class="pic" src="img/items/battery_small.png" alt="">' : iconOf(h.iron < h.n.iron ? 'iron' : 'copper');
     const label = h.cell ? this.w('fitBat') : ready ? this.w('make') : this.w('make') + ' ' + (Math.min(h.iron, h.n.iron) + Math.min(h.copper, h.n.copper)) + '/' + (h.n.iron + h.n.copper);
     this.btn.innerHTML = `<i class="it">${icon}</i><span>${label}</span>`; }
   batFit(){
-    const g = this.g, s = this.s; if (g.talking || !this.nearKart()) return; const h = this.batHave();
-    if (h.cell) return this.games = openCircuit(g, () => { g.inv.remove('battery_small', 1); g.bus.emit('inv', { gained: -1, slot: -1 }); s.lit = true; this.lampsOn(true); this.pop = .45; g.cam.shake = .15;
+    const g = this.g, s = this.s; if (g.talking || (this.games && this.games.root.isConnected) || !this.nearKart()) return; const h = this.batHave();   // never two mini-games at once
+    if (h.cell) return this.games = openCircuit(g, () => { if (s.lit || !g.inv.count('battery_small')) return; g.inv.remove('battery_small', 1); g.bus.emit('inv', { gained: -1, slot: -1 }); s.lit = true; this.lampsOn(true); this.pop = .45; g.cam.shake = .15;
       g.particles.burst(this.kart.position.clone().add(new THREE.Vector3(0, .6, 0)), { color: '#ffc94d', shape: 'star', n: 18, speed: 3 }); g.sound.play('star'); g.track('fox_lamps_lit', { required: !!s.batReq });
       const cards = [this.card('B7')];
       if (s.batReq){ cards.push(this.card('F1'), this.card('F2')); if (!s.apples){ s.apples = true; const n = TUNING.fox.rewardApples; g.inv.add('apple', n); g.bus.emit('inv', { gained: n }); cards[cards.length - 1].note = this.w('apples', { n }); } }
       this.factDue = true; this.refresh(); g.saveSoon(); g.save && g.save(); g.npcs.say(this.npc, cards); });
-    if (this.batReady()) return this.games = openBench(g, () => { const n = h.n; g.inv.remove('iron', n.iron); g.inv.remove('copper', n.copper); g.inv.add('battery_small', 1); g.bus.emit('inv', { gained: 1 });
+    if (this.batReady()) return this.games = openBench(g, () => { if (!this.batReady()) return; const n = batteryNeed(); g.inv.remove('iron', n.iron); g.inv.remove('copper', n.copper);   // counted again: the bag may have changed while the bench was open
+      if (!g.inv.add('battery_small', 1)){ g.inv.add('iron', n.iron, true); g.inv.add('copper', n.copper, true); g.bus.emit('inv', {}); g.sound.play('no'); return g.hud.say(this.w('bagFull'), 3500); }   // full bag: the metals go back, nothing is lost
       g.track('fox_battery_made', {}); this.refresh(); g.saveSoon(); g.npcs.say(this.npc, [this.card('B5'), this.card('B6')]); });
     g.sound.play('no'); g.npcs.say(this.npc, [this.card('R1'), this.card(this.batHint())]);
   }
@@ -159,8 +162,12 @@ export class FoxQuest {
   // the kart's two headlamps: dark until the circuit is complete, then glowing with a soft beam each
   lamps0(){ this.lenses = []; this.kart.traverse(o => { const m = o.isMesh && (o.userData.solid || o.material); if (!m || !m.emissive || m.emissive.getHexString() !== 'ffe58a') return;
       const c = m.clone(); if (o.userData.solid) o.userData.solid = c; if (o.material === m) o.material = c; this.lenses.push(o); });
-    this.beams = this.lenses.map(o => { const b = new THREE.Mesh(new THREE.ConeGeometry(.42, 2.4, 18, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe58a', transparent: true, opacity: TUNING.fox.beam, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-      b.rotation.x = Math.PI / 2; b.position.set(o.position.x, o.position.y, o.position.z - 1.25);   /* apex at the lamp, widening forward (-z = nose) */ b.userData.solid = b.material; b.userData.shadow = false; b.castShadow = false; o.parent.add(b); return b; });   // paint() swaps part materials to userData.solid: the beam keeps its own
+    // the light: a soft glow on each lens (camera-facing sprite); no 3D cones, they cut through the nose and the ground (owner 2026-12-17)
+    const tex = this.glowTex || (this.glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,240,180,1)'); gr.addColorStop(.35, 'rgba(255,225,140,.55)'); gr.addColorStop(1, 'rgba(255,215,120,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })());
+    const keep = m => { m.userData.solid = m.material; m.userData.shadow = false; m.castShadow = m.receiveShadow = false; m.raycast = () => {}; return m; };
+    this.beams = this.lenses.map(o => { const sp = keep(new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: '#ffe9a8', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: TUNING.fox.beam * 2.4 })));
+      sp.scale.setScalar(.9); sp.position.copy(o.position); sp.position.z -= .08; o.parent.add(sp); return sp; });
     this.lampsOn(!!this.s.lit); }
   lampsOn(on){ for (const o of this.lenses){ const m = o.userData.solid || o.material; m.emissiveIntensity = on ? TUNING.fox.lampGlow : .06; m.color.set(on ? '#FFF6C8' : '#9c968a'); }
     for (const b of this.beams) b.visible = !!on; }

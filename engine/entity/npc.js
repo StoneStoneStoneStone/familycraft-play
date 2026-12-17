@@ -144,7 +144,7 @@ export class Npcs {
     // a tap or click on an islander's body talks to them; it is checked before the world gets the press
     game.canvas.addEventListener('pointerdown', e => { const n = this.hit(e.clientX, e.clientY); if (!n || this.talking) return; e.stopImmediatePropagation(); e.preventDefault(); this.tryTalk(n); }, true);
     addEventListener('resize', () => this.fitBust());   /* a turned phone or a resized window: the bust is fitted again */
-    addEventListener('keydown', e => { if (e.code === 'KeyE' && this.near && !this.talking && !(e.target.closest && e.target.closest('input,textarea'))) this.talk(this.near); if (e.code === 'Escape' && this.talking && !this.frameEl) this.end(); });
+    addEventListener('keydown', e => { if (e.code === 'KeyE' && this.near && !this.talking && !this.g.talking && !(e.target.closest && e.target.closest('input,textarea'))) this.talk(this.near); if (e.code === 'Escape' && this.talking && !this.frameEl) this.end(); });
     addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return; if (e.data.type === 'fc-race-result') this.result = e.data; if (e.data.type === 'fc-game-back') this.closeGame();
       if (e.data.type === 'fc-bridge-result' && this.onBridge) this.onBridge(e.data);   // paid by the island's beaver quest, never from msg.coins, and kept apart from the fox's race result
       if (e.data.type === 'fc-track' && typeof e.data.e === 'string') this.g.track(e.data.e, e.data.d || {}); });
@@ -162,7 +162,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   // screen rectangle of an islander (feet to a little above the head), for taps
   hit(sx, sy){ const v = new THREE.Vector3(), cam = this.g.camera; for (const n of this.list){ if (n.hidden) continue; v.set(n.p.x, n.p.y, n.p.z).project(cam); if (v.z > 1) continue; const fx = (v.x * .5 + .5) * innerWidth, fy = (-v.y * .5 + .5) * innerHeight;
       v.set(n.p.x, n.p.y + n.def.size * 1.05, n.p.z).project(cam); const ty = (-v.y * .5 + .5) * innerHeight, h = fy - ty, w = h * .42; if (sx > fx - w && sx < fx + w && sy > ty - h * .1 && sy < fy + h * .05) return n; } return null; }
-  tryTalk(n){ const P = this.g.player.body, d = Math.hypot(P.x - n.p.x, P.z - n.p.z); if (d < TUNING.npc.talkRange + 1.2) this.talk(n); else { this.g.sound.play('pop'); this.g.hud.say(this.w(n, 'closer'), 2500); } }
+  tryTalk(n){ if (this.g.talking && !this.talking) return;   /* a mini-game (battery bench, circuit) is open: no dialog on top of it */ const P = this.g.player.body, d = Math.hypot(P.x - n.p.x, P.z - n.p.z); if (d < TUNING.npc.talkRange + 1.2) this.talk(n); else { this.g.sound.play('pop'); this.g.hud.say(this.w(n, 'closer'), 2500); } }
   hide(n, off){ n.hidden = off; n.m.visible = !off; if (off){ n.tag.style.display = 'none'; if (this.talking === n) this.end(); } }
   /* every host calls out once as you walk into range (a plain sign at the top of the screen, owner pick B 2026-12-09),
      and only again after you have left the range and come back */

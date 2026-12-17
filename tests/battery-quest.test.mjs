@@ -6,10 +6,11 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8787/', SHOTS = process.argv.
 const W = ms => new Promise(r => setTimeout(r, ms)), out = f => new URL('./out/' + f, import.meta.url).pathname; fs.mkdirSync(out(''), { recursive: true });
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', '--use-angle=metal'] });
 const p = await b.newPage(); p.on('pageerror', e => errs.push(String(e))); p.on('response', r => { if (r.status() >= 400 && /battery|img\/ui|img\/items/.test(r.url())) errs.push(r.status() + ' ' + r.url()); });
-const ev = (f, ...a) => p.evaluate(f, ...a), shot = async n => { if (SHOTS){ await W(700); await p.screenshot({ path: out('battery-' + n + '.png') }); } };
+const ev = (f, ...a) => p.evaluate(f, ...a), shot = async n => { if (SHOTS){ await W(700); await p.screenshot({ path: out('battery-' + (process.env.LANG_FC ? process.env.LANG_FC + '-' : '') + n + '.png') }); } };
 const click = async sel => { await p.waitForSelector(sel, { visible: true, timeout: 5000 }); await p.click(sel); await W(250); };
 try {
   await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2 });
+  if (process.env.LANG_FC) await p.evaluateOnNewDocument(l => localStorage.setItem('fc-lang', JSON.stringify(l)), process.env.LANG_FC);   // LANG_FC=en runs the English pass
   await p.goto(BASE + 'game.html?debug&fresh', { waitUntil: 'load', timeout: 90000 });
   await p.waitForFunction(() => window.__g?.room?.fox && !document.querySelector('#load'), { timeout: 90000 }); await W(1500);
   const near = () => ev(() => { const g = __g, F = g.room.fox, K = F.kart.position, P = g.player.body; g.npcs.end && g.npcs.end(); P.x = K.x + 1.3; P.z = K.z + 1.2; P.y = K.y + .5; P.vy = 0; F.btnKey = '-'; });
@@ -45,6 +46,17 @@ try {
   // 5. the close button shuts the bench without using anything
   await ev(() => { const F = __g.room.fox; F.s.batJob = true; __g.inv.add('iron', 1); __g.inv.add('copper', 1); }); await near(); await W(500); await ev(() => __g.room.fox.btn.click()); await W(300); await click('.bat-x');
   C.closeKeepsItems = await ev(() => !document.querySelector('.bat') && __g.inv.count('iron') === 1 && __g.inv.count('copper') === 1 && !__g.talking);
+  // 6. review fixes (2026-12-17): no Fox dialog over an open bench, no second bench, one battery per set of metals, a full bag loses nothing, the bonus job never blocks the race
+  await near(); await W(500); await ev(() => __g.room.fox.btn.click()); await W(300);
+  C.noDialogOverBench = await ev(() => { const g = __g, F = g.room.fox; g.npcs.near = F.npc; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); g.npcs.tryTalk(F.npc); const ok = !g.npcs.talking; F.batFit(); return ok && document.querySelectorAll('.bat').length === 1; });
+  await click('.bat-x');
+  await ev(() => { const inv = __g.inv; for (let i = 0; i < inv.slots.length; i++) if (!inv.slots[i]) inv.slots[i] = { id: 'stone', n: 64 };   // every slot full, 5 iron and 5 copper
+    inv.slots.find(x => x.id === 'iron').n = 5; inv.slots.find(x => x.id === 'copper').n = 5; __g.room.fox.games = null; });
+  C.fullBagKeepsMetals = await ev(() => { const g = __g, F = g.room.fox, inv = g.inv; const n0 = [inv.count('iron'), inv.count('copper')];
+    // run the bench's done step directly through a real bench
+    F.batFit(); for (const id of ['copper', 'paste', 'iron', 'lid']) document.querySelector(`.bat-btn[data-id="${id}"]`).click(); document.querySelector('.bat-next').click();
+    return inv.count('iron') === n0[0] && inv.count('copper') === n0[1] && inv.count('battery_small') === 0; });
+  C.bonusJobCanRace = await ev(() => { const g = __g, F = g.room.fox; g.npcs.end && g.npcs.end(); Object.assign(F.s, { stage: 3, batReq: false, lit: false, batJob: true }); F.batLater = false; const c = F.script(); const offer = !!(c && c[0].later && c[0].onLater); F.batLater = true; return offer && F.script() === null; });
 } catch (e){ errs.push(String(e)); }
 C.noErrors = errs.length === 0;
 for (const [k, v] of Object.entries(C)) console.log((v ? 'PASS ' : 'FAIL ') + k);
