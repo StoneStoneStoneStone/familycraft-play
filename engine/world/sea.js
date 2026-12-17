@@ -14,7 +14,7 @@ i18n.add({ th: { seaL: 'น้ำทะเล', seaPaint: 'ลายพู่ก
 /* the player's pick in Settings (store key fc-sea); with no pick, TUNING.sea.style decides. ?sea=lagoon to try */
 const SEAS = { paint: 1, lagoon: 0 };
 
-export const SEA_DEFAULT = { style: 1, shallow: 6, foam: 1, rings: 1, ringSpeed: .6, lines: 1, sparkle: 1, flow: 1 };
+export const SEA_DEFAULT = { style: 1, shallow: 6, foam: 1, rings: 1, ringSpeed: .6, lines: 1, sparkle: 1, flow: 1, strokes: 1, strokeSize: 1, strokeSpeed: 1 };
 const PAD = 14, CAP = 12;
 
 const VERT_HEAD = `varying vec2 vSeaW;\nvarying vec3 vSeaP;\n`;
@@ -22,7 +22,7 @@ const VERT_BODY = `vSeaP = ( modelMatrix * vec4( transformed, 1. ) ).xyz; vSeaW 
 const FRAG_HEAD = `
 varying vec2 vSeaW;
 varying vec3 vSeaP;
-uniform sampler2D uShore; uniform vec4 uShoreBox; uniform float uSeaT, uSeaNight, uSeaStyle, uSeaShallow, uSeaFoam, uSeaRings, uSeaRingSpeed, uSeaLines, uSeaSparkle, uSeaFlow;
+uniform sampler2D uShore; uniform vec4 uShoreBox; uniform float uSeaT, uSeaNight, uSeaStyle, uSeaShallow, uSeaFoam, uSeaRings, uSeaRingSpeed, uSeaLines, uSeaSparkle, uSeaFlow, uSeaStrokes, uSeaStrokeSize, uSeaStrokeSpeed;
 uniform vec3 uSeaShallowC, uSeaFoamC, uSeaGlint;
 float sh1( vec2 p ){ vec3 q = fract( vec3( p.xyx ) * .1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 float sn2( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f );
@@ -60,6 +60,20 @@ const FRAG_BODY = `
   }
   vec3 fc = mix( uSeaFoamC, uSeaFoamC * .55 + vec3( .02, .04, .1 ), nt );
   col = mix( col, mix( col, fc, .5 ), lines * uSeaLines );
+  /* open-sea brush strokes (owner 2026-12-17): short tapered "brush flicks" scattered at random over the whole sea, lying across like little
+     wave crests; each fades in and out on its own beat and drifts slowly. Two layers of different size so no pattern repeats. */
+  if ( uSeaStrokes > 0. ){ float st = 0.;
+    for ( float k = 0.; k < 2.; k += 1. ){
+      vec2 q = vec2( w.y * .36 + w.x * .1, w.x * .8 ) * ( 1. - k * .38 ) / uSeaStrokeSize + vec2( t * ( .05 + k * .03 ) * uSeaStrokeSpeed, k * 7.3 );
+      vec2 ci = floor( q ); float h = sh1( ci + k * 17. );
+      vec2 d = fract( q ) - .5 - ( vec2( sh1( ci + 3. ), sh1( ci + 9. ) ) - .5 ) * .45;
+      float len = .22 + .16 * sh1( ci + 5. ), u = d.x / len;
+      d.y += u * u * .06 * ( h - .5 ) * 4.;
+      float hw = .05 * max( 0., 1. - u * u ) * ( .8 + .4 * sh1( ci + 11. ) );
+      float life = pow( max( 0., sin( t * .5 * uSeaStrokeSpeed + h * 6.283 ) ), 2. );
+      st = max( st, step( .5, h ) * step( abs( u ), 1. ) * smoothstep( hw, hw * .45, abs( d.y ) ) * life );
+    }
+    col = mix( col, mix( col, fc, .7 ), clamp( st * uSeaStrokes, 0., 1. ) * ( 1. - foam ) ); }
   col = mix( col, fc, foam );
   /* clear water (engine/fx/clear-water.js): the sea gets deeper with distance from the shore; the shallows let the sand and a wading player show */
   float cloud = waterCloud( uWSeaShore + max( 0., dd - 1.5 ) * uWSeaSlope, vSeaP );   /* the first block and a half off the sand stays knee deep */
@@ -75,7 +89,7 @@ export class Sea {
   constructor(game){
     this.g = game; this.t = 0; this.next = 0; this.N = 0;
     const u = this.u = { uShore: { value: null }, uShoreBox: { value: new THREE.Vector4(-50, -50, 100, 100) }, uSeaT: { value: 0 }, uSeaNight: { value: 0 }, uSeaStyle: { value: 1 },
-      uSeaShallow: { value: 6 }, uSeaFoam: { value: 1 }, uSeaRings: { value: 1 }, uSeaRingSpeed: { value: .6 }, uSeaLines: { value: 1 }, uSeaSparkle: { value: 1 }, uSeaFlow: { value: 1 },
+      uSeaShallow: { value: 6 }, uSeaFoam: { value: 1 }, uSeaRings: { value: 1 }, uSeaRingSpeed: { value: .6 }, uSeaLines: { value: 1 }, uSeaSparkle: { value: 1 }, uSeaFlow: { value: 1 }, uSeaStrokes: { value: 1 }, uSeaStrokeSize: { value: 1 }, uSeaStrokeSpeed: { value: 1 },
       uSeaShallowC: { value: new THREE.Color('#5fe3e0') }, uSeaFoamC: { value: new THREE.Color('#ffffff') }, uSeaGlint: { value: new THREE.Color('#fff4d0') } };
     this.data = new Uint8Array(4); u.uShore.value = this.tex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     const q = new URLSearchParams(location.search).get('sea'); this.pick = q in SEAS ? q : store.get('fc-sea', null); if (!(this.pick in SEAS)) this.pick = null;
@@ -87,7 +101,7 @@ export class Sea {
       sh.fragmentShader = FRAG_HEAD + WATER_GLSL + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nvec3 seaGlint = vec3( 0. );\n' + FRAG_BODY)
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += seaGlint;');
     };
-    m.customProgramCacheKey = () => 'fcsea2'; m.needsUpdate = true;
+    m.customProgramCacheKey = () => 'fcsea3'; m.needsUpdate = true;
   }
   setStyle(v){ if (!(v in SEAS)) return; this.pick = v; store.set('fc-sea', v); this.sync(); }
   style(){ return this.pick ? SEAS[this.pick] : (Object.assign({}, SEA_DEFAULT, TUNING.sea || {}).style >= .5 ? 1 : 0); }
@@ -104,7 +118,7 @@ export class Sea {
     for (let i = 0; i < M * M; i++){ const v = Math.round(Math.min(CAP, d[i]) / CAP * 255); this.data[i * 4] = this.data[i * 4 + 1] = this.data[i * 4 + 2] = v; this.data[i * 4 + 3] = 255; }
     this.tex.needsUpdate = true; const o = W.wx(0) - .5 - PAD; this.u.uShoreBox.value.set(o, o, M, M); }
   update(night){ if (!this.m) return; const now = performance.now() / 1000, dt = Math.min(.1, now - (this.last || now)); this.last = now; const T = Object.assign({}, SEA_DEFAULT, TUNING.sea || {}), u = this.u; this.t += dt; u.uSeaT.value = this.t; u.uSeaNight.value = night;
-    u.uSeaStyle.value = this.pick ? SEAS[this.pick] : T.style; u.uSeaShallow.value = Math.max(1, T.shallow); u.uSeaFoam.value = T.foam; u.uSeaRings.value = T.rings; u.uSeaRingSpeed.value = T.ringSpeed; u.uSeaLines.value = T.lines; u.uSeaSparkle.value = T.sparkle; u.uSeaFlow.value = T.flow;
+    u.uSeaStyle.value = this.pick ? SEAS[this.pick] : T.style; u.uSeaShallow.value = Math.max(1, T.shallow); u.uSeaFoam.value = T.foam; u.uSeaRings.value = T.rings; u.uSeaRingSpeed.value = T.ringSpeed; u.uSeaLines.value = T.lines; u.uSeaSparkle.value = T.sparkle; u.uSeaFlow.value = T.flow; u.uSeaStrokes.value = T.strokes; u.uSeaStrokeSize.value = Math.max(.2, T.strokeSize); u.uSeaStrokeSpeed.value = T.strokeSpeed;
     syncWater(night); u.uSeaGlint.value.set(night > .5 ? '#9fb8ff' : '#fff4d0').multiplyScalar(1 - night * .5);
     this.next -= dt; if (this.next <= 0){ this.next = 3; this.shore(); } }
 }
