@@ -37,7 +37,7 @@ loadData().then(() => { boot.progress(.45, 'island'); return game.enter(ROOMS[id
   const l = document.getElementById('load'); l.style.opacity = 0; setTimeout(() => l.remove(), 700);
   mountTogether(game); i18n.apply();
   ready();
-  const join = (location.search.match(/[?&]join=([A-Za-z]{4})(?:&|$)/) || [])[1];   // exactly 4 letters: ?join=ABCDE no longer joins ABCD if (join) game.net.join(join);
+  const join = (location.search.match(/[?&]join=([A-Za-z]{4})(?:&|$)/) || [])[1]; if (join) game.net.join(join);   // exactly 4 letters: ?join=ABCDE no longer joins ABCD
   const host = QS.get('host'); if (!join && /^[A-Za-z]{4}$/.test(host || '')) game.net.start(host.toUpperCase(), true);
 });
 
