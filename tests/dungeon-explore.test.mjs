@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { playYear, yearBand } from '../engine/core/school-year.js';
 import { makePuzzle } from '../engine/rooms/quest/escape-logic.js';
 import { EXPLORE, validateExplore } from '../engine/rooms/dungeon/explore-data.js';
 import { acceptsExploreSnapshot, ExploreState } from '../engine/rooms/dungeon/explore-state.js';
@@ -61,4 +62,30 @@ test('a late snapshot initializes a run and stale broadcasts cannot rewind it', 
   assert.equal(acceptsExploreSnapshot(last, { run: 'current', rev: 5 }), true);
   assert.equal(acceptsExploreSnapshot(last, { run: 'other', rev: 5 }), false);
   assert.equal(acceptsExploreSnapshot(last, { run: 'next', rev: 0 }, true), true);
+});
+
+test('year-based code and attempts survive a disconnected solver', () => {
+  const game = { profile: { year: 'Y7' }, net: { remotes: new Map() } };
+  const state = new ExploreState('run', { hintAfterTries: 2, assistAfterTries: 3 }, () =>
+    ({ '4-6': 'a', '7-9': 'b', '10-12': 'c' })[yearBand(playYear(game))]);
+  const guest = { s: { year: 'Y3' } };
+  game.net.remotes.set('guest', guest);
+  for (const id of ['m1-crest', 'm2-note', 'lever-note']) state.apply('host', { k: 'dExplore', id });
+  assert.equal(state.apply('guest', { op: 'open' }), 'opened');
+  const first = state.snapshot().doors.chest;
+  assert.equal(first.band, 'b');
+  assert.ok(first.clues.every(clue => clue.glyph && !clue.id));
+  const wrong = Array(first.slots).fill(first.options[0].id);
+  assert.equal(state.apply('guest', { op: 'submit', lease: state.door.lease, input: wrong }), 'wrong');
+
+  game.net.remotes.delete('guest');
+  assert.equal(state.release('guest'), true);
+  assert.equal(state.apply('host', { op: 'open' }), 'opened');
+  const handedOff = state.snapshot().doors.chest;
+  assert.equal(handedOff.band, first.band);
+  assert.equal(handedOff.tries, 1);
+  const level = EXPLORE.secretDoors[0].puzzle.bands[handedOff.band];
+  const input = makePuzzle(handedOff.band, level).answer;
+  assert.equal(state.apply('host', { op: 'submit', lease: state.door.lease, input }), 'solved');
+  assert.equal(state.snapshot().doors.chest.open, true);
 });

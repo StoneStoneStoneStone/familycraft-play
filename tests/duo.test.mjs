@@ -147,29 +147,6 @@ await check('duo: pass, prediction and stars', async () => {
   assert.equal(predictedRight(half, { rabbit: [2, 0] }), true);                  // turtle never moved: no guess needed
 });
 
-// ---- Task 5: band b levels + tuning ----
-await check('duo-levels: every band b level is valid, solvable at par, and needs its concept', async () => {
-  const { runDuo, validateDuo, duoPassed, starsFor } = await duo();
-  const { DUO_LEVELS, makeDuoLevel } = await import('../engine/rooms/quest/duo-levels.js');
-  assert.equal(DUO_LEVELS.b.length, 5);
-  for (const lv of DUO_LEVELS.b){
-    assert.equal(validateDuo(lv.solution, lv).ok, true, lv.id + ' solution valid');
-    const run = runDuo(lv.grid, lv.starts, lv.solution);
-    assert.equal(duoPassed(lv, run), true, lv.id + ' solution passes');
-    assert.equal(starsFor(lv, lv.solution, run, null), 2, lv.id + ' solution is at par');
-    assert.ok(lv.grid.length <= 7 && lv.grid.every(r => r.length <= 7), lv.id + ' fits 7x7');
-    assert.ok(lv.goalText.th && lv.goalText.en && lv.hint.th && lv.hint.en, lv.id + ' bilingual');
-  }
-  const [, b2, b3, b4, b5] = DUO_LEVELS.b;
-  assert.equal(duoPassed(b2, runDuo(b2.grid, b2.starts, { ...b2.solution, turtle: [] })), false, 'b2 needs the push');
-  const flat = p => p.flatMap(c => typeof c === 'string' ? [c] : Array(c.loop).fill(c.body).flat());
-  assert.equal(validateDuo({ rabbit: flat(b3.solution.rabbit), turtle: flat(b3.solution.turtle) }, b3).ok, false, 'b3 needs a loop');
-  assert.equal(validateDuo({ rabbit: flat(b4.solution.rabbit), turtle: [] }, b4).ok, false, 'b4 needs a loop');
-  const noWait = p => p.filter(c => c !== 'WAIT');
-  assert.equal(duoPassed(b5, runDuo(b5.grid, b5.starts, { rabbit: noWait(b5.solution.rabbit), turtle: noWait(b5.solution.turtle) })), false, 'b5 needs WAIT');
-  assert.equal(makeDuoLevel('z', 99).id, 'b5');
-  const copy = makeDuoLevel('b', 0); copy.grid[0] = 'xxxxx'; assert.equal(DUO_LEVELS.b[0].grid[0], 'R...T');
-});
 await check('tuning: robot numbers exist', async () => {
   // tuning.js imports three (via voxel.js), so node reads its source instead of importing it
   const { readFileSync } = await import('node:fs');
@@ -197,12 +174,239 @@ await check('review: malformed loops and programs are tile errors, never skips o
     assert.equal(r.error, 'tile', JSON.stringify(prog)); assert.equal(r.who, 'rabbit');
   }
 });
-await check('review: b5 par needs WAIT (turn-turn delay loses the par star)', async () => {
-  const { runDuo, starsFor } = await duo();
-  const { DUO_LEVELS } = await import('../engine/rooms/quest/duo-levels.js');
-  const b5 = DUO_LEVELS.b[4], p = { rabbit: ['L', 'R', { loop: 3, body: ['F'] }], turtle: [{ loop: 3, body: ['F'] }] };
-  assert.equal(starsFor(b5, p, runDuo(b5.grid, b5.starts, p), null), 1);
+await check('testRunStateReset and testPlateHold', async () => {
+  const {runDuo} = await duo();
+  const grid = ['RBS~', '.P.D', '....'];
+  const starts = { rabbit: {x:1,z:0,dir:3}, turtle:{x:0,z:1,dir:1} };
+  const p = {rabbit:['S','F'], turtle:['F','F']};
+  const a = runDuo(grid, starts, p);
+  assert.deepEqual(a, runDuo(grid, starts, p));
+  assert.deepEqual(a.trace.map(f => f.plateHeld), [true,false]);
+  assert.equal(runDuo(grid, starts, {...p,turtle:['F']}).plateHeld, true);
+  assert.deepEqual(grid, ['RBS~', '.P.D', '....']);
+});
+
+await check('testConditionalHeads', async () => {
+  const {runDuo} = await duo();
+  const starts = {rabbit:{x:0,z:0,dir:1}, turtle:{x:3,z:1,dir:0}};
+  const choice = {ifElse:'block',then:['HOP'],else:['F']};
+  for (const [tile, at] of [['b',[0,'then',0]],['.',[0,'else',0]]]){
+    const r = runDuo(['.'+tile+'....','......'], starts, {rabbit:[choice]});
+    assert.deepEqual(r.beats[0].rabbit.at, at);
+  }
+  const simple = {if:'block',body:['HOP']};
+  assert.deepEqual(runDuo(['......','......'],starts,{rabbit:[simple,'F']}).beats[0].rabbit.at,[1]);
+  assert.deepEqual(runDuo(['.b....','......'],starts,{rabbit:[simple]}).beats[0].rabbit.at,[0,'body',0]);
+  const repeated = runDuo(['.b....','......'],starts,{rabbit:[{loop:2,body:[choice]}]});
+  assert.deepEqual(repeated.beats.map(b=>b.rabbit.cmd),['HOP','F']);
+  const changed = runDuo(['......','.S....','......'],{rabbit:{...starts.rabbit,z:1},turtle:{x:1,z:2,dir:0}},
+    {rabbit:[choice],turtle:['PUSH']});
+  assert.equal(changed.beats[0].rabbit.cmd,'F');
+});
+
+await check('testBell', async () => {
+  const {runDuo} = await duo();
+  const grid = ['.B....','......'];
+  const starts = {rabbit:{x:0,z:0,dir:1},turtle:{x:0,z:1,dir:1}};
+  const r = runDuo(grid,starts,{rabbit:['F','S','S'],turtle:['E','F']});
+  assert.deepEqual(r.beats.map(b=>b.turtle.cmd),[null,null,'F']);
+  assert.equal(r.trace[1].signal,true);
+  assert.equal(r.trace[2].signal,false);
+  const miss = runDuo(grid,starts,{rabbit:['S'],turtle:['E','F']});
+  assert.equal(miss.beats[0].turtle.asleep,true);
+  assert.equal(miss.error,'signal');
+  assert.deepEqual(miss.at,[0]);
+});
+
+await check('testProgramGuards', async () => {
+  const {validateDuo,runDuo} = await duo();
+  const level = {tiles:{rabbit:['F','if','ifElse','loop'],turtle:[]}, lockedRails:{turtle:['E','F']},
+    lockedTiles:{rabbit:[{at:[0],cmd:'WAIT'}]},slots:{rabbit:4},repeatMax:2};
+  const good = {rabbit:['WAIT',{ifElse:'block',then:['F'],else:['F']}],turtle:['E','F']};
+  assert.equal(validateDuo(good,level).ok,true);
+  const cycle = {loop:2,body:[]}; cycle.body.push(cycle);
+  for (const rabbit of [[],['F','WAIT'],['WAIT','E'],['WAIT',{if:'wrong',body:[]}],
+    ['WAIT',{ifElse:'block',then:['PUSH'],else:[]}],['WAIT',{ifElse:'block',then:[],else:['PUSH']}],
+    ['WAIT',{loop:3,body:['F']}],['WAIT',cycle],['WAIT','F','F','F','F']]){
+    assert.equal(validateDuo({...good,rabbit},level).ok,false);
+  }
+  assert.equal(validateDuo({...good,turtle:['F','E']},level).ok,false);
+  assert.equal(validateDuo({turtle:['F','E']},{tiles:{turtle:['F','E']}}).ok,false);
+  assert.equal(runDuo(G5,ST,{rabbit:[{loop:1e9,body:[{if:'block',body:[]}]}]},1).error,'steps');
+});
+
+await check('testCaseStars', async () => {
+  const {runDuoCases,starsForCases} = await duo();
+  const level = {grid:['.R.','...'],starts:{rabbit:{x:0,z:0,dir:1},turtle:{x:0,z:1,dir:1}},par:1,
+    variants:[{grid:['..R','...']}]};
+  const programs = {rabbit:['F']};
+  assert.equal(starsForCases(level,programs,runDuoCases(level,programs),{rabbit:[1,0]}),0);
+  level.variants = [{grid:['R..','...'],starts:{...level.starts,rabbit:{x:1,z:0,dir:3}}}];
+  assert.equal(starsForCases(level,programs,runDuoCases(level,programs),{rabbit:[1,0]}),3);
+});
+
+// Enumerate every ordered AST of a given counted size, including empty arms.
+function programGenerator(offers, cap){
+  const memo = new Map([[0,[[]]]]);
+  function programs(cost){
+    if (memo.has(cost)) return memo.get(cost);
+    const out = [];
+    for (const offer of offers){
+      for (let headCost = 1; headCost <= cost; headCost++){
+        const inner = headCost - 1;
+        let heads;
+        if (offer === 'loop') heads = programs(inner).flatMap(body =>
+          Array.from({length:cap}, (_,i) => ({loop:i+1,body})));
+        else if (offer === 'if') heads = programs(inner).map(body => ({if:'block',body}));
+        else if (offer === 'ifElse'){
+          heads = [];
+          for (let n = 0; n <= inner; n++) for (const then of programs(n))
+            for (const otherwise of programs(inner-n)) heads.push({ifElse:'block',then,else:otherwise});
+        } else heads = inner ? [] : [offer];
+        for (const head of heads) for (const rest of programs(cost-headCost)) out.push([head,...rest]);
+      }
+    }
+    memo.set(cost,out);
+    return out;
+  }
+  return programs;
+}
+
+await check('testFixtureMatrix and exhaustive tight par', async () => {
+  const {runDuo,runDuoCases,starsForCases,validateDuo} = await duo();
+  const {DUO_LEVELS,makeDuoLevel} = await import('../engine/rooms/quest/duo-levels.js');
+  const {CODE,countCmds} = await import('../engine/rooms/quest/code-logic.js');
+  const expected = {
+    a:[[3,3,'F','',1],[4,3,'F','',2],[3,3,'F R','',3],[3,3,'F L R','',3],[4,3,'F L R','',4]],
+    b:[[4,4,'F L R','',6],[5,5,'F L R','',8],[5,5,'','PUSH F R',12],[5,5,'F L R','',8],[5,4,'F loop','',4]],
+    c:[[5,5,'F L WAIT HOP','PUSH R F',13],[5,5,'F WAIT loop','F L R WAIT',7],
+       [5,5,'if F HOP','',6],[6,5,'F HOP ifElse loop','',8],[5,5,'F S WAIT','',7]]
+  };
+  for (const [band, rows] of Object.entries(expected)){
+    assert.deepEqual(DUO_LEVELS[band]?.map(l=>l.id),rows.map((_,i)=>band+(i+1)));
+    for (const [i,[width,height,r,t,par]] of rows.entries()){
+      const level = makeDuoLevel(band,i);
+      assert.equal(level.grid.length,height);
+      assert.ok(level.grid.every(row=>row.length===width));
+      assert.deepEqual(level.tiles,{rabbit:r?r.split(' '):[],turtle:t?t.split(' '):[]});
+      assert.equal(level.par,par);
+      assert.equal(validateDuo(level.solution,level).ok,true,level.id);
+      assert.equal(countCmds(level.solution.rabbit)+countCmds(level.solution.turtle),par,level.id);
+      assert.equal(starsForCases(level,level.solution,runDuoCases(level,level.solution)),2,level.id);
+      assert.ok(level.goalText.th && level.goalText.en && level.hint.th && level.hint.en);
+      const builders = {};
+      for (const robot of ['rabbit','turtle']){
+        const generate = programGenerator(level.tiles[robot],level.repeatMax??CODE.maxLoop);
+        const rail = level.lockedRails?.[robot];
+        const prefix = (level.lockedTiles?.[robot]??[]).map(({cmd})=>cmd);
+        const candidates = new Map();
+        builders[robot] = cost => {
+          if (rail) return countCmds(rail)===cost?[rail]:[];
+          const budget = cost-countCmds(prefix);
+          if (budget<0 || cost>level.slots[robot]) return [];
+          if (!candidates.has(cost)){
+            let lists = generate(budget).map(p=>[...prefix,...p]);
+            // Without Receive, Robobit can only obstruct TurBot. Remove that
+            // obstruction to prove which TurBot queues cannot possibly pass.
+            if (robot==='turtle' && !level.tiles.turtle.includes('E')){
+              lists = lists.filter(turtle=>[level,...(level.variants??[])].every(c=>{
+                const starts={...(c.starts??level.starts),rabbit:{x:-1,z:-1,dir:0}};
+                const run=runDuo(c.grid,starts,{turtle});
+                return !run.error && (!c.grid.some(row=>row.includes('T')) || run.reached.turtle)
+                  && (!level.requirePlateHeld || run.plateHeld);
+              }));
+            }
+            candidates.set(cost,lists);
+          }
+          return candidates.get(cost);
+        };
+      }
+      for (let cost=0; cost<par; cost++) for(let rCost=0;rCost<=cost;rCost++){
+        const turtles = builders.turtle(cost-rCost);
+        if (!turtles.length) continue;
+        for (const rabbit of builders.rabbit(rCost)) for(const turtle of turtles){
+          const p = {rabbit,turtle};
+          if (validateDuo(p,level).ok)
+            assert.equal(starsForCases(level,p,runDuoCases(level,p)),0,level.id+' '+JSON.stringify(p));
+        }
+      }
+    }
+  }
+  const {a,b,c}=DUO_LEVELS;
+  assert.deepEqual(a[4].starter.rabbit,['F','R','F','F']);
+  assert.deepEqual(b[2].lockedRails.rabbit,['F','F','L','F','F','HOP']);
+  assert.equal(b[4].slots.rabbit,2);
+  assert.deepEqual(c[0].lockedTiles.rabbit,[{at:[0],cmd:'WAIT'}]);
+  assert.equal(c[3].repeatMax,2);
+  assert.deepEqual(c[4].lockedRails.turtle,['E','F','F']);
+  const detour={...b[1].solution,rabbit:['R','F','L','F','F','R','F']};
+  assert.equal(starsForCases(b[1],detour,runDuoCases(b[1],detour)),1);
+  assert.equal(runDuoCases(b[3],b[3].starter)[0].error,'bump');
+  for(const level of [b[2],b[4],c[2],c[3]]){
+    const tile={b3:'PUSH',b5:'loop',c3:'if',c4:'ifElse'}[level.id];
+    const robot=level.id==='b3'?'turtle':'rabbit';
+    const strip = list => list.filter(c=>c!==tile && !Object.hasOwn(Object(c),tile))
+      .map(c=>c?.loop ? {...c,body:strip(c.body)}:c);
+    const p={...level.solution,[robot]:strip(level.solution[robot])};
+    assert.equal(starsForCases(level,p,runDuoCases(level,p)),0);
+  }
+  const copy=makeDuoLevel('c',3);
+  copy.variants[0].grid[0]='changed';
+  assert.notEqual(c[3].variants[0].grid[0],'changed');
+});
+
+await check('duoFrames preserves per-beat board changes and fault ownership', async () => {
+  const {runDuoCases,runDuo} = await duo();
+  const {duoFrames} = await import('../engine/rooms/quest/code-logic.js');
+  const {DUO_LEVELS} = await import('../engine/rooms/quest/duo-levels.js');
+  const bridge=DUO_LEVELS.b[2], push=duoFrames(bridge,runDuoCases(bridge,bridge.solution)[0])[0];
+  assert.equal(push.grid[2][2],'.');
+  assert.deepEqual(push.push,{from:[2,3],to:[2,2],filled:true});
+  const c2=DUO_LEVELS.c[1];
+  const walkOff=runDuoCases(c2,{rabbit:[],turtle:['F','L','F','F']})[0];
+  assert.deepEqual(duoFrames(c2,walkOff).map(f=>f.plateHeld),[false,false,true,false]);
+  const crash=runDuo(['..#','...'],{rabbit:{x:1,z:0,dir:1},turtle:{x:0,z:1,dir:1}},
+    {rabbit:[{loop:1,body:['F']}],turtle:['F']});
+  assert.deepEqual(duoFrames({grid:['..#','...']},crash)[0].fault,{error:'bump',robot:'rabbit',at:[0,'body',0],cell:[2,0]});
+});
+
+await check('case stars preserve goal and par when guesses are skipped or incomplete', async () => {
+  const {starsForCases,runDuoCases}=await duo();
+  const {DUO_LEVELS}=await import('../engine/rooms/quest/duo-levels.js');
+  const l=DUO_LEVELS.b[1], p=l.solution, cases=runDuoCases(l,p);
+  for (const guesses of [undefined,{}, {rabbit:[2,3]}, {rabbit:[-1,3],turtle:[3,3]}])
+    assert.equal(starsForCases(l,p,cases,guesses),2);
+  assert.equal(starsForCases(l,p,cases,{rabbit:[2,3],turtle:[3,3]}),3);
 });
 
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
+await check('feedback: active repeats and branches update rail completion', async () => {
+  const { railTrace } = await import('../engine/rooms/quest/code-feedback.js');
+  const nested = [0,'body',0], branch = {at:[0]};
+  const first = railTrace(new Set(),null,nested,[branch]);
+  assert.deepEqual([...first],['[0]']);
+  const second = railTrace(first,nested,[1]);
+  assert.ok(second.has(JSON.stringify(nested)));
+  const repeat = railTrace(second,[1],nested);
+  assert.ok(!repeat.has(JSON.stringify(nested)));
+  assert.ok(repeat.has('[1]'));
+  assert.ok(railTrace(repeat,nested,null).has(JSON.stringify(nested)));
+});
+await check('feedback: preserves the best run without combining separate bonus awards', async () => {
+  const { bestAwards } = await import('../engine/rooms/quest/code-feedback.js');
+  const par = {goal:true,par:true,prediction:false};
+  const prediction = {goal:true,par:false,prediction:true};
+  const perfect = {...par,prediction:true};
+  assert.deepEqual(bestAwards(par,prediction),prediction);
+  assert.deepEqual(bestAwards(perfect,par),perfect);
+  assert.deepEqual(bestAwards(null,par),par);
+});
+await check('feedback: pinch uses two stable zoom levels with a dead zone', async () => {
+  const { pinchZoom } = await import('../engine/rooms/quest/code-feedback.js');
+  assert.equal(pinchZoom(100,109,false),false);
+  assert.equal(pinchZoom(100,125,false),true);
+  assert.equal(pinchZoom(100,93,true),true);
+  assert.equal(pinchZoom(100,80,true),false);
+});
+
 process.exit(fails ? 1 : 0);

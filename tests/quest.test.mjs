@@ -3,6 +3,42 @@ import assert from 'node:assert/strict';
 let fails = 0;
 const check = async (name, fn) => { try { await fn(); console.log('PASS ' + name); } catch (e) { fails++; console.log('FAIL ' + name + ' -> ' + e.message); } };
 
+await check('result card titles use earned stars and preserve titles without stars', async () => {
+  const { resultCardTitle } = await import('../engine/ui/result-card.js');
+  for (const [lang, titles] of [
+    ['th', ['ผ่านแล้ว!', 'เก่งมาก!', 'สุดยอด!']],
+    ['en', ['Cleared!', 'Great!', 'Perfect!']]
+  ]){
+    const original = 'Race result';
+    assert.equal(resultCardTitle(original, lang, []), original);
+    for (const [index, title] of titles.entries()){
+      const stars = [2, 0, 1].map(rank => ({earned: rank <= index}));
+      assert.equal(resultCardTitle(original, lang, stars), title);
+    }
+  }
+});
+
+await check('Beaver checklist awards drive the shared result title', async () => {
+  const { bridgeResult } = await import('../engine/ui/host-results.js');
+  const { resultCardTitle } = await import('../engine/ui/result-card.js');
+  const button = {getAttribute:() => null,textContent:'Action'};
+  const elements = {'.bribbon':{textContent:'ผ่านแล้ว!'},'.breplay':button,'.bisl':button};
+  for (const [index, expected] of ['ผ่านแล้ว!', 'เก่งมาก!', 'สุดยอด!'].entries()){
+    const rows = [2,0,1].map(rank => ({
+      classList:{contains:name => name === (rank <= index ? 'got' : 'miss')},
+      querySelector:() => ({textContent:'Bridge objective'})
+    }));
+    const source = {
+      querySelector:selector => elements[selector],
+      querySelectorAll:selector => selector === '.bres .rs' ? rows : []
+    };
+    let options;
+    assert.equal(bridgeResult({show:result => { options = result; }},source,'th'),true);
+    assert.equal(options.stars.filter(star => star.earned).length,index+1);
+    assert.equal(resultCardTitle(options.title,options.lang,options.stars),expected);
+  }
+});
+
 await check('common.js: getBand / seeded / QUEST_DEFAULTS', async () => {
   const { getBand, seeded, QUEST_DEFAULTS } = await import('../engine/rooms/quest/common.js');
   assert.equal(getBand('?band=a', null), 'a');
@@ -456,5 +492,21 @@ await check('tuning params: free-level counts, digMaxPerEra and loop max come in
   r = pressPlate(st, f.plates[0].id); r = pressPlate(r.state, f.plates[1].id); assert.equal(r.result, 'done');
   assert.equal(startState(makePuzzle('a', 3)).need, 3);
 });
+await check('workshop controller starts level five and saves goal stars in the selected band', async () => {
+  const {startQuest,saveQuest} = await import('../engine/rooms/quest/use-shell.js');
+  const {makeDuoLevel} = await import('../engine/rooms/quest/duo-levels.js');
+  const game = {telemetry:{room:'code',track(){}}};
+  const open = band => startQuest(game,{gameId:'code-duo-test',band,
+    levels:(b,i) => ({kind:'goal',target:1,level:makeDuoLevel(b,i)})});
+  const a = open('a');
+  assert.equal(a.start(4).level.id,'a5');
+  a.right();
+  assert.equal(a.complete({secretFound:true}).stars,2);
+  saveQuest('code-duo-test',a);
+  assert.equal(open('a').progress.best(4),2);
+  assert.equal(open('b').progress.best(4),0);
+  assert.equal(open('c').progress.best(4),0);
+});
+
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');
 process.exit(fails ? 1 : 0);

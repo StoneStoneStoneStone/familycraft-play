@@ -181,6 +181,7 @@ export class Mobs {
     if (!m) return; if (m.raider && m.dead && !s[4]) m.spawn = cell(s); if (s[6] != null) m.hpK = s[6]; if (s[7] > (m.fightT || 0) + .3) m.fightT = s[7]; if (s[4] && !m.dead){ this.g.particles.burst(m.g.position, { color: mobColor(m), n: 14, speed: 4 }); this.kill(m); } else if (!s[4] && m.dead) this.revive(m); m.net = s; }); }
   /* Night raiders (owner 2026-12-04) were replaced by the skeleton night hunters (owner 2026-12-16): hunt() and friends in hunters.js */
   update(dt){
+    if (this.g.room.boss?.talk?.paused) return;
     const P = this.g.player.body, guest = this.g.net && this.g.net.guest, T = TUNING.mob, night = this.g.day && this.g.day.on ? this.g.day.night : 0;
     if (!guest && this.g.day && this.g.day.on) this.hunt(dt);
     const N = nightNow(), ps = guest ? null : this.players();   /* the night mode's numbers for ordinary critters; everyone in the room, so critters go for the nearest player, not only the host's (co-op fix 2026-12-16) */

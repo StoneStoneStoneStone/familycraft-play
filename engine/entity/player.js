@@ -399,6 +399,7 @@ export class Player {
   nope(slot){ this.g.sound.play('no'); this.g.hud.shake(slot); }
 
   update(dt, t, impactPaused = false){
+    if (this.g.room.boss?.talk?.paused) return;
     const g = this.g, inp = g.input, b = this.body, first = g.cam.mode === 'first';
     { const w = g.inv.water(); g.hud.fillChip(!!w && w.w < w.cap && this.nearWater()); }   /* facing water with a can that is not full: the main button says Fill */
     const stats = playerStats(), maxSp = maxStamina(TUNING.player.stamina, stats.sta) + (this.buff?.id === 'energy' ? TUNING.crops.buff.energyStamina : 0);

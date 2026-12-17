@@ -228,6 +228,7 @@ export default {
     this.lever = { ...at(LEVER), on: false };
     this.bigDoor = { open: false };
     this.boss = null; this.fight = 'wait';
+    this.quizCoins = 0;
     this.group = new THREE.Group(); game.scene.add(this.group);
     this.heroFill = new THREE.PointLight(light.torchColor, light.heroFill, light.heroFillDistance, light.torchDecay);
     this.heroFill.name = 'Dungeon hero fill';
@@ -483,7 +484,7 @@ export default {
     this.keySpot.update(dt);
     this.keyView.update(dt, t);
     this.waves.showCues();
-    Balloons.update(game, dt);
+    if (!this.boss?.talk?.paused) Balloons.update(game, dt);
     this.boss?.update?.(dt, t);
     this.audio.update(dt);
     if (this.fight !== this.bossFightSound){

@@ -346,10 +346,11 @@ try {
   C.allDownResets = await run(p, `const player=g.player, gate=d('bigDoor');
     resetBalloonCheck();
     const {BOSS}=await import('./engine/rooms/dungeon/layout.js');
-    await stand({x:W.wx(BOSS[0]),z:W.wx(BOSS[1])});
-    R.open('bigDoor');
+    const realBoss=R.boss;
     R.boss={ hp:1, maxHp:40, reset(){ this.didReset=true; this.hp=this.maxHp; } };
     R.fight='on';
+    R.open('bigDoor');
+    await stand({x:W.wx(BOSS[0]),z:W.wx(BOSS[1])});
     const friend=await fakeRemote();
     g.net.remotes.set('friend', friend);
     let resets=0; const off=g.bus.on('boss_reset', ()=>resets++);
@@ -358,31 +359,21 @@ try {
       await wait(100);
       if (resets || R.allBalloons?.()) return false;
       friend.balloon=true;
-      await wait(180);
+      if(!await until(()=>resets>0)) return false;
       return resets===1 && R.boss.didReset && R.boss.hp===R.boss.maxHp &&
         player.balloon===false && !friend.balloon && player.hp===Math.ceil(player.maxHp/2) &&
         P.x===gate.x && P.z===gate.z && friend.pos.x===gate.x && friend.pos.z===gate.z && friend.pos.y===0;
-    } finally { g.net.remotes.delete('friend'); off(); R.boss=null; R.fight='wait'; }`);
+    } finally { g.net.remotes.delete('friend'); off(); R.boss=realBoss; R.fight='wait'; }`);
   const fight = await open();
   C.bossScaleAndNames = await run(fight, `const THREE=await import('three');
-    const {i18n}=await import('./engine/core/i18n.js');
-    const {TUNING}=await import('./engine/data/tuning.js');
     await R.ready;
     const B=R.boss;
+    B.model.traverse(o=>{ if(o.isSkinnedMesh) o.skeleton.pose(); });   // measure the rest pose: a crouching idle frame can dip below 2x
     B.model.updateMatrixWorld(true);
     const height=new THREE.Box3().setFromObject(B.figure,true).getSize(new THREE.Vector3()).y;
     const playerH=new THREE.Box3().setFromObject(g.player.model,true).getSize(new THREE.Vector3()).y;
-    const label=document.querySelector('#bossbar label'), card=document.querySelector('#bossIntro .boss-card');
-    const old=i18n.lang;
-    try {
-      i18n.set('th');
-      const thai=card.querySelector('small').textContent;
-      i18n.set('en');
-      const english=card.querySelector('small').textContent;
-      return height>=2*playerH &&
-        label.textContent==='Bone Bud' && card.querySelector('strong').textContent==='Bone Bud' &&
-        thai==='เจ้ากระดูกขี้โม้' && english==='the bragging bone' && !!card.querySelector('svg');
-    } finally { i18n.set(old); }`);
+    const label=document.querySelector('#bossbar label');
+    return height>=2*playerH && label.textContent.trim()==='Bone Bud' && !!label.querySelector('svg');`);
   C.vaultUiLayout = true;
   for (const [width, height] of [[1180, 620], [844, 390]]){
     await fight.setViewport({ width, height });
@@ -419,12 +410,13 @@ try {
   await fight.setViewport({ width: 1180, height: 620 });
   const enter = `const {BOSS}=await import('./engine/rooms/dungeon/layout.js');
     R.open('bigDoor'); await stand({x:W.wx(BOSS[0]),z:W.wx(BOSS[1])});`;
+  await run(fight, `(await import('./engine/core/i18n.js')).i18n.set('en');`);
   const ringIntro = run(fight, `const {TUNING}=await import('./engine/data/tuning.js');
     const seen=new Set(); const start=performance.now();
     const timer=setInterval(()=>seen.add(R.fight),5);
     try {
       ${enter}
-      while(R.fight!=='on' && performance.now()-start < (TUNING.dungeon.ringSec+4)*1000) await wait(20);
+      while(R.fight!=='on' && performance.now()-start < (TUNING.dungeon.ringSec+8)*1000) await wait(20);
       const bar=document.querySelector('#bossbar');
       const bounds=bar.getBoundingClientRect();
       const track=bar.querySelector('.vault-hp-track').getBoundingClientRect();
@@ -441,22 +433,22 @@ try {
     } finally { clearInterval(timer); }`);
   const introShot = (async () => {
     await fight.waitForFunction(() => {
-      const intro = document.querySelector('#bossIntro[data-card]:not([hidden])');
-      if (!intro || Number(getComputedStyle(intro.querySelector('.boss-card')).opacity) !== 1) return false;
-      const card = intro.querySelector('.boss-card'), bounds = card.getBoundingClientRect();
-      const subtitle = card.querySelector('[data-t="bossSubtitle"]');
-      const title = getComputedStyle(card.querySelector('strong')), style = getComputedStyle(subtitle);
-      const shield = card.querySelector('.vault-icon').getBoundingClientRect();
+      const intro = document.querySelector('.bonebud-dialogue');
       const aura = window.__g.room.boss.aura;
-      return aura.root.visible && aura.smoke.some(sprite => sprite.visible && !sprite.material.depthWrite) &&
-        aura.embers.some(sprite => sprite.visible) && bounds.x === 360 && bounds.y === 430 && bounds.width === 460 && bounds.height === 120 &&
-        shield.width === 72 && shield.height === 72 && title.fontSize === '50px' &&
-        title.webkitTextStrokeWidth === '1px' && title.color === 'rgb(245, 230, 211)' &&
-        subtitle.textContent.length > 0 && style.fontSize === '22px' && style.color === 'rgb(255, 201, 77)' &&
-        style.webkitTextStrokeWidth === '0px' && style.textShadow === 'none' &&
-        getComputedStyle(intro, '::after').backgroundColor === 'rgb(14, 12, 10)';
-    }, { timeout: 5000, polling: 200 });
+      return intro?.querySelector('.who').textContent === 'Bone Bud' &&
+        document.body.classList.contains('talking') && aura.root.visible &&
+        aura.smoke.some(sprite => sprite.visible && !sprite.material.depthWrite) &&
+        aura.embers.some(sprite => sprite.visible);
+    }, { timeout: 8000, polling: 200 });
+    C.bossScaleAndNames &&= await run(fight, `const intro=document.querySelector('.bonebud-dialogue');
+      return intro.querySelector('.who').textContent==='Bone Bud' &&
+        intro.querySelector('.bust').getAttribute('src')==='img/npc/bonebud/brag.webp' &&
+        ["I'm Bone Bud! I know everything… almost!", 'โบนบัดเอง! รู้ทุกอย่าง… เกือบทุกอย่าง!'].includes(g.npcs.full);`);   // the line in whichever language the page opened in
     await fight.screenshot({path:'design/dungeon/shot-intro.jpg',type:'jpeg',quality:90});
+    await fight.waitForFunction(() => {
+      document.querySelector('.bonebud-dialogue .next')?.click();
+      return window.__g.room.fight === 'on';
+    }, { polling: 300 });
   })();
   [C.ringIntro] = await Promise.all([ringIntro, introShot]);
   C.arenaPresentation = await run(fight, `const {TUNING}=await import("./engine/data/tuning.js"), B=R.boss;
@@ -602,13 +594,18 @@ try {
   `);
   await run(skip, `R.explore.close();`);
   await skip.setViewport({ width: 1180, height: 620 });
-  C.introSkip = await run(skip, `${enter}
-    const deadline=performance.now()+1500;
-    while(R.fight!=='intro' && performance.now()<deadline) await wait(10);
-    const card=document.querySelector('#bossIntro');
-    if(R.fight!=='intro' || !card || card.hidden) return false;
-    const now=performance.now(); card.click(); await wait(30);
-    return R.fight==='on' && performance.now()-now<500;`);
+  C.introSkip = await run(skip, `
+    const {i18n}=await import('./engine/core/i18n.js');
+    i18n.set('th');
+    ${enter}
+    const next=()=>document.querySelector('.bonebud-dialogue .next');
+    if(!await until(()=>R.fight==='intro' && next())) return false;
+    if(document.querySelector('.bonebud-dialogue .who').textContent!=='Bone Bud' ||
+       g.npcs.full!=='โบนบัดเอง! รู้ทุกอย่าง… เกือบทุกอย่าง!') return false;
+    const now=performance.now();
+    for(let i=0;i<6 && next();i++) next().click();
+    await Promise.resolve();
+    return R.fight==='on' && !next() && !g.talking && performance.now()-now<500;`);
   await skip.close();
   await fight.bringToFront();
   C.recipeHiddenWithoutCard = await run(fight, `localStorage.removeItem('fc-cards');
@@ -681,6 +678,11 @@ try {
     const events=[], old=g.track; g.track=(name,data)=>{ events.push(name); old.call(g,name,data); };
     try {
       for(let i=0;i<hits && B.brain.hp>0;i++) strike();
+      if(B.talk.scene?.kind==='quiz'){
+        const q=B.talk.scene;
+        B.talk.answer(q.seq,B.talk.facts.get(q.fact).answer);
+        for(let i=0;i<2;i++) document.querySelector('.bonebud-dialogue .next')?.click();
+      }
       await wait((T.restSec+.2)*1000);
       return {backHitOnlyWhileDizzy,telegraphShown,attackHurts:boneHit && spinHit && outside,minionsAtHalf,
         wins:R.fight==='won' && !R.boss.aura.root.visible && document.querySelector('#bossbar').hidden && events.includes('boss_win')};
@@ -736,14 +738,19 @@ try {
     const after = await rewardBefore();
     C.rewardTaps = revealed.seen.join() === 'bone_bud_bone,apple,coins,card_bonebud' &&
       revealed.summary === 4 && revealed.family === 4 && revealed.fits && revealed.closed &&
-      after.bones - first.bones === 3 && after.apples - first.apples === 3 && after.coins - first.coins === 20;
+      after.bones - first.bones === 3 && after.apples - first.apples === 3 && after.coins - first.coins === 20 + await run(fight, `return R.quizCoins;`);
   }
   const repeat = await rewardBefore();
   C.firstVsRepeat = await run(fight, `R.fight='on'; R.boss.reset(); R.boss.startedAt=g.clock.elapsedTime-70;
     const B=R.boss, from={x:B.x,z:B.z+1};
     const hits=Math.ceil(B.brain.maxHp/B.T.hitDamageCap);
     for(let i=0;i<hits && B.brain.hp>0;i++) B.hitFrom(999,from,'me');
-    for(let t=0;t<80 && R.fight!=='won';t++) await wait(100);   // the boss sulks before he falls
+    if(B.talk.scene?.kind==='quiz'){
+      const q=B.talk.scene;
+      B.talk.answer(q.seq,B.talk.facts.get(q.fact).answer);
+      for(let i=0;i<2;i++) document.querySelector('.bonebud-dialogue .next')?.click();
+    }
+    for(let t=0;t<80 && R.fight!=='won';t++) await wait(100);
     await wait(200);
     const chest=document.querySelector('.reward-world:not([hidden])');
     if(!chest) return false;
@@ -752,10 +759,12 @@ try {
   `);
   const repeated = await rewardBefore();
   C.firstVsRepeat &&= [1,2].includes(repeated.bones-repeat.bones) && repeated.apples===repeat.apples &&
-    repeated.coins-repeat.coins===15;
-  C.secretChestRepeat = await run(p, `const card=document.querySelector('#bossIntro'); if(card) card.hidden=true;   // the earlier checks reset this page to fight 'wait' with the card up; in play the intro pulls everyone into the boss room
-    R.open('chest'); await stand(R.secretChest?.position || {x:0,z:0});
-    if(!R.secretChest) return false;
+    repeated.coins-repeat.coins===15 + await run(fight, `return R.quizCoins;`);
+  await p.bringToFront();
+  C.secretChestRepeat = await run(p, `await R.ready;
+    if(!R.secretChest || g.talking) return false;
+    R.open('chest'); await stand(R.secretChest.position);
+    if(!await until(()=>!R.secretChest.button.hidden)) return false;
     const {TUNING}=await import('./engine/data/tuning.js');
     const before=g.coins.get(), swords=g.inv.count('sword_stone');
     const press=()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyE',bubbles:true}));

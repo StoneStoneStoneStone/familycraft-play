@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TUNING } from '../../data/tuning.js';
+import { playYear, yearBand } from '../../core/school-year.js';
 import { i18n } from '../../core/i18n.js';
 import { reachableChests } from './chests.js';
 import { EXPLORE } from './explore-data.js';
@@ -18,7 +19,7 @@ export class DungeonExplore {
     this.room = room;
     this.game = room.game;
     this.net = this.game.net;
-    this.state = new ExploreState(runId(), TUNING.dungeonExplore);
+    this.state = new ExploreState(runId(), TUNING.dungeonExplore, () => ({ '4-6': 'a', '7-9': 'b', '10-12': 'c' })[yearBand(playYear(this.game))]);
     this.snapshot = null;
     this.pending = new Map();
     this.retryAt = 0;
@@ -143,7 +144,10 @@ export class DungeonExplore {
   activate(target){
     if (this.blocked() || !target || !this.allowed(target, this.game.player.body) || !this.visible(target)) return;
     if (target.def === door){
-      if (!this.puzzlePending) this.puzzle('open');
+      const open = () => { if (!this.puzzlePending && !this.blocked()) this.puzzle('open'); };
+      const year = this.game.ensureSchoolYear?.();
+      if (year) void year.then(open);
+      else open();
     } else if (![...this.pending.values()].some(m => m.id === target.def.id)){
       this.send({ k: 'dExplore', id: target.def.id });
     }

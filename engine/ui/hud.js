@@ -4,6 +4,7 @@ import { ITEMS, HOTBAR, RECIPES } from '../items/items.js';
 import { TUNING } from '../data/tuning.js';
 import { cards } from '../data/cards.js';
 import { BLOCKS, blockMaterials } from '../world/voxel.js';
+import * as THREE from 'three';
 import { i18n } from '../core/i18n.js';
 import { vaultIcon } from '../rooms/dungeon/vault-ui.js';
 import { store } from '../core/core.js';
@@ -94,7 +95,7 @@ export class Hud {
     $('lTh').onclick = () => { i18n.set('th'); game.track('setting_change', { key: 'lang', value: 'th' }); }; $('lEn').onclick = () => { i18n.set('en'); game.track('setting_change', { key: 'lang', value: 'en' }); };
     const vibration = $('vibrationSetting');
     vibration.checked = store.get('fc-vibration', true);
-    vibration.onchange = () => store.set('fc-vibration', vibration.checked);
+    vibration.onchange = () => store.set('fc-vibration', vibration.checked); const headName = $('headNameSetting'); if (headName){ headName.checked = store.get('fc-head-name', true); headName.onchange = () => { store.set('fc-head-name', headName.checked); game.track('setting_change', { key: 'headName', value: headName.checked }); }; }
     document.querySelectorAll('#nightMode button').forEach(b => { if (b.dataset.v === 'hard') b.hidden = !TUNING.night.hardOn; b.onclick = () => { setNightMode(b.dataset.v); game.track && game.track('setting_change', { key: 'night', value: b.dataset.v }); this.syncSet(); }; });   /* night hunters (owner 2026-12-16): the host's choice rules a shared game */
     $('sOn').onclick = () => { game.sound.set(true); this.syncSet(); }; $('sOff').onclick = () => { game.sound.set(false); this.syncSet(); };
     document.querySelectorAll('#skins button').forEach(b => b.onclick = () => this.skin(b.dataset.s));
@@ -178,6 +179,12 @@ export class Hud {
   hearts(hp, max){ const was = this.hpWas; this.hpWas = hp; const k = Math.max(0, Math.min(1, hp / (max || 1))), w = (k * 100).toFixed(1) + '%', el = this.heartsEl;
     el.firstChild.style.width = el.lastChild.style.width = w;   /* the pale <u> trail drains a moment later (css/wood.css), like stamina */
     el.classList.toggle('low', k <= .25); if (was !== undefined && was !== hp){ const c = hp < was ? 'lost' : 'gain'; el.classList.remove('lost', 'gain'); void el.offsetWidth; el.classList.add(c); clearTimeout(this.hpFx); this.hpFx = setTimeout(() => el.classList.remove(c), 700); } }
+  /* the player's own name floats above the head (owner 2026-12-15: name only, no bars); a switch in settings turns it off */
+  headTag(){ const g = this.g, e = this.headEl || (this.headEl = Object.assign(document.createElement('div'), { className: 'headtag' })); if (!e.isConnected) document.body.appendChild(e);
+    const P = g.player && g.player.body, show = P && store.get('fc-head-name', true) && !g.talking && !g.dressing && !g.fp; if (!show){ e.style.display = 'none'; return; }
+    const v = new THREE.Vector3(P.x, P.y + (P.h || 1.6) + .12, P.z).project(g.camera); if (v.z > 1){ e.style.display = 'none'; return; }
+    const nm = $('whoName').textContent; if (e.textContent !== nm) e.textContent = nm; e.style.display = '';
+    e.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; }
   // a picked-up item flies from where it was in the world to its hotbar slot, then the slot bumps
   fly(id, pos, slot){ const c = this.bar.children[slot]; if (!c || slot < 0 || slot >= HOTBAR) return; const v = pos.clone().project(this.g.camera), r = c.getBoundingClientRect(), e = document.createElement('div');
     e.className = 'flyitem'; e.innerHTML = iconOf(id); const x0 = (v.x * .5 + .5) * innerWidth, y0 = (-v.y * .5 + .5) * innerHeight; e.style.transform = `translate(${x0}px,${y0}px) translate(-50%,-50%) scale(1.2)`; document.body.appendChild(e);

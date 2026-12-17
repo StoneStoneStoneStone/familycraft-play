@@ -211,11 +211,12 @@ export function hintFor(level, program, run){
 // ---- program editing (pure: each returns a new { program, cursor }) ----
 // cursor = address of the list new tiles go to: [] (top level), [1,'body'], [1,'body',0,'then'] ...
 const clone = o => JSON.parse(JSON.stringify(o));
-export function listAt(program, container){ let l = program; for (let i = 0; i < container.length; i += 2) l = l[container[i]][container[i + 1]]; return l; }
+export const tileAt = (program, address) => listAt(program, address.slice(0, -1))?.[address.at(-1)];
+export function listAt(program, container){ let l = program; for (let i = 0; i < container.length; i += 2) l = l?.[container[i]]?.[container[i + 1]]; return l; }
 export function appendCmd(st, cmd, maxCmds = Infinity){
   if (countCmds(st.program) >= maxCmds) return { program: clone(st.program), cursor: st.cursor.slice(), full: true };
   const program = clone(st.program), list = listAt(program, st.cursor), c = typeof cmd === 'string' ? cmd : clone(cmd); list.push(c);
-  let cursor = st.cursor.slice(); if (typeof c === 'object') cursor = [...cursor, list.length - 1, c.loop !== undefined ? 'body' : 'then'];
+  let cursor = st.cursor.slice(); if (typeof c === 'object') cursor = [...cursor, list.length - 1, Array.isArray(c.body) ? 'body' : 'then'];
   return { program, cursor, full: false };
 }
 const startsWith = (a, p) => p.length <= a.length && p.every((v, i) => a[i] === v);
@@ -230,4 +231,19 @@ export function removeAt(st, path){
 export function setLoopCount(st, path, n, max = CODE.maxLoop){
   const program = clone(st.program); let l = program; for (let i = 0; i < path.length - 1; i += 2) l = l[path[i]][path[i + 1]];
   l[path[path.length - 1]].loop = Math.max(1, Math.min(max, n | 0)); return { program, cursor: st.cursor.slice() };
+}
+
+// Derive display frames from the runner's snapshots, including a terminal
+// diagnostic when a sleeping receiver or the execution guard ends the run.
+export function duoFrames(level,run){
+  const frames = run.beats.map((beat,index) => ({...structuredClone(run.trace[index]),...structuredClone(beat)}));
+  if (!run.error) return frames;
+  const last = frames.at(-1);
+  const robot = run.who === 'both' ? ['turtle','rabbit'].find(r => last?.[r]?.bump) : run.who;
+  const cell = last?.[robot]?.bump ?? null;
+  const fault = {error:run.error,robot,at:run.at?.slice() ?? null,cell};
+  if (last) last.fault = fault;
+  else frames.push({grid:(run.grid ?? level.grid).slice(),plateHeld:run.plateHeld,signal:run.signal,
+    branches:{rabbit:[],turtle:[]},push:null,...structuredClone(run.end),fault});
+  return frames;
 }

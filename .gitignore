@@ -6,3 +6,4 @@ tests/out*/
 *.blend
 *.blend1
 .superpowers/
+design-check/
