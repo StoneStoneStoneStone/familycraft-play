@@ -69,7 +69,8 @@ export const HunterMethods = {
     if (U.mixer) U.mixer.update(dt);
     if (m.leaving){ m.leaving += dt; const sink = Math.max(0, m.leaving - T.dawnSec * .55) / (T.dawnSec * .45);
       m.g.position.set(m.body.x, m.body.y - Math.min(1, sink) * (m.K.h * (m.big || 1)), m.body.z);
-      if (m.leaving >= T.dawnSec){ g.particles.burst(new THREE.Vector3(m.body.x, m.body.y + .1, m.body.z), { color: '#F2E6CF', n: 16, speed: 2.5 }); if (!guest) this.kill(m); }
+      if (!m.smoked && m.leaving >= T.dawnSec * .55){ m.smoked = 1; g.particles.boneSmoke(m.body, (m.big || 1) * .6); }   /* a first wisp as the pile starts to sink */
+      if (m.leaving >= T.dawnSec){ m.smoked = 0; if (!guest) this.kill(m); else g.particles.boneSmoke(m.body, m.big || 1); }
       return; }
     let moving = false;
     if (guest){ if (m.net){ const k = Math.min(1, dt * 10), ox = m.body.x, oz = m.body.z; m.body.x += (m.net[0] - m.body.x) * k; m.body.y += (m.net[1] - m.body.y) * k; m.body.z += (m.net[2] - m.body.z) * k; m.g.rotation.y = m.net[3]; moving = Math.hypot(m.body.x - ox, m.body.z - oz) > dt * .4; } }
