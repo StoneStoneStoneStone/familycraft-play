@@ -66,7 +66,7 @@ export class FoxQuest {
   goal(){ const s = this.s; if (this.batOn()) return this.batGoal(); if (s.stage >= 3 || !s.accepted) return '';   /* open world (owner 2026-12-03): the sign shows only a quest the player took, never 'go talk to...' */ const p = this.part(); return this.w('g_' + p.id, { a: Math.min(this.have(), p.n()), b: p.n() }); }
   // the one goal sign: this quest's goal first, else Beaver's (bug 2026-12-17: an empty fox goal wiped Beaver's sign on every pickup and reload)
   line(){ const B = this.g.room && this.g.room.beaver; return this.goal() || (B && B.goal()) || ''; }
-  refresh(){ if (this.g.hud && !(performance.now() < (this.factUntil || 0))) this.g.hud.say(this.line()); this.btnKey = ''; }   // a pickup never cuts the fun-fact sign short
+  refresh(){ const h = this.g.hud; if (h && !(performance.now() < Math.max(this.factUntil || 0, h.holdUntil || 0))) h.say(this.line()); this.btnKey = ''; }   // a pickup never cuts a timed sign (fun fact, rain, wage) short; the 1 s keeper brings the goal back after   // a pickup never cuts the fun-fact sign short
   card(id, extra){ return Object.assign({ face: FACE[id], text: this.w(id), voice: 'quest/' + id }, extra); }   // voice: <npc voice>/quest/<id>-<th|en>.mp3 (ElevenLabs, 2026-12-05; battery lines B*/H*/J1 2026-12-17, voice 'FamilyCraft - จิ้งจอกซิ่ง')
   // what is still missing decides the hint: no logs and no planks -> chop; logs in the bag -> craft; stone -> dig
   hint(){ const p = this.part(), inv = this.g.inv; if (p.item === 'stone') return 'T3'; return inv.count('log') > 0 ? 'T2' : 'T1'; }

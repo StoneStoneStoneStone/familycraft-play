@@ -20,6 +20,8 @@ try {
     out.signSurvivesPickup = !!goal && sign().includes(goal.slice(0, 6));
     g.hud.say(''); for (let i = 0; i < 50 && !sign(); i++) await wait(100);   // a passing message faded: the 1 s keeper brings the goal back
     out.signComesBack = sign().includes(goal.slice(0, 6));
+    g.hud.say('RAIN-TEST', 4000); g.inv.add('stone', 1); g.bus.emit('inv', {}); await wait(50); out.pickupKeepsTimedSign = sign().includes('RAIN-TEST');
+    g.hud.hideHint(); await wait(50);
     F.s.accepted = true; F.refresh(); const fg = F.goal(); out.foxGoalFirst = !!fg && sign().includes(fg.slice(0, 6));
     B.s.stage = 3; B.sign ? B.sign() : g.hud.say(B.goal()); out.beaverDoneKeepsFoxSign = !!fg && sign().includes(fg.slice(0, 6));
     return out;
