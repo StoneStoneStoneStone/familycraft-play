@@ -103,8 +103,7 @@ export function buildTerrain(game, tree){
   for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) layColumn(W, x, z, r);
   addOres(W, r);
   deckCells(W);   // pier + boardwalk floor (buildPier sets it again on every load, so saved worlds get it too). The yard slip stays planks.
-  /* the old plank slip over the sea is gone (owner 2026-12-18); older saves lose its one-block planks too */
-  { const [dx, dz] = LAYOUT.yard.dockEnd; for (let x = LAYOUT.yard.slip[0]; x <= dx + 1; x++) for (let z = dz; z <= dz + 1; z++) if (W.get(x, 2, z) === BLOCK.planks && !W.get(x, 1, z) && !W.get(x, 3, z)) W.set(x, 2, z, 0); }
+  /* the old plank slip over the sea is gone (owner 2026-12-18); saved islands lift theirs in home.js oldSlip */
   const rock = foxSpots().rock; if (rock) { const y = W.top(rock[0], rock[1]); if (y) W.set(rock[0], y, rock[1], BLOCK.stone); }
   islandTrees().forEach(([x, z, h]) => tree(W, x, z, h, r));
   W.lock = lock;
