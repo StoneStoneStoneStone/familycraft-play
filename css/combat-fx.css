@@ -1,0 +1,70 @@
+@font-face{font-family:Combat Fredoka;src:url(../fonts/fredoka.ttf);font-weight:700}
+@font-face{font-family:Combat Mitr;src:url(../fonts/mitr.ttf);font-weight:500}
+.combat-fx,.combat-meter,.bonebud-short.combat-joke{
+  --combat-ink:#3A1F08;--combat-sun:#FFC94D;--combat-cream:#F5E6D3;--combat-berry:#E5484D;
+  font-family:Combat Fredoka,Combat Mitr,sans-serif;
+}
+.combat-fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:20}
+.combat-sprite,.combat-number-anchor{position:absolute}
+.combat-sprite[hidden]{display:none}
+.combat-sprite{aspect-ratio:1;transform:translate(-50%,-50%);background:url(../img/fx/boss-combat.webp) 0 0/200% 200%}
+.combat-dust{background-position:100% 0}
+.combat-burst{background-position:0 100%}
+.combat-chip{filter:drop-shadow(0 2px 1px var(--combat-ink))}
+.combat-number-anchor{left:0;top:0}
+.combat-number,.combat-voice{
+  position:relative;isolation:isolate;display:inline-block;white-space:nowrap;
+  transform:rotate(-12deg) skewX(-9deg);color:var(--combat-cream);
+  font:700 62px/1 Combat Fredoka,Combat Mitr,sans-serif;
+  paint-order:stroke fill;-webkit-text-stroke:.14em var(--combat-ink);
+  text-shadow:.045em .065em var(--combat-berry),.075em .095em var(--combat-ink);
+}
+.combat-number.critical{font-size:86.8px}
+.combat-number :is(.combat-tag,b){
+  position:absolute;font-size:31.248px;line-height:1.25;border-radius:3px;padding:.02em .5em;
+  color:var(--combat-sun);background:var(--combat-ink);box-shadow:3px 3px var(--combat-berry);
+  -webkit-text-stroke:0;text-shadow:none;
+}
+.combat-number .combat-tag{bottom:100%;left:50%;transform:translateX(-50%)}
+.combat-number b{left:99%;top:82%;transform:rotate(14deg)}
+.combat-number :empty:is(.combat-tag,b){display:none}
+.combat-number-burst{z-index:-1;left:50%;top:50%}
+.combat-sprite.combat-voice{position:absolute;background:none;width:auto!important;aspect-ratio:auto;font-size:7vh;
+  transform:translate(-50%,-50%) rotate(-12deg) skewX(-9deg);color:var(--combat-sun)}
+.combat-voice.pant{font-size:5.4vh;color:var(--combat-cream)}
+.vault-ui #bossbar.combat-meter{border-radius:6px;background:var(--combat-ink);border:3px solid var(--combat-ink);
+  box-shadow:inset 0 0 0 3px var(--combat-cream),5px 5px var(--combat-berry);
+  transform:translateX(-50%) skewX(-9deg);padding-left:83px;color:var(--combat-cream)}
+.vault-ui #bossbar.combat-meter label{font-size:28px;justify-content:space-between}
+.combat-meter label small{font-size:18px;color:var(--combat-sun);margin-left:auto}
+.combat-meter .boss-skull{display:none}
+.combat-bust{position:absolute;left:9px;top:50%;transform:translateY(-50%);width:61px;height:61px;
+  object-fit:cover;object-position:top;border:3px solid var(--combat-ink);border-radius:7px;background:var(--combat-berry)}
+.vault-ui #bossbar.combat-meter .vault-hp-track{background:#B57A4E;border-radius:2px;overflow:visible}
+.combat-meter .vault-hp-track::before,.combat-meter .vault-hp-track::after{display:none}
+.combat-meter progress{opacity:0}
+.combat-trail,.combat-fill,.combat-pin{position:absolute;inset:0 auto 0 0;background:var(--combat-cream)}
+.combat-fill{background:repeating-linear-gradient(90deg,var(--combat-berry) 0 17px,var(--combat-ink) 17px 19px)}
+.combat-pin{left:50%;width:4px;transform:translateX(-50%);box-shadow:0 0 0 2px var(--combat-ink)}
+.combat-pin::before{content:'';position:absolute;left:50%;top:-5px;width:8px;height:8px;
+  background:var(--combat-sun);border:2px solid var(--combat-ink);transform:translateX(-50%) rotate(45deg)}
+.bonebud-short.combat-joke{font-size:21px;font-weight:700;grid-template-columns:44px minmax(0,1fr)}
+@media(max-height:460px),(max-width:900px){
+  .combat-number{font-size:39px}
+  .combat-number.critical{font-size:54.6px}
+  .combat-number :is(.combat-tag,b){font-size:19.656px}
+  .vault-ui #bossbar.combat-meter label{font-size:24px}
+  .combat-meter label small,.bonebud-short.combat-joke{font-size:16px}
+}
+body.vault-ui #bossbar.vault-frame.combat-meter{
+  border:3px solid var(--combat-ink);border-radius:6px;background:var(--combat-ink);
+  box-shadow:inset 0 0 0 3px var(--combat-cream),5px 5px var(--combat-berry);
+  width:clamp(370px,39vw,480px);height:76px;padding:6px 15px 9px 83px;grid-template-rows:34px 21px;
+}
+body.vault-ui #bossbar.vault-frame.combat-meter::after{display:none}
+.vault-ui #bossbar.combat-meter label{width:100%;font-family:Combat Fredoka,Combat Mitr,sans-serif}
+.vault-ui #bossbar.combat-meter .vault-hp-track{height:21px}
+@media(max-height:460px),(max-width:900px){
+  body.vault-ui #bossbar.vault-frame.combat-meter{width:376px;height:74px}
+}
+body.vault-ui #bossbar.vault-frame.combat-meter[hidden]{display:none}

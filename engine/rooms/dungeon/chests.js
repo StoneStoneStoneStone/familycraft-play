@@ -1,27 +1,19 @@
 import { cue } from './audio.js';
-import * as THREE from 'three';
 import { store } from '../../core/core.js';
 import { TUNING } from '../../data/tuning.js';
 import { cards } from '../../data/cards.js';
-import { clearFamilyRewards, grantReward, openReward, rewardName } from '../../ui/reward.js';
+import { clearFamilyRewards, grantReward, receiveReward, rewardName } from '../../ui/reward.js';
 import { HOME_SAVE, bossLoot, carryLoot, recordBossWin, secretLoot } from './rewards.js';
+import { openVictory } from '../../ui/victory.js';
 import { FLOOR } from './layout.js';
 
-const projected = new THREE.Vector3();
 const homeSave = () => store.get(HOME_SAVE) || {};
 
-function chest(room, position, label, claim, hasModel = false){
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'reward-world' + (hasModel ? ' reward-chest-world' : '');
-  button.hidden = true;
-  button.innerHTML = '<span class="reward-chest" aria-hidden="true"><i></i></span><small></small>';
-  button.lastChild.textContent = label + ' [E]';
-  document.body.append(button);
-  const target = { position, button, opened: false };
-  target.open = button.onclick = () => {
+function chest(room, position, claim){
+  const target = { position, opened: false };
+  target.open = () => {
     if (!withinReach(room, target)) return;
-    target.opened = button.hidden = true;
+    target.opened = true;
     claim();
   };
   return target;
@@ -36,20 +28,20 @@ function withinReach(room, target){
 }
 
 export function reachableChests(room){
-  return [room.rewardChest, room.secretChest].filter(target => target && withinReach(room, target));
+  return [room.secretChest].filter(target => target && withinReach(room, target));
 }
 
 export function mountSecretChest(room){
   const g = room.game;
-  room.secretChest = chest(room, { x: g.world.wx(30), z: g.world.wx(19) }, 'เปิดหีบลับ / Open secret chest', () => {
+  room.secretChest = chest(room, { x: g.world.wx(30), z: g.world.wx(19) }, () => {
     cue(g, 'chest');
     const save = homeSave(), items = secretLoot(!!save.dungeonChestOpened);
     save.dungeonChestOpened = true;
     carryLoot(save, items);
     grantReward(g, items, 'dungeon_secret_chest');
     const [{ id, n }] = items;
-    g.hud.say(n + ' × ' + rewardName(id), 2300);
-  }, true);
+    room.journal.complete(n + ' × ' + rewardName(id));
+  });
 }
 
 export function finishBoss(room, seconds){
@@ -61,50 +53,30 @@ export function finishBoss(room, seconds){
 }
 
 export function showBossChest(room, first){
-  const g = room.game, p = g.player.body, face = g.player.face;
-  if (room.rewardChest){
-    room.rewardChest.button.remove();
-    clearFamilyRewards(g);
-  }
+  if (room.victoryStarted) return;
+  room.victoryStarted = true;
+  const g = room.game;
+  clearFamilyRewards(g);
   room.rewardFirst = first;
   const newCard = !cards.has('bonebud');
-  if (newCard) cards.own('bonebud');
-  const reach = TUNING.dungeonRoom.reach / 2;
-  const front = { x: p.x + Math.sin(face) * reach, z: p.z + Math.cos(face) * reach };
-  const at = p.hits(g.world, front.x, p.y, front.z) ? p : front;
-  const items = bossLoot(first).filter(item => item.n > 0);
+  const items = bossLoot(first).filter(item => item.n > 0 && item.id !== 'card_bonebud');
   if (room.quizCoins > 0){
     const coins = items.find(item => item.id === 'coins');
     if (coins) coins.n += room.quizCoins;
     else items.push({ id: 'coins', n: room.quizCoins });
   }
-  if (newCard && !first) items.push({ id: 'card_bonebud', n: 1 });
+  if (newCard) items.push({ id: 'card_bonebud', n: 1 });
   room.rewardClosed = false;
-  room.rewardChest = chest(room, { x: at.x, z: at.z }, 'เปิดหีบรางวัล / Open reward chest', () => {
+  openVictory(g, items, newCard, room.quizCoins, () => {
     carryLoot(homeSave(), items);
-    openReward(g, { items, title: 'รางวัล Bone Bud / Bone Bud rewards', reason: 'bonebud_win' })
-      .then(() => {
-        room.rewardClosed = true;
-        room.afterReward?.();
-      });
+    grantReward(g, items, 'bonebud_win');
+    const id = g.net.on ? g.net.id : 'me';
+    receiveReward(g, id, items);
+    if (g.net.on) g.net.send({ k: 'reward', id, items });
+  }, () => {
+    room.rewardClosed = true;
+    const after = room.afterReward;
+    room.afterReward = null;
+    after?.call(room);
   });
-}
-
-export function positionChests(room){
-  const { game: g } = room;
-  g.camera.updateMatrixWorld();
-  for (const target of [room.rewardChest, room.secretChest]){
-    if (!target) continue;
-    const { button, position } = target;
-    button.hidden = !withinReach(room, target);
-    if (button.hidden) continue;
-    projected.set(position.x, FLOOR + .5, position.z).project(g.camera);
-    if (target === room.secretChest && (projected.z > 1 || Math.abs(projected.x) > 1 || Math.abs(projected.y) > 1)){
-      button.hidden = true;
-      continue;
-    }
-    const clamp = THREE.MathUtils.clamp;
-    button.style.left = clamp((projected.x + 1) * 50, 12, 88) + '%';
-    button.style.top = clamp((1 - projected.y) * 50, 12, 84) + '%';
-  }
 }

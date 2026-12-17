@@ -291,7 +291,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   /* the bust stands behind the card (css/npc.css --bustH x def.bustScale): its bottom is tucked behind the card by the CSS margin (TUCK px at least); a tall card
      (a note line, a narrow screen) slides it further down so the top of the tallest hat or ear keeps GAP px of sky, and only when that would hide more than
      MAXTUCK of the picture is it drawn smaller. Same rule for every islander, so they all sit the same way */
-  fitBust(){ const d = this.dlg, n = this.talking; if (!d || !n) return; const b = d.querySelector('.bust'), GAP = 14, MAXTUCK = .42;
+  fitBust(){ const d = this.dlg, n = this.talking; if (!d || !n || !d.querySelector('.card')) return;   /* Bone Bud's counter (bonebud-lectern.js) lays out its own bust */ const b = d.querySelector('.bust'), GAP = 14, MAXTUCK = .42;
     b.style.setProperty('--bs', n.def.bustScale || 1); b.style.marginBottom = ''; b.style.height = '';
     const base = -parseFloat(getComputedStyle(b).marginBottom) || 0, h = b.offsetHeight, top = innerHeight - d.offsetHeight + d.querySelector('.card').offsetTop; if (!h) return;   /* layout boxes, not the slide-in transform */
     let tuck = Math.max(base, h + GAP - top); if (tuck > h * MAXTUCK){ const h2 = Math.max(60, (top - GAP) / (1 - MAXTUCK)); b.style.height = h2 + 'px'; tuck = h2 * MAXTUCK; }

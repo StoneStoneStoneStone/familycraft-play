@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { TUNING } from '../../data/tuning.js';
 import { vaultIcon } from './vault-ui.js';
 import { FLOOR } from './layout.js';
-import { keyIdle, keyFlight } from './key-motion.js';
+import { keyIdle, keyFlight, slotNdc } from './key-motion.js';
 
 const SUN = '#FFC94D', CREAM = '#F5E6D3';
 const clay = new THREE.MeshStandardMaterial({
@@ -67,9 +67,9 @@ export class DungeonKeyView {
     this.room = room;
     clay.emissiveIntensity = TUNING.dungeonLight.goldGlow;
     this.model = clayKey();
-    this.carried = this.model.clone();
-    this.carried.visible = false;
-    this.carried.scale.setScalar(.46);
+    this.marker = document.createElement('span');
+    this.marker.className = 'vault-carrier';
+    this.marker.innerHTML = vaultIcon('key');
     this.halo = haloSprite();
     this.ring = new THREE.Mesh(new THREE.RingGeometry(.3, .35, 36), new THREE.MeshBasicMaterial({
       color: SUN, transparent: true, opacity: .4, depthWrite: false, toneMapped: false
@@ -77,17 +77,23 @@ export class DungeonKeyView {
     this.ring.rotation.x = -Math.PI / 2;
     this.sparkles = Array.from({ length: 8 }, () => new THREE.Mesh(sparkleGeometry, sparkleMaterial));
     this.slot = hudSlot();
-    room.group.add(this.model, this.carried, this.halo, this.ring, ...this.sparkles);
+    room.group.add(this.model, this.halo, this.ring, ...this.sparkles);
     this.update(0, 0);
   }
 
   change(previous){
     const { carrier, x, z } = this.room.key;
     if (previous === carrier) return;
-    this.flight = carrier === null ? null : {
+    const { net } = this.room.game;
+    const local = carrier !== null && (carrier === net.id || (!net.on && carrier === 'me'));
+    this.flight = !local ? null : {
       elapsed: 0, from: previous === null ? this.model.position.clone() : new THREE.Vector3(x, FLOOR + TUNING.dungeonFx.keyHeight, z)
     };
-    this.carried.visible = false;
+    if (this.flight){
+      // Measure the responsive slot before paint, keeping it hidden until arrival.
+      this.slot.hidden = false;
+      this.flight.slot = this.slot.getBoundingClientRect();
+    }
     this.slot.hidden = true;
     this.update(0, this.time);
   }
@@ -105,12 +111,13 @@ export class DungeonKeyView {
     const pose = keyIdle(time - (this.arrivedAt ?? time), fx.keyHeight, fx.keyBob, fx.keyBobSec, fx.keySpin);
     const local = carrier !== null && (carrier === game.net.id || (!game.net.on && carrier === 'me'));
     const remote = idle || local ? null : game.net.remotes.get(carrier);
-    const player = local ? game.player.body : remote?.s && remote.pos;
 
     if (this.flight){
       this.flight.elapsed += dt;
-      const target = player ? { x: player.x, y: player.y + fx.keyBeltHeight, z: player.z } :
-        { x, y: FLOOR + fx.keyBeltHeight, z };
+      const { camera, renderer } = game;
+      const centre = slotNdc(this.flight.slot, renderer.domElement.getBoundingClientRect());
+      const target = this.flight.from.clone().project(camera);
+      target.set(centre.x, centre.y, target.z).unproject(camera);
       const flight = keyFlight(this.flight.elapsed, fx.keyFlySec, fx.keyArc, this.flight.from, target);
       this.model.position.set(flight.x, flight.y, flight.z);
       this.model.scale.setScalar(flight.scale);
@@ -145,13 +152,10 @@ export class DungeonKeyView {
       sparkle.scale.setScalar(idle ? .7 + .3 * Math.sin(time * 4 + i) : 1 - burst);
     });
 
-    this.carried.visible = !!player && !this.flight;
-    if (this.carried.visible){
-      const face = local ? game.player.face : remote.face;
-      this.carried.position.set(player.x + Math.cos(face) * .3, player.y + fx.keyBeltHeight,
-        player.z - Math.sin(face) * .3);
-      this.carried.rotation.y = face;
-    }
+    // Remote.set replaces the tag's text whenever a pose arrives.
+    if (remote?.tag){
+      if (this.marker.parentNode !== remote.tag) remote.tag.append(this.marker);
+    } else if (this.marker.parentNode) this.marker.remove();
     if (local && !this.flight && this.slot.hidden){
       this.slot.hidden = false;
       this.slot.animate([{ transform: 'scale(.65)' }, { transform: 'scale(1.15)', offset: .65 },

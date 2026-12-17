@@ -1,18 +1,29 @@
 import { i18n } from '../core/i18n.js';
 import { TUNING } from '../data/tuning.js';
-import { glyph } from './bonebud-icons.js';
+import { duckVoice } from '../rooms/dungeon/boss-punch.js';
+import { lockChoices } from '../rooms/dungeon/boss-talk-logic.js';
+
+const activeSpeakers = new WeakMap();
 
 export function attachSpeaker(root, game, def, id, text){
-  const button = root.querySelector('.npc-replay');
+  // Buttonless combat cues yield to any voice already playing.
+  if (!root && activeSpeakers.has(def)) return;
+  const button = root?.querySelector('.npc-replay');
   const stem = id + '-' + i18n.lang;
   const lang = i18n.lang === 'th' ? 'th-TH' : 'en-GB';
   const synth = window.speechSynthesis;
-  let audio, speaking = false;
+  let audio, speaking;
+  function release(){
+    if (activeSpeakers.get(def) !== stop) return;
+    activeSpeakers.delete(def);
+    duckVoice(game.sound, false);
+  }
   function stop(){
+    release();
     audio?.pause();
     audio = null;
     if (speaking) synth.cancel();
-    speaking = false;
+    speaking = null;
   }
   function speak(){
     if (!synth || !game.sound.on || !root.isConnected) return;
@@ -23,87 +34,143 @@ export function attachSpeaker(root, game, def, id, text){
     const voices = synth.getVoices();
     const match = voices.find(v => v.lang === lang) || voices.find(v => v.lang.split('-')[0] === i18n.lang);
     if (match) utterance.voice = match;
-    speaking = true;
+    activeSpeakers.set(def, stop);
+    duckVoice(game.sound, true);
+    utterance.onend = utterance.onerror = () => {
+      if (speaking === utterance){ speaking = null; release(); }
+    };
+    speaking = utterance;
     synth.speak(utterance);
   }
   function play(tapped){
-    stop();
+    activeSpeakers.get(def)?.();
     if (!game.sound.on) return;
     if (!def.clips.includes(stem)){
       if (tapped) speak();
       return;
     }
     const clip = audio = new Audio(def.voice + stem + '.mp3');
-    clip.play().catch(() => { if (tapped && audio === clip) speak(); });
+    activeSpeakers.set(def, stop);
+    duckVoice(game.sound, true);
+    clip.onended = () => {
+      if (audio === clip){ audio = null; release(); }
+    };
+    clip.onerror = () => {
+      if (audio !== clip) return;
+      audio = null;
+      release();
+      if (tapped) speak();
+    };
+    clip.play().catch(clip.onerror);
   }
-  button.type = 'button';
-  button.innerHTML = glyph('speaker');
-  button.setAttribute('aria-label', i18n.lang === 'th' ? 'อ่านออกเสียง' : 'Read aloud');
-  button.onclick = () => play(true);
+  if (button){
+    button.type = 'button';
+    button.textContent = i18n.t('budListen');
+    button.setAttribute('aria-label', i18n.lang === 'th' ? 'อ่านออกเสียง' : 'Read aloud');
+    button.onclick = () => play(true);
+  }
   play(false);
+  stop.busy = () => !!audio || !!speaking;
   return stop;
 }
 
 export function showLectern(npcs, card, last){
-  const root = npcs.dlg, def = npcs.talking.def, en = i18n.lang === 'en';
+  const root = npcs.dlg, def = npcs.talking.def;
   const quiz = !!card.choices, required = !!card.choices?.some(c => c.choose);
+  const reveal = quiz && !required, picture = card.choices?.some(c => c.icon);
+  const correct = card.choices?.some(c => c.picked && c.result === 'right');
   npcs.stopSpeaker?.();
   clearInterval(npcs.tw);
   npcs.tw = null;
   root.classList.toggle('npc-answer-required', required);
   root.classList.toggle('npc-answers', quiz);
-  root.style.setProperty('--pop-time', TUNING.bossTalk.badgePopMs + 'ms');
-  root.innerHTML = `<div class="scene">
-    <div class="portrait"><img class="bust" alt=""><b class="who nameplate"></b></div>
-    <div class="board">
-      <div class="heading"><h1 class="plank">${en ? 'Quiz!' : 'ทายสิ!'}</h1></div>
-      <div class="frame"><i class="fasteners"></i>
-        <div class="paper question-row"><p class="line"></p><button class="npc-replay listen"></button></div>
-        <div class="tiles"></div><small class="note"></small>
-      </div>
-    </div></div>`;
-  root.querySelector('.bust').src = def.bust + card.face + def.ext;
-  root.querySelector('.who').textContent = def[i18n.lang];
-  const heading = root.querySelector('.heading'), frame = root.querySelector('.frame');
-  if (!quiz) heading.remove();
-  if (!required){
-    const next = document.createElement('button');
-    next.className = 'next action';
-    next.textContent = def.words[i18n.lang][last ? 'close' : 'next'];
-    next.insertAdjacentHTML('beforeend', glyph('arrow'));
-    next.onclick = () => npcs.next();
-    (quiz ? heading : frame).append(next);
-  }
-  const tiles = root.querySelector('.tiles');
-  if (!quiz) tiles.remove();
-  else {
-    frame.classList.add('quiz-frame');
-    tiles.classList.toggle('numbers', card.choices.every(c => !c.icon && /^[\d.,]+$/.test(c.label)));
+  root.innerHTML = `<section class="counter ${quiz ? 'quiz' : 'talk'} ${picture ? 'picture' : ''} ${reveal ? 'reveal' : ''}">
+    <div class="bust"><img alt=""></div>
+    <article>
+      <h1 class="who plank"></h1>
+      <button class="npc-replay listen"></button>
+      <div class="question-row"><p class="line"></p></div>
+      <small class="note" hidden></small>
+    </article></section>`;
+  root.querySelector('.bust img').src = def.bust + card.face + def.ext;
+  const page = root.querySelector('article');
+  page.querySelector('.who').textContent = i18n.t(!quiz ? 'budName' : required ? 'budQuiz' : correct ? 'budRight' : 'budMiss');
+  if (quiz){
+    const tiles = document.createElement('div');
+    tiles.className = 'tiles';
+    const pick = lockChoices(tiles.children);
     for (const choice of card.choices){
       const tile = document.createElement('button');
-      tile.className = 'opt tile';
+      tile.className = 'opt';
       tile.disabled = !choice.choose;
-      tile.onclick = choice.choose;
+      if (choice.choose) tile.onclick = () => pick(choice.choose);
       if (choice.icon){
-        tile.innerHTML = '<span class="well"><img alt=""></span>';
-        tile.querySelector('img').src = choice.icon;
+        const image = document.createElement('img');
+        image.src = choice.icon;
+        image.alt = '';
+        tile.append(image);
       }
       const label = document.createElement('span');
-      label.className = 'tile-label';
       label.textContent = choice.label;
       tile.append(label);
       if (choice.result){
         tile.dataset.result = choice.result;
-        const right = choice.result === 'right';
-        const result = right ? (en ? 'Correct' : 'ถูก') : (en ? 'Incorrect' : 'ผิด');
-        tile.setAttribute('aria-label', choice.label + ' ' + result);
-        tile.insertAdjacentHTML('beforeend', '<span class="mark">' + glyph(choice.result) + '</span>');
+        const mark = document.createElement('small');
+        const feedback = document.createElement('div');
+        feedback.className = 'mark';
+        mark.textContent = i18n.t(choice.result === 'wrong' ? 'budPick' : choice.picked ? 'budPickedRight' : 'budCorrect');
+        feedback.append(label, mark);
+        tile.append(feedback);
       }
       tiles.append(tile);
     }
+    page.append(tiles);
+  }
+  if (!required){
+    const next = document.createElement('button');
+    next.className = 'next primary';
+    next.textContent = def.words[i18n.lang][last ? 'close' : 'next'];
+    next.onclick = () => npcs.next();
+    page.append(next);
   }
   npcs.stopSpeaker = attachSpeaker(root, npcs.g, def, card.id, card.text);
-  const p = root.querySelector('.line');
-  if (quiz) p.textContent = card.text;
-  else npcs.typeCard(p, card);
+  const p = page.querySelector('.line');
+  // Reserve the complete line before the typewriter starts. Only shrink outliers.
+  const measure = () => {
+    if (!page.isConnected) return;
+    const current = p.textContent;
+    p.style.minHeight = p.style.fontSize = '';
+    p.textContent = card.text;
+    fitCounter(page);
+    if (!quiz){
+      p.style.minHeight = p.offsetHeight / parseFloat(getComputedStyle(p).fontSize) + 'em';
+      p.textContent = current;
+    }
+  };
+  measure();
+  if (!quiz){
+    npcs.typeCard(p, card);
+    p.style.minHeight = p.offsetHeight / parseFloat(getComputedStyle(p).fontSize) + 'em';
+  }
+  if (document.fonts.status === 'loading') document.fonts.ready.then(measure);
+  page.querySelector('.opt:enabled,.next')?.focus({ preventScroll: true });
+}
+
+function fitCounter(page){
+  const scene = page.parentElement;
+  const scale = parseFloat(getComputedStyle(scene).fontSize);
+  for (const label of page.querySelectorAll('.opt span')){
+    label.style.fontSize = '';
+    const tile = label.closest('.opt');
+    const room = tile.clientHeight - (tile.querySelector('.mark') ? 24 : 8) * scale;
+    const picture = tile.querySelector('img');
+    let size = picture ? 20 : 26;
+    while ((label.offsetHeight > room || label.scrollWidth > label.clientWidth) && size > 16)
+      label.style.fontSize = --size + 'em';
+  }
+  const line = page.querySelector('.line');
+  let size = scene.classList.contains('talk') ? 24 : 26;
+  const reserve = scene.classList.contains('talk') ? 145 : scene.classList.contains('picture') ? 102 : 135;
+  while (page.offsetHeight > (390 - reserve) * scale && size > 16)
+    line.style.fontSize = --size + 'em';
 }

@@ -1,16 +1,13 @@
+import { CombatFx, reducedCombatMotion, warningMaterial } from '../../ui/combat-fx.js';
+import { advanceChain, crossings, LinePicker } from '../../ui/combat-fx-logic.js';
+import { i18n } from '../../core/i18n.js';
 import { BossTalk } from './boss-talk.js';
 import { BossAura } from './boss-aura.js';
 import { auraAttack } from './boss-aura-logic.js';
+import { strike, attack, windup, hurtFeedback } from './boss-punch.js';
 import { cue, vibrate } from './audio.js';
 import { finishBoss, showBossChest } from './chests.js';
-// Beat          Rig_Medium clip
-// Show-off      Skeletons_Taunt_Longer
-// Idle / chase  Skeletons_Idle / Skeletons_Walking
-// Bone / spin   Throw / Melee_2H_Attack_Spinning
-// Dizzy         Sit_Floor_Idle, with wobble and orbiting stars
-// Back hit      Jump_Full_Short, with a quick hop
-// Cheer / sulk  Cheering / Sit_Floor_Down
-// Defeat        Skeletons_Death, then Skeletons_Death_Pose
+import { clips, bossMotion } from './boss-motion.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { TUNING } from '../../data/tuning.js';
@@ -23,14 +20,8 @@ import { updateVaultHp } from './vault-ui.js';
 import { BOSS, BOSS_RADIUS, contains, FLOOR } from './layout.js';
 
 const GOLD = '#FFC94D', BERRY = '#E5484D';
-const CREAM = new THREE.Color('#F5E6D3');
+const CREAM = new THREE.Color('#F5E6D3'), BERRY_LIGHT = new THREE.Color(BERRY);
 const SUN = new THREE.Color(GOLD), AMBER = new THREE.Color('#F28C28');
-const clips = {
-  intro: 'Skeletons_Taunt_Longer', idle: 'Skeletons_Idle', walk: 'Skeletons_Walking',
-  bone: 'Throw', spin: 'Melee_2H_Attack_Spinning', dizzy: 'Sit_Floor_Idle',
-  back: 'Jump_Full_Short', cheer: 'Cheering', sulk: 'Sit_Floor_Down',
-  stomp: 'Jump_Land', dead: 'Skeletons_Death', fallen: 'Skeletons_Death_Pose'
-};
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const yaw = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 
@@ -81,6 +72,10 @@ export class DungeonBoss {
     this.model.name = 'Bone Bud';
     this.figure = new THREE.Group();
     this.model.add(this.figure);
+    const P = TUNING.bossPunch;
+    this.rim = new THREE.PointLight(BERRY, 0, P.rimRange * this.scale);
+    this.rim.position.set(0, P.rimHeight, -P.rimBehind);
+    this.model.add(this.rim);
     const backArc = THREE.MathUtils.degToRad(this.T.backDeg);
     this.back = decal(new THREE.RingGeometry(1.15, 1.53, 48, 1, (Math.PI - backArc) / 2, backArc), GOLD, .35);
     this.back.scale.setScalar(this.scale);
@@ -107,6 +102,13 @@ export class DungeonBoss {
     this.aura.camera = this.g.camera;
     this.talk = new BossTalk(this);
     this.ui = bossUI(() => this.finishIntro(this.g.clock.elapsedTime));
+    this.combat = new CombatFx({
+      bar: this.ui.bar,
+      language: (th, en) => i18n.lang === 'en' ? en : th,
+      bust: face => 'img/npc/bonebud/' + face + '.webp',
+      project: point => this.project(point)
+    });
+    this.resetCombat();
     room.ringStart = t => {
       if (room.fight !== 'wait') return;
       room.fight = 'ring';
@@ -127,10 +129,16 @@ export class DungeonBoss {
     const loader = new GLTFLoader(), root = new URL('../../../assets/free/', import.meta.url);
     const [model, ...packs] = await Promise.all([
       loader.loadAsync(new URL('dungeon/bonebud.glb', root).href),
+      loader.loadAsync(new URL('anim/BoneBud_Custom.glb', root).href).catch(() => ({ animations: [] })),
       ...['Special', 'General', 'CombatMelee', 'MovementBasic', 'Simulation'].map(
         pack => loader.loadAsync(new URL('anim/Rig_Medium_' + pack + '.glb', root).href))
     ]);
     this.figure.add(model.scene);
+    this.joints = [];
+    model.scene.traverse(node => {
+      if (node.isBone && /^(hand|forearm)[._ -]/i.test(node.name)) this.joints.push(node);
+    });
+    this.joints = this.joints.slice(0, 2);
     this.model.updateWorldMatrix(true, true);
     const bounds = new THREE.Box3().setFromObject(this.figure, true);
     this.auraHeight = bounds.max.y - bounds.min.y;
@@ -177,26 +185,66 @@ export class DungeonBoss {
         return [clip.name, this.mixer.clipAction(clip)];
       }));
     this.actions = Object.fromEntries(actions);
+    // Death_Pose is half a rig unit forward of the fitted death endpoint.
+    // Keep the last root/hips translations while holding the static rotations.
+    const fallen = this.actions[clips.fallen].getClip();
+    for (const track of this.actions[clips.dead].getClip().tracks){
+      if (!track.name.endsWith('.position')) continue;
+      fallen.tracks.find(t => t.name === track.name)?.values.set(track.values.slice(-3));
+    }
     const introducing = this.room.fight === 'intro';
     this.play(introducing ? 'intro' : 'idle', !introducing);
   }
 
-  play(beat, loop = false){
+  play(beat, loop = false, time){
     const action = this.actions?.[clips[beat]];
-    if (!action || action === this.action) return;
-    action.reset().setEffectiveWeight(1).setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
-    action.clampWhenFinished = !loop;
-    if (this.action) action.crossFadeFrom(this.action, .12, false);
-    action.play();
-    this.action = action;
+    if (!action) return;
+    const M = TUNING.bossMotion;
+    if (action !== this.action || this.beat !== beat){
+      const fade = beat === 'dead' || this.beat === 'intro' ? M.poseBlendMs :
+        beat === 'spin' ? M.spinLeadMs : beat === 'stomp' ? M.landBlendMs :
+        ['stomp','customStomp'].includes(this.beat) ? M.recoverMs :
+        ['hit','back'].includes(beat) ? M.recoilInMs :
+        ['hit','back'].includes(this.beat) ? M.recoilOutMs : M.blendMs;
+      action.reset().setEffectiveWeight(1).setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+      action.clampWhenFinished = !loop;
+      if (this.action && action !== this.action) action.crossFadeFrom(this.action, fade / 1000, false);
+      this.action = action.play();
+      this.beat = beat;
+    }
+    action.paused = time !== undefined;
+    if (action.paused) action.time = Math.min(action.getClip().duration, time);
+    action.timeScale = beat === 'walk' && this.brain.summoned ? this.T.phase2SpeedMult : 1;
   }
 
-  react(beat, fallback = this.V.reactSec){
+  react(beat){
+    const M = TUNING.bossMotion;
+    if (this.brain.hp <= 0 || ['telegraph','spin','boneReturn','summon'].includes(this.brain.state)) return;
+    const motion = this.motion();
+    if (motion?.beat === 'spin' || motion?.beat === 'bone' || (this.reaction === 'reach' && this.reactFor > 0)) return;
     this.reaction = beat;
-    const action = this.actions?.[clips[beat]];
-    if (action && this.action === action) action.reset().play();
-    this.reactFor = action?.getClip().duration || fallback;
-    this.reactionDuration = this.reactFor;
+    this.reactFor = this.reactionDuration = beat === 'hit' ? M.recoilMs / 1000 :
+      beat === 'back' ? M.backHitMs / 1000 : this.actions?.[clips[beat]]?.getClip().duration || this.V.reactSec;
+  }
+
+  phaseDuration(){
+    const T = this.T;
+    if (this.room.fight === 'won') return 2; // Skeletons_Death duration
+    return { telegraph: T.telegraph, bone: T.restSec, boneReturn: T.returnWarnSec, dizzy: T.dizzySec,
+      summon: T.phase2PauseSec, sulk: Math.min(T.restSec, 2) }[this.brain.state];
+  }
+
+  phase(){
+    if (this.g.net.guest) return this.remotePhase ?? 0;
+    if (this.room.fight === 'intro') return THREE.MathUtils.clamp((this.g.clock.elapsedTime - this.introAt) / this.V.introSec, 0, 1);
+    const duration = this.phaseDuration();
+    if (!duration) return 0;
+    return THREE.MathUtils.clamp(this.room.fight === 'won' ?
+      (this.g.clock.elapsedTime - this.deathAt) / duration : 1 - this.brain.remaining / duration, 0, 1);
+  }
+
+  motion(){
+    return bossMotion(this.room.fight === 'won' ? 'dead' : this.brain.state, this.phase(), this.brain.move, this.actions);
   }
 
   party(){
@@ -237,6 +285,7 @@ export class DungeonBoss {
     const players = this.party().filter(p => this.inRoom(p)).length;
     this.brain = new BossBrain(this.T, Math.random, players);
     this.room.fight = 'on';
+    this.resetCombat();
     this.g.track('boss_start', { players });
     this.startedAt = t;
     this.ui.intro.hidden = true;
@@ -247,7 +296,8 @@ export class DungeonBoss {
   camera(camera, t){
     const fight = this.room.fight;
     const body = this.g.player.body;
-    if ((fight !== 'intro' && fight !== 'on') || !this.inRoom(body)){
+    const victory = fight === 'won' && this.room.rewardClosed === false;
+    if ((fight !== 'intro' && fight !== 'on' && !victory) || !this.inRoom(body)){
       if (this.cameraFrame){
         camera.zoom = this.arenaPreviousZoom;
         camera.updateProjectionMatrix();
@@ -257,17 +307,31 @@ export class DungeonBoss {
     }
     if (!this.cameraFrame) this.arenaPreviousZoom = camera.zoom;
     // The game can change its base FOV on resize. Preserve the arena's effective FOV.
-    const zoom = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) /
+    let zoom = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) /
       Math.tan(THREE.MathUtils.degToRad(this.V.cameraFov / 2));
+    const now = performance.now(), C = TUNING.combatFx;
+    if (!reducedCombatMotion() && fight === 'on' && this.brain.hp > 0 && this.brain.state === 'summon'){
+      const age = now - (this.pushAt ?? now);
+      const ramp = age < C.pushInMs ? 1 - (1 - age / C.pushInMs) ** 3 :
+        1 - THREE.MathUtils.smoothstep(age, C.pushInMs + C.pushHoldMs, C.pushInMs + C.pushHoldMs + C.pushOutMs);
+      zoom *= 1 + C.pushFraction * ramp;
+    }
     if (camera.zoom !== zoom){
       camera.zoom = zoom;
       camera.updateProjectionMatrix();
     }
-    const progress = fight === 'intro' ? (t - this.introAt) / this.V.introSec : 0;
+    const focus = (victory || this.brain.state === 'sulk') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!focus) this.focusAt = undefined;
+    const progress = focus ? (t - (this.focusAt ??= t)) * 1000 / TUNING.victory.cameraMs : fight === 'intro' ? (t - this.introAt) / this.V.introSec : 0;
     arenaCamera(camera, this, body, this.g.cam?.yaw ?? 0, progress, t);
-    const left = (this.shakeUntil ?? 0) - performance.now();
-    if (left > 0) camera.translateX(Math.sin(left * .21) * TUNING.dungeonFx.heavyShake *
-      (left / TUNING.dungeonFx.bossFlashMs) ** 2);
+    // movement is camera-relative (player.js uses g.cam.yaw): keep it in step with the arena camera's real facing
+    if (this.g.cam && this.cameraFrame) this.g.cam.yaw = this.cameraFrame.angle;
+    const remaining = (this.shakeUntil ?? 0) - now;
+    if (remaining > 0 && !reducedCombatMotion()){
+      const depth = camera.position.distanceTo(this.model.getWorldPosition(new THREE.Vector3()));
+      const pixel = 2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / (zoom * innerHeight);
+      camera.translateX(Math.sin(remaining * .21) * C.localShakePx * pixel * (remaining / C.localShakeMs) ** 2);
+    }
   }
 
   inRoom(p){
@@ -275,8 +339,100 @@ export class DungeonBoss {
     return contains(this.room.roomById('boss'), x, z);
   }
 
+  project(point){
+    const camera = this.g.camera;
+    camera.updateWorldMatrix(true, false);
+    const ndc = this.room.group.localToWorld(point.clone()).project(camera);
+    if (ndc.z < -1 || ndc.z > 1) return null;
+    const rect = document.getElementById('c').getBoundingClientRect();
+    return { x: rect.left + (ndc.x + 1) * rect.width / 2, y: rect.top + (1 - ndc.y) * rect.height / 2 };
+  }
+
+  combatPoint(height = 1.7){
+    return new THREE.Vector3(this.x, FLOOR + height * this.scale, this.z);
+  }
+
+  resetCombat(){
+    this.combatEncounter = (this.combatEncounter ?? 0) + 1;
+    this.combat.clear();
+    this.clearPhaseSprites();
+    this.clearWorldCombat();
+    this.combatPrevious = 1;
+    this.combatPhases = new Set();
+    this.combatChains = new Map();
+    this.linePicker = new LinePicker();
+    this.phaseAt = this.recoil = this.pushAt = this.lowAt = null;
+    this.ouchUntil = this.flashUntil = this.freezeUntil = this.shakeUntil = 0;
+    this.rim.intensity = 0; this.nextBreath = 0;
+    this.debugWarning = null;
+  }
+
   updateHp(){
-    updateVaultHp(this.ui.hp, this.brain.hp, this.brain.maxHp);
+    const { hp, maxHp } = this.brain;
+    const now = performance.now(), C = TUNING.combatFx;
+    updateVaultHp(this.ui.hp, hp, maxHp);
+    this.combat.meter(hp, maxHp, now);
+    const ratio = hp / maxHp;
+    const beats = crossings(this.combatPrevious, ratio, this.combatPhases);
+    this.combatPrevious = ratio;
+    if (beats.includes('half')){
+      this.phaseAt = now;
+      this.talk.combatVoice('roar');
+      this.keepPhaseSprites(this.combat.voice(this.combatPoint(2.4), this.combat.language('กร๊าซ!', 'ROAR!'), C.roarMs));
+    }
+    if (beats.includes('low')){
+      this.nextBreath = this.lowAt = now;
+    }
+    if (hp <= 0){
+      this.rim.intensity = 0; this.nextBreath = 0;
+      this.clearPhaseSprites();
+    }
+    return beats;
+  }
+
+  clearPhaseSprites(){
+    for (const item of this.phaseSprites ?? []) this.combat.release(item);
+    this.phaseSprites = [];
+  }
+
+  combatLine(triggers){
+    if (this.g.net.guest || this.room.fight !== 'on') return;
+    const t = this.g.clock.elapsedTime;
+    const blocked = !!this.talk.scene || this.g.talking || this.g.npcs.talking ||
+      this.reentry || this.g.player.balloon || this.brain.hp <= 0 || this.talk.factDue(t);
+    const id = this.linePicker.pick(performance.now(), triggers, blocked);
+    if (id) this.talk.joke(id, t);
+  }
+
+  debugHit(side = 'front'){
+    if (!['front', 'back'].includes(side) || this.g.net.guest) return;
+    const old = this.brain.state;
+    if (side === 'back') this.brain.state = 'dizzy';
+    const direction = side === 'back' ? -1 : 1;
+    const hit = this.hitFrom(this.T.hitDamageCap, { x: this.x + direction * Math.sin(this.face),
+      z: this.z + direction * Math.cos(this.face) }, 'me');
+    if (side === 'back' && this.brain.state === 'dizzy') this.brain.state = old;
+    return hit;
+  }
+
+  debugSetHp(percent){
+    if (!Number.isFinite(percent) || this.g.net.guest) return;
+    const value = THREE.MathUtils.clamp(percent > 1 ? percent / 100 : percent, 0, 1) * this.brain.maxHp;
+    if (value === 0 && this.brain.hp > 0){
+      for (const e of this.brain.hurt(this.brain.hp)) this.handle(e, this.party());
+      if (this.talk.bag) this.talk.zero();
+    } else this.brain.hp = value;
+    this.combatLine(this.updateHp());
+  }
+
+  debugTelegraph(kind){
+    if (!['spin', 'throw', 'stomp'].includes(kind)) return;
+    this.clearTelegraph();
+    if (kind === 'stomp'){ this.stompFx(); return; }
+    this.handle({ type: 'tele', move: kind === 'spin' ? 'spin' : 'bone', x: this.x, z: this.z,
+      face: this.face, r: this.T.spinRange, len: this.T.boneRange }, []);
+    this.debugWarning = performance.now();
+    if (kind === 'spin') this.telegraphMs = TUNING.combatFx.spinBoundaryMs;
   }
 
   clearTelegraph(){
@@ -289,6 +445,7 @@ export class DungeonBoss {
     this.telegraph.geometry.dispose();
     this.telegraph.material.dispose();
     this.telegraph = null;
+    this.debugWarning = null;
   }
 
   clearMinions(){
@@ -308,9 +465,11 @@ export class DungeonBoss {
 
   reset(reentryIds){
     this.talk.reset();
+    this.resetCombat();
     this.aura.clear();
     this.brain = new BossBrain(this.T, Math.random, this.party().filter(p => this.inRoom(p)).length);
     this.brain.state = 'chase';
+    this.room.victoryStarted = false;
     this.lastHitBy = null;
     this.reactFor = this.puffFor = 0;
     this.flight = null;
@@ -329,9 +488,9 @@ export class DungeonBoss {
     let tele;
     if (this.telegraph && this.brain.area){
       const { x, z } = this.brain.area;
-      tele = { x, z, face: this.telegraph.rotation.y };
+      tele = { x, z, face: this.face };
     }
-    return { k: 'boss', x: this.x, z: this.z, fa: this.face, hp: this.brain.hp, max: this.brain.maxHp,
+    return { phase: this.phase(), encounter: this.combatEncounter, summoned: this.brain.summoned, k: 'boss', x: this.x, z: this.z, fa: this.face, hp: this.brain.hp, max: this.brain.maxHp,
       st: this.room.fight, first: this.room.rewardFirst, mv: this.brain.move, brain: this.brain.state, gate: this.room.bigDoor.open,
       dialogue: this.talk.scene || { seq: this.talk.seq, kind: 'none' }, quizCoins: this.room.quizCoins,
       walk: this.walking, tele, cheer: this.cheerCount, minions: this.minions.map(m => [m.body.x, m.body.z, m.bossTarget?.id ?? null]) };
@@ -342,8 +501,12 @@ export class DungeonBoss {
     if (!['wait', 'ring', 'intro', 'on', 'won'].includes(pose.st)) return;
     this.talk.receive(pose.dialogue);
     room.quizCoins = pose.quizCoins;
+    this.remotePhase = pose.phase ?? 0;
+    this.brain.move = pose.mv;
+    this.brain.summoned = pose.summoned;
     if (['intro', 'chase', 'telegraph', 'bone', 'boneReturn', 'spin', 'dizzy', 'summon', 'hold', 'sulk', 'dead'].includes(pose.brain))
       this.brain.state = pose.brain;
+    if (pose.st === 'on' && (room.fight !== 'on' || pose.encounter !== this.hostPose?.encounter)) this.resetCombat();
     this.brain.maxHp = Math.max(1, pose.max);
     this.brain.hp = Math.max(0, Math.min(this.brain.maxHp, pose.hp));
     if (!this.brain.hp || pose.st === 'won') this.aura.clear();
@@ -363,7 +526,7 @@ export class DungeonBoss {
       }
     }
     if (pose.brain === 'sulk' && this.hostPose?.brain !== 'sulk') cue(g, 'sulk');
-    if (pose.cheer > (this.hostPose?.cheer ?? 0)) cue(g, 'cheer');
+    if (pose.cheer > (this.hostPose?.cheer ?? 0)){ this.react('cheer'); cue(g, 'cheer'); }
     room.fight = pose.st;
     this.hostPose = pose;
     if (pose.minions.length < this.minions.length) this.clearMinions();
@@ -403,20 +566,43 @@ export class DungeonBoss {
     }
     const area = move === 'spin' ? { x, z, r: this.T.spinRange } :
       { x, z, face, len: this.T.boneRange, w: this.T.boneWidth };
-    this.handle({ type: 'attack', move, area, pass: pass === 2 ? 2 : 1 }, this.party());
+    this.handle({ type: 'attack', move, area, pass: pass === 2 ? 2 : 1, seq }, this.party());
   }
 
-  hitEffect(back, heavy, local){
-    this.g.sound.mobHit('boss');
-    if (back) cue(this.g, 'back');
-    if (!heavy && !back) return;
-    const T = TUNING.dungeonFx, now = performance.now();
-    this.flashUntil = now + T.bossFlashMs;
+  hitEffect(back, heavy, local, badge, from = this.g.player.body){
+    this.react(back ? 'back' : 'hit');
+    strike(this.g.sound, badge, back || heavy);
+    const C = TUNING.combatFx, now = performance.now();
+    this.flashUntil = now + C.creamFlashMs;
+    if (reducedCombatMotion()) return;
+    const strong = heavy || back;
+    this.recoil = { now, angle: yaw(from, this) - this.face, strong };
     if (!local) return;
-    this.freezeUntil = now + T.heavyFreezeMs;
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
-      this.shakeUntil = this.flashUntil;
-    vibrate(this.g, T.heavyVibrateMs);
+    this.freezeUntil = now + (strong ? C.heavyStopMs : C.stopMs);
+    if (strong){
+      this.shakeUntil = now + C.localShakeMs;
+      vibrate(this.g, TUNING.dungeonFx.heavyVibrateMs);
+    }
+  }
+
+  showConfirmedHit(damage, back, charged, local, attacker, badge, from){
+    if (!(damage > 0)) return;
+    const point = this.combatPoint();
+    const angle = yaw(this, from);
+    point.x += Math.sin(angle) * this.hitRadius / 2;
+    point.z += Math.cos(angle) * this.hitRadius / 2;
+    const now = performance.now();
+    this.ouchUntil = now + (back ? TUNING.combatFx.settleHeavyMs : TUNING.combatFx.settleNormalMs);
+    this.combat.hit({ point, head: this.combatPoint(2), attacker, damage, back,
+      heavy: charged || back, local, badge, now });
+  }
+
+  receiveHitFx({ seq, attacker, damage, badge, back, charged, from }){
+    if (seq <= (this.hitReceived ?? 0)) return;
+    this.hitReceived = seq;
+    const local = attacker === this.g.net.id;
+    if (!local) this.hitEffect(back, charged, false, badge, from);
+    this.showConfirmedHit(damage, back, charged, local, attacker, badge, from);
   }
 
   hitFrom(amount, from, who, bonus = 1, charged = who === 'me' && this.g.player.action?.level > 0){
@@ -424,35 +610,69 @@ export class DungeonBoss {
     const back = this.brain.state === 'dizzy' && isBackHit(this, from, this.T.backDeg);
     if (this.g.net.guest){
       this.g.net.send({ k: 'bhit', dmg: amount, x: from.x, z: from.z, b: bonus, charged });
-      this.hitEffect(back, charged, true);
+      const { badge } = advanceChain(this.combatChains, this.g.net.id, performance.now());
+      this.hitEffect(back, charged, true, badge, from);
       return { dmg: amount, back };
     }
     const dmg = hitDamage(this.T, amount, back, bonus, this.brain.state);
-    this.lastHitBy = who === 'me' && this.g.net.on ? this.g.net.id : who;
-    const pos = new THREE.Vector3(this.x, FLOOR + 1.7 * this.scale, this.z);
-    this.g.floaters.add(pos, '-' + dmg, back ? 'boss-back' : 'dmg');
-    this.hitEffect(back, charged, who === 'me');
-    if (this.g.net.host) this.g.net.send({ k: 'bhfx', id: this.lastHitBy, back, charged,
-      seq: this.hitSeq = (this.hitSeq ?? 0) + 1 });
-    if (back){
-      this.g.floaters.add(pos.clone().add(new THREE.Vector3(0, .38 * this.scale, 0)), 'ตีหลัง! / Back hit!', 'boss-back');
-      this.react('back');
-    }
+    if (!(dmg > 0)) return { dmg: 0, back };
+    const local = who === 'me';
+    const attacker = this.lastHitBy = local && this.g.net.on ? this.g.net.id : who;
+    const lethal = dmg >= this.brain.hp;
+    const { count, badge } = advanceChain(this.combatChains, attacker, performance.now());
+    this.hitEffect(back, charged, local, badge, from);
+    this.showConfirmedHit(dmg, back, charged, local, attacker, badge, from);
+    if (this.g.net.host) this.g.net.send({ k: 'bhfx', id: attacker, back, charged, lethal,
+      dmg, badge, x: from.x, z: from.z, seq: this.hitSeq = (this.hitSeq ?? 0) + 1 });
     const party = this.party();
     for (const event of this.brain.hurt(dmg)) this.handle(event, party);
-    this.updateHp();
-    if (this.brain.hp > 0) this.talk.hit(this.g.clock.elapsedTime);
-    else if (this.talk.bag) this.talk.zero();
+    const beats = this.updateHp();
+    if (this.brain.hp > 0){
+      if (back) beats.push('back');
+      if (count === 3 || count === 5) beats.push('chain' + count);
+      this.combatLine(beats);
+      this.talk.hit(this.g.clock.elapsedTime);
+    } else if (this.talk.bag) this.talk.zero();
     return { dmg, back };
+  }
+
+  playerHurt(hp){
+    const { ms, kick } = hurtFeedback(this.g.sound, hp, reducedCombatMotion());
+    this.g.cam.shake = kick;
+    const edge = document.getElementById('hurt');
+    edge.classList.remove('on');
+    this.hurtFlash?.cancel();
+    if (ms) this.hurtFlash = edge.animate([
+      { opacity:1, boxShadow:'inset 0 0 12vh #E5484D' },
+      { opacity:0, boxShadow:'inset 0 0 12vh #E5484D' }
+    ], ms);
+  }
+
+  hurtPlayer(amount, cause, from, seq){
+    const player = this.g.player, hearts = Math.ceil(player.hp / 2);
+    player.hurt(amount, cause, from);
+    if (player.hp <= 0 || player.balloon || Math.ceil(player.hp / 2) >= hearts) return;
+    if (this.g.net.guest){
+      if (seq > 0 && !this.talk.scene) this.g.net.send({ k: 'bheart', seq });
+    } else this.combatLine(['player']);
+  }
+
+  receiveHeartLoss(attacker, seq){
+    const peer = this.g.net.remotes.get(attacker);
+    if (!peer || peer.balloon || !this.inRoom(peer.pos) || seq !== this.attackSeq ||
+      seq <= (this.heartLossSeq?.get(attacker) ?? 0)) return;
+    (this.heartLossSeq ??= new Map()).set(attacker, seq);
+    this.combatLine(['player']);
   }
 
   handle(event, party){
     const { g, room, T } = this;
     if (event.type === 'tele'){
+      this.reactFor = 0;
       this.talk.cancelLine();
       this.clearTelegraph();
       const spin = event.move === 'spin';
-      cue(g, spin ? 'spinWarn' : event.pass === 2 ? 'returnWarn' : 'throwWarn');
+      windup(g.sound, event.pass === 2 ? T.returnWarnSec : T.telegraph);
       this.telegraph = decal(spin ? new THREE.CircleGeometry(event.r, 48) :
         new THREE.PlaneGeometry(T.boneWidth, event.len), BERRY, this.V.teleOpacityMin);
       const edge = decal(telegraphEdge(event, T.boneWidth, this.V.teleEdgeWidth), '#FFAD83', 1);
@@ -474,19 +694,33 @@ export class DungeonBoss {
       this.telegraph.name = 'Bone Bud attack telegraph';
       this.telegraph.visible = !!TUNING.dungeonFx.floorWarn;   // hidden until the GPT art pass (owner 2026-12-09); timing and sounds stay
       this.telegraph.position.set(event.x + Math.sin(event.face) * offset, FLOOR + .065, event.z + Math.cos(event.face) * offset);
-      this.telegraph.rotation.y = event.face;
+      this.telegraph.rotation.y = spin && TUNING.combatFx.bossPreview ? 0 : event.face;
+      if (TUNING.combatFx.bossPreview){
+        this.telegraph.visible = true;
+        this.telegraph.material.dispose();
+        this.telegraph.material = warningMaterial(spin, event.pass === 2, this.V.teleEdgeWidth / (spin ? event.r : T.boneWidth));
+        for (const child of this.telegraph.children) child.visible = false;
+      }
+      this.telegraphAt = performance.now();
+      this.telegraphMs = (event.pass === 2 ? T.returnWarnSec : T.telegraph) * 1000;
       this.face = event.face;
       room.group.add(this.telegraph);
     } else if (event.type === 'attack'){
-      cue(g, event.move === 'spin' ? 'spin' : event.pass === 2 ? 'throwReturn' : 'throwOut');
+      attack(g.sound, event.move, event.pass === 2);
       if (g.net.host) g.net.send({ k: 'batt', mv: event.move, x: event.area.x, z: event.area.z,
         fa: event.area.face, pass: event.pass, seq: this.attackSeq = (this.attackSeq ?? 0) + 1 });
       this.clearTelegraph();
-      this.react(event.move);
+      if (event.pass === 2){
+        this.reaction = 'reach';
+        this.reactFor = this.reactionDuration = .7; // remaining Interact keys after the reach
+      }
       const local = party[0];
       if (!local.balloon && this.inRoom(local) && inArea(event.area, local))
-        g.player.hurt(event.move === 'bone' ? T.boneDmg : T.spinDmg, 'boss_' + event.move);
-      if (event.move === 'bone') this.flight = { area: event.area, pass: event.pass, age: 0 };
+        this.hurtPlayer(event.move === 'bone' ? T.boneDmg : T.spinDmg, 'boss_' + event.move, undefined, event.seq);
+      if (event.move === 'bone'){
+        this.clearBoneTrail();
+        this.flight = { area: event.area, pass: event.pass, age: 0 };
+      }
     } else if (event.type === 'summon'){
       const spawnRadius = BOSS_RADIUS / 2;
       for (let i = 0; i < event.n; i++){
@@ -505,13 +739,15 @@ export class DungeonBoss {
     } else if (event.type === 'sulk'){
       this.aura.clear();
       cue(g, 'sulk');
-      this.react('sulk');
+      this.reactFor = this.freezeUntil = 0;
       this.clearTelegraph();
       this.flight = null;
       this.clearMinions();
     } else if (event.type === 'dead'){
       this.aura.clear();
-      this.react('dead');
+      if (room.fight === 'won') return;
+      this.deathAt = g.clock.elapsedTime;
+      this.reactFor = this.freezeUntil = 0;
       room.fight = 'won';
       room.roomById('boss').cleared = true;
       this.gate(true);
@@ -549,12 +785,19 @@ export class DungeonBoss {
   update(dt, t){
     const { room, T, V } = this, party = this.party();
     this.talk.tick(t);
+    const sulking = room.fight === 'on' && this.brain.state === 'sulk' && !this.talk.paused;
+    if (sulking !== this.sulking){
+      this.sulking = sulking;
+      document.body.classList.toggle('boss-sulk', sulking);
+    }
     if (this.talk.paused){
       this.walking = false;
       this.draw(dt, t, false);
       return;
     }
     if (this.g.net.guest){
+      const duration = room.fight === 'intro' ? V.introSec : this.phaseDuration();
+      if (duration) this.remotePhase = Math.min(1, (this.remotePhase ?? 0) + dt / duration);
       const pose = this.hostPose;
       if (pose){
         const mix = Math.min(1, dt * 20);
@@ -563,7 +806,7 @@ export class DungeonBoss {
         const turn = pose.fa - this.face;
         this.face += Math.atan2(Math.sin(turn), Math.cos(turn)) * mix;
         if (room.fight === 'on' && this.brain.hp > 0 && this.separatePlayer() && T.touchDmg > 0)
-          this.g.player.hurt(T.touchDmg, 'boss_touch', this);
+          this.hurtPlayer(T.touchDmg, 'boss_touch', this);
       }
       this.draw(dt, t, pose?.walk);
       return;
@@ -591,7 +834,7 @@ export class DungeonBoss {
         for (const e of this.brain.step(dt, { boss: this, players: active, lastHitBy: this.lastHitBy, minionsAlive }))
           this.handle(e, party);
       }
-      if (!['telegraph', 'boneReturn', 'spin'].includes(this.brain.state)) this.clearTelegraph();
+      if (this.debugWarning == null && !['telegraph', 'boneReturn', 'spin'].includes(this.brain.state)) this.clearTelegraph();
       const targetId = pickTarget(this, active, this.lastHitBy);
       const target = active.find(p => p.id === targetId);
       if (target && !this.reentry && this.brain.state === 'chase'){
@@ -614,56 +857,228 @@ export class DungeonBoss {
     }
     if (this.brain.hp > 0 && (room.fight === 'intro' || room.fight === 'on') &&
         this.separatePlayer() && room.fight === 'on' && T.touchDmg > 0)
-      this.g.player.hurt(T.touchDmg, 'boss_touch', this);
+      this.hurtPlayer(T.touchDmg, 'boss_touch', this);
     this.walking = walking;
     this.draw(dt, t, walking);
   }
 
+  keepPhaseSprites(...items){
+    this.phaseSprites = (this.phaseSprites ?? []).filter(item => this.combat.sprites.has(item));
+    this.phaseSprites.push(...items.filter(Boolean));
+  }
+
+  clearJointOffsets(){
+    for (const [joint, rotation] of this.jointOffsets ?? []) joint.rotation.z = rotation;
+    this.jointOffsets = [];
+  }
+
+  drawCombat(now, protectedBeat){
+    const C = TUNING.combatFx, active = this.room.fight === 'on' && this.brain.hp > 0;
+    const low = active && this.combat.ratio < C.lowHp;
+    const angry = active && this.phaseAt != null;
+    this.combat.update();
+    this.combat.face(active && now < this.ouchUntil ? 'ouch' : low ? 'panic' : angry ? 'brag' : 'shock');
+    this.figure.position.x = this.figure.position.z = this.figure.rotation.x = this.figure.rotation.z = 0;
+    this.rim.intensity = angry ? TUNING.bossPunch.rimPower * THREE.MathUtils.smoothstep(now - this.phaseAt, 0, C.eyeMs) : 0;
+    if (!active) return;
+    if (low && now >= this.nextBreath){
+      this.nextBreath = now + C.breathMs;
+      this.talk.combatVoice('pant');
+      this.keepPhaseSprites(...this.combat.scatter('dust', this.combatPoint(1.85), C.breathCount,
+        4, C.exhaleMs, 4, C.dustScale, .65, -4));
+      this.keepPhaseSprites(this.combat.voice(this.combatPoint(2.4), this.combat.language('แฮ่ก…', 'Puff…'), C.exhaleMs, true));
+    }
+    if (reducedCombatMotion() || protectedBeat) return;
+
+    if (low){
+      this.figure.rotation.z = THREE.MathUtils.degToRad(C.shoulderDeg) * Math.sin((now - this.lowAt) * Math.PI * 2 / C.breathMs);
+      (this.joints ?? []).forEach((joint, i) => {
+        this.jointOffsets.push([joint, joint.rotation.z]);
+        joint.rotation.z += (i ? -1 : 1) * THREE.MathUtils.degToRad(C.jointDeg) *
+          Math.sin((now - this.lowAt) * Math.PI * 2 / C.jointMs);
+      });
+    }
+    const r = this.recoil;
+    if (!r) return;
+    const age = now - r.now;
+    const length = r.strong ? C.settleHeavyMs : C.settleNormalMs;
+    if (age >= length){ this.recoil = null; return; }
+    const peak = r.strong ? C.leanHeavy : C.leanNormal;
+    const attack = 1 - (1 - Math.min(1, age / C.recoilOutMs)) ** 3;
+    const progress = Math.max(0, (age - C.recoilOutMs) / (length - C.recoilOutMs));
+    const move = attack * (1 - THREE.MathUtils.smoothstep(progress, 0, 1));
+    const lean = progress <= .5 ? THREE.MathUtils.lerp(peak * attack, -C.reboundDeg, THREE.MathUtils.smoothstep(progress, 0, .5)) :
+      THREE.MathUtils.lerp(-C.reboundDeg, 0, THREE.MathUtils.smoothstep(progress, .5, 1));
+    const shift = move * (r.strong ? C.recoilHeavy : C.recoilNormal) / this.scale;
+    this.figure.position.x = Math.sin(r.angle) * shift;
+    this.figure.position.z = Math.cos(r.angle) * shift;
+    this.figure.rotation.z += THREE.MathUtils.degToRad(lean * Math.cos(r.angle));
+    this.figure.rotation.x = THREE.MathUtils.degToRad(lean * Math.sin(r.angle));
+  }
+
+  releaseWorldMesh(mesh){
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+
+  clearWorldCombat(){
+    this.clearBoneTrail();
+    for (const mesh of [this.crack?.mesh, ...(this.wind ?? [])])
+      if (mesh) this.releaseWorldMesh(mesh);
+    this.crack = this.wind = null;
+  }
+
+  clearBoneTrail(){
+    for (const entry of this.boneTrail ?? []) this.releaseWorldMesh(entry.sprite);
+    this.boneTrail = null;
+    this.nextBoneSample = 0;
+  }
+
+  atlasTile(x, y){
+    const texture = new THREE.TextureLoader().load(new URL('../../../img/fx/boss-combat.webp', import.meta.url).href);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.repeat.set(.5, .5);
+    texture.offset.set(x, y);
+    return texture;
+  }
+
+  stompFx(){
+    attack(this.g.sound, 'stomp');
+    if (!TUNING.combatFx.bossPreview) return;
+    if (this.crack) this.releaseWorldMesh(this.crack.mesh);
+    const radius = this.hitRadius;
+    const mesh = decal(new THREE.PlaneGeometry(radius * 2, radius * 2), '#F5E6D3', 1);
+    mesh.material.map = this.crackAtlas ??= this.atlasTile(.5, 0);
+    mesh.position.set(this.x, FLOOR + .065, this.z);
+    this.room.group.add(mesh);
+    this.crack = { mesh, now: performance.now() };
+    this.combat.scatter('dust', this.combatPoint(0), TUNING.combatFx.stompDustCount, 7, TUNING.combatFx.dustMs, 7,
+      TUNING.combatFx.dustScale);
+  }
+
+  drawWorldCombat(now){
+    const C = TUNING.combatFx;
+    if (!C.bossPreview || this.brain.hp <= 0){
+      this.clearWorldCombat();
+      return;
+    }
+    if (this.crack){
+      const { mesh, now: start } = this.crack, age = now - start;
+      if (age >= C.crackMs){ this.releaseWorldMesh(mesh); this.crack = null; }
+      else {
+        mesh.scale.setScalar(reducedCombatMotion() ? 1 : 1 - (1 - Math.min(1, age / C.crackExpandMs)) ** 3);
+        mesh.material.opacity = 1 - THREE.MathUtils.smoothstep(age, C.crackExpandMs, C.crackMs);
+      }
+    }
+
+    if (this.motion()?.beat === 'spin' && !reducedCombatMotion()){
+      if (!this.wind){
+        const radius = this.T.spinRange;
+        this.wind = ['#FFC94D', '#F5E6D3'].map((color, i) => {
+          const outer = radius - i * this.V.teleEdgeWidth * 2;
+          const mesh = decal(new THREE.RingGeometry(outer - this.V.teleEdgeWidth, outer, 48, 1, 0, Math.PI / 2), color, .8);
+          this.room.group.add(mesh);
+          return mesh;
+        });
+      }
+      this.wind.forEach((mesh, i) => {
+        mesh.position.set(this.x, FLOOR + .08, this.z);
+        mesh.rotation.y = now / C.windTurnMs * Math.PI * 2 + i * Math.PI;
+      });
+    } else if (this.wind){
+      this.wind.forEach(mesh => this.releaseWorldMesh(mesh));
+      this.wind = null;
+    }
+
+    if (!this.flight || reducedCombatMotion()){
+      this.clearBoneTrail();
+      return;
+    }
+    if (!this.boneTrail){
+      this.boneTrail = Array.from({ length: C.boneSamples }, () => {
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: this.boneAtlas ??= this.atlasTile(0, .5), color: '#FFC94D',
+          transparent: true, depthWrite: false, toneMapped: false
+        }));
+        sprite.visible = false;
+        sprite.scale.setScalar(this.scale / 3);
+        this.room.group.add(sprite);
+        return { sprite, now: -Infinity };
+      });
+    }
+    if (now >= this.nextBoneSample){
+      const entry = this.boneTrail.shift();
+      entry.sprite.position.copy(this.bone.position);
+      entry.now = now;
+      this.boneTrail.push(entry);
+      this.nextBoneSample = now + C.boneSampleMs;
+    }
+    for (const entry of this.boneTrail){
+      const opacity = Math.max(0, 1 - (now - entry.now) / C.boneTrailMs);
+      entry.sprite.visible = opacity > 0;
+      entry.sprite.material.opacity = opacity;
+    }
+  }
+
   draw(dt, t, walking){
     const { brain, room, V } = this;
-    this.reactFor = Math.max(0, this.reactFor - dt);
+    const now = performance.now(), motion = this.motion();
+    const protectedBeat = motion && !['down','dizzy','up','dazed'].includes(motion.beat);
+    if ((protectedBeat && this.reaction !== 'reach') || brain.hp <= 0) this.reactFor = 0;
+    const frozen = now < this.freezeUntil && !protectedBeat && !reducedCombatMotion();
+    if (!frozen) this.reactFor = Math.max(0, (this.reactFor || 0) - dt);
     const reaction = this.reactFor > 0 ? this.reaction : '';
-    const dizzy = brain.state === 'dizzy';
-    const stomping = brain.state === 'summon';
+    const beat = room.fight === 'intro' ? 'intro' : protectedBeat ? motion.beat :
+      reaction || motion?.beat || (walking ? 'walk' : 'idle');
+    const time = beat === 'intro' ? this.phase() * 3 : beat === motion?.beat ? motion.time : beat === 'reach' ? 1.3 - this.reactFor :
+      ['hit','back','cheer'].includes(beat) ? (1 - this.reactFor / this.reactionDuration) *
+        (this.actions?.[clips[beat]]?.getClip().duration || this.reactionDuration) : undefined;
+    const dizzy = room.fight === 'on' && brain.state === 'dizzy';
+    const stomping = room.fight === 'on' && brain.state === 'summon';
     if (stomping && this.drawnState !== 'summon'){
-      this.stompAt = t;
-      cue(this.g, 'summon');
-      puffAt(this.x, this.z, this.scale);
+      this.pushAt = now;
+      windup(this.g.sound, this.T.phase2PauseSec - TUNING.bossMotion.landMs / 1000);
     }
+    if (brain.state === 'hold' && this.drawnState === 'summon') puffAt(this.x, this.z, this.scale);
     if (dizzy && this.drawnState !== 'dizzy') cue(this.g, 'dizzy');
+    const landed = stomping && this.phase() >= 1 - TUNING.bossMotion.landMs / (this.T.phase2PauseSec * 1000);
+    if ((landed && !this.stompLanded) || (!stomping && this.drawnState === 'summon' && !this.stompLanded))
+      this.stompFx();
+    this.stompLanded = landed;
     this.drawnState = brain.state;
-    const now = performance.now();
     for (const [material, [color, intensity]] of this.flashMaterials ?? []){
       const flash = now < this.flashUntil;
       material.emissive.copy(flash ? CREAM : color);
       material.emissiveIntensity = flash ? 1 : intensity;
     }
-    const phase = stomping ? THREE.MathUtils.clamp((t - this.stompAt) / this.T.phase2PauseSec, 0, 1) :
+    const phase = stomping ? this.phase() :
       Number(brain.summoned || (this.g.net.guest && this.minions.length > 0));
     for (const material of this.eyes ?? []){
       material.color.copy(SUN).lerp(AMBER, phase);
-      material.emissive.copy(material.color);
+      const angry = brain.hp > 0 && this.phaseAt != null ?
+        THREE.MathUtils.smoothstep(now - this.phaseAt, 0, TUNING.combatFx.eyeMs) : 0;
+      material.color.lerp(CREAM, angry);
+      material.emissive.copy(material.color).lerp(BERRY_LIGHT, angry * .5);
     }
-    const beat = room.fight === 'intro' ? 'intro' : stomping ? 'stomp' : reaction ||
-      (brain.state === 'dead' ? 'fallen' : brain.state === 'sulk' ? 'sulk' : dizzy ? 'dizzy' : walking ? 'walk' : 'idle');
-    const frozen = now < this.freezeUntil;
-    if (!frozen) this.model.position.set(this.x, FLOOR, this.z);
+    this.model.position.set(this.x, FLOOR, this.z);
     const auraVisible = this.auraHeight > 0 && this.model.visible && brain.hp > 0 &&
       (room.fight === 'intro' || room.fight === 'on');
     this.aura.update(dt, this.model, this.auraHeight, auraVisible,
-      auraAttack(brain.state) || reaction === 'bone' || reaction === 'spin');
-    if (frozen) return;
-    this.play(beat, ['idle', 'dizzy', 'walk', 'fallen'].includes(beat));
-    this.mixer?.update(dt);
+      auraAttack(brain.state) || beat === 'bone' || beat === 'spin');
+    this.stars.visible = dizzy;
+    this.clearJointOffsets();
+    if (!frozen){
+      this.play(beat, beat === 'idle' || beat === 'walk', time);
+      this.mixer?.update(dt);
+    }
+    this.drawCombat(now, protectedBeat || room.fight === 'intro');
     // The intro shows off to whoever is watching: on every device he faces that device's player (looks only, no game effect).
     this.model.rotation.y = room.fight === 'intro' ? yaw(this, this.g.player.body) : this.face;
-    this.figure.position.y = reaction === 'back' ? Math.sin(Math.PI * Math.min(1, this.reactFor / this.reactionDuration)) * .25 : 0;
-    this.figure.rotation.z = dizzy && !reaction ? Math.sin(t * 12) * .13 : 0;
     this.shadow.position.set(this.x, FLOOR + .03, this.z);
     this.back.position.set(this.x, FLOOR + .059, this.z);
     this.back.rotation.y = this.face;
     this.back.visible = room.fight === 'on' && dizzy;
-    this.stars.visible = dizzy;
     if (dizzy) this.stars.children.forEach((star, i) => {
       const a = t * 5 + i * Math.PI * 2 / 3;
       star.position.set(this.x + Math.sin(a) * .49 * this.scale, FLOOR + (1.8 + Math.sin(a * 2) * .08) * this.scale,
@@ -671,11 +1086,18 @@ export class DungeonBoss {
       star.scale.setScalar(this.scale);
       star.quaternion.copy(this.g.camera.quaternion);
     });
-    if (this.telegraph){
+    if (this.debugWarning != null && now - this.debugWarning > this.telegraphMs) this.clearTelegraph();
+    if (this.telegraph?.material.uniforms){
+      this.telegraph.material.uniforms.elapsed.value = this.debugWarning != null ?
+        Math.min(1, (now - this.debugWarning) / this.telegraphMs) :
+        brain.state === 'spin' ? 1 : this.phase();
+    } else if (this.telegraph){
       const pulse = (1 + Math.sin(t * V.telePulseRate)) / 2;
       this.telegraph.material.opacity = THREE.MathUtils.lerp(V.teleOpacityMin, V.teleOpacityMax, pulse);
     }
     this.bone.visible = !!this.flight;
+    if (this.flight?.pass === 1 && !['bone', 'boneReturn'].includes(brain.state) && !this.g.net.guest)
+      this.flight = null;
     if (this.flight){
       const f = this.flight, a = f.area;
       f.age += dt;
@@ -686,8 +1108,9 @@ export class DungeonBoss {
       this.bone.rotation.set(0, a.face, t * 19);
       if (u === 1 && (f.pass === 2 || !['bone', 'boneReturn'].includes(brain.state))) this.flight = null;
     }
+    this.drawWorldCombat(now);
     this.puffFor = Math.max(0, (this.puffFor || 0) - dt);
-    if ((walking || reaction === 'spin') && this.puffFor === 0){
+    if ((walking || beat === 'spin') && this.puffFor === 0){
       puffAt(this.x, this.z, 1.6 * this.scale);
       this.puffFor = TUNING.dungeonFx.puffInterval;
     }

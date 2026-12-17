@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { TUNING } from '../../data/tuning.js';
 import { playYear, yearBand } from '../../core/school-year.js';
 import { i18n } from '../../core/i18n.js';
+import { leverInReach, pullAction } from './lever.js';
 import { reachableChests } from './chests.js';
 import { EXPLORE } from './explore-data.js';
 import { acceptsExploreSnapshot, ExploreState } from './explore-state.js';
 import { ExploreView, tr, words } from './explore-view.js';
+import { Journal } from './journal.js';
 import { contains, FLOOR } from './layout.js';
 
 const RETRY_MS = 1000; // Resend unacknowledged actions over the event transport.
@@ -32,8 +34,17 @@ export class DungeonExplore {
       return { def, x: world.wx(x), z: world.wx(z) };
     });
     this.view = new ExploreView(this);
+    room.journal = new Journal(room, this.view.hud);
     i18n.onChange(() => this.view.render());
     addEventListener('keydown', e => this.key(e), { capture: true });
+    const pull = event => {
+      if (!this.use()) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    const action = document.getElementById('bMine');
+    action.addEventListener('pointerdown', pull, true);
+    action.addEventListener('click', event => { if (!event.detail) pull(event); });
     this.view.updateHud();
   }
   get door(){ return this.snapshot?.doors[door.id]; }
@@ -96,8 +107,7 @@ export class DungeonExplore {
     return dir.lengthSq() === 0 || !world.raycast(origin, dir, dir.length());
   }
   allowedLever(p){
-    return !this.room.lever.on && Math.abs(p.y - FLOOR) < TUNING.dungeonRoom.reach &&
-      distance(this.room.lever, p) < TUNING.dungeonRoom.reach;
+    return leverInReach(this.room.lever, p, TUNING.dungeonRoom.reach);
   }
   key(event){
     if (this.view.mode){
@@ -105,18 +115,31 @@ export class DungeonExplore {
       return;
     }
     if (event.code !== 'KeyE' || event.repeat || isEditor(event.target) || this.blocked()) return;
-    const p = this.game.player.body;
-    const targets = reachableChests(this.room).map(chest => ({ point: chest.position, use: chest.open }));
-    const target = this.pick(p);
-    if (target) targets.push({ point: target, use: () => this.activate(target) });
-    if (this.allowedLever(p)) targets.push({ point: this.room.lever, use: () => {
-      if (!this.net.guest) this.room.pullLever();
-    } });
-    targets.sort((a, b) => distance(p, a.point) - distance(p, b.point));
-    if (!targets.length) return;
+    if (!this.use()) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    targets[0].use();
+  }
+  nearby(){
+    if (this.blocked()) return null;
+    const p = this.game.player.body, room = this.room;
+    if (this.allowedLever(p)) return { id:'lever', text:words('ดึงคันโยก','Pull lever'),
+      mark:room.handle.children.at(-1), use:() => pullAction(this) };
+    const choices = reachableChests(room).map(chest => ({ id:'secretChest', text:words('เปิดหีบลับ','Open chest'),
+      point:chest.position, height:TUNING.dungeonUi.chestAnchor, use:chest.open }));
+    const target = this.pick(p);
+    if (target) choices.push({ id:target.def.id, text:tr(target.def.name), point:target,
+      mark:target.mark, height:TUNING.dungeonUi.doorAnchor, use:() => this.activate(target) });
+    if (choices.length) return choices.sort((a,b) => distance(p,a.point)-distance(p,b.point))[0];
+    if (room.prompt === 'dunLocked') return { id:'locked', text:words('ประตูล็อกอยู่','Door locked'),
+      point:room.doors.bigDoor, height:TUNING.dungeonUi.doorAnchor };
+    return null;
+  }
+  use(id){
+    const action = this.nearby();
+    if (!action?.use || (id && action.id !== id)) return false;
+    action.use();
+    this.room.journal.position(this.nearby());
+    return true;
   }
   visible(target){
     const { camera } = this.game;
@@ -130,16 +153,9 @@ export class DungeonExplore {
       this.allowed(target, p) && this.visible(target)).sort((a, b) => distance(p, a) - distance(p, b))[0];
   }
   position(){
-    const p = this.game.player.body;
-    this.target = this.blocked() ? null : this.pick(p);
-    for (const target of this.targets) if (target.mark) target.mark.visible = target === this.target;
-    const b = this.view.target;
-    b.hidden = !this.target;
-    if (this.target){
-      const label = '✦ ' + tr(this.target.def.name) + ' [E]';
-      if (b.textContent !== label) b.textContent = label;
-      b.dataset.target = this.target.def.id;
-    }
+    const action = this.nearby();
+    for (const target of this.targets) if (target.mark) target.mark.visible = target.mark === action?.mark;
+    this.room.journal.position(action);
   }
   activate(target){
     if (this.blocked() || !target || !this.allowed(target, this.game.player.body) || !this.visible(target)) return;
@@ -182,8 +198,10 @@ export class DungeonExplore {
     if (run !== this.state.run || !Number.isSafeInteger(req) || req < 1) return;
     const rev = this.state.rev;
     const target = this.targets.find(t => t.def.id === (k === 'dExplore' ? id : door.id));
-    const result = this.state.request(sender, message, () =>
-      op === 'close' && k === 'dPuzzle' || this.allowed(target, this.remotePlayer(sender)));
+    const result = this.state.request(sender, message, () => {
+      if (k === 'dExplore' && id === 'lever') return this.allowedLever(this.remotePlayer(sender));
+      return op === 'close' && k === 'dPuzzle' || this.allowed(target, this.remotePlayer(sender));
+    }, () => this.room.pullLever());
     const reply = { ...this.state.snapshot(), to: sender, req, result, ...this.state.reply(sender, req) };
     if (rev !== this.state.rev) this.publish();
     if (sender === this.playerId) this.receive(reply);
@@ -221,10 +239,7 @@ export class DungeonExplore {
       }
       if (previous && previous.run === snapshot.run){
         const found = EXPLORE.interactables.find(spot => snapshot.found.includes(spot.id) && !previous.found.includes(spot.id));
-        if (found){
-          const count = words('สำรวจแล้ว ', 'Explored ') + snapshot.found.length + '/' + EXPLORE.interactables.length;
-          this.game.hud.say('✦ ' + tr(found.name) + ' · ' + count, 2300);
-        }
+        if (found && !initial) this.room.journal.found(found);
       }
       this.view.render();
     }

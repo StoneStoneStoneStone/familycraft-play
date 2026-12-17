@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>FamilyCraft · Bone Bud</title>
+<script>
+  const params = new URLSearchParams(location.search);
+  params.set('room', 'dungeon');
+  if (params.has('debug')) params.set('bossTest', '1');
+  location.replace('game.html?' + params);
+</script>

@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { TUNING } from '../../data/tuning.js';
 import { FLOOR, KEY_PLATE, KEY_PEDESTAL } from './layout.js';
 import { clayKey } from './key.js';
-import { KeySpotState, revealPose } from './key-spot-logic.js';
+import { KeySpotState, revealPose, plateGlow } from './key-spot-logic.js';
 import { tintProp } from './breakables.js';
 
 const tuning = TUNING.dungeonKeySpot;
@@ -22,6 +22,23 @@ function clayBox(parent, material, width, height, depth, radius, y){
   return box;
 }
 
+function glowRing(){
+  // Fade both edges of the band with vertex alpha.
+  const segments = 48, geometry = new THREE.RingGeometry(.54, .84, segments, 4);
+  const colors = [];
+  for (const alpha of [0, .35, 1, .35, 0]){
+    for (let i = 0; i <= segments; i++) colors.push(1, 1, 1, alpha);
+  }
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+  const ring = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    color: '#FFC94D', vertexColors: true, transparent: true, depthWrite: false, toneMapped: false
+  }));
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = .025;
+  ring.visible = false;
+  return ring;
+}
+
 export class DungeonKeySpot {
   constructor(room){
     this.room = room;
@@ -37,7 +54,9 @@ export class DungeonKeySpot {
     emblem.scale.set(.9, .9, .45);
     emblem.rotation.x = -Math.PI / 2;
     emblem.position.y = .115;
-    this.plateModel.add(emblem);
+    this.pulseTime = 0;
+    this.glow = glowRing();
+    this.plateModel.add(emblem, this.glow);
 
     const pedestal = new THREE.Group();
     pedestal.name = 'Split key pedestal';
@@ -52,16 +71,7 @@ export class DungeonKeySpot {
     });
     gold.emissiveIntensity = TUNING.dungeonLight.runeGlow;
     this.seam = clayBox(pedestal, gold.clone(), .052, .566, .81, .023, .29);
-    this.path = Array.from({ length: 8 }, (_, i) => {
-      const p = (i + 1) / 9;
-      const dot = new THREE.Mesh(new THREE.CircleGeometry(.061, 12), gold);
-      dot.position.set(lerp(this.plate.x, this.pedestal.x, p), FLOOR + .068,
-        lerp(this.plate.z, this.pedestal.z, p));
-      dot.rotation.x = -Math.PI / 2;
-      dot.visible = false;
-      return dot;
-    });
-    room.group.add(this.plateModel, pedestal, ...this.path);
+    room.group.add(this.plateModel, pedestal);
   }
 
   mount(pieces, wall){
@@ -73,6 +83,7 @@ export class DungeonKeySpot {
 
   press(){
     if (this.room.game.net.guest || !this.room.doors.key.open || !this.state.press()) return false;
+    this.glow.visible = false;
     this.sound();
     return true;
   }
@@ -80,6 +91,7 @@ export class DungeonKeySpot {
   receive(elapsed){
     if (Number.isFinite(elapsed) && elapsed >= 0 && elapsed < tuning.pressSec && this.state.elapsed === null) this.sound();
     this.state.receive(elapsed);
+    if (this.state.elapsed !== null) this.glow.visible = false;
   }
 
   sound(){
@@ -91,12 +103,15 @@ export class DungeonKeySpot {
 
   update(dt){
     this.state.advance(dt);
+    this.pulseTime += dt;
+    const glow = plateGlow(this.room.doors.key.open, this.state.elapsed, this.pulseTime, tuning.platePulseSec);
+    this.glow.visible = glow > 0;
+    this.glow.material.opacity = tuning.plateGlowOpacity * glow;
     const { press, split } = revealPose(this.state);
     this.plateModel.position.y = this.restY - tuning.plateDrop * press;
     this.halves.forEach((half, i) => {
       half.position.x = (i ? 1 : -1) * (.255 + tuning.splitDistance * split);
     });
-    this.path.forEach((dot, i) => { dot.visible = press >= (i + 1) / this.path.length; });
     this.seam.material.emissiveIntensity = lerp(TUNING.dungeonLight.runeGlow, tuning.seamGlow, press);
     this.seam.scale.y = lerp(1, .13, split);
     this.seam.position.y = lerp(.29, .044, split);
