@@ -112,7 +112,7 @@ export class Pulls {
   dropPeer(by){ for (const id of Object.keys(this.sessions)) this.drop(by, id); }
   hostHit(by, id, at){ if (!Object.hasOwn(this.sessions, id)) return; const s = this.sessions[id], B = TUNING.harvest.bar; if (!s.players.has(by)) return;
     const ms = performance.now(); if (ms - (s.last.get(by) ?? -1e9) < (B.tapGapMs ?? 150)) return; s.last.set(by, ms);   /* two taps closer than tapGapMs count once */
-    const el = this.now() - s.t0; if (!Number.isFinite(at) || at < 0 || Math.abs(at - el) > 2) at = el;   /* a press time far from the host's clock: judged on the host's own */
+    const el = this.now() - s.t0; if (!Number.isFinite(at) || at < 0 || Math.abs(at - el) > B.tapLagSec) at = el;   /* a press time far from the host's clock: judged on the host's own */
     const p = markerAt(at);
     if (s.zones.some(([a, b]) => p >= a && p <= b)) return this.resolve(s, by);
     if (by === this.g.net.id) this.missed(); else this.g.net.send({ k: 'pull', id, miss: by }); }

@@ -301,7 +301,7 @@ export default {
   applySnapshot(game, m){
     game.world.load(m.world); game.deco.clearAll();
     this.got = new Set(m.stars || []); this.meshes.forEach(s => s.visible = !this.got.has(s.userData.k)); game.hud.goal(this.got.size + '/' + this.total);
-    game.drops.clear(); for (const [uid, id, n, x, y, z] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false });
+    game.drops.clear(); for (const [uid, id, n, x, y, z, to] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false, ...(typeof to === 'string' && to && to.length <= 40 && { to }) });
     for (const c of [...game.farm.crops.values()]) game.farm.remove(c); game.farm.wet.clear(); game.farm.load(m.farm);
     if (this.fruitTrees && m.fruit && typeof m.fruit === 'object'){ this.fruitTrees.setTrees([]); this.fruitTrees.load(m.fruit); }   /* the host's apple trees (their crowns came with the world) */
     /* a guest sees the host's boat, built or not (the deck blocks came with the host's world) */
