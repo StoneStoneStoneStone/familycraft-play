@@ -38,7 +38,7 @@
 /* The giant pull bar (crop harvest Task 3, engine/ui/pull-bar.js; mockups fc-harvest-design/design/harvest/gen/bar.png + markers.png): the empty wooden
    bar (img/ui/harvest/bar.png, 1446 x 192) with its cream track, gold zones from zone.png stretched by border-image (the corners keep their shape),
    the carrot marker, helper hands above, the round cancel button at the right end. Lower middle, above the hotbar; JS (fit) sets left/width/bottom. */
-#pullBar{position:fixed;z-index:30;display:none;font-family:'Mitr','Prompt',sans-serif;color:#3A1F08;user-select:none;-webkit-user-select:none;touch-action:manipulation;--w:460px;--cancel:44px}
+#pullBar{position:fixed;z-index:30;display:none;font-family:'Mitr','Prompt',sans-serif;color:#3A1F08;user-select:none;-webkit-user-select:none;touch-action:manipulation;--w:460px;--cancel:46px}
 #pullBar.on{display:block;animation:pbIn .25s cubic-bezier(.2,1.4,.4,1) both}
 #pullBar .pbTop{display:flex;align-items:flex-end;justify-content:space-between;height:calc(var(--w) * .052 + 14px);margin:0 calc(var(--cancel) + 6px) 2px 6px}
 #pullBar .pbHint{display:inline-flex;align-items:baseline;gap:6px;height:calc(var(--w) * .052 + 12px);padding:0 4px;border:solid transparent;border-width:0 14px;border-image:url(../img/ui/dlg/name-plate.svg) 0 24 fill / 0 14px / 0 stretch;white-space:nowrap;line-height:calc(var(--w) * .052 + 12px);filter:drop-shadow(0 2px 0 rgba(58,31,8,.3))}

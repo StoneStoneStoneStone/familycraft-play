@@ -25,7 +25,7 @@ try {
     const checks = {}, detail = {};
     const T = TUNING.harvest;
     checks.tuning = T.giantChance === .005 && T.giantChanceFert === .03 && T.giantYield === 5 && T.bar?.lapSec === 1.4 && T.bar?.zoneMin === .10 && T.bar?.zoneMax === .25
-      && JSON.stringify(T.bar?.coopWidth) === '[0.2,0.4,0.6,0.75]' && T.bar?.missStamina === 8 && T.fertiliser?.rounds === 1 && T.fertiliser?.price > 0 && T.giantScale > 1;
+      && JSON.stringify(T.bar?.coopWidth) === '[0.2,0.4,0.6,0.75]' && T.bar?.missStamina === 8 && T.fertiliser?.rounds === 1 && T.fertiliser?.price === 3 && T.giantScale > 1;
     const admin = await (await fetch('admin.html', { cache: 'no-store' })).text();
     checks.admin = ['giantChance', 'giantChanceFert', 'giantYield', 'giantScale', 'lapSec', 'zoneMin', 'zoneMax', 'coopWidth', 'missStamina', 'rounds', 'price'].every(k => new RegExp('\\b' + k + "\\s*:\\s*'").test(admin));
     checks.item = ITEMS.fertiliser?.farm === 'fert' && /fertiliser\.png/.test(document.createElement('div').innerHTML = (await import('./engine/ui/hud.js')).iconOf('fertiliser')) && g.t('fertiliser') !== 'fertiliser';
@@ -65,6 +65,12 @@ try {
     detail.chance = [ra, !!ca.giant, rb, !!cb.giant, rc, !!cc.giant].join(',');
     checks.chance = ra && rb && rc && ca.giant === true && !cb.giant && !cc.giant && CROPS.carrot.giant === true && !CROPS.corn.giant;
     checks.giantDraw = !!ca.m && ca.m.scale.x > 1.5 && ca.m.scale.x === T.giantScale;
+    { /* the giant stands up out of the soil (fix round 1): about two thirds of the orange root is above the soil top (the group's origin) */
+      let lo = Infinity, hi = -Infinity;
+      ca.m.children.forEach(mesh => { const pos = mesh.geometry.attributes.position, col = mesh.material.color; if (!col || col.getHexString() !== 'ff882a') return;   /* farm.js orange: the root */
+        for (let i = 0; i < pos.count; i++){ const y = pos.getY(i); lo = Math.min(lo, y); hi = Math.max(hi, y); } });
+      detail.giantDraw = [lo.toFixed(3), hi.toFixed(3)].join(',');
+      checks.giantDraw = checks.giantDraw && hi > 0 && hi / (hi - lo) >= .6; }
 
     // zones: 1 player -> 1-2 zones each zoneMin..zoneMax; 2/3/4 players -> total coopWidth; 9 players -> .75; inside the track, never overlapping
     let zok = true, zbad = '';
@@ -87,7 +93,11 @@ try {
     { const bar = document.querySelector('#pullBar .pbBar').getBoundingClientRect(), m = document.getElementById('bMine').getBoundingClientRect(), cx = (bar.left + bar.right) / 2;
       const over = !(bar.right <= m.left || bar.left >= m.right || bar.bottom <= m.top || bar.top >= m.bottom);
       detail.layout = [bar.left | 0, bar.top | 0, bar.right | 0, bar.bottom | 0, m.left | 0, m.top | 0].join(',');
-      checks.layout = !over && bar.top > innerHeight * .45 && Math.abs(cx - innerWidth / 2) < innerWidth * .2; }
+      checks.layout = !over && bar.top > innerHeight * .45 && Math.abs(cx - innerWidth / 2) < innerWidth * .2;
+      const cb = document.querySelector('#pullBar .pbCancel'); detail.layout += ' cancel ' + cb.offsetWidth + 'x' + cb.offsetHeight;   /* layout size: the bar's open scale-in animation is not the button's size */
+      const hitsBtn = [...document.querySelectorAll('#act .btn')].map(e => e.getBoundingClientRect()).filter(r => r.width).some(r => [document.querySelector('#pullBar .pbRow').getBoundingClientRect()].some(q => q.left < r.right && r.left < q.right && q.top < r.bottom && r.top < q.bottom));
+      detail.layout += hitsBtn ? ' HITS an action button' : '';
+      checks.layout = checks.layout && cb.offsetWidth >= 44 && cb.offsetHeight >= 44 && !hitsBtn; }   /* never on top of the jump / main / bag buttons */   /* kid-safe tap size */
 
     // miss: stamina -8, the crop stays, the bar stays; a boing
     const restM = TUNING.stamina.restIdle; TUNING.stamina.restIdle = 0;   /* no resting back up while the cost is measured */

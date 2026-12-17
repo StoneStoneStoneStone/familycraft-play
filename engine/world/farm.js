@@ -116,9 +116,14 @@ function bakeCrop(key, type, stage, giant = false){
   if (type === 'carrot'){
     if (!stage) sprout();
     else {
-      const shoulder = [0, 0, .045, .18][stage];
+      const big = giant && stage === 3, shoulder = big ? .31 : [0, 0, .045, .18][stage];
       if (stage === 2) part('ball', orange, 0, -.018, 0, .18, .126, .17);
-      if (stage === 3) part('box', orange, 0, .055, 0, .27, .25, .25);
+      if (stage === 3 && !big) part('box', orange, 0, .055, 0, .27, .25, .25);
+      if (big){   /* the giant (Task 3 fix): a round root like its gold card, about two thirds above the soil (y 0): fat body, narrowing lower part, tip */
+        part('ball', orange, 0, .17, 0, .3, .3, .3);
+        part('ball', orange, 0, .03, 0, .22, .26, .22);
+        part('ball', orange, 0, -.07, 0, .11, .16, .11);
+      }
       const fronds = stage + 2;
       for (let i = 0; i < fronds; i++){
         const a = i * Math.PI * 2 / fronds, dx = Math.cos(a), dz = Math.sin(a);
@@ -222,11 +227,11 @@ function bakeCrop(key, type, stage, giant = false){
 
   if (giant && type === 'carrot' && stage === RIPE){   /* the giant's smiling face (owner OK'd 2026-12-16: a face on giant crops only), on the shoulder's front (+z) */
     for (const side of [-1, 1]){
-      part('ball', '#3a2214', side * .052, .1, .126, .044, .052, .02);
-      part('ball', '#fff8ec', side * .047, .112, .135, .014, .014, .008);
-      part('ball', '#ff9a8a', side * .088, .066, .126, .042, .026, .012);
+      part('ball', '#3a2214', side * .052, .2, .136, .044, .052, .02);
+      part('ball', '#fff8ec', side * .047, .212, .145, .014, .014, .008);
+      part('ball', '#ff9a8a', side * .09, .158, .118, .042, .026, .012, 0, side * .55);
     }
-    part('smile', '#3a2214', 0, .07, .128, .07, .07, .04);
+    part('smile', '#3a2214', 0, .165, .146, .07, .07, .04);
   }
   const geometries = new Map();
   for (const [color, pieces] of parts){

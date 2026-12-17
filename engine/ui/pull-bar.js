@@ -49,10 +49,12 @@ export class PullBar {
   update(){ const v = this.view; if (!v) return; const p = markerAt(performance.now() / 1000 - v.t0);
     this.marker.style.left = (p * 100).toFixed(2) + '%';
     this.el.classList.toggle('over', v.zones.some(([a, b]) => p >= a && p <= b)); }   /* the marker over the gold: the gold glows a little */
-  /* lower middle, above the hotbar, clear of the main button (and of the walk stick when there is room) */
+  /* lower middle, above the hotbar, clear of the action buttons (and of the walk stick when there is room) */
   fit(){ const $ = id => document.getElementById(id), hot = $('bar')?.getBoundingClientRect(), main = $('bMine')?.getBoundingClientRect(), W = innerWidth, H = innerHeight;
-    const top = hot && hot.height ? hot.top : H - 70, right = main && main.width ? main.left - 10 : W - 10;
-    const room = Math.max(160, 2 * Math.min(W / 2 - 10, right - W / 2)), w = Math.min(560, W * .62, room), cancel = Math.round(Math.max(34, Math.min(48, w * .085)));
+    const top = hot && hot.height ? hot.top : H - 70;
+    /* clear of every action button near the bar's row (the main button, the jump button above it...), not only #bMine */
+    const near = [main, ...[...document.querySelectorAll('#act .btn')].map(e => e.getBoundingClientRect())].filter(r => r && r.width && r.bottom > top - 130 && r.top < top), right = Math.min(W - 10, ...near.map(r => r.left - 10));
+    const room = Math.max(160, 2 * Math.min(W / 2 - 10, right - W / 2)), w = Math.min(560, W * .62, room), cancel = Math.round(Math.max(44, Math.min(52, w * .085)))   /* kid-safe: never under 44 px */;
     const s = this.el.style; s.setProperty('--w', Math.round(w - cancel - 6) + 'px'); s.setProperty('--cancel', cancel + 'px');
     s.left = Math.round(W / 2 - w / 2) + 'px'; s.width = Math.round(w) + 'px'; s.bottom = Math.round(H - top + 6) + 'px'; }
 }
