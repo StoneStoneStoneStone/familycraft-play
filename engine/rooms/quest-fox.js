@@ -7,6 +7,9 @@ import * as THREE from 'three';
 import { i18n } from '../core/i18n.js';
 import { TUNING } from '../data/tuning.js';
 import { iconOf } from '../ui/hud.js';
+import { batteryNeed, canRace, WORDS as BW } from './battery-logic.js';
+import { openBench, openCircuit } from '../ui/battery-games.js';
+import { BLOCK } from '../world/voxel.js';
 
 const PARTS = [
   { id: 'frame',  item: 'planks', n: () => TUNING.fox.framePlanks, th: 'ฐานรถ', en: 'Frame',      done: 'D1', sound: 'place' },
@@ -20,26 +23,37 @@ const T = {
         D3: 'แถบท้ายรถจี๊ดกว่าหางฉันอีก!', F1: 'รถเสร็จแล้ว ชูธงเลย!', F2: 'พร้อมซิ่งเมื่อไหร่ มาคุยกับฉันนะ!', W1: 'เอาแบบเพิงช่างไปให้บีเวอร์เลย!',
         help: 'ช่วยซ่อม', later: 'ไว้ก่อน', next: 'ต่อไป', close: 'ปิด', fit: 'ใส่',
         g_offer: 'คุยกับจิ้งจอกซิ่ง', g_frame: 'ทำฐานรถ: ไม้แผ่น {a}/{b}', g_wheels: 'ใส่ล้อ: หิน {a}/{b}', g_rear: 'ใส่ท้ายรถ: ไม้แผ่น {a}/{b}', g_open: 'คุยกับจิ้งจอกซิ่งเพื่อแข่งรถ', g_won: 'เอาแบบไปให้บีเวอร์ (เร็วๆ นี้)',
-        apples: 'จิ้งจอกซิ่งให้แอปเปิล {n} ลูก', plan: 'ได้ "แบบเพิงช่างบีเวอร์"' },
+        apples: 'จิ้งจอกซิ่งให้แอปเปิล {n} ลูก', plan: 'ได้ "แบบเพิงช่างบีเวอร์"',
+        /* battery step (owner 2026-12-16, S1; wording checked against KS2: โลหะ, ไฟฟ้า, วงจร; iron + copper from 2026-12-17) */
+        B1: 'รถเสร็จแล้ว แต่ไฟหน้ายังมืดตื๋อ ไม่มีไฟฟ้าเลย!', B2: 'เคล็ดลับนะ: ทองแดงกับเหล็ก โลหะสองชนิดที่ต่างกัน มีครีมเคมีคั่นกลาง กลายเป็นแบตเตอรี่!',
+        H1: 'เหล็กสีเทาซ่อนอยู่ใต้หิน ใช้อีเต้อขุดลงไปนะ!', H2: 'ทองแดงสีส้มซ่อนอยู่ใต้หิน ขุดลงไปเลย!', B3: 'ของครบแล้ว! ไปที่รถแล้วกดทำแบตเตอรี่เลย!',
+        B5: 'ทำแบตเองได้ด้วย! เก่งกว่าฉันอีกนะเนี่ย', B6: 'ใส่แบตแล้วต่อวงจรให้ครบ ไฟฟ้าจะไหลครบวงเลย!', B7: 'ไฟติดแล้ว! รถฉันตาโตกว่าฉันอีก!',
+        J1: 'รถเราแข่งได้แล้ว แต่ไฟหน้ายังมืดอยู่ ช่วยทำแบตเตอรี่ให้หน่อยได้ไหม?', helpBat: 'ช่วยทำ', race: 'แข่งเลย',
+        make: 'ทำแบตเตอรี่', fitBat: 'ใส่แบตเตอรี่', g_bat: 'ทำแบตเตอรี่: เหล็ก {a}/{b} · ทองแดง {c}/{d}', g_make: 'ไปที่รถแล้วกดทำแบตเตอรี่', g_fit: 'ใส่แบตเตอรี่ที่รถ' },
   en: { O1: "I'm fast, but my kart is still in pieces!", O2: 'Will you find the bits to build my kart?', A1: "Let's start with the frame!",
         T1: 'Use your axe on a tree past the pit!', T2: 'Turn a log into planks in the crafting menu!', T3: 'Use your pickaxe on the rock south of the pit!',
         R1: "We're a bit short, so let's find some more!", D0: 'Walk up to the kart and press Fit part!', D1: "That's a sturdy frame for my fluffy tail!", D2: 'Wheels on, paws off!',
         D3: 'Those stripes are flashier than my tail!', F1: 'Kart complete, raise the banner!', F2: "Talk to me when you're ready to race!", W1: 'Take the workshop plan to Beaver!',
         help: 'Help fix it', later: 'Not now', next: 'Next', close: 'Close', fit: 'Fit',
         g_offer: 'Talk to Zoomy Fox', g_frame: 'Build the frame: planks {a}/{b}', g_wheels: 'Fit the wheels: stone {a}/{b}', g_rear: 'Fit the rear: planks {a}/{b}', g_open: 'Talk to Zoomy Fox to race', g_won: 'Take the plan to Beaver (coming soon)',
-        apples: 'Zoomy Fox gives you {n} apples', plan: 'You got "Beaver\'s Workshop Plan"' }
+        apples: 'Zoomy Fox gives you {n} apples', plan: 'You got "Beaver\'s Workshop Plan"',
+        B1: "The kart's built, but the lamps are dead dark. No electricity!", B2: 'Secret trick: copper and iron, two different metals, with paste between. That makes a battery!',
+        H1: 'Grey iron hides under the rock. Dig down with your pickaxe!', H2: 'Orange copper hides under the rock. Dig down!', B3: 'Got it all! Go to the kart and press Make battery!',
+        B5: 'You made a battery yourself! Even cleverer than me!', B6: 'Fit it and complete the circuit, and electricity flows all the way round!', B7: "Lamps on! My kart's got bigger eyes than me!",
+        J1: 'The kart races, but its lamps are still dark. Will you make it a battery?', helpBat: 'Help', race: 'Race now',
+        make: 'Make battery', fitBat: 'Fit battery', g_bat: 'Make a battery: iron {a}/{b} · copper {c}/{d}', g_make: 'Go to the kart and press Make battery', g_fit: 'Fit the battery in the kart' }
 };
-const FACE = { O1: 'grin', O2: 'wow', A1: 'grin', T1: 'grin', T2: 'wow', T3: 'grin', R1: 'wow', D0: 'grin', D1: 'clap', D2: 'clap', D3: 'wow', F1: 'clap', F2: 'grin', W1: 'clap' };
+const FACE = { O1: 'grin', O2: 'wow', A1: 'grin', T1: 'grin', T2: 'wow', T3: 'grin', R1: 'wow', D0: 'grin', D1: 'clap', D2: 'clap', D3: 'wow', F1: 'clap', F2: 'grin', W1: 'clap', B1: 'oops', B2: 'explain', H1: 'point', H2: 'point', B3: 'grin', B5: 'battery', B6: 'dare', B7: 'laugh', J1: 'oops' };
 
 export class FoxQuest {
   // npc: the entry from Npcs.add (its prop is the kart, built with named parts); plot: the scene from buildRacePlot (has the banner)
   constructor(game, npc, plot, saved, spots, lap){
     this.g = game; this.lap = lap ? lapPath(game.world, lap) : null; this.lapS = 0; this.kartY = npc.prop.position.y; this.npc = npc; this.banner = plot.userData.banner; this.spots = spots; this.kart = npc.prop; npc.quest = this;
-    this.s = Object.assign({ stage: 0, accepted: false, t0: 0, won: false, apples: false }, saved || {});   // stage: 0..2 = next part to fit, 3 = kart built
+    this.s = Object.assign({ stage: 0, accepted: false, t0: 0, won: false, apples: false, batReq: false, lit: false, batJob: false }, saved || {});   // stage: 0..2 = next part to fit, 3 = kart built; batReq: built after the battery step existed, so the lamps must be lit before racing; batJob: an older kart took the lamps as a bonus job
     this.ghost = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .34, depthWrite: false, roughness: 1 });
     this.glow = new THREE.MeshStandardMaterial({ color: '#FFC94D', emissive: '#ffb300', emissiveIntensity: .5, transparent: true, opacity: .5, depthWrite: false });
     for (const p of PARTS) this.kart.userData.parts[p.id].traverse(o => { if (o.isMesh){ o.userData.solid = o.material; o.userData.shadow = o.castShadow; } });
-    this.bannerY = this.banner.position.y; this.rise = this.s.stage >= 3 ? 1 : 0;
+    this.lamps0(); this.bannerY = this.banner.position.y; this.rise = canRace(this.s) ? 1 : 0;
     this.btn = document.createElement('button'); this.btn.className = 'npc-talk fit'; this.btn.hidden = true; this.btn.onclick = () => this.fit(); document.body.appendChild(this.btn);
     const m = this.mark = new THREE.Group(), cone = new THREE.Mesh(new THREE.ConeGeometry(.22, .42, 4), new THREE.MeshStandardMaterial({ color: '#FFC94D', emissive: '#ffb300', emissiveIntensity: .7 })); cone.rotation.x = Math.PI; m.add(cone); game.scene.add(m);
     game.bus.on('inv', () => this.refresh()); this.paint(); this.refresh();
@@ -49,14 +63,17 @@ export class FoxQuest {
   have(){ const p = this.part(); return p ? this.g.inv.count(p.item) : 0; }
   // kart looks: fitted parts solid, the next one glowing, later ones faint
   paint(){ PARTS.forEach((p, i) => this.kart.userData.parts[p.id].traverse(o => { if (!o.isMesh) return; const solid = i < this.s.stage; o.material = solid ? o.userData.solid : i === this.s.stage && this.s.accepted ? this.glow : this.ghost; o.castShadow = solid && o.userData.shadow; })); }
-  goal(){ const s = this.s; if (s.stage >= 3 || !s.accepted) return '';   /* open world (owner 2026-12-03): the sign shows only a quest the player took, never 'go talk to...' */ const p = this.part(); return this.w('g_' + p.id, { a: Math.min(this.have(), p.n()), b: p.n() }); }
+  goal(){ const s = this.s; if (this.batOn()) return this.batGoal(); if (s.stage >= 3 || !s.accepted) return '';   /* open world (owner 2026-12-03): the sign shows only a quest the player took, never 'go talk to...' */ const p = this.part(); return this.w('g_' + p.id, { a: Math.min(this.have(), p.n()), b: p.n() }); }
   refresh(){ if (this.g.hud) this.g.hud.say(this.goal()); this.btnKey = ''; }
-  card(id, extra){ return Object.assign({ face: FACE[id], text: this.w(id), voice: 'quest/' + id }, extra); }   // voice: <npc voice>/quest/<id>-<th|en>.mp3 (ElevenLabs, 2026-12-05)
+  card(id, extra){ return Object.assign({ face: FACE[id], text: this.w(id), voice: 'quest/' + id }, extra); }   // voice: <npc voice>/quest/<id>-<th|en>.mp3 (ElevenLabs, 2026-12-05; battery lines B*/H*/J1 2026-12-17, voice 'FamilyCraft - จิ้งจอกซิ่ง')
   // what is still missing decides the hint: no logs and no planks -> chop; logs in the bag -> craft; stone -> dig
   hint(){ const p = this.part(), inv = this.g.inv; if (p.item === 'stone') return 'T3'; return inv.count('log') > 0 ? 'T2' : 'T1'; }
   // the cards Talk shows in the current state; null hands over to the islander's own mini-game challenge
   script(){
-    const s = this.s; if (s.stage >= 3) return null;
+    const s = this.s; if (this.batOn()) return this.batScript();
+    if (s.stage >= 3 && !s.lit && !s.batReq && !this.batLater) return [this.card('J1', { ok: this.w('helpBat'), later: this.w('race'),   // older kart: offer the lamps once as a bonus job
+      onOk: () => { s.batJob = true; this.refresh(); this.g.saveSoon(); return this.batScript(); }, onLater: () => { this.batLater = true; setTimeout(() => this.g.npcs.talk(this.npc), 60); } })];   // asked again next visit, never blocks the race
+    if (s.stage >= 3) return null;
     if (!s.accepted) return [this.card('O1'), this.card('O2', { ok: this.w('help'), later: this.w('later'), onOk: () => this.accept() })];
     return this.have() >= this.part().n() ? [this.card('D0')] : [this.card('R1'), this.card(this.hint())];
   }
@@ -65,14 +82,15 @@ export class FoxQuest {
   party(){ return 1 + (this.g.net && this.g.net.peers ? this.g.net.peers.size || 0 : 0); }
   // "Fit part" at the kart: the whole assembly at once, or a reminder of what is missing
   fit(){
+    if (this.batOn()) return this.batFit();
     const g = this.g, s = this.s, p = this.part(); if (!p || !s.accepted || g.talking || !this.nearKart()) return; const need = p.n(), have = this.have();
     if (have < need){ g.sound.play('no'); g.track('fox_delivery_attempted', { slot: p.id, outcome: 'short', missing_count: need - have, contributor_count: 1 }); return g.npcs.say(this.npc, [this.card('R1'), this.card(this.hint())]); }
-    g.inv.remove(p.item, need); g.bus.emit('inv', { gained: -need, slot: -1 }); s.stage++; this.pop = .45; this.paint(); g.sound.play(p.sound); g.cam.shake = .15;
+    g.inv.remove(p.item, need); g.bus.emit('inv', { gained: -need, slot: -1 }); s.stage++; if (s.stage >= 3) s.batReq = true; this.pop = .45; this.paint(); g.sound.play(p.sound); g.cam.shake = .15;
     g.particles.burst(this.kart.position.clone().add(new THREE.Vector3(0, .6, 0)), { color: '#ffc94d', shape: 'star', n: 14, speed: 3 });
     g.track('fox_delivery_attempted', { slot: p.id, outcome: 'fitted', missing_count: 0, contributor_count: 1 });
     const cards = [this.card(p.done)];
-    if (s.stage >= 3){ cards.push(this.card('F1'), this.card('F2')); g.sound.play('star'); g.track('fox_kart_completed', { elapsed_since_accept_s: Math.round((Date.now() - s.t0) / 1000), party_size: this.party(), reward_granted: !s.apples });
-      if (!s.apples){ s.apples = true; const n = TUNING.fox.rewardApples; g.inv.add('apple', n); cards[cards.length - 1].note = this.w('apples', { n }); } }
+    if (s.stage >= 3){ g.sound.play('star'); g.track('fox_kart_completed', { elapsed_since_accept_s: Math.round((Date.now() - s.t0) / 1000), party_size: this.party(), reward_granted: false });
+      cards.push(this.card('B1'), this.card('B2'), ...this.batScript()); }   // the battery step comes before the banner (owner 2026-12-16, S1)
     this.refresh(); g.saveSoon(); g.save && g.save(); g.npcs.say(this.npc, cards);
   }
   // the race came back: remember the first win (free order, owner 2026-12-09: no plan for Beaver any more, he asks for help himself)
@@ -89,20 +107,63 @@ export class FoxQuest {
   update(dt, t){
     const g = this.g, s = this.s, P = g.player.body, K = this.kart.position, p = this.part();
     if (this.pop > 0){ this.pop -= dt; const k = 1 + Math.sin(Math.max(0, this.pop) / .45 * Math.PI) * .12; this.kart.scale.setScalar(TUNING.fox.kartScale * k); }
-    if (s.stage >= 3 && !(this.pop > 0)) this.drive(dt, t);
+    if (canRace(s) && !this.batOn() && !(this.pop > 0)) this.drive(dt, t);   // an older kart doing the lamps job parks so it can be reached
+    if (this.factDue && !g.talking){ this.factDue = false; g.hud.say(BW[i18n.lang].fact, 14000, { icon: 'img/ui/fact-bulb.png', fact: true }); }
     if (s.accepted && p){ this.glow.opacity = .38 + Math.sin(t * 4) * .16; }
-    const up = s.stage >= 3 ? 1 : 0; this.rise += (up - this.rise) * Math.min(1, dt * 2.2); this.banner.position.y = this.bannerY - (1 - this.rise) * 3.4; this.banner.visible = this.rise > .02;
+    const up = canRace(s) ? 1 : 0; this.rise += (up - this.rise) * Math.min(1, dt * 2.2); this.banner.position.y = this.bannerY - (1 - this.rise) * 3.4; this.banner.visible = this.rise > .02;
     // "Fit part" button near the kart
-    const near = !!(s.accepted && p && !g.talking && this.nearKart()), key = near ? p.id + this.have() + i18n.lang : '';
+    const bat = this.batOn(), near = !!(((s.accepted && p) || bat) && !g.talking && this.nearKart()), key = near ? (bat ? 'bat' + this.batKey() : p.id + this.have()) + i18n.lang : '';
     if (this.btn.hidden === near) this.btn.hidden = !near;
-    if (key !== this.btnKey){ this.btnKey = key; if (near){ const have = Math.min(this.have(), p.n()), ok = have >= p.n(); this.btn.classList.toggle('short', !ok);
+    if (key !== this.btnKey && bat){ this.btnKey = key; if (near) this.batButton(); }
+    else if (key !== this.btnKey){ this.btnKey = key; if (near){ const have = Math.min(this.have(), p.n()), ok = have >= p.n(); this.btn.classList.toggle('short', !ok);
       this.btn.innerHTML = `<i class="it">${iconOf(p.item)}</i><span>${this.w('fit')}${p[i18n.lang]} ${have}/${p.n()}</span>`; } }
     // the bouncing marker shows where to go next: the tree or rock to gather from, or the kart when the items are ready
-    let at = null; if (s.accepted && p && !g.talking){ const ready = this.have() >= p.n(), W = g.world;
+    let at = null; if (bat && !g.talking) at = this.batMark(); else if (s.accepted && p && !g.talking){ const ready = this.have() >= p.n(), W = g.world;
       if (ready) at = [K.x, K.y + 1.5, K.z]; else { const c = p.item === 'stone' ? this.spots.rock : g.inv.count('log') ? null : this.spots.tree; if (c) at = [W.wx(c[0]), W.top(c[0], c[1]) + (p.item === 'stone' ? .6 : 1.2), W.wx(c[1])]; } }
     if ((this.sayT = (this.sayT || 0) + dt) > 1){ this.sayT = 0; const h = document.getElementById('hint'); if (h && h.style.opacity === '0' && !g.talking) g.hud.say(this.goal()); }   // after a passing message fades, the goal comes back
     this.mark.visible = !!at; if (at){ this.mark.position.set(at[0], at[1] + Math.sin(t * 4) * .14, at[2]); this.mark.rotation.y = t * 2; }
   }
+  // ---- the battery step (owner 2026-12-16, S1): gather iron + copper, make a simple cell at the bench, fit it, complete the circuit, lamps on
+  batOn(){ const s = this.s; return s.stage >= 3 && (s.batReq || s.batJob) && !s.lit; }
+  batHave(){ const inv = this.g.inv, n = batteryNeed(); return { cell: inv.count('battery_small'), iron: inv.count('iron'), copper: inv.count('copper'), n }; }
+  batKey(){ const h = this.batHave(); return [h.cell > 0, Math.min(h.iron, h.n.iron), Math.min(h.copper, h.n.copper)].join(); }
+  batReady(){ const h = this.batHave(); return h.iron >= h.n.iron && h.copper >= h.n.copper; }
+  batHint(){ const h = this.batHave(); return h.iron < h.n.iron ? 'H1' : 'H2'; }
+  batGoal(){ const h = this.batHave(); if (h.cell) return this.w('g_fit'); if (this.batReady()) return this.w('g_make');
+    return this.w('g_bat', { a: Math.min(h.iron, h.n.iron), b: h.n.iron, c: Math.min(h.copper, h.n.copper), d: h.n.copper }); }
+  batScript(){ if (this.batHave().cell) return [this.card('B6')]; if (this.batReady()) return [this.card('B3')]; return [this.card(this.batHint())]; }
+  batButton(){ const h = this.batHave(), ready = h.cell || this.batReady(); this.btn.classList.toggle('short', !ready);
+    const icon = h.cell ? '<img class="pic" src="img/items/battery_small.png" alt="">' : iconOf(h.iron < h.n.iron ? 'iron' : 'copper');
+    const label = h.cell ? this.w('fitBat') : ready ? this.w('make') : this.w('make') + ' ' + (Math.min(h.iron, h.n.iron) + Math.min(h.copper, h.n.copper)) + '/' + (h.n.iron + h.n.copper);
+    this.btn.innerHTML = `<i class="it">${icon}</i><span>${label}</span>`; }
+  batFit(){
+    const g = this.g, s = this.s; if (g.talking || !this.nearKart()) return; const h = this.batHave();
+    if (h.cell) return this.games = openCircuit(g, () => { g.inv.remove('battery_small', 1); g.bus.emit('inv', { gained: -1, slot: -1 }); s.lit = true; this.lampsOn(true); this.pop = .45; g.cam.shake = .15;
+      g.particles.burst(this.kart.position.clone().add(new THREE.Vector3(0, .6, 0)), { color: '#ffc94d', shape: 'star', n: 18, speed: 3 }); g.sound.play('star'); g.track('fox_lamps_lit', { required: !!s.batReq });
+      const cards = [this.card('B7')];
+      if (s.batReq){ cards.push(this.card('F1'), this.card('F2')); if (!s.apples){ s.apples = true; const n = TUNING.fox.rewardApples; g.inv.add('apple', n); g.bus.emit('inv', { gained: n }); cards[cards.length - 1].note = this.w('apples', { n }); } }
+      this.factDue = true; this.refresh(); g.saveSoon(); g.save && g.save(); g.npcs.say(this.npc, cards); });
+    if (this.batReady()) return this.games = openBench(g, () => { const n = h.n; g.inv.remove('iron', n.iron); g.inv.remove('copper', n.copper); g.inv.add('battery_small', 1); g.bus.emit('inv', { gained: 1 });
+      g.track('fox_battery_made', {}); this.refresh(); g.saveSoon(); g.npcs.say(this.npc, [this.card('B5'), this.card('B6')]); });
+    g.sound.play('no'); g.npcs.say(this.npc, [this.card('R1'), this.card(this.batHint())]);
+  }
+  // where the bouncing marker points: the kart when there is something to do there, else the nearest buried iron (then copper)
+  batMark(){ const h = this.batHave(), K = this.kart.position, W = this.g.world; if (h.cell || this.batReady()) return [K.x, K.y + 1.5, K.z];
+    const want = h.iron < h.n.iron ? 'iron_ore' : 'copper_ore', now = performance.now();
+    if (!this.ore || this.oreWant !== want || now - this.oreT > 5000){ this.oreT = now; this.oreWant = want; this.ore = this.nearOre(BLOCK[want]); }
+    return this.ore ? [W.wx(this.ore[0]), W.top(this.ore[0], this.ore[1]) + 1.2, W.wx(this.ore[1])] : null; }
+  nearOre(id){ const W = this.g.world, K = this.kart.position, c0 = W.cellOf(K.x, 0, K.z), R = 26; let best = null, bd = 1e9;
+    for (let x = Math.max(0, c0[0] - R); x <= Math.min(W.N - 1, c0[0] + R); x++) for (let z = Math.max(0, c0[2] - R); z <= Math.min(W.N - 1, c0[2] + R); z++){
+      const d = Math.hypot(x - c0[0], z - c0[2]); if (d >= bd) continue; for (let y = 1; y < W.H - 1; y++) if (W.get(x, y, z) === id){ best = [x, z]; bd = d; break; } }
+    return best; }
+  // the kart's two headlamps: dark until the circuit is complete, then glowing with a soft beam each
+  lamps0(){ this.lenses = []; this.kart.traverse(o => { const m = o.isMesh && (o.userData.solid || o.material); if (!m || !m.emissive || m.emissive.getHexString() !== 'ffe58a') return;
+      const c = m.clone(); if (o.userData.solid) o.userData.solid = c; if (o.material === m) o.material = c; this.lenses.push(o); });
+    this.beams = this.lenses.map(o => { const b = new THREE.Mesh(new THREE.ConeGeometry(.42, 2.4, 18, 1, true), new THREE.MeshBasicMaterial({ color: '#ffe58a', transparent: true, opacity: TUNING.fox.beam, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+      b.rotation.x = Math.PI / 2; b.position.set(o.position.x, o.position.y, o.position.z - 1.25);   /* apex at the lamp, widening forward (-z = nose) */ b.userData.solid = b.material; b.userData.shadow = false; b.castShadow = false; o.parent.add(b); return b; });   // paint() swaps part materials to userData.solid: the beam keeps its own
+    this.lampsOn(!!this.s.lit); }
+  lampsOn(on){ for (const o of this.lenses){ const m = o.userData.solid || o.material; m.emissiveIntensity = on ? TUNING.fox.lampGlow : .06; m.color.set(on ? '#FFF6C8' : '#9c968a'); }
+    for (const b of this.beams) b.visible = !!on; }
   save(){ return { ...this.s }; }
 }
 
