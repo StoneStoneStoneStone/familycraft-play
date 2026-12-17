@@ -198,7 +198,7 @@ export class Net {
       case 'took': g.drops.remove(String(m.uid)); break;
       case 'farm': { const x = int(m.x), y = int(m.y), z = int(m.z); if (!W.inside(x, y, z)) break;
         if (m.w === 'till') g.farm.till(x, y, z); else if (m.w === 'water') g.farm.water(x, y, z); else if (m.w === 'dry'){ if (W.get(x, y, z) === BLOCKS.findIndex(b => b.id === 'farmwet')) W.set(x, y, z, BLOCKS.findIndex(b => b.id === 'farmland')); }
-        else if (m.w === 'crop' && typeof m.ty === 'string' && Object.hasOwn(g.farm.CROPS, m.ty)){ g.player.reapHeard?.(x, y, z); g.farm.set(x, y, z, m.ty, Math.max(-1, Math.min(3, int(m.st))), m.rg === 1); } break; }   /* reapHeard: a guest hears the rustle of a crop it asked to reap only now */
+        else if (m.w === 'crop' && typeof m.ty === 'string' && Object.hasOwn(g.farm.CROPS, m.ty)){ g.player.reapHeard?.(x, y, z, m.ty); g.farm.set(x, y, z, m.ty, Math.max(-1, Math.min(3, int(m.st))), m.rg === 1); } break; }   /* reapHeard: a guest hears the rustle of a crop it asked to reap only now */
       case 'star': g.room.collect && g.room.collect(g, int(m.n), true); break;
       case 'mobs':
         if (!this.host && (!g.room.waves || m.f === this.hostId) && Array.isArray(m.l)){

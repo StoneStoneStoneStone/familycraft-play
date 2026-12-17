@@ -11,17 +11,18 @@ import { clay, shadowAll } from '../fx/materials.js';
 
 const RIPE = 3;
 export const CROPS = {
+  // part: the part we eat, vitamin: its main vitamin (the first-find card, engine/ui/card-popup.js, crop harvest 2026-12-16)
   // cut: how it is reaped (owner 2026-12-16): 'sickle' crops need a sickle, 'hand' crops are picked by hand (engine/world/harvest.js)
-  waterspinach: { group: 'quick', cut: 'sickle', regrow: true, give: 'waterspinach', seeds: 'seeds_waterspinach', color: '#309b64',
+  waterspinach: { group: 'quick', cut: 'sickle', part: 'leafstem', vitamin: 'A', regrow: true, give: 'waterspinach', seeds: 'seeds_waterspinach', color: '#309b64',
     get realDays(){ return TUNING.crops.realDays.waterspinach; },
     fact: { th: 'ผักบุ้งโตในน้ำได้', en: 'Water spinach can grow in water.' } },
-  carrot: { group: 'garden', cut: 'hand', regrow: false, give: 'carrot', seeds: 'seeds', color: '#ff8a2a',
+  carrot: { group: 'garden', cut: 'hand', part: 'root', vitamin: 'A', regrow: false, give: 'carrot', seeds: 'seeds', color: '#ff8a2a',
     get realDays(){ return TUNING.crops.realDays.carrot; },
     fact: { th: 'แครอทมีเบตาแคโรทีน ร่างกายเปลี่ยนเป็นวิตามินเอที่ช่วยให้มองเห็นในที่สลัว', en: 'Your body turns beta-carotene in carrots into vitamin A, which helps you see in dim light.' } },
-  tomato: { group: 'garden', cut: 'hand', regrow: true, give: 'tomato', seeds: 'seeds_tomato', color: '#e24f40',
+  tomato: { group: 'garden', cut: 'hand', part: 'fruit', vitamin: 'C', regrow: true, give: 'tomato', seeds: 'seeds_tomato', color: '#e24f40',
     get realDays(){ return TUNING.crops.realDays.tomato; },
     fact: { th: 'มะเขือเทศมีวิตามินซีที่ช่วยให้ภูมิคุ้มกันทำงาน', en: 'Tomatoes contain vitamin C, which helps your immune system work.' } },
-  corn: { group: 'field', cut: 'sickle', regrow: false, give: 'corn', seeds: 'seeds_corn', color: '#f4cd49',
+  corn: { group: 'field', cut: 'sickle', part: 'seed', vitamin: 'B1', regrow: false, give: 'corn', seeds: 'seeds_corn', color: '#f4cd49',
     get realDays(){ return TUNING.crops.realDays.corn; },
     fact: { th: 'แป้งในข้าวโพดให้พลังงานแก่ร่างกาย', en: 'The starch in corn gives your body energy.' } }
 };
@@ -228,6 +229,14 @@ function bakeCrop(key, type, stage){
   }
   cropGeometries.set(key, geometries);
   cropMaterials.set(key, materials);
+}
+
+/* a loose copy of a ripe plant (no sparkle), for the first-find lift over the player's head (player.js lift) */
+export function cropModel(type){
+  const key = type + ':' + RIPE, g = new THREE.Group();
+  if (!cropGeometries.has(key)) bakeCrop(key, type, RIPE);
+  for (const [color, geometry] of cropGeometries.get(key)) if (color !== sparkColor) g.add(new THREE.Mesh(geometry, cropMaterials.get(key).get(color)));
+  return g;
 }
 
 export class Farm {

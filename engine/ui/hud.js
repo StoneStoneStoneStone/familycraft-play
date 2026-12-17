@@ -45,6 +45,15 @@ i18n.add({
     seeds: 'Carrot seeds', need_sickle: 'You need a sickle for this.', sickle: 'Wood sickle', sickle_stone: 'Stone sickle', sickle_iron: 'Iron sickle', sickle_copper: 'Copper sickle', sickle_silver: 'Silver sickle', sickle_gold: 'Gold sickle', sickle_diamond: 'Diamond sickle', crop_days: '{crop} takes about {days} days to grow in real life.', did_you_know: 'Did you know?', waterspinach: 'Water spinach', carrot: 'Carrot', tomato: 'Tomato', corn: 'Corn',
     seeds_waterspinach: 'Water spinach seeds', seeds_tomato: 'Tomato seeds', seeds_corn: 'Corn seeds' }
 });
+/* the first-find card (engine/ui/card-popup.js, crop harvest 2026-12-16): part words, slot words, title, button */
+i18n.add({
+  th: { part_root: 'ราก', part_fruit: 'ผล', part_leafstem: 'ใบและลำต้น', part_seed: 'เมล็ด', card_new: 'ได้การ์ดใหม่!', card_gold: 'ผักยักษ์! การ์ดทอง', card_book: 'เก็บเข้าสมุด',
+    card_eat: 'เรากิน “{part}”', card_days: '{n} วัน', card_vit: 'วิต {v}', card_good: 'ประโยชน์', card_rare: 'หายาก', card_know: 'รู้ไหม', card_fert: 'ปุ๋ย', card_giant: '{crop}ยักษ์',
+    card_giant_fact: 'ผักยักษ์ได้จากดินที่โรยปุ๋ยพิเศษ ดินดีพืชก็โตดี' },
+  en: { part_root: 'Root', part_fruit: 'Fruit', part_leafstem: 'Leaf & stem', part_seed: 'Seed', card_new: 'New card!', card_gold: 'Giant! Gold card', card_book: 'Put in the book',
+    card_eat: 'We eat the {part}', card_days: '{n} days', card_vit: 'Vit {v}', card_good: 'Good for you', card_rare: 'Rare', card_know: 'Did you know?', card_fert: 'Feed', card_giant: 'Giant {crop}',
+    card_giant_fact: 'Giant crops come from soil with special fertiliser. Good soil, strong plants.' }
+});
 const $ = id => document.getElementById(id);
 
 // a little isometric cube drawn with the block's own pixel textures
@@ -211,9 +220,7 @@ export class Hud {
     }
     this.buffArc.setAttribute('stroke-dasharray', (this.g.day.hoursUntil(buff.until) / 24).toFixed(3) + ' 1');
   }
-  cropCard(id, crop){
-    this.say(i18n.t('crop_days', { crop: i18n.t(id), days: crop.realDays }) + ' ' + crop.fact[i18n.lang], 6500, { icon: 'img/ui/fact-bulb.png', fact: true }   /* a fun fact: the origami paper bulb on the card's left edge, no crop picture and no heading tag (owner 2026-12-16) */);
-  }
+  cropCard(id, opts){ this.g.discover(id, opts); }   /* the first find of a crop: the lift and the teaching card (engine/ui/card-popup.js), no longer a say-box */
   /* Owner 2026-12-08 (sign design C): a cream card with dark text; optional topic icon that pops up on the left
      (no circle) and an optional heading on its own brown tag with white text. */
   setDungeonGoal(text){

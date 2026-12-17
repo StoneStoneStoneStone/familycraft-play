@@ -5,7 +5,7 @@
 // the player tapped (phones), or else the block just in front of the feet. Reach is 4.5 blocks.
 import { vibrate } from '../rooms/dungeon/audio.js';
 import { mobColor } from './things.js';
-import { CROPS } from '../world/farm.js';
+import { CROPS, cropModel } from '../world/farm.js';
 import { applyDef, critChance, currentWear, gearBonus, maxStamina, playerStats, rollDodge } from '../data/gear.js';
 import { TUNING } from '../data/tuning.js';
 import * as THREE from 'three';
@@ -340,12 +340,24 @@ export class Player {
     if (g.reap({ kind: R.kind, cells, by: g.net.id }) && R.kind === 'sickle') this.wearTool(); }
   get reapAsk(){ return this._reapAsk || (this._reapAsk = new Map()); }
   /* a guest: the host's farm message for a cell this player asked to reap (within 5 s): now the plant rustles */
-  reapHeard(x, y, z){ const k = x + ',' + y + ',' + z, t = this._reapAsk?.get(k); if (t === undefined) return; this._reapAsk.delete(k); if (performance.now() - t > 5000) return;
-    const g = this.g; g.sound.play('harvest'); g.particles.burst(g.world.center(x, y, z).add(new THREE.Vector3(0, .8, 0)), { color: '#ff8a2a', n: 10, speed: 2 }); }
+  reapHeard(x, y, z, type){ const k = x + ',' + y + ',' + z, t = this._reapAsk?.get(k); if (t === undefined) return; this._reapAsk.delete(k); if (performance.now() - t > 5000) return;
+    const g = this.g; if (type) g.discover(type);   /* the guest's own first find is discovered here, on the guest's device (the host skips the card for a harvest by someone else) */ g.sound.play('harvest'); g.particles.burst(g.world.center(x, y, z).add(new THREE.Vector3(0, .8, 0)), { color: '#ff8a2a', n: 10, speed: 2 }); }
   /* a critter (or the boss) within melee reach: combat keeps the main button even when a ripe crop is aimed at (same reach as strikeMob) */
   mobInReach(){ const g = this.g, b = this.body, reach = this.activeMelee(g.inv.item).reach;
     if (g.room.fight === 'on' && g.room.boss?.brain.hp > 0 && this.bossInReach(g.room.boss, reach)) return true;
     return !!g.mobs?.list.some(c => !c.dead && Math.hypot(c.body.x - b.x, c.body.z - b.z) < reach && Math.abs(c.body.y - b.y) < (b.ground ? 1.3 : TUNING.crit.airReachY)); }
+  /* the first-find lift (crop harvest 2026-12-16): both arms up (character.js 'lift' = the 'raise' pose) with a copy of the ripe plant over the head
+     for TUNING.harvest.liftSec and the 'find' cue; the held tool is hidden meanwhile (update). Returns the action, so the card popup knows when it ends. */
+  lift(id, giant = false){ const g = this.g, mesh = cropModel(id); mesh.scale.setScalar(giant ? 1.3 : .95); g.scene.add(mesh);
+    this.action = { type: 'lift', t: 0, dur: TUNING.harvest.liftSec, at: 1e9, crop: id, giant, deg: 165, liftMesh: mesh }; g.sound.play('find'); return this.action; }
+  /* the lifted plant follows the head; gone once the lift ends (or a hurt cuts it short) */
+  liftFollow(){ const a = this.action, L = this.liftOn;
+    if (L && L !== a){ L.liftMesh.removeFromParent(); this.liftOn = null; }
+    if (!a || a.type !== 'lift' || !a.liftMesh) return; this.liftOn = a; const m = a.liftMesh, B = this.model?.userData.bones, head = B?.head?.b, v = this._lv || (this._lv = new THREE.Vector3());
+    if (head) head.getWorldPosition(v); else v.set(this.body.x, this.body.y + 1.3, this.body.z);
+    const up = Math.min(1, a.t / Math.max(.01, TUNING.harvest.liftSec * .3)), k = 1 - (1 - up) ** 3;   /* rises from chest height to over the head in the first 30% */
+    m.position.set(v.x, v.y - .6 + (1.2 + (a.giant ? .15 : 0)) * k, v.z); m.rotation.y = a.t * 1.5; m.visible = !this.g.cam || this.g.cam.mode !== 'first';
+    const cam = this.g.cam; if (cam && cam.mode !== 'first') this.root.rotation.y = this.face + angDiff(this.face, cam.yaw + Math.PI) * k; }   /* he turns to show it to the camera (the body only: his facing and aim stay, so a row cut right after still goes the way he faced) */
   needSickle(){ this.nope(); const n = performance.now(); if (this.sickleT && n - this.sickleT < 2500) return; this.sickleT = n; this.g.hud.say(this.g.t('need_sickle'), 2500); }
   /* the host's harvest of one ripe crop; `by` (a peer id, default me) gets the produce: it flies to them and only they can take it */
   harvest(c, by = this.g.net.id){
@@ -362,9 +374,7 @@ export class Player {
     const n = Math.round(K.regrow ? H.regrowProduce : H.produce), seeds = Math.round(H.seed);
     if (n) g.drops.spawn(K.give, p.x, p.y, p.z, { n, to: by });
     if (!K.regrow && seeds) g.drops.spawn(K.seeds, p.x, p.y, p.z, { n: seeds, to: by });
-    if (mine && !g.learnedCrops.has(c.type)){
-      g.learnedCrops.add(c.type); g.hud.cropCard(c.type, K);
-    }
+    if (mine){ g.learnedCrops.add(c.type); g.discover(c.type); }   /* a first find on this device: the lift + teaching card (engine/ui/card-popup.js, deduped by card id) */
     g.particles.burst(p, { color: '#ff8a2a', n: 10, speed: 2 }); g.sound.play('harvest'); if (mine) this.swing = .3;   // pulling the plant: a leafy rustle (the loot then sounds as it lands in the bag)
     if (mine){ g.track('farm', { action: 'harvest', crop: c.type, n }); g.track('skill', { skill: 'growing', detail: c.type }); } g.saveSoon();
   }
@@ -482,7 +492,8 @@ export class Player {
     const hop = 0;   // the walk bob now comes from the Animator
     if (!hold){ this.root.position.set(b.x, b.y + hop, b.z); this.root.rotation.y = this.face; }
     const [sx, , sz] = g.world.cellOf(b.x, 0, b.z); this.shadow.position.set(b.x, g.world.top(sx, sz) + .03, b.z); this.shadow.visible = false;
-    if (!hold) g.anim.update(dt, { model: this.model, speed: this.speed, phase: this.phase, ground: b.ground, vy: b.vy, action: this.seatSpot ? this.sitPose : this.action || this.sitPose, hold: sw ? sw.itemId : g.holding(), face: this.face, t, hideHeld: first });
+    if (!hold) g.anim.update(dt, { model: this.model, speed: this.speed, phase: this.phase, ground: b.ground, vy: b.vy, action: this.seatSpot ? this.sitPose : this.action || this.sitPose, hold: sw ? sw.itemId : g.holding(), face: this.face, t, hideHeld: first || this.action?.type === 'lift' });
+    this.liftFollow();
     if (contact){ sw.hit = true; if (sw.effect !== 'none') this.strike(sw); }   /* the pose above is the contact pose: the hit lands now */
     if (done) this.finishSwing(sw);
     this.feet(dt);

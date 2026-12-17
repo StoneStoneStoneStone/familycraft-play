@@ -671,7 +671,7 @@ export class Animator {
     const it0 = ITEMS[s.hold] || {}, moving = s.speed > .1 && s.ground, sitting = A && A.type === 'sit', SW = !!(A && A.id && A.clip);   /* SW: a tool swing record (player.js beginSwing) owns its clip, pose and clock */
     const shovel = it0.tool === 'shovel', scoop = shovel && !(SW && A.pose !== 'scoop');   /* only the shovel scoops; the hoe is swung overhead like a pickaxe, so its head stays clear of the face (checked in game 2026-12-04) */
     let clip = 'Idle_A', loop = true, speed = 1;
-    const jumpChop = SW ? A.pose === 'straight' && A.tool !== 'sword' : A && (A.jump || !s.ground) && !/^(charge|eat|hurt|wave|raise|cheer)$/.test(A.type);   /* a swing keeps the clip it started with, through jumps and landings */
+    const jumpChop = SW ? A.pose === 'straight' && A.tool !== 'sword' : A && (A.jump || !s.ground) && !/^(charge|eat|hurt|wave|raise|lift|cheer)$/.test(A.type);   /* a swing keeps the clip it started with, through jumps and landings */
     /* weights that bend the clip (grip, arm out, dips, hair clearance): during a swing they follow the swing's own clock from the value
        they had when it started, so 30 and 60 fps reach the same pose at contact; otherwise they ease as before */
     const S0 = TUNING.swing || {}, entry = SW ? Math.min(1, A.t / Math.max(1e-3, Math.min(S0.entryBlendSec ?? .07, A.dur * A.contactPhase))) : 0;
@@ -697,7 +697,7 @@ export class Animator {
     else if (A && A.type === 'punch'){ clip = 'Melee_Unarmed_Attack_Punch_A'; loop = false; speed = 1.6; }
     else if (A && A.type === 'eat'){ clip = 'Use_Item'; }
     else if (A && A.type === 'wave'){ clip = 'Waving'; }
-    else if (A && (A.type === 'raise' || A.type === 'cheer')){ clip = 'Cheering'; }
+    else if (A && (A.type === 'raise' || A.type === 'lift' || A.type === 'cheer')){ clip = 'Cheering'; }   /* lift: the first-find crop held overhead (player.js lift); on the short chibi arms a true overhead hold hides behind the head (tried 2026-12-16), so he cheers under it */
     else if (A && A.type === 'hurt'){ clip = 'Hit_A'; loop = false; }
     else if (moving) { clip = s.speed > 4.2 ? 'Running_A' : 'Walking_A'; speed = Math.max(.7, Math.min(1.6, s.speed / 3)); }
     else if (tool) clip = 'Idle_A';   /* everything held low at the side: KayKit's Holding_A/B/C raise the item in front of our big chibi face (owner 2026-12-02) */
@@ -850,7 +850,7 @@ export class Animator {
     else if (A && A.type === 'hurt') act = clip(HURT, A.t, base);
     else if (A && A.type === 'wave'){ const s = Math.sin(A.t * 9); act = mix(base, base, 0); act.armR = [-1.75, 0, -.2 + s * .12]; act.foreR = [-.5, 0, s * .5]; }   // a host waving hello: right arm up, forearm swinging
     else if (A && A.type === 'cheer'){ const w = Math.sin(A.t * 10), d = -(95 + w * 12) * Math.PI / 180; /* owner 2026-11-27: arms not too high (raising them high tore Uncle Beaver's shoulders) */ act = mix(base, base, 0); act.armL = [d, 0, .3 + w * .1]; act.armR = [d, 0, -.3 - w * .1]; act.foreL = [-.3, 0, 0]; act.foreR = [-.3, 0, 0]; act.y = Math.abs(Math.sin(A.t * 10)) * .035; }   // happy: both arms up, bouncing
-    else if (A && A.type === 'raise'){ const d = -(A.deg ?? 150) * Math.PI / 180; act = mix(base, base, 0); act.armL = [d, 0, .12]; act.armR = [d, 0, -.12]; act.foreL = [-.12, 0, 0]; act.foreR = [-.12, 0, 0]; }
+    else if (A && (A.type === 'raise' || A.type === 'lift')){ const d = -(A.deg ?? 150) * Math.PI / 180; act = mix(base, base, 0); act.armL = [d, 0, .12]; act.armR = [d, 0, -.12]; act.foreL = [-.12, 0, 0]; act.foreR = [-.12, 0, 0]; }
     if (act){ if (moving || !s.ground || sitting){ const o = mix(tgt, tgt, 0); for (const k of UPPER) o[k] = act[k]; o.sp = act.sp; if (sitting){ o.hips = tgt.hips; o.chest = [tgt.chest[0] * .5 + act.chest[0] * .5, act.chest[1], act.chest[2]]; } act = o; } tgt = act; rate = 34; }
     // ---- ease the shown pose toward the target (no pops), then apply
     if (!this.cur || this.model !== m){ this.cur = mix(tgt, tgt, 0); this.model = m; this.seat = seat; }
@@ -858,7 +858,7 @@ export class Animator {
     c.y += (tgt.y - c.y) * k; c.sy += (tgt.sy - c.sy) * Math.min(1, dt * 22); c.sp += (tgt.sp - c.sp) * k; this.seat += (seat - this.seat) * Math.min(1, dt * 24); this.swordPitch = c.sp;
     for (const b of BONES){ if (U.rigid && /^(fore|shin)/.test(b)){ pose(B, b, 0); continue; } pose(B, b, c[b][0], c[b][1], c[b][2]); }
     // a tail bone (Uncle Beaver) sways gently, swishes when walking, and flaps up and wags fast when happy
-    if (B.tail){ const happy = A && (A.type === 'cheer' || A.type === 'raise'), sp = happy ? 11 : moving ? 6 : 2.2; this.tailT = (this.tailT || 0) + dt * sp; this.tailH = (this.tailH || 0) + ((happy ? 1 : 0) - (this.tailH || 0)) * Math.min(1, dt * 6);
+    if (B.tail){ const happy = A && (A.type === 'cheer' || A.type === 'raise' || A.type === 'lift'), sp = happy ? 11 : moving ? 6 : 2.2; this.tailT = (this.tailT || 0) + dt * sp; this.tailH = (this.tailH || 0) + ((happy ? 1 : 0) - (this.tailH || 0)) * Math.min(1, dt * 6);
       const amp = happy ? .32 : moving ? .14 : .05; pose(B, 'tail', -this.tailH * (.35 + .2 * Math.abs(Math.sin(this.tailT))), 0, Math.sin(this.tailT) * amp); }
     m.position.set(U.baseX, U.baseY + c.y * U.H - U.legH * (chair ? 0 : this.seat), U.baseZ); const sy = c.sy, sx = 1 / Math.sqrt(sy); m.scale.set(U.s0 * sx, U.s0 * sy, U.s0 * sx);
     // ---- held item rides in the right grip hand

@@ -11,7 +11,8 @@ import { FollowCamera } from './camera/follow.js';
 import { Particles, Floaters, Sound } from './fx/fx.js';
 import { Npcs } from './entity/npc.js';
 import { TUNING } from './data/tuning.js';
-import { setCardTracker } from './data/cards.js';
+import { setCardTracker, cards } from './data/cards.js';
+import { CardPopup } from './ui/card-popup.js';
 import { Music } from './fx/music.js';
 import { Ambience } from './fx/ambience.js';
 import { clay } from './fx/materials.js';
@@ -22,7 +23,7 @@ import { CHARACTERS, OLD_AVATAR, loadCharacter, Animator } from './entity/charac
 import { SwordFx } from './fx/sword-fx.js';
 import { Player } from './entity/player.js';
 import { Drops, Mobs, Deco } from './entity/things.js';
-import { Farm } from './world/farm.js';
+import { Farm, CROPS } from './world/farm.js';
 import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
 import { Readouts } from './ui/readouts.js';
@@ -91,11 +92,13 @@ export class Game {
       if (!this.inv.add('sickle', 1, true)) this.drops.spawn('sickle', x, y + .3, z, { n: 1, pop: false });   /* at his feet, not beside: on the narrow pier a side offset rolls it into the sea */
       this.saveSoon();
     }
+    this.cardPopup = this.cardPopup || new CardPopup(this);   /* the first-find lift + teaching card (crop harvest 2026-12-16) */
+    for (const id of this.learnedCrops) if (CROPS[id] && !cards.has('crop_' + id)) cards.own('crop_' + id);   /* crops learned before the cards existed are owned quietly, no popup */
     this.hud.hearts(this.player.hp, this.player.maxHp);
     const inp = this.input;
-    inp.on('jump', () => this.talking || this.held() || this.player.jump()); inp.on('use', () => this.talking || this.player.use()); inp.on('mineDown', () => this.talking || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
-    inp.on('mainDown', () => { if (this.talking) return; this.hud.mainUses ? this.player.use() : this.player.mineDown(); }); inp.on('mainUp', () => this.player.mineUp());   // the on-screen main button: use what is held, or dig / hit
-    inp.on('tap', p => this.player.tap(p.x, p.y)); inp.on('slot', i => this.inv.select(i)); inp.on('view', () => this.toggleView()); inp.on('sit', () => this.player.sit()); inp.on('craft', () => this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); inp.on('bag', () => this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
+    inp.on('jump', () => this.talking || this.held() || this.player.jump()); inp.on('use', () => this.talking || this.cardHeld() || this.player.use()); inp.on('mineDown', () => this.talking || this.cardHeld() || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
+    inp.on('mainDown', () => { if (this.talking || this.cardHeld()) return; this.hud.mainUses ? this.player.use() : this.player.mineDown(); }); inp.on('mainUp', () => this.player.mineUp());   // the on-screen main button: use what is held, or dig / hit
+    inp.on('tap', p => this.cardHeld() || this.player.tap(p.x, p.y)); inp.on('slot', i => this.inv.select(i)); inp.on('view', () => this.toggleView()); inp.on('sit', () => this.player.sit()); inp.on('craft', () => this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); inp.on('bag', () => this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
     this.bus.on('block_place', () => this.saveSoon()); this.bus.on('block_break', () => this.saveSoon()); this.bus.on('inv', () => this.saveSoon());
     const shareBlock = e => { if (!e.remote && this.net.on) this.net.send({ k: 'blk', x: e.x, y: e.y, z: e.z, b: e.b && this.world.get(e.x, e.y, e.z) ? e.b : 0 }); };
     this.bus.on('block_place', shareBlock); this.bus.on('block_break', e => shareBlock({ ...e, b: 0 }));
@@ -120,7 +123,9 @@ export class Game {
   toggleView(){ return;   // first-person view is off for now (owner, 2026-11-26)
     const m = this.cam.toggle(); if (m === 'first') this.cam.yaw = this.player.face; this.hud.view(m); this.track('setting_change', { key: 'view', value: m }); }
   saveSoon(){ this.saveT = 1.5; }
-  held(){ const R = this.room && this.room.fishing && this.room.fishing.reveal; return !!(R && R.active); }   /* the catch reveal is on screen: no walking, turning or jumping behind it (final review 2, M4) */
+  held(){ const R = this.room && this.room.fishing && this.room.fishing.reveal; return !!(R && R.active) || this.cardHeld(); }
+  cardHeld(){ return !!this.cardPopup?.holding(); }   /* the first-find lift or card is up: no walking, swinging or using underneath (crop harvest 2026-12-16) */
+  discover(id, opts){ this.cardPopup?.discover(id, opts); }   /* a first find on this device: queue the lift + card (engine/ui/card-popup.js) */   /* the catch reveal is on screen: no walking, turning or jumping behind it (final review 2, M4) */
   // crop harvest (2026-12-16): the host resolves every reap (each cell once, produce addressed to `by`); a guest only asks and waits for the host's farm/drop messages
   reap(req){ const n = this.net; if (n.guest){ n.send({ k: 'reap', kind: req.kind, cells: req.cells, ...(req.tree && { tree: req.tree }) }); return 0; } return resolveReap(this, { ...req, by: req.by || n.id }); }
   holding(){ const s = this.inv.slots[this.inv.sel]; return s ? s.id : 'hand'; }
@@ -156,7 +161,7 @@ export class Game {
     let dt = Math.min(this.clock.getDelta(), .05); const t = this.clock.elapsedTime, impactPaused = this.stopT > 0; if (this.stopT > 0){ this.stopT -= dt; dt *= .03; } this.roomTime += dt;   // stopT: a freeze frame when a hit lands (hitStop)
     this.input.update(); const look = this.input.takeLook(); if (this.talking || this.held()){ this.input.move.x = this.input.move.y = 0; look.dx = look.dy = look.zoom = 0; }
     this.player.update(dt, t, impactPaused);   /* a swing that has landed holds its contact pose through the freeze frame */ this.net.update(dt, t); this.drops.update(dt, t); this.mobs.update(dt); this.farm.update(dt, t);
-    this.room.update && this.room.update(this, dt, t); this.npcs.update(dt, t);
+    this.room.update && this.room.update(this, dt, t); this.npcs.update(dt, t); this.cardPopup?.update(dt);
     this.world.rebuild(); this.particles.update(dt); this.swordFx.update(dt); this.floaters.update(dt); this.readouts.update(dt); this.minimap && this.minimap.update(dt);
     this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;
     this.room.boss?.camera?.(this.camera, t);
