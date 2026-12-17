@@ -471,13 +471,14 @@ export function createCodePanel(options){
       });
       dialogue.append(img,text);
       rails[robot].querySelector('header').after(dialogue);
-      if (!quiet) options.audio.voice(robot,emotion);
+      const spoke = i18n.lang === 'th' && options.audio.say?.(robot,line.text.th);   /* recorded Thai line (owner 2026-12-18); English keeps the chirps */
+      if (!quiet && !spoke) options.audio.voice(robot,emotion);
       if (matchMedia('(prefers-reduced-motion: reduce)').matches){ text.textContent = full; return; }
       const graphemes = Array.from(new Intl.Segmenter(i18n.lang).segment(full),part => part.segment);
       let index = 0;
       const type = () => {
         text.textContent += graphemes[index++];
-        if (!quiet && index%5 === 1) options.audio.blip(robot,index);
+        if (!quiet && !spoke && index%5 === 1) options.audio.blip(robot,index);
         if (index < graphemes.length) speechTimer = setTimeout(type,26);
       };
       type();

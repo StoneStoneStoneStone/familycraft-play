@@ -149,7 +149,7 @@ export class RobotsQuest {
   }
   // ---- cards ----
   card(id, extra){ const [who, pose, th, en] = L[id], n = who === 't' ? this.t : this.r;
-    return Object.assign({ who: n.def[i18n.lang], bust: n.def.bust + pose + n.def.ext, text: i18n.lang === 'th' ? this.th(th) : en }, extra); }
+    return Object.assign({ who: n.def[i18n.lang], bust: n.def.bust + pose + n.def.ext, text: i18n.lang === 'th' ? this.th(th) : en, voice: id }, extra); }   /* voice: music/voice/robots/<id>-th.mp3 */
   // Chrome breaks unknown Thai words anywhere; word joiners between the name's syllables keep โรโบบิท / เทอร์บอท whole on a line
   th(s){ return s.replace(/โรโบบิท/g, 'โร\u2060โบ\u2060บิท').replace(/เทอร์บอท/g, 'เท\u2060อร์\u2060บอท'); }
   w(k, v){ let s = W[i18n.lang][k] || k; for (const a in v || {}) s = s.replace('{' + a + '}', v[a]); return s; }
