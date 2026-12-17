@@ -8,6 +8,7 @@ import { TUNING } from '../data/tuning.js';
 import { nearest, huntHour, modeOf, needHunter, okSpawn, rollLoot } from './night.js';
 import { makeSkeleton } from './skeleton-model.js';
 import { cards } from '../data/cards.js';
+import { BLOCK } from '../world/voxel.js';
 
 /* the kind's fixed parts (its numbers come from the night mode when it rises) */
 export const NIGHTBONE = { hp: 8, speed: 2.6, hop: false, drop: null, r: .3, h: 1.1, sight: 99, respawn: 1e9, roam: 999, look: 'skeleton', hunter: true, top: '#F2E6CF', base: '#F2E6CF', dark: '#8A5A2E' };
@@ -39,6 +40,7 @@ export const HunterMethods = {
   rise(p, mode){ const g = this.g, T = TUNING.night, W = g.world, S = g.room.spawn || [0, 0], hard = mode.name === 'hard', near = hard ? T.hardNear : T.near, far = hard ? T.hardFar : T.far;
     for (let k = 0; k < 14; k++){ const a = Math.random() * Math.PI * 2, r = near + Math.random() * Math.max(0, far - near), wx = p.x + Math.cos(a) * r, wz = p.z + Math.sin(a) * r, x = Math.round(wx + W.H0), z = Math.round(wz + W.H0);
       if (x < 1 || z < 1 || x > W.N - 2 || z > W.N - 2) continue; const top = W.top(x, z);
+      const under = W.get(x, Math.ceil(top) - 1, z); if (under === BLOCK.leaves || under === BLOCK.log) continue;   /* rises out of the ground, never on a treetop */
       if (!top || top <= SEA_Y + .4 || Math.abs(top - p.y) > 5 || !okSpawn({ x: wx, z: wz }, S, T.homeSafe) || (g.npcs && g.npcs.list.some(n => n.p && Math.hypot(wx - n.p.x, wz - n.p.z) < 4))) continue;
       const big = Math.random() < mode.big; return this.makeHunter(x, z, { big, target: p.id, mode }); }
     return null; },

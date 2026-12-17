@@ -30,7 +30,7 @@ export function loadSkeleton(){ return LOAD || (LOAD = Promise.all([
   const eyeMat = new THREE.MeshStandardMaterial({ color: '#ff5a3c', emissive: '#ff2a10', emissiveIntensity: 3.2, toneMapped: false });
   gl.scene.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false;
     if (/Eyes/.test(o.name)) o.material = eyeMat;
-    else if (o.material?.map && !o.material.userData.moss){ o.material = o.material.clone(); o.material.map = mossShirt(o.material.map); o.material.userData.moss = true; o.material.metalness = 0; } });
+    else if (o.material?.map && !o.material.userData.moss){ o.material = o.material.clone(); o.material.map = mossShirt(o.material.map); o.material.userData.moss = true; o.material.metalness = 0; o.material.color.set('#FFDDB0'); o.material.emissive = new THREE.Color('#4A3218'); o.material.roughness = .75; }   /* warm cream bone under the blue night light, like the approved picture */ });
   /* share one repainted material between every part (they all use the same atlas) */
   let shared = null; gl.scene.traverse(o => { if (o.isMesh && o.material?.userData.moss){ shared = shared || o.material; o.material = shared; } });
   const box = new THREE.Box3().setFromObject(gl.scene), h = box.max.y - box.min.y;
@@ -38,8 +38,8 @@ export function loadSkeleton(){ return LOAD || (LOAD = Promise.all([
 
 /* the clay bone club (held items in this game are built from clay shapes, like the bone sword in character.js) */
 function boneClub(){ const g = new THREE.Group(), bone = clay('#F2E6CF', { roughness: .6 }), band = clay('#8A5A2E', { roughness: .7 });
-  const shaft = new THREE.Mesh(new THREE.CapsuleGeometry(.07, .5, 6, 12), bone); shaft.position.y = .32; g.add(shaft);
-  for (const s of [-1, 1]) { const k = new THREE.Mesh(new THREE.SphereGeometry(.1, 14, 10), bone); k.position.set(s * .07, .68, 0); g.add(k); }
+  const shaft = new THREE.Mesh(new THREE.CapsuleGeometry(.09, .5, 6, 12), bone); shaft.position.y = .32; g.add(shaft);
+  for (const s of [-1, 1]) { const k = new THREE.Mesh(new THREE.SphereGeometry(.13, 14, 10), bone); k.position.set(s * .09, .7, 0); g.add(k); }
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, .12, 12), band); grip.position.y = .1; g.add(grip);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g; }
 
@@ -49,10 +49,11 @@ export function makeSkeleton({ big = false } = {}){
   const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner); const U = g.userData;
   Object.assign(U, { inner, ready: false, color: '#F2E6CF', night: [], body: [], eyes: [], pupils: [], play(){}, mixer: null });
   loadSkeleton().then(S => {
-    const m = cloneRig(S.scene), k = (TUNING.night.skelHeight || 1.15) / S.h; m.scale.setScalar(k); inner.add(m);
+    const m = cloneRig(S.scene), k = (TUNING.night.skelHeight || 1.35) / S.h; m.scale.setScalar(k); inner.add(m);
     U.eyeMesh = []; m.traverse(o => { if (o.isMesh && /Eyes/.test(o.name)) U.eyeMesh.push(o); });
-    const hand = m.getObjectByName('handslot.r');
-    if (hand){ const w = big && S.axe ? S.axe.clone(true) : boneClub(); if (!(big && S.axe)) w.scale.setScalar(1 / k * .55); hand.add(w); }
+    const hand = m.getObjectByName('handslotr') || m.getObjectByName('handslot.r');   /* three.js drops the dot from bone names */
+    if (hand){ const w = big && S.axe ? S.axe.clone(true) : boneClub(); m.updateMatrixWorld(true); const a = new THREE.Vector3(), b = new THREE.Vector3(), rel = hand.getWorldScale(a).x / m.getWorldScale(b).x;
+      if (!(big && S.axe)) w.scale.setScalar(TUNING.night.clubLen / .78 / (rel * k)); else w.scale.setScalar(1 / rel); hand.add(w); }   /* sizes in the model's own units, whatever scale the hand bone carries */
     const mixer = new THREE.AnimationMixer(m), acts = {}; let cur = null;
     for (const [key, name] of Object.entries(SKEL_CLIPS)) if (S.clips[name]) acts[key] = mixer.clipAction(S.clips[name]);
     U.mixer = mixer; U.ready = true; U.has = key => !!acts[key];

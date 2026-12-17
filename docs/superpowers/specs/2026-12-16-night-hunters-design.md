@@ -36,7 +36,7 @@ Owner: nights should be fun-scary. Ordinary monsters only turn red-eyed, bigger 
 | mobSpeed x | - | 1.1 | 1.25 | 1.4 |
 | mobAtk x | - | 1 | 1 | 1.5 |
 | loot x | 1 | 1 | 1 | 1.5 |
-Shared: from 21, to 4.5, near 16, far 22 (Hard 14-20), homeSafe 7, respawnShield 3, bigScale 1.5, bigHp 2.5, bigAtk 1, cueRange 18, moanMin 4, moanMax 7, moanRange 16, dawnSec 1.5, mobLeash 1.8 (ordinary chase up to roam x this).
+Shared: from 21, to 4.5, near 16, far 22 (Hard 14-20), homeSafe 7, respawnShield 3, bigScale 1.25 (owner 2026-12-17: 1.5 looked too boss-like), skelHeight 1.1 (child is about 1.44), bigHp 2.5, bigAtk 1, cueRange 18, moanMin 4, moanMax 7, moanRange 16, dawnSec 2.5 (was 1.5, too quick to read on screen 2026-12-17), mobLeash 1.8 (ordinary chase up to roam x this).
 
 ## Part 2 (after Part 1 ships)
 Door (tap open/close, 1x2, skeletons cannot open; 4 planks -> 1), lattice window (4 planks -> 2, see-through, blocks mobs), fence 1.5 tall (2 planks -> 3) + gate (4 planks -> 1); low-poly check of the GPT sheet first; then the Hard button appears.

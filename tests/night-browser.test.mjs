@@ -19,7 +19,7 @@ const live = 'g.mobs.list.filter(m => m.hunter && !m.dead)';
 C.noneBefore21 = await run(`H.setNightMode('normal'); g.day.set(20); g.mobs.huntT = 0; await wait(600); return ${live}.length === 0`);
 // 2. 22:00 Normal: one rises within near..far cells of me, has the mode's HP, and walks toward me
 C.rises = await run(`g.day.set(22); g.mobs.huntT = 0; await wait(800); const h = ${live}; if (h.length !== 1) return 'count ' + h.length;
-  const m = h[0], d = Math.hypot(m.body.x - B.x, m.body.z - B.z); return d > 6 && d < TUNING.night.far + 2 && m.maxHp === TUNING.night.normalHp ? true : 'd ' + d.toFixed(1) + ' hp ' + m.maxHp`);
+  const m = h[0], d = Math.hypot(m.body.x - B.x, m.body.z - B.z); return d > 6 && d < TUNING.night.far + 2 && (m.maxHp === TUNING.night.normalHp || m.maxHp === Math.round(TUNING.night.normalHp * TUNING.night.bigHp)) ? true : 'd ' + d.toFixed(1) + ' hp ' + m.maxHp`);
 C.modelLoaded = await run(`for (let i = 0; i < 40; i++){ const m = ${live}[0]; if (m && m.g.userData.ready) return true; await wait(250); } return false`);
 C.walksToMe = await run(`const m = ${live}[0], d0 = Math.hypot(m.body.x - B.x, m.body.z - B.z); await wait(3500); const d1 = Math.hypot(m.body.x - B.x, m.body.z - B.z); return d1 < d0 - 2 ? true : d0.toFixed(1) + ' -> ' + d1.toFixed(1)`);
 // 3. right next to me it swings and I lose hearts (after the respawn shield)
