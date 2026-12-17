@@ -11,14 +11,15 @@ export function acceptsExploreSnapshot(previous, next, initial = false){
 }
 
 export class ExploreState {
-  constructor(run, tuning){
+  constructor(run, tuning, defaultBand = () => def.puzzle.defaultBand){
+    this.defaultBand = defaultBand;
     this.tuning = tuning;
     this.run = run;
     this.rev = 0;
     this.found = new Set();
     this.requests = new Map();
     this.codes = new Map(Object.entries(def.puzzle.bands).map(([band, level]) => [band, clueCode(band, level)]));
-    this.door = { open: false, solver: null, lease: 0, band: def.puzzle.defaultBand, tries: 0, assisted: 0 };
+    this.door = { open: false, solver: null, lease: 0, band: defaultBand(), tries: 0, assisted: 0 };
   }
   snapshot(){
     const { open, solver, band, tries, assisted } = this.door;
@@ -67,6 +68,7 @@ export class ExploreState {
     if (op === 'open'){
       if (d.solver === sender) return 'opened';
       if (d.solver !== null) return 'busy';
+      if (d.lease === 0) d.band = this.defaultBand();
       d.solver = sender;
       d.lease++;
       this.rev++;

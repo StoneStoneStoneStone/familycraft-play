@@ -12,7 +12,7 @@ const run = (p, code) => p.evaluate(new Function('return (async()=>{const g=wind
 /* standing at spot i with a wood rod selected, time driven by hand, rolls fixed */
 const SETUP = `window.T = window.T || { at(i){ const s=g.room.fishSpots[i], x=s.stand[0], z=s.stand[1]; B.x=Wd.wx(x); B.z=Wd.wx(z); B.y=Wd.top(x,z)+.01; B.vx=B.vz=B.vy=0; },
   rod(){ let k=I.slots.findIndex((s,i)=>i<8&&s&&s.id==='rod_wood'); if(k<0){ k=I.slots.findIndex((s,i)=>i<8&&!s); if(k<0)k=7; I.slots[k]={id:'rod_wood',n:1,d:36}; } I.select(k); },
-  go(i,rnd){ F.reelIn(); F.reveal.clear(); F.manual=true; F.debugRnd=()=>rnd; this.at(i); this.rod(); g.player.use(); g.player.mineDown(); g.player.mineUp(); },
+  go(i,rnd){ F.reelIn(); F.reveal.clear(); F.manual=true; F.debugRnd=()=>rnd; this.at(i); this.rod(); g.player.use(); F.aimAt=[...F.spot.cast]; g.player.mineUp(); },
   bite(){ F.skip(.4); F.skip(F.wait-F.t+.05); return F.state; } };
 window.evs = window.evs || []; if(!window.evsOn){ window.evsOn=1; for(const e of ['fish_cheer','fish_remote_cast','fish_remote_pop']) g.bus.on(e, d=>window.evs.push([e,d])); }`;
 const A = await open(BASE + 'game.html?debug&fresh&skin=c'), Bp = await open(BASE + 'game.html?debug&fresh&skin=c');
@@ -49,42 +49,42 @@ C.remoteSeesBite = await run(Bp, `const r=F.remote('${hostId}'); return !!r && r
 /* the host taps in time: an easy fish. Guest sees the pop and the bobber goes; no cheer for an easy fish; guest bag and book stay untouched */
 const g0 = await run(Bp, `return JSON.stringify([I.slots, F.book()])`);
 /* the pop lives only 0.8 s: note what the guest has at the moment the pop event fires, then wait for that event (not a fixed time) */
-await run(Bp, `window.evs.length=0; F.lastCatch.clear(); window.popSeen=null; if(!window.popHook){ window.popHook=1; g.bus.on('fish_remote_pop', ()=>{ window.popSeen=F.pops.some(p=>p.remote); }); }`); await run(A, `window.evs.length=0; F.press()`);
+await run(Bp, `window.evs.length=0; F.lastCatch.clear(); window.popSeen=null; if(!window.popHook){ window.popHook=1; g.bus.on('fish_remote_pop', ()=>{ window.popSeen=F.pops.some(p=>p.remote); }); }`); await run(A, `window.evs.length=0; F.tapCast()`);
 C.remoteSeesPop = await run(Bp, `for(let k=0;k<60&&window.popSeen===null;k++) await wait(100); const r=F.remote('${hostId}'); return window.popSeen===true && window.evs.some(e=>e[0]==='fish_remote_pop') && !r`);
 C.noCheerEasy = (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 0 && (await run(A, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 0;
 C.remoteCatchNoWrite = (await run(Bp, `return JSON.stringify([I.slots, F.book()])`)) === g0;
 /* final3: the catcher gets the full-screen reveal; the friend only a small bubble over the catcher's head (128 x 56, 2 s), and keeps control */
 C.friendBubbleOnly = (await run(A, `return F.reveal.active && document.getElementById('catchReveal').classList.contains('on')`)) && (await run(Bp, `const b=document.querySelector('.crBubble.on'); return !!b && !F.reveal.active && !document.getElementById('catchReveal').classList.contains('on') && /[\u0E00-\u0E7F]/.test(b.textContent) && /[A-Za-z]/.test(b.textContent) && b.offsetWidth===128 && b.offsetHeight===56`));
 await Bp.setViewport({ width: 844, height: 390, deviceScaleFactor: 2 }); await run(Bp, `const s=g.room.fishSpots[1], R=g.room, h=Wd.top(s.stand[0],s.stand[1]); g.player.safe=99; if(g.player.hp!==undefined) g.player.hp=Math.max(g.player.hp,5);
-  for(const [dx,dz] of [[-3,0],[3,0],[0,-3],[0,3],[-3,-2],[3,2],[-2,3],[2,-3],[-4,0],[4,0]]){ const x=s.stand[0]+dx, z=s.stand[1]+dz; if(R.isWater(x,z)) continue; const t=Wd.top(x,z); if(Math.abs(t-h)>1) continue; B.x=Wd.wx(x); B.z=Wd.wx(z); B.y=t+.01; B.vx=B.vz=B.vy=0; break; } F.lastCatch.clear()`); await W(1200); await run(A, `T.go(1,0); T.bite(); F.press()`); await W(250);
+  for(const [dx,dz] of [[-3,0],[3,0],[0,-3],[0,3],[-3,-2],[3,2],[-2,3],[2,-3],[-4,0],[4,0]]){ const x=s.stand[0]+dx, z=s.stand[1]+dz; if(R.isWater(x,z)) continue; const t=Wd.top(x,z); if(Math.abs(t-h)>1) continue; B.x=Wd.wx(x); B.z=Wd.wx(z); B.y=t+.01; B.vx=B.vz=B.vy=0; break; } F.lastCatch.clear()`); await W(1200); await run(A, `T.go(1,0); T.bite(); F.tapCast()`); await W(250);
 await run(Bp, `const r=g.net.remotes.get('${hostId}'); if(r){ g.cam.yaw=Math.atan2(r.pos.x-B.x, r.pos.z-B.z); g.cam.pitch=.38; g.cam.dist=6; g.cam.cur=6; }`); await W(350);
 await Bp.screenshot({ path: new URL('./out/reveal-coop-bubble.jpg', import.meta.url).pathname, type: 'jpeg', quality: 88 }); await Bp.screenshot({ path: new URL('./out/premium-reveal-coop.jpg', import.meta.url).pathname, type: 'jpeg', quality: 90 });
 /* premium A: the friend's bubble is the painted cream bubble (9-slice) with the painted tail and the clay icon */
 C.bubblePremium = await run(Bp, `const b=document.querySelector('.crBubble.on'); if(!b) return false; const i=b.querySelector('img'), cs=getComputedStyle(b); return /fishing_bubble_9s\\.png/.test(cs.borderImageSource) && /fishing_bubble_tail\\.png/.test(getComputedStyle(b,'::after').backgroundImage) && /img\\/fishing\\/items\\/(fish|junk)_/.test(i.src) && i.naturalWidth>0`);
 C.bubbleOverHead = await run(Bp, `const b=document.querySelector('.crBubble.on'); if(!b) return false; const r=b.getBoundingClientRect(); return r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight`);
 await Bp.setViewport({ width: 900, height: 560, deviceScaleFactor: 1 });
-if (SHOT){ await run(Bp, `T.at(1); B.z-=1.5`); await W(500); await run(A, `T.go(1,0); T.bite(); window.evs.length=0; F.press()`); await W(150); await run(Bp, `const q=F.pops[0]; if(q){ g.cam.yaw=Math.atan2(q.a.x-B.x, q.a.z-B.z); g.cam.pitch=.45; g.cam.dist=9; g.cam.cur=9; }`); await W(60); await Bp.screenshot({ path: SHOT, type: 'jpeg', quality: 85 }); await W(900); }
+if (SHOT){ await run(Bp, `T.at(1); B.z-=1.5`); await W(500); await run(A, `T.go(1,0); T.bite(); window.evs.length=0; F.tapCast()`); await W(150); await run(Bp, `const q=F.pops[0]; if(q){ g.cam.yaw=Math.atan2(q.a.x-B.x, q.a.z-B.z); g.cam.pitch=.45; g.cam.dist=9; g.cam.cur=9; }`); await W(60); await Bp.screenshot({ path: SHOT, type: 'jpeg', quality: 85 }); await W(900); }
 /* a hard catch (squid, difficulty 5) plays the cheer for the catcher and for a guest in range; a guest out of range does not hear it */
 await run(A, `window.evs.length=0; T.go(0,0)`); await run(Bp, `window.evs.length=0; T.at(0)`); await W(500);   /* guest on the sea pier beside the host: in range */
 await run(Bp, `F.lastCatch.clear()`);
-const hard = await run(A, `T.bite(); const id=F.fish.id, d=F.fish.diff; F.press(); return [id,d]`); await W(800);
+const hard = await run(A, `T.bite(); const id=F.fish.id, d=F.fish.diff; F.tapCast(); return [id,d]`); await W(800);
 C.hardIsHard = hard[1] >= 4;
 C.cheerForHard = (await run(A, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 1 && (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 1;
 await run(Bp, `window.evs.length=0; T.at(4)`); await W(500);
-await run(Bp, `F.lastCatch.clear()`); await run(A, `T.go(1,0); T.bite(); F.press()`); await W(800);
+await run(Bp, `F.lastCatch.clear()`); await run(A, `T.go(1,0); T.bite(); F.tapCast()`); await W(800);
 C.farGuestNoCheer = (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_cheer').length`)) === 0 && (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_remote_pop').length`)) === 1;   /* still sees the pop, just no cheer */
 /* a miss and a reel-in take the remote bobber away */
 await run(A, `T.go(1,.99); `); await W(700); const seen1 = await run(Bp, `return !!F.remote('${hostId}')`);
 await run(A, `F.reelIn()`); await W(700);
 C.reelRemovesBobber = seen1 && (await run(Bp, `return !F.remote('${hostId}')`));
-await run(A, `T.go(1,.99); T.bite(); F.skip(5)`); await W(700);   /* the window runs out: a miss */
+await run(A, `T.go(1,.99); T.bite(); F.skip(6)`); await W(700);   /* the reel bar's 5.8 s runs out: a miss */
 C.missRemovesBobber = (await run(Bp, `return !F.remote('${hostId}')`)) && (await run(Bp, `return window.evs.filter(e=>e[0]==='fish_remote_pop').length`)) === 1;
 /* the safety timeout: no update for 30 s drops it */
 await run(A, `T.go(1,.99)`); await W(700);
 C.timeoutRemoves = await run(Bp, `const r=F.remote('${hostId}'); if(!r) return false; r.seen=performance.now()-31000; F.update(.016,1); return !F.remote('${hostId}')`);
 /* guests never write the host save: a guest catch changes nothing in the host's book or localStorage; the guest's own save call returns early */
 await run(A, `F.reelIn(); g.save()`); await W(1500); const hs0 = await run(A, `return [localStorage.getItem('fc-save2-home'), JSON.stringify(F.book())]`);
-await run(Bp, `T.go(1,0); T.bite(); F.press()`); await W(900);
+await run(Bp, `T.go(1,0); T.bite(); F.tapCast()`); await W(900);
 C.guestNoHostWrite = JSON.stringify(await run(A, `return [localStorage.getItem('fc-save2-home'), JSON.stringify(F.book())]`)) === JSON.stringify(hs0)
   && (await run(Bp, `const before=localStorage.getItem('fc-save2-home'); g.save(); return localStorage.getItem('fc-save2-home')===before && Object.keys(F.book()).length>0`));
 /* final review 2, I2: the guest's Fishy Cat follows the host's move (mv = 2 x day + half), not its own clock. The host's clock is frozen just before dawn

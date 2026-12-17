@@ -6,6 +6,7 @@ import { store } from '../core/core.js';
 import { TUNING } from '../data/tuning.js';
 import { REEL, BITE, playLine } from './voices.js';
 import { mobVoice, hasVoice, MOB_SAMPLES } from './mob-voices.js';
+import * as WS from './water-sounds.js';
 
 export class Particles {
   constructor(scene){ this.scene = scene; this.live = []; this.pool = []; this.geo = new THREE.SphereGeometry(.1, 8, 6); this.star = new THREE.OctahedronGeometry(.09, 0); }
@@ -27,6 +28,20 @@ export class Particles {
     for (let i = 0; i < 3; i++){ const m = this.pool.pop() || new THREE.Mesh(this.geo, clay(color)); m.geometry = this.geo; m.material = new THREE.MeshStandardMaterial({ color: sh[0].clone().lerp(new THREE.Color('#ffffff'), .45), roughness: 1, transparent: true, opacity: .55, depthWrite: false });
       m.position.copy(pos).add(new THREE.Vector3((Math.random() - .5) * .25, .05, (Math.random() - .5) * .25)); m.userData = { vx: (Math.random() - .5) * .6 + n.x * .5, vy: .5 + Math.random() * .4, vz: (Math.random() - .5) * .6 + n.z * .5, t: .5, life: .5, size: 1.8 + Math.random(), g: 0, puff: true };
       this.scene.add(m); this.live.push(m); } }
+  // a night skeleton turning to dust (owner 2026-12-17: "ตอนตายไป อาจจะมีควันๆ ผงๆขึ้นด้วย"): soft pale smoke balls that rise, swell and fade,
+  // plus fine bone-dust cubes that drift up and fall back. k scales it (the big one is bigger). Numbers in TUNING.night (smoke*).
+  boneSmoke(pos, k = 1){ const T = TUNING.night, base = new THREE.Color(T.smokeColor || '#E6DDCB');
+    if (!this.cube) this.cube = new THREE.BoxGeometry(.11, .11, .11);
+    for (let i = 0; i < Math.round((T.smokePuffs ?? 8) * k); i++){ const m = this.pool.pop() || new THREE.Mesh(this.geo, clay('#fff')); m.geometry = this.geo;
+      m.material = new THREE.MeshStandardMaterial({ color: base.clone().offsetHSL(0, 0, (Math.random() - .5) * .08), roughness: 1, transparent: true, opacity: .6, depthWrite: false });
+      const a = Math.random() * 6.283, r = Math.random() * .45 * k; m.position.set(pos.x + Math.cos(a) * r, pos.y + .15 + Math.random() * .5 * k, pos.z + Math.sin(a) * r);
+      const life = (T.smokeLife ?? 1.3) * (.8 + Math.random() * .4);
+      m.userData = { vx: Math.cos(a) * .35, vy: (T.smokeRise ?? 1.1) * (.7 + Math.random() * .6), vz: Math.sin(a) * .35, t: life, life, size: (2.2 + Math.random() * 1.4) * k, g: 0, puff: true, op: .6 };
+      m.castShadow = false; this.scene.add(m); this.live.push(m); }
+    for (let i = 0; i < Math.round(12 * k); i++){ const m = this.pool.pop() || new THREE.Mesh(this.geo, clay('#fff')); m.geometry = this.cube; m.material = clay(i % 2 ? '#F2E6CF' : '#D9C6A2', { roughness: .8 });
+      m.position.set(pos.x + (Math.random() - .5) * .5 * k, pos.y + .2 + Math.random() * .6 * k, pos.z + (Math.random() - .5) * .5 * k); const a = Math.random() * 6.283, s = .6 + Math.random() * 1.2;
+      m.userData = { vx: Math.cos(a) * s, vy: 1.6 + Math.random() * 2, vz: Math.sin(a) * s, t: .7 + Math.random() * .4, life: 1, size: .35 + Math.random() * .4, g: 6, spin: (Math.random() - .5) * 10 };
+      m.castShadow = false; this.scene.add(m); this.live.push(m); } }
   // running dust (owner 2026-12-05, option B): small cubes in the ground's colour pop out behind the feet, drift back and up a little, then shrink away
   runDust(pos, dx, dz, color, o){ if (!this.dustGeo) this.dustGeo = new THREE.BoxGeometry(.1, .1, .1); this.dustMat = this.dustMat || {};
     const c = new THREE.Color(color).lerp(new THREE.Color('#ffffff'), o.light), key = c.getHexString() + o.opacity;
@@ -61,7 +76,7 @@ export class Particles {
       if (u.bounce && u.vy < 0 && m.position.y + u.vy * dt < u.floor){ u.vy = -u.vy * .35; u.vx *= .5; u.vz *= .5; u.bounce = 0; }
       if (u.woodFade) m.material.opacity = Math.max(0, u.t / u.life);
       if (u.ring){ const k = 1 - u.t / u.life; m.scale.setScalar(.3 + u.size * (1 - (1 - k) * (1 - k)) * 2); m.material.opacity = .85 * Math.max(0, 1 - k); if (u.t <= 0){ this.scene.remove(m); m.material.dispose(); this.live.splice(i, 1); } continue; }
-      m.position.x += u.vx * dt; m.position.y += u.vy * dt; m.position.z += u.vz * dt; m.rotation.y += dt * 6; if (u.spin){ m.rotation.x += dt * u.spin; } m.scale.setScalar(Math.max(.01, u.puff ? u.size * (1.4 - u.t / u.life * .6) : u.size * Math.min(1, u.t / u.life * 2))); if (u.puff) m.material.opacity = .55 * Math.max(0, u.t / u.life);
+      m.position.x += u.vx * dt; m.position.y += u.vy * dt; m.position.z += u.vz * dt; m.rotation.y += dt * 6; if (u.spin){ m.rotation.x += dt * u.spin; } m.scale.setScalar(Math.max(.01, u.puff ? u.size * (1.4 - u.t / u.life * .6) : u.size * Math.min(1, u.t / u.life * 2))); if (u.puff) m.material.opacity = (u.op ?? .55) * Math.max(0, u.t / u.life);
       if (u.t <= 0){ this.scene.remove(m); this.live.splice(i, 1); this.pool.push(m); } }
   }
 }
@@ -81,7 +96,7 @@ export class Floaters {      // "+1" style labels that rise and fade over a 3D p
 }
 
 /* monster hits (owner 2026-12-05): each kind sounds like what it is made of. Kind -> sound key played through Sound.play; unknown kinds get the soft thud */
-export const HIT_BY_KIND = { bonelet: 'hit-bone', boss: 'hit-bone', jelly: 'hit-squish', frost: 'hit-ice', beetle: 'hit-shell', spiky: 'hit-leaf', moss: 'hit-moss', dummy: 'hit-leaf' };
+export const HIT_BY_KIND = { bonelet: 'hit-bone', nightbone: 'hit-bone', boss: 'hit-bone', jelly: 'hit-squish', frost: 'hit-ice', beetle: 'hit-shell', spiky: 'hit-leaf', moss: 'hit-moss', coalbat: 'hit-moss', dummy: 'hit-leaf' };
 
 export class Sound {
   constructor(){ this.on = store.get('fc-sound', true); this.ctx = null; const unlock = () => { this.ensure(); removeEventListener('pointerdown', unlock); }; addEventListener('pointerdown', unlock); }
@@ -92,12 +107,12 @@ export class Sound {
     const made = ['swing', 'hit-soft', 'hit-bone', 'mob-hurt', 'mob-die', 'hurt', 'till', 'water', 'plant', 'harvest', 'jump', 'eat', 'ting', 'slam', 'levelup', 'ui-pop', 'spin', 'jelly-pop', 'crit-pop'];
     this.sfx = {}; this.sfxLast = {};
     this.mobSmp = {}; MOB_SAMPLES.forEach(n => fetch(new URL(`mob/${n}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))).then(buf => { this.mobSmp[n] = buf; }).catch(() => {}));   /* critter voices (mob-voices.js) */
-    return this.sfxLoading = Promise.all([...names.map(n => [n, n === 'pickup-cloth' ? 4 : 5]), ...made.map(n => [n, 3]), ['slice', 2], ['steel', 3], ['chop', 2], ['clang', 5], ['knock', 3]].flatMap(([n, k]) => Array.from({ length: k }, (_, i) => i).map(i => fetch(new URL(`${n}-${i}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+    return this.sfxLoading = Promise.all([...names.map(n => [n, n === 'pickup-cloth' ? 4 : 5]), ...made.map(n => [n, 3]), ['slice', 2], ['steel', 3], ['chop', 2], ['clang', 5], ['knock', 3], ['thud', 5], ['splash', 5], ['splash-big', 5], ['slosh', 5], ['plop', 3]].flatMap(([n, k]) => Array.from({ length: k }, (_, i) => i).map(i => fetch(new URL(`${n}-${i}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
       .then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))).then(buf => { (this.sfx[n] = this.sfx[n] || [])[i] = buf; }).catch(() => {})))); }
   has(n){ return !!(this.sfx && this.sfx[n] && this.sfx[n].filter(Boolean).length); }
-  sample(n, { rate = 1, vol = 1, delay = 0 } = {}){ if (!this.on || !this.ctx || !this.has(n)) return false; const takes = this.sfx[n].map((b, i) => b && i).filter(i => i !== false && i !== this.sfxLast[n]);
+  sample(n, { rate = 1, vol = 1, delay = 0, duration } = {}){ if (!this.on || !this.ctx || !this.has(n)) return false; const takes = this.sfx[n].map((b, i) => b && i).filter(i => i !== false && i !== this.sfxLast[n]);
     const i = takes[Math.random() * takes.length | 0] ?? 0; this.sfxLast[n] = i; const c = this.ctx, src = c.createBufferSource(), g = c.createGain();
-    src.buffer = this.sfx[n][i]; src.playbackRate.value = rate; g.gain.value = vol; src.connect(g); g.connect(this.master); src.start(c.currentTime + delay); return true; }
+    src.buffer = this.sfx[n][i]; src.playbackRate.value = rate; g.gain.value = vol; src.connect(g); g.connect(this.master); src.start(c.currentTime + delay); if (duration) src.stop(c.currentTime + delay + duration); return true; }
   /* one recorded take with a little random pitch (about 6% either way) so repeats never sound the same; false when the sound is not loaded, so the caller can fall back */
   one(n, vol = 1, rate = 1, delay = 0){ return this.sample(n, { rate: rate * (1 + (Math.random() - .5) * .12), vol, delay }); }
   /* charge swing: a bright ting at each level reached, three semitones higher each time */
@@ -123,17 +138,21 @@ export class Sound {
   /* a dig that can't break what it hits (bedrock, paths, decks, locked ground): the tool bounces off with a clear clang, metal tools ring higher (owner 2026-12-09) */
   blocked(id, tier){ const T = TUNING.blockedSfx, metal = /iron|copper|silver|gold|diamond/.test(tier || ''), m = this.matOf(id || 'stone');
     if (metal){ if (!this.one('clang', T.clangVol, { iron: 1, copper: .95, silver: 1.12, gold: 1.06, diamond: 1.2 }[tier] || 1)) this.tone(900, 700, .12, 'triangle', .3 * T.clangVol); }
-    else if (!this.one('knock', T.clangVol, tier === 'stone' ? 1.25 : 1)) this.tone(420, 260, .08, 'triangle', .3 * T.clangVol);
-    this.one(m === 'wood' ? 'dig-wood' : m === 'soft' || m === 'leaves' ? 'dig-soft' : 'dig-stone', T.blockVol, .8); }
+    else if (!this.one('thud', T.thudVol ?? .8, tier === 'stone' ? 1.1 : 1)) this.tone(220, 140, .08, 'sine', .3 * T.clangVol);   /* hands, wood and stone tools: a soft dull thud (owner 2026-12-16: the wooden 'ก้อก' knock was too harsh) */
+    if (metal) this.one(m === 'wood' ? 'dig-wood' : m === 'soft' || m === 'leaves' ? 'dig-soft' : 'dig-stone', T.blockVol, .8); }
   hitKey(kind = ''){ return HIT_BY_KIND[kind] || (/skel|bone/.test(kind) ? 'hit-bone' : 'hit'); }
   mobHit(kind, crit = false, blade = false){ const T = TUNING.hitSfx, key = this.hitKey(kind); this.play(key, { rate: (kind === 'boss' ? T.bossPitch : 1) * (crit ? T.critPitch : 1), blade }); if (crit) this.play('crit', { blade }); return key; }   /* blade: a sword hit, which already has its own cut (swordCut), so the made-here low tones are left out (owner 2026-12-15: the 'กร้อก' on sword hits) */
   /* a critter's own voice (owner pick 2026-12-16, engine/fx/mob-voices.js): slot = move | attack | ouch | die, dist = cells from the player.
      Full loudness within 2 cells, fading to silence at TUNING.mobSfx.range. Returns false when the kind has no voice, so the caller plays the shared sound. */
   mobCry(kind, slot, dist = 0){ if (!hasVoice(kind)) return false; if (!this.on || !this.ctx) return true; const T = TUNING.mobSfx, now = performance.now();
-    const near = Math.max(0, Math.min(1, 1 - Math.max(0, dist - 2) / Math.max(.1, T.range - 2))); if (near <= 0) return true;
+    const range = slot === 'moan' || slot === 'crumble' ? TUNING.night.moanRange : T.range, near = Math.max(0, Math.min(1, 1 - Math.max(0, dist - 2) / Math.max(.1, range - 2)));   /* a skeleton's moan carries further (night hunters) */ if (near <= 0) return true;
     if (slot === 'move'){ if (now < (this.mobMoveAt || 0)) return true; this.mobMoveAt = now + T.moveGapMs; }
     if (this.dungeon && (slot === 'ouch' || slot === 'die')){ const last = (this.dungeonMobAt ??= {}), key = slot === 'die' ? 'mob-die' : 'mob-hurt'; if (now < (last[key] ?? 0)) return true; last[key] = now + TUNING.dungeonFx.mobSoundGapMs; }
     mobVoice(this.ctx, this.master, this.mobSmp, kind, slot, (T[slot] ?? 1) * near); return true; }
+  /* door, gate and building sounds (night hunters Part 2): open / shut / knock / latch / place at world point pos; one knock a second at most (the nearest skeleton's) */
+  piece(slot, pos){ const P = this.game?.player?.body, d = pos && P ? Math.hypot(pos.x - P.x, pos.z - P.z) : 0, now = performance.now();
+    if (slot === 'knock'){ if (now < (this.knockAt || 0)) return; this.knockAt = now + 1000; }
+    this.mobCry('piece', slot, d); }
   set(on){ this.on = on; store.set('fc-sound', on); if (!on) this.npcStop(); }
   volume(){ return store.get('fc-sfx-vol', TUNING.audio.sfxVol); }   /* Settings slider, 0-1; also scales the sounds of the place (ambience.js) */
   setVolume(v){ store.set('fc-sfx-vol', v); if (this.master) this.master.gain.value = TUNING.audio.sfxBoost * v; }
@@ -163,6 +182,15 @@ export class Sound {
   npcLine(id, text, { opt, charMs = 24, recorded = false } = {}){ this.npcStop(); if (!this.on || !this.ctx) return 0; const V = TUNING.npcVoice;
     this.voiceLine = playLine(this.ctx, this.master, id, opt || V[id], text, { vol: V.volume, charMs, every: V.everyLetters, max: recorded ? V.recordedMax : V.maxPerLine }); return this.voiceLine ? this.voiceLine.n : 0; }
   npcStop(){ if (this.voiceLine){ this.voiceLine.stop(); this.voiceLine = null; } }
+  /* water (owner 2026-12-16). Recorded takes first (owner: "อยากได้เสียงลงน้ำจริง"; rubberduck's CC0 water pack, see audio/CREDITS.md):
+     splash = jumping or falling in (a high fall gets the big splash), slosh = a step in the water, plop = a critter landing in it.
+     The code-made versions in water-sounds.js stay as the fallback while the files load. Loudness: TUNING.wade */
+  splash(size = 1, vol = 1){ if (!this.on || !this.ctx || vol <= .001) return; const v = TUNING.wade.splashVol * vol, big = size >= 1.4;
+    if (this.one(big ? 'splash-big' : 'splash', v * Math.min(1, .6 + size * .3), big ? .95 : 1.04)) return; WS.splash(this.ctx, this.master, this.ctx.currentTime + .005, size, v); }
+  slosh(run = false, vol = 1){ if (!this.on || !this.ctx || vol <= .001) return; const v = TUNING.wade.stepVol * vol;
+    if (this.one('slosh', v * (run ? 1 : .75), run ? 1.08 : .96)) return; WS.slosh(this.ctx, this.master, this.ctx.currentTime + .005, run, v); }
+  plop(vol = 1){ if (!this.on || !this.ctx || vol <= .001) return; const v = TUNING.wade.plopVol * vol;
+    if (this.one('plop', v, .9 + Math.random() * .3)) return; WS.plop(this.ctx, this.master, this.ctx.currentTime + .005, v); }
   noise(dur, freq = 900, vol = .4){
     if (!this.on || !this.ctx) return; const c = this.ctx, n = c.sampleRate * dur, buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n); const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
@@ -258,6 +286,7 @@ export class Sound {
       case 'star':   { const t = performance.now(); if (!(this.starT && t - this.starT < 1300) && this.sample('levelup', { vol: .8 })){ this.starT = t; return; }   /* the jingle plays at its own pitch, and never on top of itself: quick repeats (coins coming in) get the short chime */
         [880, 1110, 1320, 1760].forEach((f, i) => this.tone(f, f, .12, 'triangle', .22, i * .07)); return; }
       case 'no':     return this.tone(200, 150, .12, 'square', .12);
+      case 'tick':   return this.tone(900, 1050, .035, 'sine', .07);   /* the fishing aim ring steps one water cell */
       case 'pop':    if (this.one('ui-pop', 1)) return; return this.tone(500, 900, .1, 'sine', .2);
       case 'find':   /* a first find (crop harvest 2026-12-16): three short rising notes as the crop goes up overhead */
         [[523, 600], [659, 760], [784, 1050]].forEach(([a, z], i) => this.tone(a, z, .12, 'triangle', .22, i * .12)); return;

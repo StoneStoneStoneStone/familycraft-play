@@ -1,207 +1,554 @@
-// Code quest command panel (browser only): a palette of big command tiles and the child's program, built from DOM buttons
-// styled like the rest of the game (cream tiles, wood edge, gem glow). Tap a palette tile to add it to the program, tap a placed tile
-// to take it away. Loops and ifs open a section (the dashed + slot that is lit); tap another + slot to add there instead.
-// Pure program editing lives in code-logic.js; this file only draws and reports clicks.
-import { appendCmd, removeAt, setLoopCount, countCmds, CODE } from './code-logic.js';
+import { createResultCard } from '../../ui/result-card.js';
+import { railTrace } from './code-feedback.js';
+import { CODE, appendCmd, countCmds, listAt, removeAt, setLoopCount } from './code-logic.js';
+import { validateDuo } from './duo-logic.js';
+import { i18n } from '../../core/i18n.js';
 
-const INK = '#4a2a0e';
+const INK = 'var(--fc-ink)';
 const svg = (inner, w = 48) => `<svg class="ic" viewBox="0 0 48 48" width="${w}" height="${w}" aria-hidden="true" focusable="false">${inner}</svg>`;
-const arrowTurn = flip => `<g${flip ? ' transform="translate(48 0) scale(-1 1)"' : ''}><path d="M35 43V27q0-9-9-9H19" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M35 43V27q0-9-9-9H19" fill="none" stroke="#5db7e8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 5 4 18l17 13Z" fill="#5db7e8" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/></g>`;
+const arrowTurn = flip => `<g${flip ? ' transform="translate(48 0) scale(-1 1)"' : ''}><path d="M35 43V27q0-9-9-9H19" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M35 43V27q0-9-9-9H19" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 5 4 18l17 13Z" fill="currentColor" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/></g>`;
 export const ICONS = {
-  F: svg(`<path d="M24 4 42 25H30v19H18V25H6Z" fill="#f2b62c" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/><path d="M24 11 33 22" stroke="#fff3c2" stroke-width="3" stroke-linecap="round" fill="none"/>`),
+  F: svg(`<path d="M24 4 42 25H30v19H18V25H6Z" fill="currentColor" stroke="${INK}" stroke-width="3.6" stroke-linejoin="round"/><path d="M24 11 33 22" stroke="var(--fc-paper)" stroke-width="3" stroke-linecap="round" fill="none"/>`),
   L: svg(arrowTurn(false)), R: svg(arrowTurn(true)),
-  PLACE: svg(`<path d="M21 3h6v10h7L24 24 14 13h7Z" fill="#f2b62c" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M24 29 38 36 24 43 10 36Z" fill="#f08a6a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M10 36v7l14 5V43Z" fill="#c9553a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M38 36v7L24 48V43Z" fill="#a9432c" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`),
-  DIG: svg(`<path d="M11 43 31 17" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M11 43 31 17" stroke="#c98a52" stroke-width="5.5" stroke-linecap="round"/><path d="M13 16Q29 3 44 19" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round"/><path d="M13 16Q29 3 44 19" fill="none" stroke="#b9c2c9" stroke-width="6" stroke-linecap="round"/><rect x="30" y="38" width="7" height="7" rx="1.5" fill="#9aa3ab" stroke="${INK}" stroke-width="2.4"/><rect x="39" y="41" width="5" height="5" rx="1" fill="#9aa3ab" stroke="${INK}" stroke-width="2.2"/>`),
-  LOOP: svg(`<path d="M38 26A14 14 0 1 1 28 12" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round"/><path d="M38 26A14 14 0 1 1 28 12" fill="none" stroke="#b894f0" stroke-width="6" stroke-linecap="round"/><path d="M25 1 40 12 25 23Z" fill="#b894f0" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>`),
-  IF: svg(`<rect x="8" y="26" width="32" height="19" rx="3" fill="#9aa3ab" stroke="${INK}" stroke-width="3.4"/><path d="M8 35.5h32M20 26v9.5M30 35.5V45" stroke="${INK}" stroke-width="2.6" fill="none"/><text x="24" y="21" text-anchor="middle" font-family="Baloo 2,Prompt,sans-serif" font-weight="800" font-size="25" fill="#2f8f4e" stroke="${INK}" stroke-width="1.6" paint-order="stroke">?</text>`),
-  YES: svg(`<path d="M8 26 19 37 41 11" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 26 19 37 41 11" fill="none" stroke="#3fae5a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`),
-  NO: svg(`<path d="M12 12 36 36M36 12 12 36" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round"/><path d="M12 12 36 36M36 12 12 36" fill="none" stroke="#e0524a" stroke-width="7" stroke-linecap="round"/>`),
-  RUN: svg(`<path d="M13 6 42 24 13 42Z" fill="#3fae5a" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M17 14 30 22" stroke="#bff0c8" stroke-width="3" stroke-linecap="round" fill="none"/>`),
-  TOOLBOX: svg(`<path d="M17 14v-4q0-3 3-3h8q3 0 3 3v4" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><rect x="5" y="14" width="38" height="28" rx="5" fill="#f2b62c" stroke="${INK}" stroke-width="3.6"/><path d="M5 26h38" stroke="${INK}" stroke-width="3.2"/><rect x="20" y="22" width="8" height="9" rx="2" fill="#fff3df" stroke="${INK}" stroke-width="2.6"/>`),
-  FLAGS: svg(`<rect x="3" y="30" width="42" height="14" rx="3" fill="#fff3df" stroke="${INK}" stroke-width="3"/><path d="M13 30v14M24 30v14M35 30v14" stroke="${INK}" stroke-width="2.4"/><path d="M12 28V4" stroke="${INK}" stroke-width="4" stroke-linecap="round"/><path d="M12 5h22l-6 7 6 7H12Z" fill="#ffd21f" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`),
-  RESET: svg(`<path d="M12 24A13 13 0 1 0 17 13" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M12 24A13 13 0 1 0 17 13" fill="none" stroke="#f2b62c" stroke-width="5.5" stroke-linecap="round"/><path d="M3 4 17 3 14 19Z" fill="#f2b62c" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`)
+  LOOP: svg(`<path d="M38 26A14 14 0 1 1 28 12" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round"/><path d="M38 26A14 14 0 1 1 28 12" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="M25 1 40 12 25 23Z" fill="currentColor" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/>`),
+  IF: svg(`<rect x="8" y="26" width="32" height="19" rx="3" fill="currentColor" stroke="${INK}" stroke-width="3.4"/><path d="M8 35.5h32M20 26v9.5M30 35.5V45" stroke="${INK}" stroke-width="2.6" fill="none"/><text x="24" y="21" text-anchor="middle" font-family="Baloo 2,Prompt,sans-serif" font-weight="800" font-size="25" fill="currentColor" stroke="${INK}" stroke-width="1.6" paint-order="stroke">?</text>`),
+  RUN: svg(`<path d="M13 6 42 24 13 42Z" fill="var(--fc-cream)" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/><path d="M17 14 30 22" stroke="var(--fc-paper)" stroke-width="3" stroke-linecap="round" fill="none"/>`),
+  RESET: svg(`<path d="M12 24A13 13 0 1 0 17 13" fill="none" stroke="${INK}" stroke-width="11" stroke-linecap="round"/><path d="M12 24A13 13 0 1 0 17 13" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round"/><path d="M3 4 17 3 14 19Z" fill="currentColor" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`)
 };
-const TINT = { F: '#ffe6a8', L: '#cfe9f7', R: '#cfe9f7', PLACE: '#f9c9b4', DIG: '#dedad0', LOOP: '#e3d6f8', IF: '#cdeccb', YES: '#cdeccb', NO: '#f9d3c7' };
 
-const CSS = `
-#cdWrap{--t:56px;font:700 18px "Baloo 2",Prompt,"Noto Sans Thai",sans-serif;color:#3b2a1a;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-#cdPal,#cdProg{position:relative;box-sizing:border-box;padding:14px 9px 9px;border:5px solid #7a5632;border-radius:24px 28px 26px 30px/28px 24px 30px 26px;box-shadow:0 0 0 3px #fff1b8,0 8px 0 #5a3414,0 14px 20px rgba(60,40,20,.35)}
-#cdPal{background:#fff3df}
-#cdProg{background:#4b3220 repeating-linear-gradient(135deg,rgba(255,255,255,.045) 0 10px,rgba(0,0,0,.05) 10px 20px);border-color:#2f1d0f;box-shadow:0 0 0 3px #d9b98a,0 8px 0 #1f1208,0 14px 20px rgba(30,20,10,.45);color:#fff3df}
-.cdBadge{position:absolute;top:-17px;left:12px;width:36px;height:36px;border-radius:50%;border:4px solid #7a5632;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2;box-shadow:0 3px 0 #5a3414}
-.cdBadge .ic{width:22px;height:22px;display:block}
-#cdPal .cdBadge{background:#ffe6a8}#cdProg .cdBadge{background:#3fae5a;border-color:#1f6a35;box-shadow:0 3px 0 #123d1f}
-#cdPal .cdBadge{top:-17px;left:auto;right:12px}
-#cdWrap.land{display:contents}
-#cdLeft{display:flex;flex-direction:column;gap:12px}
-#cdWrap.land #cdLeft{position:fixed;z-index:7}
-#cdWrap.land #cdProg{position:fixed;z-index:7;display:flex;flex-direction:column;min-height:104px}
-#cdPal{width:100%}
-#cdTiles{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-#cdStrip{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto;padding:6px 8px;scrollbar-width:thin;scrollbar-color:#d9b98a transparent}
-#cdBtns{display:flex;gap:8px;flex:0 0 auto}
-.cdT{position:relative;flex:0 0 auto;width:var(--t);height:var(--t);padding:0;margin:0;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:15px;border:4px solid #7a5632;
- background:var(--tint,#fff8e6);box-shadow:inset 0 3px 0 rgba(255,255,255,.7),inset 0 -5px 0 rgba(90,52,20,.16),0 4px 0 #5a3414;font:800 26px "Baloo 2",Prompt,sans-serif;color:#3b2a1a;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.cdT .ic{width:calc(var(--t)*.64);height:calc(var(--t)*.64);display:block;pointer-events:none}
-.cdT:active{transform:translateY(3px);box-shadow:inset 0 3px 0 rgba(255,255,255,.7),inset 0 -5px 0 rgba(90,52,20,.16),0 1px 0 #5a3414}
-.cdT.on{box-shadow:0 0 0 4px #ffd21f,0 0 14px 6px rgba(255,210,31,.8),0 4px 0 #5a3414;transform:translateY(-3px)}
-.cdT.bad{border-color:#e0524a;box-shadow:0 0 0 4px #ffb3a8,0 4px 0 #8a2418;animation:cdBad .5s ease-in-out infinite alternate}
-.cdT.hintp{box-shadow:0 0 0 4px #46d4e6,0 0 12px 5px rgba(70,212,230,.8),0 4px 0 #5a3414;animation:cdPulse .55s ease-in-out infinite alternate}
-.cdT.full{filter:grayscale(.55) opacity(.7)}
-.cdT.cnt{background:#fff3df;font-size:27px;letter-spacing:-1px}
-.cdT.ghost{border:4px dashed #e8c995;background:rgba(255,243,223,.14);box-shadow:none;color:#e8c995;font-size:34px}
-.cdT.ghost.cur{border:4px solid #ffb21f;background:#fff1b8;box-shadow:0 0 0 2px #fff,0 0 6px 3px rgba(255,178,31,.8);color:#a8630c;animation:cdPulse .7s ease-in-out infinite alternate}
-.cdT.ghost.hintg{border:4px dashed #19a6bd;background:rgba(190,240,246,.85);opacity:.95;animation:cdPulse .55s ease-in-out infinite alternate}
-.cdT.ghost.hintg .ic{opacity:.8}
-.cdG{display:inline-flex;flex-wrap:wrap;gap:5px;align-items:center;padding:4px;border-radius:20px;border:3px solid #b894f0;background:rgba(184,148,240,.2)}
-.cdG.if{border-color:#6fd48a;background:rgba(111,212,138,.18)}
-.cdB{flex:1 1 0;min-width:56px;height:64px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:18px;border:4px solid #3a7a47;background:radial-gradient(circle at 40% 28%,#9fe3ac,#4cb866);
- box-shadow:inset 0 3px 0 rgba(255,255,255,.55),0 5px 0 #245230;cursor:pointer;padding:0 8px;font:800 22px "Baloo 2",Prompt,sans-serif;color:#17391f;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.cdB:active{transform:translateY(3px);box-shadow:inset 0 3px 0 rgba(255,255,255,.55),0 2px 0 #245230}
-.cdB .ic{width:38px;height:38px;display:block;pointer-events:none;flex:0 0 auto}
-#cdReset{flex:0 0 64px;background:radial-gradient(circle at 40% 28%,#ffe6a8,#f2b62c);border-color:#a8730d;box-shadow:inset 0 3px 0 rgba(255,255,255,.6),0 5px 0 #7a5417}
-.cdB.full b{color:#a8240f}
-.cdPips{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;align-content:center;max-width:130px}#cdBtns.dock .cdPips{max-width:84px}
-.cdPips i{width:10px;height:10px;border-radius:50%;border:2px solid #245230;background:rgba(255,255,255,.55);box-sizing:border-box}
-.cdPips i.f{background:#ffd21f;border-color:#7a5417}
-.cdB.full .cdPips i.f{background:#e0524a;border-color:#8a2418}
-#cdProg.lock .cdT:not(.on){pointer-events:none}#cdBtns.lock #cdRun,#cdPal.lock .cdT{pointer-events:none;filter:grayscale(.6) opacity(.75)}
-@keyframes cdPulse{from{transform:scale(1)}to{transform:scale(1.1)}}
-@keyframes cdBad{from{transform:translateX(-2px)}to{transform:translateX(2px)}}
-#cdWrap.phone{display:flex;flex-direction:column;gap:16px;position:fixed;z-index:7}
-#cdWrap.phone #cdLeft{display:contents}
-#cdWrap.phone #cdPal,#cdWrap.phone #cdProg{width:auto;padding:14px 4px 4px;border-width:3px;box-shadow:0 0 0 2px #fff1b8,0 5px 0 #5a3414,0 9px 14px rgba(60,40,20,.3)}
-#cdWrap.phone #cdProg{box-shadow:0 0 0 2px #d9b98a,0 5px 0 #1f1208,0 9px 14px rgba(30,20,10,.4)}
-#cdWrap.phone #cdTiles{gap:3px;justify-content:center}
-#cdWrap.phone #cdTiles.c7{display:grid;grid-template-columns:repeat(4,var(--t));justify-content:center}
-#cdWrap.phone .cdBadge{width:30px;height:30px;top:-15px;border-width:3px}#cdWrap.phone .cdBadge .ic{width:18px;height:18px}
-#cdWrap.phone #cdStrip{flex:0 0 auto;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;align-items:center;padding:6px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-#cdWrap.phone #cdStrip::-webkit-scrollbar{display:none}
-#cdWrap.phone .cdG{flex-wrap:nowrap;flex:0 0 auto}
-#cdWrap.phone.wrap2 #cdStrip{height:calc(var(--t)*2 + 25px);flex:0 0 auto;flex-wrap:wrap;gap:3px;overflow-x:hidden;overflow-y:auto;padding:6px 8px;align-content:flex-start}
-#cdWrap.phone.wrap2 .cdG{flex-wrap:wrap;gap:3px;flex:0 1 auto;max-width:100%}
-#cdWrap.compact #cdTiles{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none;padding:0 0 6px}#cdWrap.compact{gap:14px}#cdWrap.compact #cdTiles.c7{display:flex}
-#cdWrap.hscroll #cdStrip{min-height:calc(var(--t) + 20px);flex:0 0 auto;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;align-items:center;padding:8px 12px}#cdWrap.hscroll .cdG{flex-wrap:nowrap;flex:0 0 auto}
-#cdWrap.tight{gap:10px}#cdWrap.tight #cdPal,#cdWrap.tight #cdProg{padding-top:10px}#cdWrap.tight #cdStrip{padding:6px 8px 4px}#cdWrap.tight #cdTiles{padding-bottom:0}#cdWrap.tight .cdBadge{top:-12px;width:26px;height:26px}#cdWrap.tight .cdBadge .ic{width:15px;height:15px}
-#cdBtns.dock{position:fixed;z-index:7;flex-direction:column;gap:8px}
-#cdBtns.dock .cdB{flex:0 0 auto;width:100%}
-#cdBtns.dock #cdRun{flex-direction:column;gap:0;padding:0}
-#cdBtns.dock #cdReset{flex:0 0 auto}
-#cdWrap.narrow #cdPal{display:flex;flex-direction:column}#cdWrap.narrow #cdTiles{overflow-y:auto;min-height:0;scrollbar-width:none;touch-action:pan-y;align-content:flex-start;padding:4px 0}#cdWrap.narrow #cdTiles::-webkit-scrollbar{display:none}
-#cdBtns.row{position:fixed;z-index:7;flex-direction:row;gap:8px}
-#cdBtns.row #cdRun{flex:1 1 auto}
-#cdBtns.inline{margin-top:4px}
-#cdBtns.inline #cdReset{flex:0 0 64px}
-`;
-const NS = 'cd';
+const line = d => svg(`<path d="${d}" fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`);
+Object.assign(ICONS, {
+  WAIT:line('M24 6a18 18 0 1 0 0 36 18 18 0 0 0 0-36m0 7v12l8 4'),
+  HOP:line('M5 38Q22 3 40 29m-12-2 12 2 1-12M19 40h11'),
+  PUSH:line('M4 23h18m-7-7 7 7-7 7m12-18h15v24H27Z'),
+  S:line('M10 33h28l-4-7v-7a10 10 0 0 0-20 0v7Zm10 7h8m-4-31V5'),
+  E:line('M12 15h24v18H12Zm0 0 12 11 12-11'),
+  TILE:line('M5 16 24 7l19 9-19 10Zm0 0v12l19 11 19-11V16M24 26v13'),
+  STEP:line('M8 8l22 16L8 40Zm28 0v32'),
+  EYE:line('M4 24q20-26 40 0-20 26-40 0Zm20-6a6 6 0 1 0 0 12 6 6 0 0 0 0-12'),
+  LOCK:line('M11 22h26v20H11Zm5 0v-7a8 8 0 0 1 16 0v7m-8 8v4'),
+  solo:line('M16 29q8-5 16 0l3 11H13Zm8-22a7 7 0 1 0 0 14 7 7 0 0 0 0-14'),
+  family:line('M4 39v-5a8 8 0 0 1 8-8h4m28 13v-5a8 8 0 0 0-8-8h-4M17 40v-6a7 7 0 0 1 14 0v6Zm7-22a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM13 9a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm22 0a5 5 0 1 0 0 10 5 5 0 0 0 0-10'),
+  demo:line('M8 7h32v28H8Zm11 7 12 7-12 7Zm5 21v7m-9 0h18'),
+  ZOOM:line('M30 30l12 12M34 20a14 14 0 1 1-28 0 14 14 0 0 1 28 0ZM14 20h12m-6-6v12'),
+  STAR:line('m24 4 6 13 14 2-10 10 2 14-12-7-12 7 2-14L4 19l14-2Z')
+});
+// owner 2026-12-09: game pictures are clay 3D (GPT art, design/npc-coder/clay-icons.png), not flat vectors
+const clay = name => `<img class="clayIcon" src="img/ui/clay/${name}.webp" alt="" draggable="false">`;
+const goalPictures = {
+  carrot: clay('carrot'),
+  stone: svg('<path fill="#878075" d="M7 36 6 16q1-8 9-9l18 1q8 1 9 9l-1 20q-2 6-10 6l-17-1Z"/><path fill="#82a34a" d="M20 10q1-6 6-3 2-8 8-4l5 7-10 4Z"/><path d="m12 23 6-3m15 14 3-5" stroke="#b5ac9d" stroke-width="2" stroke-linecap="round"/>'),
+  gap: svg('<rect x="5" y="5" width="38" height="38" rx="8" fill="#d5ede8" stroke="#24877c" stroke-width="4" stroke-dasharray="7 4"/>'),
+  plate: svg('<path fill="#815737" d="m4 27 20-10 20 10v9L24 45 4 36Z"/><path fill="#79af56" d="m4 27 20-10 20 10-20 10Z"/>'),
+  gate: svg('<path d="M10 42V8h28v34M18 11v29m12-29v29M8 27h32" stroke="#986238" stroke-width="5" stroke-linecap="round" fill="none"/>')
+};
+function goalStory(level){
+  const robot = owner => `<img src="${portraitPath(owner,owner === 'rabbit' ? 2 : 1)}" alt="">`;
+  const route = (from,to) => from + line('M8 24h30M27 13l11 11-11 11') + to;
+  const cells = level.grid.join('');
+  if (cells.includes('~') && cells.includes('S')) return route(goalPictures.stone,goalPictures.gap);
+  if (cells.includes('P') && cells.includes('D')) return route(goalPictures.plate,goalPictures.gate);
+  if (cells.includes('B')) return route(ICONS.S,robot('turtle'));
+  return route(robot('rabbit'),goalPictures.carrot);
+}
 
-export function createCodePanel({ band, t, maxCmds, maxLoop, onRun, onReset, onChange }){
-  const loopMax = () => { const v = typeof maxLoop === 'function' ? maxLoop() : maxLoop; return Number.isFinite(v) && v >= 2 ? Math.round(v) : CODE.maxLoop; };      // read on every tap: TUNING is loaded before the room starts
-  const el = (tag, cls, id) => { const e = document.createElement(tag); if (cls) e.className = cls; if (id) e.id = id; return e; };
-  const st = { program: [], cursor: [] }; let max = maxCmds, locked = false, marks = new Map(), hintCmd = null, onEdit = null;
-  if (!document.getElementById('cdStyle')){ const s = el('style', '', 'cdStyle'); s.textContent = CSS; document.head.appendChild(s); }
-  const pal = el('div', 'cdBox', 'cdPal'), prog = el('div', 'cdBox', 'cdProg'), strip = el('div', '', 'cdStrip'), btns = el('div', '', 'cdBtns');
-  pal.setAttribute('role', 'group'); pal.setAttribute('aria-label', t('cd_tiles')); prog.setAttribute('role', 'group'); prog.setAttribute('aria-label', t('cd_program'));
-  const tile = (kind, cls = '', label = '') => { const b = el('button', 'cdT ' + cls); b.type = 'button'; b.style.setProperty('--tint', TINT[kind] || '#fff8e6'); b.setAttribute('aria-label', label || t('cd_' + kind.toLowerCase())); if (ICONS[kind]) b.innerHTML = ICONS[kind]; return b; };
-  const cmds = ['F', 'L', 'R', 'PLACE', 'DIG']; if (band !== 'a') cmds.push('LOOP'); if (band === 'c') cmds.push('IF');
-  const tiles = el('div', '', 'cdTiles'); pal.appendChild(tiles); const palTile = {};
-  for (const c of cmds){ const b = tile(c); b.dataset.cmd = c; b.addEventListener('click', () => add(c)); tiles.appendChild(b); palTile[c] = b; }
-  const run = el('button', 'cdB', 'cdRun'); run.type = 'button'; run.setAttribute('aria-label', t('cd_run')); run.innerHTML = ICONS.RUN + (band === 'a' ? '<span class="cdPips" id="cdPips"></span>' : '<b id="cdCount"></b>');
-  const reset = el('button', 'cdB', 'cdReset'); reset.type = 'button'; reset.setAttribute('aria-label', t('cd_reset')); reset.innerHTML = ICONS.RESET;
-  run.addEventListener('click', () => { if (!locked && onRun) onRun(); }); reset.addEventListener('click', () => { if (onReset) onReset(); });
-  btns.append(run, reset); prog.append(strip); const left = el('div', '', 'cdLeft'); left.append(pal, btns); const wrap = el('div', '', 'cdWrap'); wrap.append(prog, left);
-  const badge = (icon, host) => { const b = el('span', 'cdBadge'); b.innerHTML = ICONS[icon]; b.setAttribute('aria-hidden', 'true'); host.prepend(b); };
-  badge('TOOLBOX', pal); badge('FLAGS', prog); document.body.append(wrap);
-  const count = run.querySelector('#cdCount'), pips = run.querySelector('#cdPips');
-  const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
-  const tag = (e, at) => { e.dataset.at = JSON.stringify(at); return e; };
+const names = {rabbit:['โรโบบิท','Robobit'],turtle:['เทอร์บอท','TurBot']};
+const labels = {
+  F:['เดินหน้า','Forward'], L:['เลี้ยวซ้าย','Turn left'], R:['เลี้ยวขวา','Turn right'],
+  WAIT:['รอ','Wait'], HOP:['กระโดด','Hop'], PUSH:['ดัน','Push'], loop:['ทำซ้ำ','Repeat'],
+  if:['ถ้ามีสิ่งกีดขวาง','If blocked'], ifElse:['ถ้า… มิฉะนั้น…','If / else'],
+  S:['ส่งสัญญาณ','Send'], E:['รับสัญญาณ','Receive'],
+  RUN:['เริ่ม','Run'], STEP:['ทีละจังหวะ','Step'], RESET:['เริ่มใหม่','Reset'],
+  EYE:['ทาย','Predict'], solo:['เล่นคนเดียว','Solo'], family:['เล่นกับครอบครัว','Family'],
+  ready:['พร้อม','Ready'], locked:['คิวล็อก','Locked queue'], remove:['เอาออก','Remove'],
+  replace:['เลือกเปลี่ยน','Select to replace'], add:['เพิ่มตรงนี้','Add here'],
+  body:['คำสั่งด้านใน','Body'], then:['ถ้าจริง','Then'], else:['มิฉะนั้น','Else'],
+  ZOOM:['ซูมกระดาน','Zoom board'],
+  demo:['ดูตัวอย่าง','Demo'], goal:['ถึงเป้าหมาย','Goal'], prediction:['ทายถูก','Prediction'], par:['ใช้ไทล์ตามงบ','Par']
+};
+const owners = Object.keys(names);
+const local = pair => pair[i18n.lang === 'en' ? 1 : 0];
+const label = key => labels[key].join(' / ');
+const keyFor = (owner,at) => owner+JSON.stringify(at);
+const kind = tile => typeof tile === 'string' ? tile : tile.loop !== undefined ? 'loop' : tile.ifElse ? 'ifElse' : 'if';
+const commandColor = {
+  F:'move', L:'turn', R:'turn',
+  HOP:'action', PUSH:'action', PLACE:'action', DIG:'action', PLATE:'action',
+  WAIT:'control', loop:'control', if:'control', ifElse:'control', S:'control', E:'control'
+};
+const shape = {loop:'LOOP',if:'IF',ifElse:'IF'};
+const newTile = (offer,n) => ({loop:{loop:n,body:[]},if:{if:'block',body:[]},
+  ifElse:{ifElse:'block',then:[],else:[]}}[offer] ?? offer);
+export const facePath = (robot,mood) => `img/npc/robots/${robot === 'rabbit' ? 'robobit' : 'turbot'}-face-${mood}.webp`;
+export const portraitPath = (robot,pose) => `img/npc/robots/${robot === 'rabbit' ? 'robobit' : 'turbot'}-${pose}.webp`;
 
-  function add(cmd){
-    if (locked) return;
-    const c = cmd === 'LOOP' ? { loop: 2, body: [] } : cmd === 'IF' ? { if: 'blocked', then: [], else: [] } : cmd;
-    const r = appendCmd(st, c, max); if (r.full){ flash(palTile[cmd]); if (onEdit) onEdit('full'); return; }
-    st.program = r.program; st.cursor = r.cursor; hintCmd = null; marks.clear(); draw(true); if (onChange) onChange(st.program);
+export function createCodePanel(options){
+  const {band,onChange,onSelect,onMode,onReady,onPredict,onRun,onStep,onReset,onNext,onDemo} = options;
+  const root = document.createElement('div');
+  root.id = 'cdWrap';
+  document.body.append(root);
+  const rails = {}, active = {}, done = {rabbit:new Set(),turtle:new Set()}, marks = new Map();
+  let speechTimer;
+  let level, programs, cursors, selected, replacement, pendingInsert, drag, locked = false;
+  let dialogue = null;
+  let controls = {mode:'solo',ready:{},predicting:false};
+  const limit = () => Math.min(options.maxLoop?.() ?? CODE.maxLoop, level.repeatMax ?? Infinity);
+  const button = (text, aria, action) => {
+    const el = document.createElement('button');
+    el.type = 'button'; el.textContent = text; el.setAttribute('aria-label',aria);
+    if (action) el.onclick = action;
+    return el;
+  };
+  const icon = (cmd,action) => {
+    const b = button('',label(cmd),action);
+    b.className = 'cdIcon';
+    if (commandColor[cmd]) b.dataset.color = commandColor[cmd];
+    b.innerHTML = ICONS[shape[cmd] ?? cmd];
+    b.title = local(labels[cmd]);
+    return b;
+  };
+  const fixed = (owner,at) => level.lockedRails?.[owner] !== undefined ||
+    (level.lockedTiles?.[owner] ?? []).some(lock => lock.at.every((p,i) => p === at[i]));
+  const focus = (owner,at) => {
+    selected = owner; cursors[owner] = at; replacement = null; pendingInsert = null;
+    onSelect?.(owner); render();
+  };
+  function commit(owner,program,cursor,sound){
+    const next = {...programs,[owner]:program};
+    if (!validateDuo(next,level,limit(),{draft:true}).ok) return;
+    programs = next; cursors[owner] = cursor; replacement = null; pendingInsert = null;
+    selected = owner; onSelect?.(owner);
+    sound?.(); onChange?.(owner); render();
   }
-  function flash(b){ if (!b) return; b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); setTimeout(() => b.classList.remove('bad'), 700); }
-  function remove(at){ if (locked) return; const r = removeAt(st, at); st.program = r.program; st.cursor = r.cursor; marks.clear(); hintCmd = null; draw(); if (onChange) onChange(st.program); }
-  function cycle(at){ if (locked) return; let n = (at.reduce((l, k) => l[k], st.program)).loop + 1; if (n > loopMax()) n = 2; const r = setLoopCount(st, at, n, loopMax()); st.program = r.program; marks.clear(); draw(); if (onChange) onChange(st.program); }
-  const ghost = container => { const g = tile('', 'ghost' + (same(container, st.cursor) ? ' cur' : '')); g.textContent = '+'; g.dataset.ghost = JSON.stringify(container); g.setAttribute('aria-label', t('cd_slot'));
-    if (hintCmd && same(container, st.cursor)){ g.classList.add('hintg'); g.innerHTML = ICONS[hintCmd] || ICONS.F; g.dataset.cmd = hintCmd; g.addEventListener('click', () => add(hintCmd)); }
-    else g.addEventListener('click', () => { if (locked) return; st.cursor = container.slice(); draw(); });
-    return g; };
-  function list(items, container, out){
-    items.forEach((c, i) => {
-      const at = [...container, i];
-      if (typeof c === 'string'){ const b = tile(c); tag(b, at); b.addEventListener('click', () => remove(at)); out.push(b); return; }
-      const g = el('div', 'cdG ' + (c.if ? 'if' : 'loop')), head = tile(c.if ? 'IF' : 'LOOP'); tag(head, at); head.addEventListener('click', () => remove(at)); g.appendChild(head);
-      if (c.loop !== undefined){ const n = tile('', 'cnt'); n.textContent = '×' + c.loop; n.dataset.count = JSON.stringify(at); n.setAttribute('aria-label', t('cd_count', { n: c.loop })); n.addEventListener('click', () => cycle(at)); g.appendChild(n);
-        const kids = []; list(c.body, [...at, 'body'], kids); kids.forEach(k => g.appendChild(k)); g.appendChild(ghost([...at, 'body'])); }
-      else {
-        const yes = tile('YES', 'cnt'); yes.dataset.section = JSON.stringify([...at, 'then']); yes.addEventListener('click', () => { if (!locked){ st.cursor = [...at, 'then']; draw(); } }); g.appendChild(yes);
-        const k1 = []; list(c.then || [], [...at, 'then'], k1); k1.forEach(k => g.appendChild(k)); g.appendChild(ghost([...at, 'then']));
-        const no = tile('NO', 'cnt'); no.dataset.section = JSON.stringify([...at, 'else']); no.addEventListener('click', () => { if (!locked){ st.cursor = [...at, 'else']; draw(); } }); g.appendChild(no);
-        const k2 = []; list(c.else || [], [...at, 'else'], k2); k2.forEach(k => g.appendChild(k)); g.appendChild(ghost([...at, 'else']));
-      }
-      out.push(g);
-    });
-  }
-  function draw(follow){
-    const keep = strip.scrollLeft; strip.textContent = ''; const out = []; list(st.program, [], out); out.push(ghost([])); out.forEach(e => strip.appendChild(e));
-    const n = countCmds(st.program); if (count) count.textContent = n + '/' + max; if (pips){ pips.textContent = ''; for (let i = 0; i < max; i++){ const d = document.createElement('i'); if (i < n) d.className = 'f'; pips.appendChild(d); } pips.setAttribute('aria-label', n + '/' + max); } run.classList.toggle('full', n >= max);
-    for (const c of cmds) palTile[c].classList.toggle('full', n >= max); for (const c of cmds) palTile[c].classList.toggle('hintp', hintCmd === c);
-    for (const [k, cls] of marks){ const e = strip.querySelector(`[data-at='${k}']`); if (e) e.classList.add(cls); }
-    strip.scrollLeft = keep; if (follow){ const cur = strip.querySelector('.ghost.cur'); if (cur) strip.scrollLeft = Math.max(0, cur.offsetLeft - strip.clientWidth + 90); strip.scrollTop = strip.scrollHeight; }
-  }
-  // ---- placement from the real HUD rects (re-run on resize and by the room's frame()) ----
-  // level 0 = full size, 1 = single-row scrolling palette and strip (phones), 2 = smaller tiles too. Returns nothing; the room measures the result.
-  function layout(level = 0, tile = 56){
-    const phone = innerHeight > innerWidth, rc = id => { const e = document.getElementById(id); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? r : null; };
-    const bar = rc('bar'), joy = rc('joy'), pcard = rc('pcard'), stars = rc('stars'), gear = rc('gear'), bView = rc('bView'), safeL = 0;
-    const acts = [...document.querySelectorAll('#act .btn')].map(e => e.getBoundingClientRect()).filter(r => r.width);
-    const short = !phone && innerHeight < 540, narrow = !phone && innerWidth < 720, T = tile;
-    wrap.style.setProperty('--t', T + 'px'); wrap.className = (phone ? 'phone' : 'land') + (phone && level === 0 && band !== 'c' ? ' wrap2' : '') + (phone && level >= 1 ? ' compact' : '') + (short ? ' hscroll' : '') + (short ? ' narrow' : '') + (phone && level >= 2 ? ' tight' : '');
-    tiles.classList.toggle('c7', phone && level === 0 && cmds.length === 7);
-    ['left', 'right', 'top', 'bottom', 'width', 'maxHeight', 'height'].forEach(k => { wrap.style[k] = left.style[k] = prog.style[k] = btns.style[k] = pal.style[k] = ''; });
-    let inline = short;
-    if (phone){
-      wrap.style.left = wrap.style.right = '4px'; wrap.style.bottom = (innerHeight - (bar ? bar.top - 8 : innerHeight - 232)) + 'px';
-      const dockTop = (bar ? bar.bottom : innerHeight - 140) + 8, dockBottom = joy ? joy.bottom : innerHeight - 20;
-      const gl = (joy ? joy.right : 114) + 8, gr = Math.min(innerWidth - 8, ...acts.filter(r => r.bottom > dockTop).map(r => r.left)) - 8, gw = gr - gl;
-      if (gw >= 56 && dockBottom - dockTop >= 2 * 44 + 8){
-        const w = Math.min(94, gw), avail = dockBottom - dockTop, rh = Math.max(44, Math.min(72, avail - 8 - Math.min(56, (avail - 8) / 2))), sh = Math.max(44, Math.min(56, avail - 8 - rh));
-        btns.className = 'dock'; btns.style.left = (gl + (gw - w) / 2) + 'px'; btns.style.width = w + 'px'; btns.style.top = (dockBottom - rh - 8 - sh) + 'px'; run.style.height = rh + 'px'; reset.style.height = sh + 'px'; inline = false;
-      } else inline = true;
-    } else {
-      const top = (pcard ? pcard.bottom : 110) + 22, lw = (narrow ? 2 : 3) * T + 16 + 28;
-      left.style.left = (14 + safeL) + 'px'; left.style.top = top + 'px'; left.style.width = lw + 'px';
-      const ptop = Math.max(stars ? stars.bottom : 68, gear ? gear.bottom : 64, bView ? bView.bottom : 64) + 22, pw = innerWidth < 720 ? 204 : short ? 292 : 356;      // 640x360: the program panel is narrow, so the board keeps a middle
-      prog.style.right = '14px'; prog.style.top = ptop + 'px'; prog.style.width = pw + 'px';
-      const px0 = innerWidth - 14 - pw, below = acts.filter(r => r.right > px0 && r.top > ptop).map(r => r.top);
-      prog.style.maxHeight = ((below.length ? Math.min(...below) - 10 : innerHeight - 20) - ptop) + 'px';
-      if (short && joy) pal.style.maxHeight = Math.max(110, joy.top - 8 - top) + 'px';      // short landscape: the palette scrolls between the top row and the joystick (at 640 wide it is also only two tiles wide, to stay left of the goal banner)
-      if (short){      // short landscape: Run and Reset sit in a row under the board, between the joystick and the round buttons (there is no height left for them in the program panel)
-        const h = Math.max(44, Math.min(48, T)), bt = (bar ? bar.top : innerHeight - 56) - 8, gl = (joy ? joy.right : 114) + 8, gr = Math.min(innerWidth - 8, ...acts.filter(r => r.bottom > bt - h && r.left > gl).map(r => r.left)) - 8;
-        btns.className = 'row'; btns.style.left = gl + 'px'; btns.style.width = Math.max(120, gr - gl) + 'px'; btns.style.top = (bt - h) + 'px'; run.style.height = reset.style.height = h + 'px'; inline = false;
-      }
+  function add(owner,offer,container){
+    if (locked || fixed(owner,container) || !level.tiles[owner].includes(offer)) return;
+    const tile = newTile(offer,Math.min(limit(),2));
+    const place = () => options.audio.tap(commandColor[offer],offer,true);
+    if (replacement?.owner === owner){
+      const at = replacement.at, p = structuredClone(programs[owner]);
+      listAt(p,at.slice(0,-1))[at.at(-1)] = tile;
+      commit(owner,p,container,place);
+      return;
     }
-    if (inline){ btns.className = 'inline'; if (btns.parentNode !== prog) prog.appendChild(btns); run.style.height = reset.style.height = Math.max(44, T) + 'px'; }
-    else { if (btns.className !== 'dock' && btns.className !== 'row') btns.className = ''; if (btns.parentNode !== left) left.appendChild(btns); if (!phone && btns.className !== 'row') run.style.height = reset.style.height = ''; }
-    btns.classList.toggle('lock', locked); draw();
+    if (pendingInsert?.owner === owner){
+      if (countCmds(programs[owner]) >= level.slots[owner]) return;
+      const p = structuredClone(programs[owner]);
+      p.splice(pendingInsert.index,0,tile);
+      commit(owner,p,[],place);
+      return;
+    }
+    const result = appendCmd({program:programs[owner],cursor:container},tile,level.slots[owner]);
+    if (!result.full) commit(owner,result.program,result.cursor,place);
+    else options.audio.tap(commandColor[offer],offer,false);
   }
-  addEventListener('resize', () => layout(wrap.dataset.level | 0, wrap.dataset.tile | 0 || 56));
-  draw();
+  function drop(owner,container,payload){
+    if (locked || fixed(owner,container) || payload?.owner !== owner) return;
+    if (payload.offer){ add(owner,payload.offer,container); return; }
+    if (fixed(owner,payload.at) || payload.at.every((p,i) => p === container[i])) return;
+    const source = payload.at;
+    const target = [...container];
+    const sameList = source.slice(0,-1).every((p,i) => p === target[i]);
+    if (sameList && target[source.length-1] > source.at(-1)) target[source.length-1]--;
+    const tile = listAt(programs[owner],source.slice(0,-1))[source.at(-1)];
+    const result = removeAt({program:programs[owner],cursor:[]},source);
+    const list = listAt(result.program,target);
+    if (!list) return;
+    list.push(tile);
+    commit(owner,result.program,target,() => options.audio.tap(commandColor[kind(tile)],kind(tile),true));
+  }
+  function dropTarget(el,owner,container){
+    el.dataset.dropOwner = owner;
+    el.dataset.dropContainer = JSON.stringify(container);
+    el.ondragover = e => { if (drag?.owner === owner && !locked) e.preventDefault(); };
+    el.ondrop = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      drop(owner,container,drag);
+    };
+  }
+  function draggable(el,data){
+    if (band === 'a' || locked || el.disabled) return;
+    el.draggable = true;
+    el.ondragstart = e => { drag = data; e.dataTransfer.setData('text/plain',data.offer ?? JSON.stringify(data.at)); };
+    el.ondragend = () => { drag = null; };
+    let touchId = null, suppressClick = false;
+    el.onpointerdown = e => {
+      suppressClick = false;
+      if (e.pointerType !== 'touch') return;
+      touchId = e.pointerId;
+      el.setPointerCapture(touchId);
+    };
+    el.onpointercancel = () => { touchId = null; };
+    el.onpointerup = e => {
+      if (e.pointerId !== touchId) return;
+      touchId = null;
+      const hit = document.elementFromPoint(e.clientX,e.clientY);
+      if (!hit || el.contains(hit)) return;
+      suppressClick = true;
+      e.stopPropagation();
+      const target = hit.closest('[data-drop-owner]');
+      if (target) drop(target.dataset.dropOwner,JSON.parse(target.dataset.dropContainer),data);
+    };
+    el.addEventListener('click',e => {
+      if (suppressClick && e.detail){ e.preventDefault(); e.stopImmediatePropagation(); }
+    },{capture:true});
+  }
+
+  function queue(owner,program,container){
+    const el = document.createElement('div');
+    el.className = 'cdItems';
+    program.forEach((tile,i) => {
+      const at = [...container,i], id = kind(tile);
+      if (container.length === 0 && pendingInsert?.owner === owner && pendingInsert.index === i){
+        const gap = button('+',label('add'),() => { selected = owner; });
+        gap.className = 'cdGap';
+        gap.disabled = locked;
+        el.append(gap);
+      }
+      const takeOut = () => {
+        if (locked || fixed(owner,at)) return;
+        const out = removeAt({program:programs[owner],cursor:cursors[owner]},at);
+        commit(owner,out.program,out.cursor,() => options.audio.remove());
+      };
+      const b = icon(id,() => {
+        if (locked || fixed(owner,at)) return;
+        if (band === 'a'){
+          selected = owner;
+          replacement = {owner,at}; pendingInsert = null;
+          options.audio.tap(commandColor[id],id,false);
+          render();
+        } else takeOut();
+      });
+      b.classList.add('cdTile');
+      Object.assign(b.dataset,{robot:owner,at:JSON.stringify(at),cmd:id});
+      const fixedTile = fixed(owner,at);
+      b.disabled = locked || fixedTile;
+      if (fixedTile && !fixed(owner,[])){
+        const lock = document.createElement('span');
+        lock.className = 'cdLock cdTileLock';
+        lock.innerHTML = ICONS.LOCK;
+        b.append(lock);
+        b.setAttribute('aria-label',label(id)+' · '+label('locked'));
+      }
+      if (!b.disabled){
+        b.setAttribute('aria-label',label(id)+' · '+label(band === 'a' ? 'replace' : 'remove'));
+        b.onkeydown = e => { if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); takeOut(); } };
+      }
+      if (replacement?.owner === owner && keyFor(owner,replacement.at) === keyFor(owner,at)) b.classList.add('target');
+      if (active[owner] === keyFor(owner,at)) b.classList.add('on');
+      if (done[owner].has(JSON.stringify(at))) b.classList.add('done');
+      const mark = marks.get(keyFor(owner,at)); if (mark) b.classList.add(mark);
+      draggable(b,{owner,at});
+      if (typeof tile === 'string'){ el.append(b); return; }
+      const group = document.createElement('div'); group.className = 'cdGroup'; group.append(b);
+      if (id === 'loop'){
+        const n = button('×'+tile.loop,label('loop')+' '+tile.loop,() => {
+          const out = setLoopCount({program:programs[owner],cursor:cursors[owner]},at,tile.loop%limit()+1,limit());
+          commit(owner,out.program,out.cursor);
+        });
+        group.classList.add('cdRepeat');
+        n.className = 'cdRepeatCount'; n.disabled = b.disabled; group.append(n);
+      }
+      for (const arm of id === 'ifElse' ? ['then','else'] : ['body']){
+        const part = document.createElement('div'); part.className = 'cdArm';
+        const path = [...at,arm];
+        const slot = button(local(labels[arm]),label(arm),() => focus(owner,path));
+        slot.dataset.container = JSON.stringify(path);
+        slot.disabled = b.disabled;
+        if (keyFor(owner,cursors[owner]) === keyFor(owner,path)) slot.classList.add('target');
+        dropTarget(slot,owner,path);
+        part.append(slot,queue(owner,tile[arm],path)); group.append(part);
+      }
+      el.append(group);
+    });
+    return el;
+  }
+  function paintTrace(owner){
+    for (const tile of rails[owner].querySelectorAll('.cdTile')){
+      const key = owner+tile.dataset.at;
+      tile.classList.toggle('on',active[owner] === key);
+      tile.classList.toggle('done',done[owner].has(tile.dataset.at));
+      if (active[owner] === key){
+        const viewport = rails[owner].querySelector('.cdQueue');
+        const tileBox = tile.getBoundingClientRect(), box = viewport.getBoundingClientRect();
+        if (tileBox.bottom > box.bottom - 5) viewport.scrollTop += tileBox.bottom - box.bottom + 5;
+        if (tileBox.top < box.top + 5) viewport.scrollTop -= box.top + 5 - tileBox.top;
+      }
+      for (const cls of ['bad','branch-yes','branch-no']) tile.classList.toggle(cls,marks.get(key) === cls);
+    }
+  }
+  function render(){
+    if (!level) return;
+    for (const owner of owners){
+      const rail = rails[owner];
+      rail.classList.toggle('selected',selected === owner);
+      const fullLock = fixed(owner,[]);
+      const header = document.createElement('header');
+      const portrait = button('',names[owner].join(' / ')+(fullLock ? ' · '+label('locked') : ''),() => focus(owner,cursors[owner]));
+      portrait.className = 'cdPortrait'; portrait.dataset.select = owner;
+      portrait.setAttribute('aria-pressed',String(selected === owner));
+      const img = document.createElement('img'); img.src = portraitPath(owner,owner === 'rabbit' ? 2 : 1); img.alt = '';
+      const picture = document.createElement('span'); picture.className = 'cdPortraitPicture'; picture.append(img);
+      const name = document.createElement('span'); name.textContent = local(names[owner]); portrait.append(picture,name);
+      header.append(portrait);
+      if (fullLock){
+        const lock = document.createElement('span');
+        lock.className = 'cdLock'; lock.title = local(labels.locked);
+        lock.setAttribute('aria-hidden','true');
+        lock.innerHTML = ICONS.LOCK;
+        picture.append(lock);
+      }
+      if (controls.mode === 'family' && !fullLock){
+        const b = button(local(labels.ready),names[owner].join(' / ')+' · '+label('ready'),
+          () => onReady?.(owner,!controls.ready[owner]));
+        b.setAttribute('aria-pressed',String(!!controls.ready[owner])); b.dataset.ready = owner; b.disabled = locked;
+        header.append(b);
+      }
+      const strip = document.createElement('div'); strip.className = 'cdQueue';
+      const items = queue(owner,programs[owner],[]);
+      strip.append(items);
+      if (!fullLock){
+        const count = countCmds(programs[owner])+'/'+level.slots[owner];
+        const slot = button('',label('add')+' · '+count,() => focus(owner,[]));
+        slot.className = 'cdSlotCount';
+        slot.innerHTML = ICONS.TILE;
+        slot.append(count);
+        slot.disabled = locked; slot.dataset.container = '[]'; dropTarget(slot,owner,[]); items.append(slot);
+      }
+      const empty = document.createElement('div'); empty.className = 'cdItems';
+      empty.setAttribute('aria-hidden','true');
+      const remaining = fullLock ? Number(!programs[owner].length) : level.slots[owner] - countCmds(programs[owner]);
+      for (let i = 0; i < remaining; i++){
+        const stone = document.createElement('span'); stone.className = 'cdEmpty';
+        empty.append(stone);
+      }
+      strip.append(empty);
+      dropTarget(strip,owner,[]);
+      const offerBox = document.createElement('div'); offerBox.className = 'cdOffers';
+      offerBox.dataset.owner = owner; offerBox.hidden = !level.tiles[owner].length;
+      for (const cmd of level.tiles[owner]){
+        const b = icon(cmd,() => add(owner,cmd,cursors[owner]));
+        b.dataset.offer = cmd; b.disabled = locked; draggable(b,{owner,offer:cmd}); offerBox.append(b);
+      }
+      const oldScroll = rail.querySelector('.cdQueue')?.scrollTop ?? 0;
+      rail.replaceChildren(header,strip);
+      if (owner === dialogue?.dataset.owner) header.after(dialogue);
+      offerTrays[owner].replaceWith(offerBox); offerTrays[owner] = offerBox;
+      strip.scrollTop = oldScroll;
+    }
+    mode.innerHTML = ICONS[controls.mode];
+    mode.title = local(labels[controls.mode]);
+    mode.setAttribute('aria-label',label(controls.mode));
+    mode.disabled = locked;
+    predict.disabled = locked;
+    predict.setAttribute('aria-pressed',String(controls.predicting));
+    demo.hidden = !['a1','a3','b3','c5'].includes(level.id);
+    demo.disabled = locked;
+    zoom.disabled = locked || !!controls.result;
+    run.disabled = !controls.canRun;
+    step.disabled = !controls.canStep;
+  }
+  for (const owner of owners){
+    const rail = document.createElement('section');
+    rail.className = 'cdRail'; rail.dataset.owner = owner; rail.setAttribute('aria-label',names[owner].join(' / '));
+    rails[owner] = rail; root.append(rail);
+  }
+  const status = document.createElement('div'); status.className = 'cdStatus'; status.setAttribute('role','status');
+  const heading = document.createElement('div'); heading.className = 'cdHeading';
+  const goal = document.createElement('div'); goal.className = 'cdGoal';
+  const story = document.createElement('div'); story.className = 'cdStory'; story.setAttribute('aria-hidden','true');
+  const title = document.createElement('div'); title.className = 'cdTitle';
+  goal.append(story,title); heading.append(goal,status); root.append(heading);
+  const controlsRow = document.createElement('div'); controlsRow.className = 'cdControls';
+  const palette = document.createElement('div'); palette.className = 'cdPalette';
+  const offerTrays = Object.fromEntries(owners.map(owner => [owner,palette.appendChild(document.createElement('div'))]));
+  const run = icon('RUN',onRun); run.id = 'cdRun';
+  const step = icon('STEP',onStep); step.id = 'cdStep';
+  const reset = icon('RESET',onReset); reset.id = 'cdReset';
+  const predict = icon('EYE',() => onPredict?.(!controls.predicting)); predict.id = 'cdPredict';
+  const mode = icon('solo',() => onMode?.(controls.mode === 'solo' ? 'family' : 'solo')); mode.id = 'cdMode';
+  const demo = icon('demo',onDemo); demo.id = 'cdDemo';
+  const stars = document.createElement('div'); stars.className = 'cdStars'; stars.hidden = false;
+  stars.setAttribute('role','status');
+  const top = document.createElement('div'); top.className = 'cdTop';
+  const originalGear = document.getElementById('gear');
+  const gear = document.createElement('button'); gear.type = 'button'; gear.className = 'cdIcon cdGem cdGear';
+  gear.innerHTML = originalGear.innerHTML;
+  gear.onclick = () => originalGear.click();
+  const zoom = icon('ZOOM',options.onZoom);
+  zoom.classList.add('cdGem','cdZoom');
+  top.append(zoom,stars,gear); heading.prepend(top);
+  for (const button of [mode,demo,step,reset,run,predict]) button.classList.add('cdGem');
+  controlsRow.append(palette,mode,demo,step,reset,run,predict); root.append(controlsRow);
+  const celebration = button('', '', () => options.onSkip?.());
+  celebration.className = 'cdCelebration'; celebration.hidden = true;
+  celebration.innerHTML = goalPictures.carrot;
+  root.append(celebration);
+  let pop = null, popTimer = 0;
+  const clearPop = () => { clearTimeout(popTimer); pop?.remove(); pop = null; };
+  const result = createResultCard(document.body);
+  const sizeObserver = new ResizeObserver(() => options.onLayout?.());
+  sizeObserver.observe(heading);
+  sizeObserver.observe(controlsRow);
+  for (const rail of Object.values(rails)) sizeObserver.observe(rail);
+
   return {
-    layout(level = 0, tile = 56){ wrap.dataset.level = level; wrap.dataset.tile = tile; layout(level, tile); },
-    el: { pal, prog, run, reset, strip, wrap },
-    getProgram: () => JSON.parse(JSON.stringify(st.program)),
-    setMax(n){ max = n; draw(); },
-    clear(){ st.program = []; st.cursor = []; marks.clear(); hintCmd = null; draw(); },
-    lock(on){ locked = !!on; pal.classList.toggle('lock', locked); prog.classList.toggle('lock', locked); btns.classList.toggle('lock', locked); },
-    setActive(at){ strip.querySelectorAll('.on').forEach(e => e.classList.remove('on')); if (!at) return; const e = strip.querySelector(`[data-at='${JSON.stringify(at)}']`); if (e){ e.classList.add('on'); e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } },
-    mark(at, cls = 'bad'){ if (!at) return; marks.set(JSON.stringify(at), cls); draw(); const e = strip.querySelector(`[data-at='${JSON.stringify(at)}']`); if (e) e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); },
-    showNext(cmd){ hintCmd = cmd; draw(true); },
-    clearHints(){ marks.clear(); hintCmd = null; draw(); },
-    onEdit(fn){ onEdit = fn; },
-    destroy(){ wrap.remove(); }
+    setLevel(l){
+      level = l; marks.clear();
+      root.classList.toggle('compact',band !== 'c' && Math.max(...Object.values(l.slots)) <= 6);
+      story.innerHTML = `<span class="cdLevelNumber">${Number(l.id.slice(1))}</span>` + goalStory(l);
+      this.localizeGoal();
+      programs = Object.fromEntries(owners.map(owner => {
+        active[owner] = null;
+        const p = structuredClone(l.lockedRails?.[owner] ?? l.starter?.[owner] ?? []);
+        for (const {at,cmd} of l.lockedTiles?.[owner] ?? []) listAt(p,at.slice(0,-1))[at.at(-1)] = structuredClone(cmd);
+        return [owner,p];
+      }));
+      selected = owners.find(owner => !fixed(owner,[])) ?? owners[0];
+      cursors = Object.fromEntries(owners.map(owner => [owner,level.id === 'b5' ? [0,'body'] : []]));
+      replacement = null;
+      pendingInsert = l.starterInsert?.[selected] !== undefined ? {owner:selected,index:l.starterInsert[selected]} : null;
+      render();
+    },
+    getPrograms: () => structuredClone(programs),
+    trace(owner,previous,at,branches,reset = false){
+      done[owner] = reset ? new Set() : railTrace(done[owner],previous,at,branches);
+      active[owner] = at ? keyFor(owner,at) : null;
+      paintTrace(owner);
+    },
+    mark(owner,at,cls){
+      if (!at){ for (const k of marks.keys()) if (k.startsWith(owner)) marks.delete(k); }
+      else if (cls) marks.set(keyFor(owner,at),cls);
+      else marks.delete(keyFor(owner,at));
+      paintTrace(owner);
+    },
+    lock(on){ locked = on; render(); },
+    setControls(value){ controls = {...controls,...value}; render(); },
+    localizeGoal(){
+      title.textContent = level.goalText[i18n.lang] ?? level.goalText.th;
+      gear.setAttribute('aria-label',local(['ตั้งค่า','Settings']));
+    },
+    setStatus(text){
+      if (text === title.textContent) text = '';
+      status.textContent = text;
+      status.hidden = !text;
+    },
+    setStars(awards){
+      stars.replaceChildren();
+      stars.removeAttribute('aria-label');
+      const known = typeof awards !== 'number';
+      if (!known) stars.setAttribute('aria-label',awards+' / 3');
+      for (const [index,key] of ['goal','par','prediction'].entries()){
+        const earned = known ? !!awards?.[key] : index < awards;
+        const star = document.createElement('span');
+        star.innerHTML = clay(earned ? 'star-on' : 'star-off');
+        star.classList.toggle('earned',earned);
+        if (known){
+          star.setAttribute('role','img');
+          star.setAttribute('aria-label',label(key)+': '+(earned ? '1' : '0'));
+          star.title = local(labels[key]);
+        }
+        stars.append(star);
+      }
+    },
+    showDialogue(line,emotion = 'greet',quiet = false){
+      clearTimeout(speechTimer);
+      options.audio.clearVoice();
+      dialogue?.remove();
+      dialogue = null;
+      if (!line) return;
+      const {robot,pose} = line.speaker;
+      const full = line.text[i18n.lang] ?? line.text.th;
+      dialogue = document.createElement('div');
+      dialogue.className = 'cdDialogue';
+      dialogue.dataset.owner = robot;
+      const img = document.createElement('img');
+      img.src = portraitPath(robot,pose);
+      img.alt = '';
+      const text = button('',local(names[robot])+'. '+full,() => {
+        clearTimeout(speechTimer);
+        text.textContent = full;
+      });
+      dialogue.append(img,text);
+      rails[robot].querySelector('header').after(dialogue);
+      if (!quiet) options.audio.voice(robot,emotion);
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches){ text.textContent = full; return; }
+      const graphemes = Array.from(new Intl.Segmenter(i18n.lang).segment(full),part => part.segment);
+      let index = 0;
+      const type = () => {
+        text.textContent += graphemes[index++];
+        if (!quiet && index%5 === 1) options.audio.blip(robot,index);
+        if (index < graphemes.length) speechTimer = setTimeout(type,26);
+      };
+      type();
+    },
+    setZoom(on){ zoom.setAttribute('aria-pressed',String(on)); },
+    celebrate(x,y){
+      celebration.style.setProperty('--carrot-x',x+'px');
+      celebration.style.setProperty('--carrot-y',y+'px');
+      celebration.setAttribute('aria-label',local(['ดูผลภารกิจ','Show result']));
+      celebration.hidden = false;
+    },
+    // owner 2026-12-09: the 7-face sheets (design/npc-coder/faces-*-v2.png) pop up beside the board at level start and on a win
+    popFace(robots,mood,hold = 0){
+      clearPop();
+      pop = document.createElement('div');
+      pop.className = 'cdPop'; pop.dataset.mood = mood;
+      pop.setAttribute('aria-hidden','true');
+      for (const robot of robots){
+        const img = document.createElement('img');
+        img.src = facePath(robot,mood); img.alt = ''; img.dataset.owner = robot;
+        // stay in the free corner under this robot's rail (graphics QC: no overlaps)
+        img.style.maxHeight = Math.max(72,innerHeight-rails[robot].getBoundingClientRect().bottom-4)+'px';
+        pop.append(img);
+      }
+      root.append(pop);
+      if (!hold) return;
+      // count the hold from the first painted frame, not from creation: the room's first load stalls the main thread
+      const mine = pop;
+      Promise.all([...pop.querySelectorAll('img')].map(img => img.decode().catch(() => {})))
+        .then(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (pop !== mine) return;
+          popTimer = setTimeout(() => {
+            pop?.classList.add('leaving');
+            popTimer = setTimeout(clearPop,320);
+          },hold);
+        })));
+    },
+    clearPop,
+    clearResult(){
+      clearPop();
+      celebration.hidden = true;
+      result.close();
+    },
+    showResult(awards,hasNext,budget,animate){
+      this.clearResult();
+      const carrot = goalPictures.carrot;
+      const back = {label:local(['กลับเกาะ','Back to island']),run:options.onBack};
+      result.show({
+        lang:i18n.lang,
+        title:local(['เก็บเสบียงให้เกาะแล้ว!','Supplies saved for the island!']),
+        stars:[
+          {earned:awards.goal,label:local(['ผ่านภารกิจ','Finished'])},
+          {earned:awards.par,label:local(['ไม่เกิน '+budget+' คำสั่ง','Within '+budget+' commands'])},
+          {earned:awards.prediction,label:local(['ทายถูกก่อนเริ่ม','Correct prediction'])}
+        ],
+        reward:{label:local(['แครอท +1','Carrot +1']),icon:carrot},
+        primary:hasNext ? {label:local(['ด่านถัดไป','Next level']),run:onNext} : back,
+        back:hasNext ? back : null,
+        extra:[{label:local(['เล่นอีกครั้ง','Replay']),run:onReset}],
+        animate,
+        onStar:index => options.audio.star(index)
+      });
+    },
+    layout(width){
+      if (root.classList.contains('compact')) width = Math.max(width,innerWidth*.64);
+      root.style.setProperty('--board-width',width+'px');
+      const status = heading.getBoundingClientRect();
+      return {controls:controlsRow.getBoundingClientRect(),status,
+        left:rails.rabbit.getBoundingClientRect().right,right:rails.turtle.getBoundingClientRect().left,
+        gap:parseFloat(getComputedStyle(root).columnGap)};
+    },
+    destroy(){ result.destroy(); clearTimeout(speechTimer); sizeObserver.disconnect(); root.remove(); }
   };
 }

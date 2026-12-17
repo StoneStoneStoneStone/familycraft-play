@@ -10,10 +10,14 @@
 <link rel="stylesheet" href="css/brand.css">
 <link rel="stylesheet" href="css/hud.css">
 <link rel="stylesheet" href="css/wood.css">
+<link rel="stylesheet" href="css/code-room.css">
+<link rel="stylesheet" href="css/result-card.css">
 <link rel="stylesheet" href="css/btn-size.css">
 <link rel="stylesheet" href="css/npc.css">
+<link rel="stylesheet" href="css/battery.css">
 <link rel="stylesheet" href="css/minimap.css">
 <link rel="stylesheet" href="css/readouts.css">
+<link rel="stylesheet" href="css/night-cue.css">
 <link rel="stylesheet" href="css/topbar.css">
 <link rel="stylesheet" href="css/dungeon.css">
 <link rel="stylesheet" href="css/fishing.css">
@@ -22,6 +26,8 @@
 <link rel="stylesheet" href="css/reward.css">
 <link rel="stylesheet" href="css/vault.css">
 <link rel="stylesheet" href="css/dressing-room.css">
+<link rel="stylesheet" href="css/tags.css">
+<link rel="stylesheet" href="css/reel.css">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
 <script>/* Start-up speed (2026-12-02): fetch the player's own character right away, in parallel with the scripts,
    instead of after the island is built. Same address and request type as the game's loader, so the browser reuses it. */
@@ -107,17 +113,17 @@
   var shown = 0, goal = .06, cap = .3, step = 'files', t0 = Date.now();
   function draw(){ if (!box.isConnected) return; goal = Math.min(cap, goal + .0012); shown += (goal - shown) * .12; var n = Math.round(shown * 100);
     fill.style.width = n + '%'; pct.textContent = n + '%'; box.setAttribute('aria-valuenow', n); txt.textContent = W[step][L === 'en' ? 1 : 0]; requestAnimationFrame(draw); }
-  window.FC_LOAD = { set: function(p, s){ if (p >= goal) goal = p; if (s && W[s]) step = s; cap = p >= 1 ? 1 : Math.min(.97, p + (s === 'hero' ? .33 : .12)); } };
+  window.FC_LOAD = { set: function(p, s){ if (p >= goal) goal = p; if (p >= 1) shown = 1;   /* 'Ready!' always shows with a full bar, never beside 45% while the cover fades (bug 2026-12-17) */ if (s && W[s]) step = s; cap = p >= 1 ? 1 : Math.min(.97, p + (s === 'hero' ? .33 : .12)); } };
   draw(); })();
 </script>
 <div id="pcard" class="hud clay"><div id="who" title="swap"><div class="face"><img id="faceImg" alt="" draggable="false"></div><i class="swap"></i></div><div class="col"><b id="whoName">ต้นกล้า</b><div id="hearts"></div><div id="stam"></div></div><button id="dressBtn" type="button" hidden></button></div>
 <div id="rotate" aria-live="polite"><div class="ph"><i></i></div><b data-th="หมุนจอเป็นแนวนอน" data-en="Turn your phone sideways">หมุนจอเป็นแนวนอน</b><small data-th="เกมนี้เล่นแนวนอน จะเห็นเกาะได้กว้างกว่า" data-en="This game plays in landscape so you can see more of the island">เกมนี้เล่นแนวนอน จะเห็นเกาะได้กว้างกว่า</small></div>
 <div id="fade"></div><div id="hurt"></div>
-<div id="hint" class="hud clay" ></div>
+<div id="hint" class="hud clay" style="opacity:0"></div>
 <div id="clock" class="hud" hidden aria-label="" role="img"><img class="disc" src="img/ui/clock/day.png" alt="" draggable="false"><img class="ring" src="img/ui/clock/ring.png" alt="" draggable="false"><img class="tok" src="img/ui/clock/sun.png" alt="" draggable="false"></div>
 <div id="coins" class="hud" aria-label="coins"><img class="coin" src="img/ui/hud/coin.png" alt="" draggable="false"><span id="coinN">0</span></div>
 <div id="stars" class="hud clay"><svg class="i" viewBox="0 0 32 32" style="width:26px;height:26px;stroke:var(--sun2);fill:var(--sun)"><path d="M16 4l3.7 7.6 8.3 1.2-6 5.9 1.4 8.3L16 23l-7.4 4 1.4-8.3-6-5.9 8.3-1.2z"/></svg><span id="goalN"></span></div>
-<div id="gear" class="hud clay"><svg class="i" viewBox="0 0 32 32"><circle cx="16" cy="16" r="4.5"/><path d="M16 4v4M16 24v4M4 16h4M24 16h4M7.5 7.5l2.8 2.8M21.7 21.7l2.8 2.8M24.5 7.5l-2.8 2.8M10.3 21.7l-2.8 2.8"/></svg></div>
+<div id="gear" class="hud clay"><svg class="i" viewBox="0 0 32 32"><circle cx="16" cy="16" r="4.5"/><path transform="translate(2.4 -.6) scale(.85)" d="M13 4h6l.7 3.6 2 .9 3.1-2 4.2 4.2-2 3.1.9 2 3.6.7v6l-3.6.7-.9 2 2 3.1-4.2 4.2-3.1-2-2 .9-.7 3.6h-6l-.7-3.6-2-.9-3.1 2L3 28.3l2-3.1-.9-2-3.6-.7v-6l3.6-.7.9-2-2-3.1 4.2-4.2 3.1 2 2-.9z"/></svg></div>
 <div id="togChip" class="hud clay" hidden><i class="dot"></i><span id="togChipTxt"></span></div>
 <div id="set"><div class="card clay"><h2 data-t="set">ตั้งค่า</h2>
   <small data-t="tog">เล่นด้วยกัน</small>
@@ -129,9 +135,12 @@
   <div id="bsize"><h3 class="sec">ขนาดปุ่ม · Button size</h3><h4>จอยเดิน · Walk stick</h4><div class="seg bsz" id="bsJoy"><button data-k="small"><i></i>เล็ก<b>S</b></button><button data-k="medium"><i></i>กลาง<b>M</b></button><button data-k="large"><i></i>ใหญ่<b>L</b></button><button data-k="xlarge"><i></i>ใหญ่มาก<b>XL</b></button></div><h4>ปุ่มกด · Action buttons</h4><div class="seg bsz" id="bsAct"><button data-k="small"><i></i>เล็ก<b>S</b></button><button data-k="medium"><i></i>กลาง<b>M</b></button><button data-k="large"><i></i>ใหญ่<b>L</b></button><button data-k="xlarge"><i></i>ใหญ่มาก<b>XL</b></button></div><small class="bsnote">กดแล้วเห็นผลทันที · Changes right away</small></div>
   <small data-t="skinL">หน้าตาปุ่ม</small>
   <div id="skins"><button data-s="a"><i style="background:#ea7658;border:4px solid #fff3df"></i><span data-t="skA">ดินปั้น</span></button><button data-s="b"><i style="background:radial-gradient(circle at 50% 28%,#8dffd9,#1ed39a 55%,#0f9c78);border:4px solid #18235c"></i><span data-t="skB">ลูกกวาด</span></button><button data-s="c"><i style="background:radial-gradient(circle at 50% 30%,#ff9a80,#d9472b 60%,#9c2410);box-shadow:0 0 0 3px #e9b949,0 0 0 5px #7a5417"></i><span data-t="skC">ช่างไม้</span></button></div>
+  <small data-t="nightL">มอนสเตอร์กลางคืน</small>
+  <div class="seg" id="nightMode"><button data-v="off" data-t="nOff">ปิด</button><button data-v="easy" data-t="nEasy">ง่าย</button><button data-v="normal" data-t="nNormal">ปกติ</button><button data-v="hard" data-t="nHard" hidden>ยาก</button></div>
   <small data-t="soundL">เสียง</small>
   <div class="seg tight"><button id="sOn" data-t="on">เปิด</button><button id="sOff" data-t="off">ปิด</button></div>
   <label><input type="checkbox" id="vibrationSetting" checked> สั่นเมื่อโดนโจมตี / Combat vibration</label>
+  <label><input type="checkbox" id="headNameSetting" checked> ชื่อเหนือหัว / Name above head</label>
   <div class="vol"><input type="range" id="sVol" min="0" max="100" step="5" aria-label="sound volume"><b id="sVolN"></b></div>
   <small data-t="music">เพลง</small>
   <div class="seg tight"><button id="mOn" data-t="on">เปิด</button><button id="mOff" data-t="off">ปิด</button></div>

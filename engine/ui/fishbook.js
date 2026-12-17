@@ -4,25 +4,26 @@
 // clay icon as the shop (engine/ui/fish-icons.js). studio() is the ONE shared offscreen renderer the catch reveal draws its live turning model on.
 import * as THREE from 'three';
 import { FISH, JUNK } from '../rooms/fishing-rules.js';
+const NEW_EASY = new Set(['anchovy', 'rasbora', 'goldfish', 'archerfish']);
 import { iconUrl } from './fish-icons.js';
 import { i18n } from '../core/i18n.js';
 
 const WORDS = {
   th: { fb_title: 'สมุดปลา', fb_hint: 'แตะปลาที่จับได้ เพื่ออ่านเรื่องของมัน', fb_blank: 'ยังไม่เคยจับได้', fb_x: 'ปิด', fb_count: 'จับได้ {n}', fb_n: '{n} ตัว',
     fb_sea: 'ทะเล', fb_creek: 'ลำธาร', fb_pond: 'บ่อ', fb_mouth: 'ปากแม่น้ำ', fb_both: 'ทั้งวัน', fb_day: 'กลางวัน', fb_night: 'กลางคืน',
-    fb_fish: 'สัตว์น้ำ', fb_odd: 'ของแปลกในน้ำ', fb_pcs: '{n} ชิ้น', fb_oddHint: 'แตะของแปลกที่ตกได้ เพื่ออ่านเรื่องของมัน' },
+    fb_fish: 'สัตว์น้ำ', fb_prev: 'หน้าก่อน', fb_next: 'หน้าถัดไป', fb_odd: 'ของแปลกในน้ำ', fb_pcs: '{n} ชิ้น', fb_oddHint: 'แตะของแปลกที่ตกได้ เพื่ออ่านเรื่องของมัน' },
   en: { fb_title: 'Fish book', fb_hint: 'Tap a fish you caught to read about it', fb_blank: 'Not caught yet', fb_x: 'Close', fb_count: 'Caught {n}', fb_n: '{n} caught',
     fb_sea: 'Sea', fb_creek: 'Creek', fb_pond: 'Pond', fb_mouth: 'River mouth', fb_both: 'Anytime', fb_day: 'Day', fb_night: 'Night',
-    fb_fish: 'Water animals', fb_odd: 'Odd finds', fb_pcs: '{n} found', fb_oddHint: 'Tap an odd find to read about it' },
+    fb_fish: 'Water animals', fb_prev: 'Previous page', fb_next: 'Next page', fb_odd: 'Odd finds', fb_pcs: '{n} found', fb_oddHint: 'Tap an odd find to read about it' },
 };
 const HABITATS = ['sea', 'creek', 'pond', 'mouth'], TIMES = ['both', 'day', 'night'];
 
-/* drawn hint icons in the locked palette (Sun, Sky, Ink): sun = day, moon = night, both side by side */
-const SUN = (x = 12) => `<circle cx="${x}" cy="12" r="5" fill="#FFC94D" stroke="#3A1F08" stroke-width="2"/><g stroke="#3A1F08" stroke-width="2" stroke-linecap="round">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => { const r = a * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return `<path d="M${(x + c * 8).toFixed(1)} ${(12 + s * 8).toFixed(1)}L${(x + c * 10.5).toFixed(1)} ${(12 + s * 10.5).toFixed(1)}"/>`; }).join('')}</g>`;
-const MOON = (x = 12) => `<path transform="translate(${x - 12} 0)" d="M15 3.5A9 9 0 1 0 20.5 15 7.2 7.2 0 0 1 15 3.5Z" fill="#A7D8FF" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/>`;
+/* the time hint: the clay sun and moon from the day-night clock (img/ui/clock, owner rule 2026-12-17: icons are papercraft or clay, never drawn lines).
+   sun = day, moon = night, both side by side = any time */
+const CLOCK = new URL('../../img/ui/clock/', import.meta.url).href, ICO = (f, c = '') => `<img class="${c}" src="${CLOCK}${f}.png" alt="" draggable="false">`;   /* the moon: water blue, a little smaller (owner 2026-12-17) */
 export function timeIcon(time){
-  const body = time === 'day' ? SUN() : time === 'night' ? MOON() : SUN(11) + MOON(34);
-  return `<svg class="fbIc ${time}" viewBox="0 0 ${time === 'both' ? 46 : 24} 24" aria-hidden="true">${body}</svg>`;
+  const body = time === 'day' ? ICO('sun') : time === 'night' ? ICO('moon-blue', 'mo') : ICO('sun') + ICO('moon-blue', 'mo');
+  return `<span class="fbIc ${time}" aria-hidden="true">${body}</span>`;
 }
 
 /* ---- the shared live-model studio (the catch reveal's turning model) ---- */
@@ -45,10 +46,12 @@ export class FishBook {
   constructor(game, fishing){
     this.g = game; this.F = fishing; i18n.add(WORDS); this.sel = null;
     const el = this.el = document.createElement('div'); el.id = 'fishBookP';
-    el.innerHTML = '<div class="card"><div class="fbHead"><h2></h2><div class="fbTabs" role="tablist"><button type="button" data-page="fish"><span></span><i></i></button><button type="button" data-page="odd"><span></span><i></i></button></div><span class="fbProg"></span><button class="fbX" type="button"></button></div><div class="fbGrid"></div><div class="fbDetail"></div></div>';
+    el.innerHTML = '<div class="card"><div class="fbHead"><h2></h2><div class="fbTabs" role="tablist"><button type="button" data-page="fish"><span></span><i></i></button><button type="button" data-page="odd"><span></span><i></i></button></div><span class="fbProg"></span><span class="fbPager"><button type="button" class="fbArrow fbPrev"><img src="img/ui/shop-arrow.svg" alt="" draggable="false"></button><b class="fbPg"></b><button type="button" class="fbArrow fbNext"><img src="img/ui/shop-arrow.svg" alt="" draggable="false"></button></span><button class="fbX" type="button"></button></div><div class="fbGrid"></div><div class="fbDetail"></div></div>';
     this.page = 'fish';   /* 'fish' = the 12 animals, 'odd' = the 10 odd finds (design/fishing/junk/junk.md: blank-first, totals kept apart) */
     el.querySelectorAll('.fbTabs button').forEach(b => { b.onclick = () => { if (this.page === b.dataset.page) return; this.page = b.dataset.page; this.g.sound && this.g.sound.play('pop'); this.draw(); }; });
     document.body.append(el);
+    this.fp = 0;   /* the animals' page: 0 = the first 12 as they always were, 1 = the 8 new neighbours (owner pick A, 2026-12-16) */
+    el.querySelectorAll('.fbArrow').forEach(b => { b.onclick = () => { const n = b.classList.contains('fbNext') ? 1 : 0; if (n === this.fp) return; this.fp = n; this.g.sound && this.g.sound.play('pop'); this.draw(); }; });
     this.grid = el.querySelector('.fbGrid'); this.detail = el.querySelector('.fbDetail');
     el.querySelector('.fbX').onclick = () => this.close();
     el.addEventListener('pointerdown', e => { if (e.target === el) this.close(); });
@@ -61,6 +64,7 @@ export class FishBook {
   open(page = 'fish'){
     this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn();   /* the book is a panel: a line in the water is reeled in, no cost */
     const book = this.F.book(); if (!this.sel || !book[this.sel]) this.sel = (FISH.find(f => book[f.id]) || {}).id || null;
+    if (this.sel){ const f = FISH.find(x => x.id === this.sel); this.fp = f && (NEW_EASY.has(f.id) || f.pool === 'U') ? 1 : 0; }
     this.page = page; this.el.classList.add('on'); this.draw();
   }
   close(){ this.el.classList.remove('on'); }
@@ -71,8 +75,13 @@ export class FishBook {
     this.grid.classList.toggle('odd', this.page === 'odd'); this.el.querySelector('.card').dataset.page = this.page;
     if (this.page === 'odd') return this.drawOdd(th, odd, gotOdd);
     this.el.querySelector('.fbProg').textContent = got + ' / ' + FISH.length; this.grid.innerHTML = '';
-    for (const time of TIMES) for (const h of HABITATS){
-      const f = FISH.find(x => x.habitat === h && x.time === time), n = book[f.id] || 0, t = document.createElement('button'); t.type = 'button';
+    /* 5 rows since the two new neighbours per water (owner pick A, 2026-12-16): the old any-time fish, the new easy fish, the any-time challenger, day, night */
+    /* page 1 keeps the first 12 exactly as before (any time / day / night); page 2 holds the 8 new neighbours (the new easy fish, the any-time challenger) */
+    const PAGES = [[['both', x => x.pool === 'C' && !NEW_EASY.has(x.id)], ['day', x => x.time === 'day'], ['night', x => x.time === 'night']], [['both', x => NEW_EASY.has(x.id)], ['both', x => x.pool === 'U']]];
+    const pg = this.el.querySelector('.fbPager'); pg.querySelector('.fbPg').textContent = (this.fp + 1) + ' / 2'; pg.querySelector('.fbPrev').disabled = this.fp === 0; pg.querySelector('.fbNext').disabled = this.fp === 1;
+    pg.querySelector('.fbPrev').title = i18n.t('fb_prev'); pg.querySelector('.fbNext').title = i18n.t('fb_next'); this.grid.dataset.fp = this.fp;
+    for (const [time, pick] of PAGES[this.fp]) for (const h of HABITATS){
+      const f = FISH.find(x => x.habitat === h && pick(x)); if (!f) continue; const n = book[f.id] || 0, t = document.createElement('button'); t.type = 'button';
       t.className = 'fbT ' + (n ? 'caught' : 'blank') + (n && this.sel === f.id ? ' on' : ''); t.dataset.h = h; t.dataset.time = time; t.dataset.id = f.id;
       if (n){
         t.innerHTML = '<img class="fbImg" alt="" draggable="false"><div class="fbTx"><b></b><i></i></div>' + timeIcon(time);

@@ -3,6 +3,7 @@
 // reads like a block game while keeping our warm colours. Physics, targeting and the camera read it.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { PIECE_DEFS } from './piece-ids.js';
 
 // Block registry. tool: which tool digs it fast; needs: tool required for it to drop anything;
 // hard: seconds to dig by hand; drop: item id (or a function for random drops).
@@ -42,8 +43,19 @@ export const BLOCKS = [
   { id: 'coal_ore', solid: true, tool: 'pickaxe', hard: 5, drop: 'coal_ore', needs: 'pickaxe', tex: 'coal_ore', terrain: true },
   { id: 'lava',     solid: true, tool: 'none',    hard: Infinity, drop: null, terrain: true },
   // a hay bale (owner 2026-12-09): crafted from the straw the scarecrow sheds; a block to build with, sit on (tap it), or two side by side make a bed
-  { id: 'hay',      solid: true, tool: 'any',     hard: .6, drop: 'hay', tex: ['hay_side', 'hay_side', 'hay_top', 'hay_top', 'hay_side', 'hay_side'] },   /* no picture: an unseen floor you stand on; the flowing liquid on it is drawn by engine/world/lava.js */
-  // an apple tree's crown (crop harvest Task 4, 2026-12-17): leaves with a chunky red apple cube; digs and drops like leaves; shaking the trunk turns it back to leaves (engine/world/fruit-trees.js)
+  { id: 'hay',      solid: true, tool: 'any',     hard: .6, drop: 'hay', tex: ['hay_side', 'hay_side', 'hay_top', 'hay_top', 'hay_side', 'hay_side'] }   /* no picture: an unseen floor you stand on; the flowing liquid on it is drawn by engine/world/lava.js */,
+  // placeable lights (owner 2026-12-15): not solid (walk through them), never drawn as a cube (engine/world/lights.js draws them and their glow),
+  // but the aim ray still finds them so a tap picks them back up
+  { id: 'torch',    solid: false, light: true, tool: 'any', hard: .15, drop: 'torch' },
+  { id: 'lantern',  solid: false, light: true, tool: 'any', hard: .3,  drop: 'lantern' },
+  { id: 'campfire', solid: false, light: true, tool: 'any', hard: .5,  drop: 'campfire' },
+  { id: 'candle',   solid: false, light: true, tool: 'any', hard: .15, drop: 'candle' },
+  // the mine's dig zone A (owner 2026-12-16): hard rock and the cave floor never dig; rubble plugs in front of side rooms dig once and stay open
+  { id: 'mine_rock',  solid: true, tool: 'none',    hard: Infinity, tex: 'mine_rock' },
+  { id: 'mine_floor', solid: true, tool: 'none',    hard: Infinity, tex: 'mine_floor' },
+  { id: 'rubble',     solid: true, tool: 'pickaxe', hard: 1.5, drop: 'stone', needs: 'pickaxe', tex: 'rubble' },
+  ...PIECE_DEFS,   /* door, window, fence, gate (night hunters Part 2, piece-ids.js): no tex, engine/world/pieces.js draws them */
+  // an apple tree's crown (crop harvest Task 4, 2026-12-17): leaves with a chunky red apple cube; digs and drops like leaves; shaking the trunk turns it back to leaves (engine/world/fruit-trees.js). Appended last so every live block id stays put.
   { id: 'fruit_leaves', solid: true, tool: 'any', hard: .3, drop: null, tex: 'fruit_leaves' }
 ];
 export const BLOCK = Object.fromEntries(BLOCKS.map((b, i) => [b.id, i]));
@@ -104,6 +116,9 @@ const T = {
   })])),
   coal_ore: V(s => tile(g => { const r = rnd(s * 11 + 79); g.fillStyle = '#5E5650'; g.fillRect(0, 0, 16, 16); clumps(g, r, 3, ['#6A625B', '#524B46'], 1, 3);
     [[2, 2], [9, 4], [4, 10], [11, 11]].forEach(([x, y], i) => { if (i === 3 && s % 2) return; const w = 3 + (r() * 2 | 0); g.fillStyle = '#2E2A27'; g.fillRect(x, y + 1, w + 1, 3); g.fillStyle = '#141211'; g.fillRect(x, y, w, 3); g.fillStyle = '#6F6A66'; g.fillRect(x, y, 1, 1); }); })),
+  mine_rock:  tile(g => { const r = rnd(61); g.fillStyle = '#5E534A'; g.fillRect(0, 0, 16, 16); clumps(g, r, 8, ['#6B5F55', '#4C433C']); }),
+  mine_floor: tile(g => { const r = rnd(67); g.fillStyle = '#7A6E62'; g.fillRect(0, 0, 16, 16); clumps(g, r, 4, ['#6C6157', '#887B6E'], 1, 3); }),
+  rubble:     tile(g => { const r = rnd(71); g.fillStyle = '#B9A58C'; g.fillRect(0, 0, 16, 16); clumps(g, r, 5, ['#A8937A', '#C8B59C'], 2, 4); g.fillStyle = '#7E6B57'; for (let i = 0; i < 4; i++) g.fillRect(r() * 14 | 0, r() * 14 | 0, 3, 1); }),
   bedrock: tile(g => { const r = rnd(31); g.fillStyle = '#55565E'; g.fillRect(0, 0, 16, 16); clumps(g, r, 8, ['#63646D', '#45464D']); }),
   farm_dry:   tile(g => { noise(g, '#b47a46', .12, 43); g.fillStyle = 'rgba(70,35,10,.45)'; [2, 6, 10, 14].forEach(y => g.fillRect(0, y, 16, 1)); g.fillStyle = 'rgba(255,220,170,.18)'; [1, 5, 9, 13].forEach(y => g.fillRect(0, y, 16, 1)); edge(g); }),
   farm_wet:   tile(g => { noise(g, '#6e4424', .12, 47); g.fillStyle = 'rgba(30,12,0,.5)'; [2, 6, 10, 14].forEach(y => g.fillRect(0, y, 16, 1)); g.fillStyle = 'rgba(160,200,255,.18)'; [1, 5, 9, 13].forEach(y => g.fillRect(0, y, 16, 1)); edge(g); }),
@@ -123,7 +138,7 @@ if (KAYLOOK && typeof document !== 'undefined'){
   const L = new THREE.TextureLoader(), img = n => { const u = new URL(`../../img/kayblocks/${n}.png`, import.meta.url).href, t = L.load(u); t.userData.url = u; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.minFilter = THREE.LinearMipmapLinearFilter; return t; };
   const K = { grass_top: 'dirt_with_grass_top', grass_side: 'dirt_with_grass_side', soil: 'dirt_side', stone: 'stone_side', sand: 'sand_A_side', log_side: 'wood_side', log_top: 'wood_top',
     brick: 'bricks_B_side', gold: 'stone_with_gold_side', copper_ore: 'stone_with_copper_side', silver_ore: 'stone_with_silver_side', bedrock: 'stone_dark_side',
-    path_brick_top: 'fc_path_brick_top', path_brick_side: 'fc_path_brick_side', ochre_clay: 'bricks_B_top', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', shell_limestone: 'stone_top', chalk_sand: 'sand_B_top', ripple_sand: 'sand_A_side' };
+    path_brick_top: 'fc_path_brick_top', path_brick_side: 'fc_path_brick_side', ochre_clay: 'bricks_B_top', moss_turf: 'grass_top', pebble_bed: 'gravel_side', basalt: 'stone_dark_side', shell_limestone: 'stone_top', chalk_sand: 'sand_B_top', ripple_sand: 'sand_A_side', mine_rock: 'fc_mine_rock_side', mine_floor: 'fc_mine_floor_top', rubble: 'fc_rubble_side' };
   for (const [k, n] of Object.entries(K)) if (T[k]) T[k] = img(n);
 }
 const tex = (k, v = 0) => Array.isArray(T[k]) ? T[k][v % VARIANTS] : T[k];
@@ -169,7 +184,8 @@ export class VoxelWorld {
   inside(x, y, z){ return x >= 0 && z >= 0 && y >= 0 && x < this.N && z < this.N && y < this.H; }
   get(x, y, z){ return this.inside(x, y, z) ? this.cells[this.idx(x, y, z)] : 0; }
   // lock(x, z): cells nobody may change once the room is built (islanders' plots, the pier); a room sets it after laying its terrain
-  set(x, y, z, b){ if (!this.inside(x, y, z) || (this.lock && this.lock(x, z))) return false; this.cells[this.idx(x, y, z)] = b; this.markChunk(x, z);
+  set(x, y, z, b){ if (!this.inside(x, y, z) || (this.lock && this.lock(x, z, y))) return false; const i0 = this.idx(x, y, z); if (this.pieceEdits && (BLOCKS[b]?.piece || BLOCKS[this.cells[i0]]?.piece)) this.pieceEdits.add(i0);   /* pieces.js redraws door/window/fence/gate cells */
+    this.cells[i0] = b; this.markChunk(x, z);
     // An edit can expose a face across a chunk boundary.
     if (x % CH === 0) this.markChunk(x - 1, z); if (x % CH === CH - 1) this.markChunk(x + 1, z);
     if (z % CH === 0) this.markChunk(x, z - 1); if (z % CH === CH - 1) this.markChunk(x, z + 1);
@@ -192,6 +208,7 @@ export class VoxelWorld {
     const mats = this.proxyMats[key] || (this.proxyMats[key] = src.material.map(m => { const c = m.clone(); c.emissive = new THREE.Color('#fff2d6'); c.emissiveIntensity = 0; return c; }));
     const m = new THREE.Mesh(isLeafy(b) ? this.geos.square : this.geos.round, mats); m.castShadow = m.receiveShadow = true; m.position.copy(this.center(x, y, z)); return m; }
   solid(x, y, z){ return !!(BLOCKS[this.get(x, y, z)] || {}).solid; }
+  lit(x, y, z){ return !!(BLOCKS[this.get(x, y, z)] || {}).light; }   /* a placed light (torch, lantern...) */
   cellOf(px, py, pz){ return [Math.round(px + this.H0), Math.floor(py), Math.round(pz + this.H0)]; }
   wx(i){ return i - this.H0; }
   center(x, y, z){ return new THREE.Vector3(this.wx(x), y + .5, this.wx(z)); }
@@ -201,7 +218,7 @@ export class VoxelWorld {
     const H = this.H0;
     for (let x = Math.round(x0 + H); x <= Math.round(x1 + H); x++)
       for (let z = Math.round(z0 + H); z <= Math.round(z1 + H); z++)
-        for (let y = Math.floor(y0); y <= Math.floor(y1 - 1e-6); y++) if (this.solid(x, y, z)) return true;
+        for (let y = Math.floor(y0); y <= Math.floor(y1 - 1e-6); y++) if (this.solid(x, y, z) || (BLOCKS[this.get(x, y - 1, z)] || {}).tall) return true;   /* a fence or shut gate is 1.5 tall: the cell above it blocks walking too */
     return false;
   }
   lineHit(a, b, step = .12){
@@ -218,7 +235,7 @@ export class VoxelWorld {
     let tx = sx > 0 ? (x + 1 - o.x) * tdx : sx < 0 ? (o.x - x) * tdx : Infinity, ty = sy > 0 ? (y + 1 - o.y) * tdy : sy < 0 ? (o.y - y) * tdy : Infinity, tz = sz > 0 ? (z + 1 - o.z) * tdz : sz < 0 ? (o.z - z) * tdz : Infinity;
     let n = [0, 0, 0], t = 0;
     for (let i = 0; i < 64 && t <= maxDist; i++){
-      if (this.solid(x, y, z)) return { x, y, z, n, t };
+      if (this.solid(x, y, z) || this.lit(x, y, z) || (BLOCKS[this.get(x, y, z)] || {}).piece) return { x, y, z, n, t };   /* an open door or gate can still be aimed at (to shut it) */
       if (tx < ty && tx < tz){ x += sx; t = tx; tx += tdx; n = [-sx, 0, 0]; } else if (ty < tz){ y += sy; t = ty; ty += tdy; n = [0, -sy, 0]; } else { z += sz; t = tz; tz += tdz; n = [0, 0, -sz]; }
     }
     return null;
@@ -228,7 +245,7 @@ export class VoxelWorld {
     for (const k in meshes) meshes[k].count = 0; core.count = 0; coreKeys.length = 0;
     const x0 = id % this.chunkSide * CH, z0 = Math.floor(id / this.chunkSide) * CH, x1 = Math.min(x0 + CH, N), z1 = Math.min(z0 + CH, N);
     const renderBlock = this.renderBlock || ((x, y, z) => this.get(x, y, z));   /* a room can draw its cells differently (the dungeon's stone style) */
-    const leafy = b2 => !b2 || isLeafy(b2) || b2 === BLOCK.lava;   // lava is drawn as a liquid, so the rock round it must show
+    const leafy = b2 => !b2 || isLeafy(b2) || b2 === BLOCK.lava || BLOCKS[b2].light || !!BLOCKS[b2].see;   // lava is drawn as a liquid, so the rock round it must show; lights and see-through pieces too
     for (let y = 0; y < H; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++){
       const i = this.idx(x, y, z), b = this.renderBlock ? renderBlock(x, y, z) : this.cells[i]; if (!b || !this.nv[b] || i === this.hiddenIdx) continue;
       const open = leafy(renderBlock(x + 1, y, z)) || leafy(renderBlock(x - 1, y, z)) || leafy(renderBlock(x, y + 1, z)) || leafy(renderBlock(x, y, z + 1)) || leafy(renderBlock(x, y, z - 1)) || (y > 0 && leafy(renderBlock(x, y - 1, z)));
@@ -239,7 +256,7 @@ export class VoxelWorld {
       // per-block tint: a small random lightness so no two blocks match, a darker warm tone on protected ground, bands on tree crowns
       let k = 1 + ((h >>> 8 & 255) / 255 - .5) * .035;
       if (isLeafy(b)){ let up = 0; while (up < 3 && isLeafy(this.get(x, y + up + 1, z))) up++; k *= LEAF_BAND[up]; }
-      TINT.copy(this.renderTint ? this.renderTint(x, y, z, b) : this.lock && this.px !== undefined && Math.abs(x - this.px) <= 2 && Math.abs(z - this.pz) <= 2 && this.lock(x, z) ? LOCKED : FREE).multiplyScalar(k);
+      TINT.copy(this.renderTint ? this.renderTint(x, y, z, b) : this.lock && this.px !== undefined && Math.abs(x - this.px) <= 2 && Math.abs(z - this.pz) <= 2 && this.lock(x, z, y) ? LOCKED : FREE).multiplyScalar(k);
       if (BLOCKS[b].short){ M.makeScale(1, .56, 1); M.setPosition(this.wx(x), y + .28, this.wx(z)); }
       else { M.makeTranslation(this.wx(x), y + .5, this.wx(z)); if (!isLeafy(b)){ coreKeys.push(key); appendInstance(core, M); } }
       appendInstance(list, M, TINT);
@@ -280,5 +297,5 @@ export class VoxelWorld {
     this.dirty = false; this.dirtyChunks.clear();
   }
   save(){ const out = []; let last = -1, run = 0; for (const v of this.cells){ if (v === last && run < 65535) run++; else { if (run) out.push(last, run); last = v; run = 1; } } out.push(last, run); return out; }
-  load(rle){ let i = 0; for (let k = 0; k < rle.length; k += 2){ this.cells.fill(rle[k], i, i + rle[k + 1]); i += rle[k + 1]; } this.dirty = true; }
+  load(rle){ this.loadCount = (this.loadCount || 0) + 1; let i = 0; for (let k = 0; k < rle.length; k += 2){ this.cells.fill(rle[k], i, i + rle[k + 1]); i += rle[k + 1]; } this.dirty = true; }
 }

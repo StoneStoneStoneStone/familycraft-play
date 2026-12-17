@@ -113,15 +113,17 @@ try {
     }
     await move(host,24,18); await move(guest,24,18); await remoteAt(24,18);
     for(const page of [host,guest]) await ready(page,'chest');
+    await host.evaluate(() => { __g.profileYear = 'Y5'; });
     // Queue the guest first, then attempt to take the occupied lease from the host.
     await tap(guest);
     await wait(guest, () => __g.room.explore.lease!==null);
+    assert.equal(await guest.evaluate(() => __g.room.explore.door.band), 'c');
     await tap(host);
     await wait(host, () => __g.room.explore.view.mode==='clues');
     await host.evaluate(() => __g.room.explore.close());
     await guest.evaluate(() => {
       const e=__g.room.explore;
-      const wrong=e.door.options.find(o=>o.id!==e.door.clues[0].id).id;
+      const wrong=e.door.options[0].id; // Every band requires distinct answers.
       const m={ k:'dPuzzle', run:e.snapshot.run, req:++e.req, door:'chest', op:'submit', lease:e.lease,
         input:Array(e.door.slots).fill(wrong) };
       __g.net.send(m); __g.net.send(m);
@@ -132,14 +134,20 @@ try {
     opened=1;
     guest=await open('room=dungeon&join='+code);
     await wait(guest, () => __g.room.explore.snapshot?.found.length===3);
-    assert.equal(await guest.evaluate(() => __g.room.doors.chest.open),false);
+    assert.deepEqual(await guest.evaluate(() => ({
+      open: __g.room.doors.chest.open, band: __g.room.explore.door.band, tries: __g.room.explore.door.tries
+    })), { open: false, band: 'c', tries: 1 });
     await ready(host,'chest'); await tap(host);
-    assert.ok(await host.evaluate(() => {
+    await wait(host, () => __g.room.explore.lease !== null);
+    assert.ok(await host.evaluate(async () => {
       const e=__g.room.explore;
-      if(e.lease===null || e.door.tries!==1) return false;
-      e.puzzle('submit',{ input:e.door.clues.map(c=>c.id) });
+      const { EXPLORE }=await import('/engine/rooms/dungeon/explore-data.js');
+      const { clueCode }=await import('/engine/rooms/dungeon/puzzles/clue-code.js');
+      const band=e.door.band, level=EXPLORE.secretDoors[0].puzzle.bands[band];
+      if(e.door.tries!==1) return false;
+      e.puzzle('submit',{ input:clueCode(band,level).answer });
       return e.door.open;
-    }));
+    }), 'The new solver can open the door using the retained band and attempt count');
     await wait(guest, () => __g.room.doors.chest.open && __g.room.doors.chest.cells.every(c=>__g.world.get(...c)===0));
     await guest.close();
     opened=1;

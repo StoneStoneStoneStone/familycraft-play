@@ -141,7 +141,10 @@ export class Minimap {
   // you, the family, islanders and critters; `big` adds names (full map)
   markers(c, tf, u, big, S){
     const g = this.g, labels = [];
-    if (TUNING.minimap.critters) for (const m of g.mobs ? g.mobs.list : []){ if (m.dead || !m.body) continue; const [x, y] = tf(...this.cell(m.body.x, m.body.z));
+    const me = g.net && g.net.on ? g.net.id : 'me', beat = 1 + .3 * Math.max(0, Math.sin(performance.now() / 180));
+    if (TUNING.minimap.critters) for (const m of g.mobs ? g.mobs.list : []){ if (m.dead || !m.body || m.leaving) continue; let [x, y] = tf(...this.cell(m.body.x, m.body.z));
+      if (m.hunter){ const e = 6 * u; if (!big && m.target === me){ x = Math.max(e, Math.min(S - e, x)); y = Math.max(e, Math.min(S - e, y)); }   /* a skeleton hunting you waits at the map edge on its side, and beats (night hunters 2026-12-16) */
+        c.beginPath(); c.arc(x, y, 3.8 * u * beat, 0, 7); c.fillStyle = '#E5484D'; c.fill(); c.lineWidth = 1.6 * u; c.strokeStyle = '#FFF8EC'; c.stroke(); continue; }
       c.beginPath(); c.arc(x, y, 2.6 * u, 0, 7); c.fillStyle = '#E5484D'; c.fill(); c.lineWidth = 1.2 * u; c.strokeStyle = '#3A1F08'; c.stroke(); }
     for (const n of g.npcs ? g.npcs.list : []){ let [x, y] = tf(...this.cell(n.p.x, n.p.z)); const fr = (big ? 10 : 7) * u, e = fr + 2 * u;
       if (!big){ x = Math.max(e, Math.min(S - e, x)); y = Math.max(e, Math.min(S - e, y)); }   /* an islander off the corner map waits at its edge, on their side */ this.face(c, n.def, x, y, fr);
@@ -191,7 +194,7 @@ export class Minimap {
   }
   // an islander: their own face in a round sun-coloured badge (a plain badge until the picture has loaded)
   face(c, def, x, y, r){
-    let im = this.faces[def.id]; if (im === undefined && (def.bust || def.mapIcon)){ im = this.faces[def.id] = new Image(); im.src = def.bust ? def.bust + 'smug' + (def.ext || '.png') : def.mapIcon; }
+    let im = this.faces[def.id]; if (im === undefined && (def.bust || def.mapIcon || def.mapFace)){ im = this.faces[def.id] = new Image(); im.src = def.mapFace || (def.bust ? def.bust + 'smug' + (def.ext || '.png') : def.mapIcon); }
     c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#FFC94D'; c.fill();
     if (im && im.complete && im.naturalWidth && !def.bust){ c.clip(); c.drawImage(im, x - r * .92, y - r * .92, r * 1.84, r * 1.84); }   /* no bust yet: the islander's drawn map face (img/ui), whole */
     else if (im && im.complete && im.naturalWidth){ c.clip(); const s = im.naturalWidth * .64, sx = im.naturalWidth * .54 - s / 2, sy = im.naturalHeight * .36 - s / 2;   /* the busts' faces sit about here */ c.drawImage(im, sx, sy, s, s, x - r, y - r, r * 2, r * 2); }
