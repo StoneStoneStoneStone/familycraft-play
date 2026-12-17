@@ -106,6 +106,14 @@ function render(){
   cat.innerHTML = `<div class="name"><b>${lang === 'th' ? 'เหมียวฟิชชี่ (เดิม)' : 'Fishy Cat (already in)'}</b><span>${lang === 'th' ? 'ไว้เทียบ' : 'for comparison'}</span><small>fishing.meowTalkVolume</small></div><div class="opts"><button class="opt"><i>♪</i><b>${lang === 'th' ? 'เหมียว' : 'Meow'}</b><span>meow</span></button></div>`;
   cat.querySelector('button').onclick = e => { flash(e.currentTarget); sound.ensure(); muted.classList.toggle('on', !sound.on); sound.meow(TUNING.fishing.meowTalkVolume); };
   main.appendChild(cat);
+  /* night-hunter skeleton (owner 2026-12-16): each button plays a random take, as the game does (tools/night/build-night.py) */
+  const nb = document.createElement('section'); nb.className = 'row';
+  const NB = [['moan', 'ครวญยามดึก', 'Night moan'], ['move', 'เดิน', 'Walk'], ['attack', 'ฟาดกระบอง', 'Club swing'], ['ouch', 'โดนตี', 'Ouch'], ['die', 'แพ้', 'Beaten'], ['crumble', 'พังตอนเช้า', 'Dawn crumble']];
+  nb.innerHTML = `<div class="name"><b>${lang === 'th' ? 'โครงกระดูกยามดึก' : 'Night Bones'}</b><span>${lang === 'th' ? 'Night Bones' : 'โครงกระดูกยามดึก'}</span><small>mobSfx.moan / crumble</small></div><div class="opts"></div>`;
+  for (const [k, th, en] of NB){ const b = document.createElement('button'); b.className = 'opt'; b.dataset.nb = k;
+    b.innerHTML = `<b>${lang === 'th' ? th : en}</b><span>${lang === 'th' ? en : th}</span>`;
+    b.onclick = () => { flash(b); sound.ensure(); muted.classList.toggle('on', !sound.on); sound.mobCry('nightbone', k, 0); }; nb.querySelector('.opts').appendChild(b); }
+  main.appendChild(nb);
   let f = main.querySelector('footer'); if (!f){ f = document.createElement('footer'); }
   f.textContent = lang === 'th' ? 'เปลี่ยนแบบที่ใช้ในเกมได้ที่หน้าแอดมิน แท็บ "ตัวละคร พลังงาน มินิเกม" (fishing.reelSound, fishing.biteSound, npcVoice) · ความดังตามแถบเสียงในเกม' : 'Switch the option the game uses in admin.html, tab "player" (fishing.reelSound, fishing.biteSound, npcVoice). Loudness follows the game sound slider.';
   main.appendChild(f);

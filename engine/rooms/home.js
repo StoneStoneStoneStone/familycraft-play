@@ -102,7 +102,7 @@ export default {
     }
     if (!joining && Object.keys(progress.dungeonLoot || {}).length) game.saveSoon();
     // places that wait for their islanders (mole, pangolin, frog sites; the rabbit and turtle arch), the boatyard and the cat shelves: props only, no NPCs yet
-    this.sites = buildSites(game); this.arch = buildTrailArch(game); this.yard = buildYard(game);
+    this.sites = TUNING.sites.show ? buildSites(game) : []; this.arch = buildTrailArch(game); this.yard = buildYard(game);
     this.fishJetty = buildJetty(game); this.platforms = LAYOUT.platforms.map(p => p && buildPlatform(game, p));   /* fishing stop 1's beach jetty and the platforms at stops 2-5 (owner 2026-12-10) */
     this.catPads = buildCatPads(game); this.buildFishSpots(game);
     this.fishing = new Fishing(game, saved && saved.fishing, LAYOUT.catPads);   /* the fishing loop (owner 2026-12-09): cast, nibbles, bite, catch card, fish book */
@@ -286,7 +286,7 @@ export default {
   },
   applySnapshot(game, m){
     game.world.load(m.world); game.deco.clearAll();
-    this.got = new Set(m.stars || []); this.meshes.forEach(s => s.visible = !this.got.has(s.userData.k)); game.hud.goal(this.got.size + '/' + this.total);
+    this.got = new Set(m.stars || []); this.meshes.forEach(s => s.visible = !this.got.has(s.userData.k)); game.hud.goal(this.total ? this.got.size + '/' + this.total : '');   /* no stars on this island: no '0/0' plate on the guest (bug 2026-12-17) */
     game.drops.clear(); for (const [uid, id, n, x, y, z] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false });
     for (const c of [...game.farm.crops.values()]) game.farm.remove(c); game.farm.wet.clear(); game.farm.load(m.farm);
     /* a guest sees the host's boat, built or not (the deck blocks came with the host's world) */

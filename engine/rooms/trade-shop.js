@@ -5,7 +5,7 @@
 // the host sends the whole order to everyone ('trade'), and each player takes the reward once in their own save.
 import { TUNING } from '../data/tuning.js';
 import { store } from '../core/core.js';
-import { NPCS } from '../entity/npc.js';
+import { NPCS, npcSay } from '../entity/npc.js';
 import { i18n } from '../core/i18n.js';
 import { iconOf } from '../ui/hud.js';
 import { TRADE_BOAT } from './home-island.js';
@@ -17,7 +17,7 @@ const UI = {
 };
 const u = (k, v) => { let s = UI[i18n.lang][k] || k; for (const a in v || {}) s = s.replace('{' + a + '}', v[a]); return s; };
 const nameOf = id => { const s = i18n.t(id); return s && s !== id ? s : (UI[i18n.lang][id] || id); };
-const line = key => { const L = NPCS.otter.say[i18n.lang][key]; return L[Math.floor(Math.random() * L.length)]; };
+const line = key => { const L = NPCS.otter.say[i18n.lang][key], i = Math.floor(Math.random() * L.length); return [L[i][0], L[i][1], key + '-' + i]; };   /* [pose, text, recording] */
 const tick = '<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" fill="none" stroke="#2f9a3c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export class TradeShop {
@@ -43,19 +43,19 @@ export class TradeShop {
   sync(){ const n = this.n, ph = this.trade && this.trade.phase; if (!n) return; this.g.npcs.hide(n, !(ph === 'docked' || ph === 'leavingSoon')); if (n.hidden && this.isOpen) this.close(); }
   /* his lines as talk cards; the last one opens the shop */
   script(){
-    const R = this.trade, card = ([face, text]) => ({ face, text }), out = [];
-    if (!R.met){ NPCS.otter.say[i18n.lang].first.forEach(l => out.push(card(l))); R.met = true; this.g.saveSoon && this.g.saveSoon(); }
+    const R = this.trade, card = ([face, text, voice]) => ({ face, text, voice }), out = [];
+    if (!R.met){ NPCS.otter.say[i18n.lang].first.forEach((l, i) => out.push(card([l[0], l[1], 'first-' + i]))); R.met = true; this.g.saveSoon && this.g.saveSoon(); }
     else {
       out.push(card(line(R.phase === 'leavingSoon' ? 'soon' : 'morning')));
       if (this.chatDay !== R.day){ this.chatDay = R.day; out.push(card(line('chat'))); }
     }
     const last = out[out.length - 1], W = NPCS.otter.words[i18n.lang]; last.ok = W.shop; last.onOk = () => { setTimeout(() => this.open(), 0); };
-    last.later = W.nothing; last.onLater = () => { this.g.hud.say(NPCS.otter[i18n.lang] + ': ' + line('bye')[1], 3000, { plain: true }); };   /* talk first, then choose: nothing (he says goodbye) or buy & sell (owner 2026-12-09) */
+    last.later = W.nothing; last.onLater = () => { const b = line('bye'); this.g.hud.say(NPCS.otter[i18n.lang] + ': ' + b[1], 3000, { plain: true }); npcSay(this.g, NPCS.otter, b[2]); };   /* talk first, then choose: nothing (he says goodbye) or buy & sell (owner 2026-12-09) */
     return out;
   }
   open(){ this.isOpen = true; this.el.classList.add('on'); this.tab = this.guest ? 'order' : 'sell'; this.say(this.trade.order.done ? 'orderAlready' : this.guest ? 'orderNew' : 'open'); this.draw(); this.g.track('trade_open', { day: this.trade.day }); }
-  close(){ this.isOpen = false; this.el.classList.remove('on'); }
-  say(key){ const [face, text] = line(key); this.el.querySelector('.bust').src = NPCS.otter.bust + face + NPCS.otter.ext; this.el.querySelector('.line').textContent = text; }
+  close(){ this.isOpen = false; this.el.classList.remove('on'); npcSay(null, null, null); }
+  say(key){ const [face, text, clip] = line(key); npcSay(this.g, NPCS.otter, clip); this.el.querySelector('.bust').src = NPCS.otter.bust + face + NPCS.otter.ext; this.el.querySelector('.line').textContent = text; }
   draw(){
     const tabs = this.el.querySelector('.tabs'), list = this.el.querySelector('.list'), inv = this.g.inv, coins = this.g.coins.get();
     this.el.querySelector('.close').textContent = u('close');

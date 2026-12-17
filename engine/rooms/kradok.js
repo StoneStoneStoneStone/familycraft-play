@@ -26,18 +26,19 @@ import { moveAt, findRoute, walkPlan } from './fishy-stop.js';
 /* islanders' plots and buildings he walks round (a walkway through one is fine) */
 const PLOTS = [...Object.values(LAYOUT.hosts).flatMap(h => [h.plot, h.floor]), ...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot, LAYOUT.yard.slip];
 import { iconUrl, coinImg } from '../ui/fish-icons.js';
+import { npcSay, voiced } from '../entity/npc.js';
 
 const WORDS = {
   th: { kr_title: 'ร้านเหมียวฟิชชี่', kr_bait: 'ซื้อเหยื่อ', kr_sell: 'ขายของ', kr_x: 'ปิด', kr_buy: 'ซื้อ', kr_have: 'มี {n}', kr_hard: 'ปลาตัวยาก', kr_one: 'ขาย', kr_each: '/ ตัว', kr_each_junk: '/ ชิ้น', kr_all: 'ขายหมด',
-    kr_prev: 'หน้าก่อน', kr_next: 'หน้าถัดไป', kr_none: 'ยังไม่มีปลาเลยนะ', kr_none2: 'ไปตกปลามา แล้วเอามาขายให้ฉันนะ', kr_short: 'เหรียญไม่พอ ขาดอีก {n} เหรียญ', kr_full: 'กระเป๋าเต็ม เก็บของให้ว่างสักช่องก่อนนะ',
-    kr_got: 'ได้ {x} แล้ว!', kr_guest: 'ซื้อขายได้ที่เกาะของตัวเองนะ', kr_sold: 'ขายแล้ว ได้ {n} เหรียญ', bait_worm: 'ไส้เดือน', bait_shrimp: 'กุ้งฝอย', bait_glow: 'เหยื่อเรืองแสง',
-    kr_hi: 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลาประจำเกาะ ทุกเช้ากับบ่ายฉันหาบร้านไปจุดตกปลาจุดใหม่', kr_away: 'กำลังหาบร้านไปจุดใหม่', kr_awayTalk: 'ขอโทษนะ ตอนนี้ร้านปิด ฉันกำลังหาบร้านไปจุดตกปลาจุดถัดไป ไปเจอกันที่นั่นนะ', kr_rod: 'นี่ คันเบ็ดไม้ ให้ฟรีหนึ่งคัน! ถือไว้ในมือ ไปยืนที่เสาตกปลา แล้วกดปุ่มเพื่อเหวี่ยงสาย', kr_rodNote: '+1 คันเบ็ดไม้',
-    kr_rodFull: 'ฉันมีคันเบ็ดไม้ให้ฟรี แต่กระเป๋าเต็มแล้ว เก็บของให้ว่างสักช่อง แล้วกลับมาหาฉันนะ', kr_back: 'อ้าว มาอีกแล้ว วันนี้ปลากินเหยื่อดีนะ', kr_shopLine: 'เหยื่อดีช่วยให้ได้ปลาตัวยาก ส่วนปลาที่จับได้ เอามาขายให้ฉันได้เลย' },
+    kr_prev: 'หน้าก่อน', kr_next: 'หน้าถัดไป', kr_none: 'ยังไม่มีปลาเลยเหรอ', kr_none2: 'ไปตกมาเร็ว ท้องฉันร้องแล้ว เมี้ยวว', kr_short: 'เหรียญไม่พอ ขาดอีก {n} เหรียญ ไปขายปลาก่อนสิ', kr_full: 'กระเป๋าเต็มแล้ว เมี้ยว~ เคลียร์สักช่องก่อนนะ',
+    kr_got: 'ได้ {x} แล้ว! ไปจับตัวโตๆ มานะ', kr_guest: 'ซื้อขายได้ที่เกาะของตัวเองนะ เมี้ยว', kr_sold: 'ขายแล้ว ได้ {n} เหรียญ อร่อย... เอ้ย ขอบใจนะ', bait_worm: 'ไส้เดือน', bait_shrimp: 'กุ้งฝอย', bait_glow: 'เหยื่อเรืองแสง',
+    kr_hi: 'เมี้ยว~ หวัดดี ฉันเหมียวฟิชชี่ แมวตกปลาประจำเกาะ เช้ากับบ่ายฉันหาบร้านตามกลิ่นปลาไป', kr_away: 'กำลังหาบร้านไปจุดใหม่', kr_awayTalk: 'เมี้ยว ร้านปิดก่อนนะ ฉันกำลังหาบร้านไปจุดตกปลาถัดไป ตามไปเจอกันที่นั่นนะ', kr_rod: 'นี่ คันเบ็ดไม้ ให้ฟรี! ถือไว้ ไปยืนที่เสาตกปลา แล้วกดปุ่มเหวี่ยงสาย ได้ตัวโตแบ่งฉันด้วยนะ เมี้ยว', kr_rodNote: '+1 คันเบ็ดไม้',
+    kr_rodFull: 'ฉันมีคันเบ็ดให้ฟรีนะ แต่กระเป๋าเต็มซะแล้ว เคลียร์สักช่องแล้วกลับมา ฉันรอได้... ถ้ามีปลาให้แทะ', kr_back: 'อ้าว มาอีกแล้วเหรอ คิดถึงฉันล่ะสิ เมี้ยว~ วันนี้ปลากินเหยื่อดีนะ', kr_shopLine: 'เหยื่อดีได้ปลาตัวยากนะ ปลาที่จับได้ขายให้ฉันได้เลย ไม่ต้องห่วง ฉันไม่แอบกินหรอก... มั้ง เมี้ยว~' },
   en: { kr_title: "Fishy Cat's Shop", kr_bait: 'Buy bait', kr_sell: 'Sell', kr_x: 'Close', kr_buy: 'Buy', kr_have: 'Own {n}', kr_hard: 'Harder fish', kr_one: 'Sell', kr_each: '/ fish', kr_each_junk: '/ each', kr_all: 'Sell all',
-    kr_prev: 'Previous page', kr_next: 'Next page', kr_none: 'No fish yet!', kr_none2: 'Go fishing, then bring me what you catch.', kr_short: 'Not enough coins: {n} more', kr_full: 'Bag full. Free up a slot first',
-    kr_got: 'Got {x}!', kr_guest: 'Trade on your own island', kr_sold: 'Sold for {n} coins', bait_worm: 'Worm', bait_shrimp: 'Shrimp', bait_glow: 'Glow lure',
-    kr_hi: "Hi, I'm Fishy Cat, the island's fishing cat. Every morning and afternoon I carry my stall to a new fishing spot.", kr_away: 'On my way to the next spot', kr_awayTalk: "Sorry, the shop is closed while I carry my stall to the next fishing spot. See you there!", kr_rod: 'Here, a wood rod, free! Hold it, stand at a fishing post and press the button to cast.', kr_rodNote: '+1 wood rod',
-    kr_rodFull: 'I have a free wood rod for you, but your bag is full. Free up a slot and come back.', kr_back: 'Back again? The fish are biting today.', kr_shopLine: 'Good bait helps you catch the harder fish. Bring me what you catch and I will buy it.' },
+    kr_prev: 'Previous page', kr_next: 'Next page', kr_none: 'No fish yet?', kr_none2: "Go catch some quick, my tummy's rumbling. Meow!", kr_short: 'Not enough coins: {n} more. Go sell some fish!', kr_full: "Bag's full, meow~ Free up a slot first",
+    kr_got: 'Got {x}! Go catch a big one', kr_guest: 'Trade on your own island, meow', kr_sold: 'Sold for {n} coins. Yum... I mean, thanks!', bait_worm: 'Worm', bait_shrimp: 'Shrimp', bait_glow: 'Glow lure',
+    kr_hi: "Meow~ Hi, I'm Fishy Cat, the island's fishing cat. Mornings and afternoons I carry my stall wherever the fish smell best.", kr_away: 'On my way to the next spot', kr_awayTalk: "Meow, shop's shut! I'm carrying my stall to the next fishing spot. Come find me there!", kr_rod: 'Here, a wood rod, free! Hold it, stand at a fishing post and press the button to cast. Catch a big one? Share it with me. Meow.', kr_rodNote: '+1 wood rod',
+    kr_rodFull: "I have a free rod for you, but your bag is full. Free up a slot and come back. I can wait... if there's a fish to nibble.", kr_back: "Back again? You missed me, didn't you. Meow~ The fish are biting today.", kr_shopLine: "Good bait catches the harder fish. Sell me what you catch. Don't worry, I won't eat it... probably. Meow~" },
 };
 // KRADOK: his islander def, added to NPCS by home.js (registerNpc). He carries his basket stall to the next fishing stop at each dawn,
 // gives each player one wood rod (once), sells bait and buys fish (below). His talk is cards from KradokShop.script().
@@ -47,9 +48,9 @@ const WORDS = {
 // The shop header keeps face (his head baked once from the 3D model, headPic, tools/bake-kradok-face.mjs): a round head reads better in the small ring than a cropped bust.
 // bustScale: the busts are sized by height (css/npc.css --bustH x bustScale) so every islander's head reads the same size on the talk card.
 export const KRADOK = {
-  id: 'kradok', color: '#2FB39E', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: 'img/npc/kradok/', ext: '.webp', bustScale: .95, face: 'img/npc/kradok/face.png', mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/',
+  id: 'kradok', color: '#2FB39E', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: 'img/npc/kradok/', ext: '.webp', bustScale: .95, face: 'img/npc/kradok/face.png', mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/', voiceLangs: ['th'],   /* Thai recordings only (ElevenLabs, owner 2026-12-16): music/voice/kradok/<key>-th.mp3 */
   prop: 'basketStall', propR: .85, subjects: [], levels: [],
-  lines: { th: () => [['greet', null, 'สวัสดี ฉันเหมียวฟิชชี่ แมวตกปลา']], en: () => [['greet', null, "Hi, I'm Fishy Cat, the fishing cat."]] },
+  lines: { th: () => [['greet', null, 'เมี้ยว~ หวัดดี ฉันเหมียวฟิชชี่ แมวตกปลา']], en: () => [['greet', null, "Meow~ Hi, I'm Fishy Cat, the fishing cat."]] },
   words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้เหมียวฟิชชี่อีกนิดนะ', shop: 'ร้าน / Shop' },
            en: { talk: 'Talk to', next: 'Next', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Fishy Cat', shop: 'Shop / ร้าน' } }
 };
@@ -250,24 +251,24 @@ export class KradokShop {
   /* talk cards (Npcs.talk uses n.quest.script()); the last one opens the shop */
   script(){
     /* each line has its face (design/npc/kradok-busts/lines.md) */
-    if (this.g.room.kradok && this.g.room.kradok.away) return [{ face: 'sorry', text: this.t('kr_awayTalk') }];   /* on his way to the next stop: the shop is shut */
+    if (this.g.room.kradok && this.g.room.kradok.away) return [{ face: 'sorry', text: this.t('kr_awayTalk'), voice: 'awayTalk' }];   /* on his way to the next stop: the shop is shut */
     const rod = this.guest || this.given() ? 'had' : this.giveRod(), cards = [];
-    if (rod === 'had') cards.push({ face: 'cheeky', text: this.t('kr_back') });
-    else { cards.push({ face: 'greet', text: this.t('kr_hi') }); cards.push(rod === 'given' ? { face: 'give', text: this.t('kr_rod'), note: this.t('kr_rodNote') } : { face: 'sorry', text: this.t('kr_rodFull') }); }
-    cards.push({ face: 'point', text: this.t('kr_shopLine'), ok: this.npc.def.words[i18n.lang].shop, later: this.npc.def.words[i18n.lang].later, onOk: () => { this.open(); } });
+    if (rod === 'had') cards.push({ face: 'cheeky', text: this.t('kr_back'), voice: 'back' });
+    else { cards.push({ face: 'greet', text: this.t('kr_hi'), voice: 'hi' }); cards.push(rod === 'given' ? { face: 'give', text: this.t('kr_rod'), note: this.t('kr_rodNote'), voice: 'rod' } : { face: 'sorry', text: this.t('kr_rodFull'), voice: 'rodFull' }); }
+    cards.push({ face: 'point', text: this.t('kr_shopLine'), voice: 'shopLine', ok: this.npc.def.words[i18n.lang].shop, later: this.npc.def.words[i18n.lang].later, onOk: () => { this.open(); } });
     return cards;
   }
   /* a meow with each talk line (npc.js showCard): the first is his hello, the rest soft and short (TUNING.fishing.meowTalkVolume) */
-  onCard(i){ const T = TUNING.fishing; this.g.sound.meow && this.g.sound.meow(i ? T.meowTalkVolume * .7 : T.meowTalkVolume, i > 0); }
-  open(tab = 'bait'){ if (this.g.room.kradok && this.g.room.kradok.away) return; this.g.sound.meow && this.g.sound.meow(TUNING.fishing.meowTalkVolume); this.g.hud.bag && this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn(); this.el.classList.add('on'); this.tab(tab);
+  onCard(i){ if (i && voiced(KRADOK)) return;   /* his recorded voice speaks the later lines: only the hello meow stays */ const T = TUNING.fishing; this.g.sound.meow && this.g.sound.meow(i ? T.meowTalkVolume * .7 : T.meowTalkVolume, i > 0); }
+  open(tab = 'bait'){ if (this.g.room.kradok && this.g.room.kradok.away) return; this.g.sound.meow && this.g.sound.meow(TUNING.fishing.meowTalkVolume); this.g.hud.bag && this.g.hud.bag(false); this.F.state !== 'idle' && this.F.reelIn(); this.el.classList.add('on'); this.noneSaid = false; this.tab(tab);
     headPic().then(u => { if (u){ this.face.src = u; this.face.hidden = false; } }); }
-  close(){ this.el.classList.remove('on'); }
-  tab(t){ this.cur = t; this.page = 0; this.say(this.guest ? this.t('kr_guest') : ''); this.draw(); }
+  close(){ this.el.classList.remove('on'); npcSay(null, null, null); }
+  tab(t){ this.cur = t; this.page = 0; this.say(this.guest ? this.t('kr_guest') : '', null, this.guest && 'guest'); this.draw(); }
   /* the fish kinds in the bag (book order) and the pages of 3 */
   kinds(){ return SELLS.filter(f => this.g.inv.count(itemOf(f)) > 0); }
   pages(){ return Math.max(1, Math.ceil(this.kinds().length / 3)); }
   turn(d){ const p = Math.max(0, Math.min(this.pages() - 1, this.page + d)); if (p === this.page) return; this.page = p; this.g.sound.play('pop'); this.draw(); }
-  say(s, item){ const m = this.el.querySelector('.kMsg'); m.textContent = s || ''; if (s && item) m.insertAdjacentHTML('afterbegin', `<img class="kMsgIc" src="${iconUrl(item)}" alt="" draggable="false">`); m.classList.toggle('on', !!s); clearTimeout(this.sayT); if (s && !this.guest) this.sayT = setTimeout(() => m.classList.remove('on'), 2600); }   /* a pill over the bottom edge that fades; the guest line stays */
+  say(s, item, clip){ if (clip) npcSay(this.g, KRADOK, clip); const m = this.el.querySelector('.kMsg'); m.textContent = s || ''; if (s && item) m.insertAdjacentHTML('afterbegin', `<img class="kMsgIc" src="${iconUrl(item)}" alt="" draggable="false">`); m.classList.toggle('on', !!s); clearTimeout(this.sayT); if (s && !this.guest) this.sayT = setTimeout(() => m.classList.remove('on'), 2600); }   /* a pill over the bottom edge that fades; the guest line stays */
   purse(){ this.el.querySelector('.kPurse').innerHTML = COIN + '<b>' + this.g.coins.get() + '</b>'; }
   pop(e, at){ const q = typeof at === 'string' ? this.el.querySelector(at) : at; if (!q) return; q.classList.remove(e); void q.offsetWidth; q.classList.add(e); }
   draw(){
@@ -290,7 +291,7 @@ export class KradokShop {
     if (!all.length){   /* nothing to sell: the cat says so, no empty grid */
       const e = document.createElement('div'); e.className = 'kEmpty'; e.innerHTML = `<span class="kEmptyFace"></span><p><b>${esc(this.t('kr_none'))}</b><span>${esc(this.t('kr_none2'))}</span></p>`;
       const f = this.face.cloneNode(); f.hidden = false; f.className = 'kPic'; f.onerror = () => { f.src = KRADOK.mapIcon; }; f.src = this.face.hidden || !this.face.src ? KRADOK.mapIcon : this.face.src; e.firstChild.append(f);
-      this.list.append(e); this.list.classList.add('none'); return; }
+      this.list.append(e); this.list.classList.add('none'); if (!this.noneSaid){ this.noneSaid = true; npcSay(this.g, KRADOK, 'none'); } return; }
     all.slice(this.page * 3, this.page * 3 + 3).forEach(f => { const c = I.count(itemOf(f)), e = document.createElement('div'); e.className = 'kItem kFish' + (f.junk ? ' kJunk' : ''); e.dataset.id = f.id;
       stage(e, pic(itemOf(f))).insertAdjacentHTML('beforeend', `<i class="kQty">×${c}</i>`);
       e.insertAdjacentHTML('beforeend', `<b class="kName${(i18n.lang === 'th' ? f.th : f.en).length > 13 ? ' long' : ''}">${esc(i18n.lang === 'th' ? f.th : f.en)}</b>`);
@@ -306,11 +307,11 @@ export class KradokShop {
   /* one piece of bait: room in the bag first, then the coins; refused (nothing changes) when short or full */
   buy(kind){
     const B = BAIT[kind]; if (!B || !B.item || this.guest) return false; const g = this.g, I = g.inv, price = Math.max(0, Math.round(TUNING.fishing[B.priceKey] || 0)), max = ITEMS[B.item].stack || 1;
-    if (!I.slots.some(s => !s || (s.id === B.item && s.n < max))){ this.say(this.t('kr_full')); g.sound.play('no'); return false; }
+    if (!I.slots.some(s => !s || (s.id === B.item && s.n < max))){ this.say(this.t('kr_full'), null, 'full'); g.sound.play('no'); return false; }
     this.busy = true; const paid = price <= 0 || g.coins.spend(price, 'kradok_' + kind); this.busy = false;   /* no redraw from the coins event: the shaking button stays */
-    if (!paid){ this.say(this.t('kr_short', { n: price - g.coins.get() })); g.sound.play('no'); this.pop('short', '.kPurse'); return false; }
+    if (!paid){ this.say(this.t('kr_short', { n: price - g.coins.get() }), null, 'short'); g.sound.play('no'); this.pop('short', '.kPurse'); return false; }
     this.busy = true; I.add(B.item, 1); this.busy = false; g.sound.play('pop'); g.track('kradok_buy', { bait: kind, price, coins: g.coins.get() });
-    if (this.isOpen){ this.draw(); this.say(this.t('kr_got', { x: this.t('bait_' + kind) }), B.item); } return true;
+    if (this.isOpen){ this.draw(); this.say(this.t('kr_got', { x: this.t('bait_' + kind) }), B.item, 'got'); } return true;
   }
   /* sell n of a fish or an odd find (id 'squid', 'fish_squid', 'boot' or 'junk_boot'): never more than the bag holds; returns how many were sold */
   sell(id, n = 1){
@@ -318,13 +319,13 @@ export class KradokShop {
     n = Math.min(Math.floor(n) || 0, I.count(itemOf(f))); if (n <= 0) return 0;
     const coins = n * f.sell; this.busy = true; I.remove(itemOf(f), n); g.bus.emit('inv', { gained: -n, slot: -1 }); if (coins > 0) g.coins.add(coins, 'kradok_sell'); this.busy = false;
     g.sound.play('star'); g.track('kradok_sell', { fish: id, n, coins, junk: !!f.junk }); g.saveSoon();
-    if (this.isOpen){ this.draw(); this.say(this.t('kr_sold', { n: coins }), itemOf(f)); this.pop('pop', '.kPurse'); } return n;
+    if (this.isOpen){ this.draw(); this.say(this.t('kr_sold', { n: coins }), itemOf(f), 'sold'); this.pop('pop', '.kPurse'); } return n;
   }
   /* sell every fish in the bag (all pages) in one go: one coin payout, one telemetry line per kind; returns the coins */
   sellAll(){
     if (this.guest) return 0; const g = this.g, I = g.inv; let total = 0, n = 0; this.busy = true;
     for (const f of this.kinds()){ const c = I.count(itemOf(f)); I.remove(itemOf(f), c); total += c * f.sell; n += c; g.track('kradok_sell', { fish: f.id, n: c, coins: c * f.sell, junk: !!f.junk }); }
     if (n) g.bus.emit('inv', { gained: -n, slot: -1 }); if (total > 0) g.coins.add(total, 'kradok_sell'); this.busy = false; if (!n) return 0;
-    g.sound.play('star'); g.saveSoon(); if (this.isOpen){ this.page = 0; this.draw(); this.say(this.t('kr_sold', { n: total })); this.pop('pop', '.kPurse'); } return total;
+    g.sound.play('star'); g.saveSoon(); if (this.isOpen){ this.page = 0; this.draw(); this.say(this.t('kr_sold', { n: total }), null, 'sold'); this.pop('pop', '.kPurse'); } return total;
   }
 }

@@ -62,7 +62,7 @@ export class Clock {
     const C = TUNING.clock, fog = this.g.player?.buff?.id === 'nightEyes' ? TUNING.crops.buff.nightEyesFog : 1,
       fn = v => v ? v * C.fogK : C.nightFogNear * fog, ff = v => v ? v * C.fogK : C.nightFogFar * fog;   /* fogK: daytime haze is nearer than the table (owner 2026-12-05: you could see too far) */
     return { el: L(a[1], b[1]), az: ang(a[2], b[2]), sky: cA.set(a[3]).lerp(cB.set(b[3]), s).getHex(), sun: new THREE.Color(a[4]).lerp(new THREE.Color(b[4]), s).getHex(), k: L(a[5], b[5]), fill: L(a[6], b[6]), near: L(fn(a[7]), fn(b[7])), far: L(ff(a[8]), ff(b[8])), hs: cA.set(a[9]).lerp(cB.set(b[9]), s).getHex(), hg: cA.set(a[10]).lerp(cB.set(b[10]), s).getHex() }; }
-  apply(){ if (!this.on) return; const g = this.g, S = this.sample(), el = Math.max(8, S.el) * Math.PI / 180, az = S.az * Math.PI / 180;
+  apply(){ if (!this.on) return; const g = this.g, S = this.sample(), _r = g.rain && g.rain.tint(S), el = Math.max(8, S.el) * Math.PI / 180, az = S.az * Math.PI / 180;
     g.scene.background.setHex(S.sky); g.scene.fog.color.setHex(S.sky); if (g.water && g.water.material && g.water.material.color && !g.water.userData.c0) g.water.userData.c0 = g.water.material.color.getHex();
     this.night = Math.min(1, Math.max(0, (6 - S.el) / 14));                                       // 0 by day, 1 once the sun is well down
     const n = this.night, sk = this.sky, sunI = S.k * Math.min(1, Math.max(0, (S.el + 12) / 20)), moonI = TUNING.clock.moonLight * Math.min(1, Math.max(0, (n - .8) / .2));   // the sun fades out as it sets

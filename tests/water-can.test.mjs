@@ -46,6 +46,11 @@ const admin = readFileSync(new globalThis.URL('../admin.html', import.meta.url),
 C.adminLabels = ['capWood', 'capStone', 'capIron', 'capCopper', 'capSilver', 'capGold', 'capDiamond', 'perPour', 'fillSec'].every(k => new RegExp(k + "\\s*:\\s*'").test(admin));
 // 7. both languages have the empty and full words
 C.words = await run(`const { i18n } = await import("./engine/core/i18n.js"); return ['can_empty', 'can_fill', 'can_full'].every(k => i18n.t(k, null, 'th') !== k && i18n.t(k, null, 'en') !== k && i18n.t(k, null, 'th') !== i18n.t(k, null, 'en'))`);
+// 8. the pond is waded like the upper creek, the sea still sends you home with a heart less (owner 2026-12-16)
+C.pondWades = await run(`const L = await import("./engine/rooms/island-layout.js"); let pond = null, sea = null; for (let x = 0; x < W.N && !(pond && sea); x++) for (let z = 0; z < W.N; z++){ const k = L.cellKind(x, z); if (k === 'pond' && !pond && !g.room.fishBlocked?.(x, z)) pond = [x, z]; if (k === 'sea' && !sea && !g.room.fishBlocked?.(x, z)) sea = [x, z]; }
+  return g.room.wades(...pond) === true && g.room.wades(...sea) === false`);
+C.pondNoHurt = await run(`const L = await import("./engine/rooms/island-layout.js"); let s = null; for (let x = 0; x < W.N && !s; x++) for (let z = 0; z < W.N && !s; z++) if (L.cellKind(x, z) === 'pond' && !g.room.fishBlocked?.(x, z) && L.cellKind(x + 1, z) === 'pond' && L.cellKind(x, z + 1) === 'pond') s = [x, z];
+  P.hp = P.maxHp; B.x = W.wx(s[0]); B.z = W.wx(s[1]); B.y = W.top(s[0], s[1]) + .01; B.vy = 0; B.peak = B.y; await wait(2000); const [cx, , cz] = W.cellOf(B.x, 0, B.z); return P.hp === P.maxHp && L.cellKind(cx, cz) === "pond" || JSON.stringify([s, P.hp, P.maxHp, cx, cz, B.y, P.lastHurt ?? null])`);
 C.noErrors = errs.length === 0 || errs;
 await b.close();
 let bad = 0; for (const [k, v] of Object.entries(C)){ const ok = v === true; if (!ok) bad++; console.log((ok ? 'PASS ' : 'FAIL ') + k + (ok ? '' : ' ' + JSON.stringify(v))); }

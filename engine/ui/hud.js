@@ -9,6 +9,7 @@ import { i18n } from '../core/i18n.js';
 import { vaultIcon } from '../rooms/dungeon/vault-ui.js';
 import { store } from '../core/core.js';
 import { profiles, profilesOn, ROLES } from '../data/profiles.js';
+import { setNightMode, nightNow } from '../entity/hunters.js';
 import { gemIcon } from './dressing-room.js';
 import { initBtnSize, apply as applyBtnSize } from './btn-size.js';
 
@@ -59,14 +60,20 @@ function cube(blockId){
   return cubeCache[blockId] = `<img src="${c.toDataURL()}" alt="">`;
 }
 // painted item pictures (owner 2026-11-27: the drawn icons looked cheap); items without one keep their drawn icon or block cube
-const PAINTED = new Set(['apple', 'axe', 'bed', 'can', 'carrot', 'copper', 'diamond', 'gel', 'hoe', 'iron', 'log', 'pickaxe', 'plan_beaver', 'planks', 'rope', 'seeds', 'shovel', 'silver', 'sword', 'sword_copper', 'sword_diamond', 'sword_gold', 'sword_iron', 'sword_silver', 'sword_stone']);   /* every item icon drawn by GPT (owner 2026-11-27), cut by tools/iconcut.py */
-PAINTED.add('bone_bud_bone').add('sword_bone');
+const PAINTED = new Set(['apple', 'axe', 'battery_small', 'bed', 'can', 'carrot', 'copper', 'diamond', 'gel', 'hoe', 'iron', 'log', 'pickaxe', 'plan_beaver', 'planks', 'rope', 'seeds', 'shovel', 'silver', 'sword', 'sword_copper', 'sword_diamond', 'sword_gold', 'sword_iron', 'sword_silver', 'sword_stone']);   /* every item icon drawn by GPT (owner 2026-11-27), cut by tools/iconcut.py */
+PAINTED.add('bone_bud_bone').add('sword_bone').add('bone').add('bone_meal').add('bone_bundle');
 for (const id of ['waterspinach', 'tomato', 'corn', 'seeds_waterspinach', 'seeds_tomato', 'seeds_corn']) PAINTED.add(id);
 for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat) PAINTED.add(id);   /* material tier icons, including the watering cans (owner 2026-12-05) */
 for (const [id, it] of Object.entries(ITEMS)) if (it.fish || it.bait || it.junk) PAINTED.add(id);   /* fishing (2026-12-10): the painted fish and bait icons (rods come in through line + mat above) */
 const FISHING = new Set(Object.entries(ITEMS).filter(([, it]) => it.fish || it.bait || it.junk).map(([id]) => id));   /* premium pass (2026-12-10): the bag shows the same clay icon as the shop and the book (img/fishing/items) */
 export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(FISHING.has(id) ? `../../img/fishing/items/${id}.png` : `../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' || ITEMS[id]?.crop || ITEMS[id]?.food?.buff ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
 
+// a sign shows one short page at a time: "|" marks pages by hand, otherwise sentences, then words packed up to a page length (Thai lines are denser)
+export function signPages(text, lang){ const max = lang === 'th' ? 46 : 64; text = String(text);
+  const bits = text.includes('|') ? text.split('|') : text.split(/(?<=[.!?])\s+/);
+  const out = []; for (let b of bits){ b = b.trim(); if (!b) continue; if (b.length <= max){ out.push(b); continue; }
+    let cur = ''; for (const w of b.split(' ')){ if (cur && (cur + ' ' + w).length > max){ out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; } if (cur) out.push(cur); }
+  return out.length ? out : [text]; }
 export class Hud {
   constructor(game){
     this.g = game; if (game._coinOff) game._coinOff(); game._coinOff = game.bus.on('coins', e => game.hud && game.hud.coins(e)); queueMicrotask(() => this.coins());
@@ -88,6 +95,7 @@ export class Hud {
     const vibration = $('vibrationSetting');
     vibration.checked = store.get('fc-vibration', true);
     vibration.onchange = () => store.set('fc-vibration', vibration.checked); const headName = $('headNameSetting'); if (headName){ headName.checked = store.get('fc-head-name', true); headName.onchange = () => { store.set('fc-head-name', headName.checked); game.track('setting_change', { key: 'headName', value: headName.checked }); }; }
+    document.querySelectorAll('#nightMode button').forEach(b => { if (b.dataset.v === 'hard') b.hidden = !TUNING.night.hardOn; b.onclick = () => { setNightMode(b.dataset.v); game.track && game.track('setting_change', { key: 'night', value: b.dataset.v }); this.syncSet(); }; });   /* night hunters (owner 2026-12-16): the host's choice rules a shared game */
     $('sOn').onclick = () => { game.sound.set(true); this.syncSet(); }; $('sOff').onclick = () => { game.sound.set(false); this.syncSet(); };
     document.querySelectorAll('#skins button').forEach(b => b.onclick = () => this.skin(b.dataset.s));
     this.skin((location.search.match(/skin=([abc])/) || [])[1] || store.get('fc-skin', 'c'));
@@ -108,7 +116,7 @@ export class Hud {
     this.slots(); this.syncSet(); this.view(game.cam ? game.cam.mode : 'third');
   }
   skin(k){ document.body.classList.remove('skin-a', 'skin-b', 'skin-c'); document.body.classList.add('skin-' + k); store.set('fc-skin', k); document.querySelectorAll('#skins button').forEach(b => b.classList.toggle('on', b.dataset.s === k)); }
-  syncSet(){ $('lTh').classList.toggle('on', i18n.lang === 'th'); $('lEn').classList.toggle('on', i18n.lang === 'en'); $('sOn').classList.toggle('on', this.g.sound.on); $('sOff').classList.toggle('on', !this.g.sound.on); $('mOn').classList.toggle('on', this.g.music.on); $('mOff').classList.toggle('on', !this.g.music.on);
+  syncSet(){ const nm = nightNow().name; document.querySelectorAll('#nightMode button').forEach(b => b.classList.toggle('on', b.dataset.v === nm)); $('lTh').classList.toggle('on', i18n.lang === 'th'); $('lEn').classList.toggle('on', i18n.lang === 'en'); $('sOn').classList.toggle('on', this.g.sound.on); $('sOff').classList.toggle('on', !this.g.sound.on); $('mOn').classList.toggle('on', this.g.music.on); $('mOff').classList.toggle('on', !this.g.music.on);
     const L = this.g.look; if (L){ document.querySelectorAll('#gfxStyle button').forEach(b => b.classList.toggle('on', b.dataset.v === L.style)); document.querySelectorAll('#gfxQ button').forEach(b => b.classList.toggle('on', b.dataset.v === L.q)); } }
   slotHtml(s){ if (!s) return ''; const it = ITEMS[s.id], k = it.dur && s.d !== undefined ? s.d / it.dur : 1;
     const bar = k < 1 ? `<i class="dur"><u style="width:${Math.max(4, k * 100).toFixed(0)}%;background:${k > .5 ? '#6BCB4F' : k > .2 ? '#FFC94D' : '#E5484D'}"></u></i>` : '';   // wear bar, shown once used
@@ -159,7 +167,7 @@ export class Hud {
     RECIPES.forEach(r => { if (Object.keys(r.need).some(i => ITEMS[i] && ITEMS[i].rare && !inv.count(i))) return;   // recipes needing a material not found yet stay hidden
       if (r.needsCard && !cards.has(r.needsCard)) return;
       const ok = inv.canCraft(r), d = document.createElement('button'); d.className = 'recipe' + (ok ? ' ok' : '');
-      d.innerHTML = `<span class="out">${iconOf(r.out)}${r.n > 1 ? `<b class="n">${r.n}</b>` : ''}</span><span class="eq">=</span>` + Object.entries(r.need).map(([id, n]) => `<span class="ing ${inv.count(id) >= n ? 'have' : 'miss'}">${iconOf(id)}<b class="n">${inv.count(id)}/${n}</b></span>`).join('');
+      d.innerHTML = `<span class="out">${iconOf(r.out)}${r.n > 1 ? `<b class="n">${r.n}</b>` : ''}</span><span class="eq">=</span>` + Object.entries(r.need).map(([id, n]) => `<span class="ing ${inv.count(id) >= n ? 'have' : 'miss'}">${iconOf(id)}<b class="n">${inv.count(id) >= n ? n : inv.count(id) + '/' + n}</b></span>`   /* enough: just the amount it uses, on green; short: have/need on red (bug 2026-12-17: '8/3' puzzled kids) */).join('');
       d.onclick = () => { if (inv.craft(r)){ this.g.sound.play('star'); this.g.track('craft', { item: r.out, n: r.n }); this.drawCraft(); } else { this.g.sound.play('no'); d.classList.remove('no'); void d.offsetWidth; d.classList.add('no'); } };
       el.appendChild(d); });
   }
@@ -222,9 +230,9 @@ export class Hud {
     if (this.dungeonGoal){
       this.say(this.dungeonGoal);
       $('hint').dataset.vaultGoal = 'true';
-    } else $('hint').style.opacity = 0;
+    } else { clearInterval(this.pageT); $('hint').style.opacity = 0; }
   }
-  say(text, ms = 0, { icon, title, plain, fact } = {}){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
+  say(text, ms = 0, { icon, title, plain, fact } = {}){ if (!text){ if (performance.now() < (this.holdUntil || 0)) return; return this.hideHint(); }   /* empty = no sign, never a bare plank; but a goal refresh with no goal never cuts a timed message (rain sign, fun fact) short: it ends by itself */
     const h = $('hint'), parts = [];
     delete h.dataset.vaultGoal;
     if (document.body.classList.contains('vault-ui')){
@@ -235,7 +243,31 @@ export class Hud {
     }
     if (icon){ const im = document.createElement('img'); im.className = 'hIcon'; im.src = icon; im.alt = ''; parts.push(im); }
     if (title){ const hd = document.createElement('span'); hd.className = 'hHead'; hd.textContent = title; parts.push(hd); }
-    const tx = document.createElement('span'); tx.className = 'hTxt'; tx.textContent = text; parts.push(tx);
-    h.replaceChildren(...parts); h.classList.toggle('hasIcon', !!icon); h.classList.toggle('hasHead', !!title); h.classList.toggle('noRope', !!plain); h.classList.toggle('fact', !!fact);   /* plain: a character calling out, a sign with no hanging ropes (owner 2026-12-09) */ h.style.opacity = 1; clearTimeout(this.sayT); if (ms) this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
-  hideHint(ms = 0){ clearTimeout(this.sayT); this.sayT = setTimeout(() => this.restoreDungeonGoal(), ms); }
+    // long text is shown a short sentence at a time (owner 2026-12-17: split it so it stays short and never runs into the HUD)
+    const pages = signPages(text, i18n.lang), tx = document.createElement('span'); tx.className = 'hTxt'; tx.textContent = pages[0]; parts.push(tx);
+    h.replaceChildren(...parts); h.classList.toggle('hasIcon', !!icon); h.classList.toggle('hasHead', !!title); h.classList.toggle('noRope', !!plain); h.classList.toggle('fact', !!fact);   /* plain: a character calling out, a sign with no hanging ropes (owner 2026-12-09) */ h.style.opacity = 1;
+    clearTimeout(this.sayT); clearInterval(this.pageT); this.fitSign();
+    const per = ms ? Math.max(3200, ms / pages.length) : 4500; let i = 0;
+    if (pages.length > 1) this.pageT = setInterval(() => { i = (i + 1) % pages.length; if (ms && i === 0) return clearInterval(this.pageT); tx.textContent = pages[i]; this.fitSign(); }, per);
+    this.holdUntil = ms ? performance.now() + Math.max(ms, per * pages.length) : 0;
+    if (ms) this.sayT = setTimeout(() => { clearInterval(this.pageT); this.restoreDungeonGoal(); }, ms > per * pages.length ? ms : per * pages.length);
+    this.watchSign(); }
+  hideHint(ms = 0){ this.holdUntil = 0; clearTimeout(this.sayT); this.sayT = setTimeout(() => { clearInterval(this.pageT); this.restoreDungeonGoal(); }, ms); }
+  // keep the sign in the free gap between the left HUD (player card) and the right HUD (coins, clock, map), and below them when the gap is too small
+  fitSign(){ const h = $('hint'); if (!h) return; this.fitKey = innerWidth + 'x' + innerHeight + document.body.classList.contains('talking'); if (document.body.classList.contains('talking')) return;   /* the HUD is hidden while talking: measure after, watchSign refits */ for (const k of ['max-width', 'left', 'top']) h.style.removeProperty(k);
+    const vw = innerWidth, M = 10, obs = ['pcard', 'coins', 'stars', 'clock', 'set', 'gear', 'togChip'].map(id => $(id)).concat([...document.querySelectorAll('.mm-mini,.mm-tucked')])
+      .filter(e => e && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).opacity !== '0').map(e => e.getBoundingClientRect()).filter(r => r.width && r.height);
+    const r0 = h.getBoundingClientRect(), band = obs.filter(r => r.top < r0.bottom + 40 && r.bottom > r0.top);
+    let L = M, R = vw - M; for (const r of band){ if (r.left + r.width / 2 < vw / 2) L = Math.max(L, r.right + M); else R = Math.min(R, r.left - M); }
+    const icon = h.querySelector('.hIcon'), pad = icon ? Math.max(0, r0.left - icon.getBoundingClientRect().left) : 0;   // the fact bulb hangs off the card's left edge
+    L += pad;
+    if (R - L >= 240){ h.style.setProperty('max-width', (R - L) + 'px', 'important'); h.style.setProperty('left', ((L + R) / 2 - pad / 2) + 'px', 'important'); return; }
+    const low = Math.max(...obs.filter(r => r.top < 160).map(r => r.bottom), 0) + M;   // no room beside them: drop under the top HUD row
+    h.style.setProperty('top', low + 'px', 'important'); h.style.setProperty('max-width', (vw * .7) + 'px', 'important'); }
+  // name tags floating over islanders and players hide while the sign covers them
+  watchSign(){ clearInterval(this.watchT); const h = $('hint');
+    const tick = () => { const on = h && +getComputedStyle(h).opacity > .05; if (on && this.fitKey !== innerWidth + 'x' + innerHeight + document.body.classList.contains('talking')) this.fitSign();   /* phone turned, window resized or a dialog closed */ const r = on && h.getBoundingClientRect();
+      for (const t of document.querySelectorAll('.npc-tag,.nametag')){ const q = t.getBoundingClientRect(); t.classList.toggle('under-sign', !!(on && q.width && q.left < r.right + 12 && q.right > r.left - 12 && q.top < r.bottom + 12 && q.bottom > r.top - 12)); }
+      if (!on && !document.body.classList.contains('talking')){ clearInterval(this.watchT); for (const t of document.querySelectorAll('.under-sign')) t.classList.remove('under-sign'); } };
+    tick(); this.watchT = setInterval(tick, 250); }
 }
