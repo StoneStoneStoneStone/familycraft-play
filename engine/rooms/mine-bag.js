@@ -9,3 +9,18 @@ export function mineGains(start, now){
   for (const [id, n] of totals(now)){ const d = n - (a.get(id) || 0); if (d > 0 && id !== 'coins') out.push({ id, n: d }); }
   return out;
 }
+
+// ...and what was used up (crafting inputs, lights placed for good): those come off the home bag when the family leaves (review 2026-12-17:
+// otherwise every visit copied them). Worn tools (slots that carry wear `d`) are never taken, and neither are coins.
+const counted = bag => Array.isArray(bag) ? bag.filter(s => !(s && s.d != null)) : bag;
+export function mineLosses(start, now){
+  const a = totals(counted(start)), b = totals(counted(now)), out = [];
+  for (const [id, n] of a){ const d = n - (b.get(id) || 0); if (d > 0 && id !== 'coins') out.push({ id, n: d }); }
+  return out;
+}
+// take counts out of a saved bag in place; a slot that reaches 0 becomes empty
+export function takeFrom(inv, list){ if (!Array.isArray(inv)) return inv;
+  for (const { id, n } of list){ let left = n; for (let i = 0; i < inv.length && left > 0; i++){ const s = inv[i]; if (!s || s.id !== id || s.d != null) continue;
+    const k = Math.min(left, s.n); s.n -= k; left -= k; if (s.n <= 0) inv[i] = null; } }
+  return inv;
+}

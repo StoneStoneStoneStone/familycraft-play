@@ -13,8 +13,8 @@ import { HOME_SAVE } from './dungeon/rewards.js';
 import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
 import { mineLayout, mineFrames, bangkokDate, MINE } from './mine-layout.js';
-import { mineGains } from './mine-bag.js';
-import { MINE_KEY, loadMine, recordDig, regrow } from './mine-save.js';
+import { mineGains, mineLosses, takeFrom } from './mine-bag.js';
+import { rekey, batDown, batsLeft, MINE_KEY, loadMine, recordDig, regrow } from './mine-save.js';
 import { MineLift } from './mine-lift.js';
 import { propInto } from '../world/props.js';
 
@@ -36,10 +36,13 @@ export default {
     const W = game.world, T = TUNING.mine, date = this.date = bangkokDate();
     const L = this.layout = mineLayout(MINE.fixedKey, [1, 2], { coal: [T.coalF1, T.coalF2], bats: [T.batsF1, T.batsF2] });
     const ids = { stone: BLOCK.stone, coal_ore: BLOCK.coal_ore, pebble_bed: BLOCK.pebble_bed, bedrock: BLOCK.bedrock, mine_rock: BLOCK.mine_rock, mine_floor: BLOCK.mine_floor, rubble: BLOCK.rubble };
-    for (let y = 0; y < L.height; y++) for (let z = 0; z < L.size; z++) for (let x = 0; x < L.size; x++){ const c = L.cellAt(x, y, z); if (c !== 'air') W.set(x, y, z, ids[c]); }
+    let sig = 0;   /* the map's signature (FNV-style over every cell): saved cells only mean something on the same map */
+    for (let y = 0; y < L.height; y++) for (let z = 0; z < L.size; z++) for (let x = 0; x < L.size; x++){ const c = L.cellAt(x, y, z); if (c !== 'air') W.set(x, y, z, ids[c]);
+      sig = Math.imul(sig ^ (c === 'air' ? 1 : ids[c] + 2), 16777619) >>> 0; }
     /* the family's mine: yesterday's per-date keys go (the map was new each day then); dug cells stay dug, coal pockets grow back */
     for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (k && OLD_KEYS.some(o => k.startsWith(o))) localStorage.removeItem(k); }
     const st = this.st = loadMine(store.get(MINE_KEY)), save = () => { if (!game.net.guest) store.set(MINE_KEY, st); };
+    const back = rekey(st, String(sig));   /* the map changed since the last visit: the lights placed then come back to the bag (after the bag is built) */
     const litAt = new Set(st.lit.map(([x, y, z]) => x + ',' + y + ',' + z));
     regrow(st, date, T.pocketNights ?? 1, k => litAt.has(k));
     for (const k of Object.keys(st.dug)){ const [x, y, z] = k.split(',').map(Number); const b = W.get(x, y, z); if (b === BLOCK.coal_ore || b === BLOCK.rubble) W.set(x, y, z, 0); }
@@ -79,9 +82,13 @@ export default {
     this.spawn = [sp.x, sp.z]; this.spawnFace = [0, Math.PI / 2, Math.PI, -Math.PI / 2].reduce((a, b) => run(b) > run(a) ? b : a);
     Object.assign(game.cam, { yaw: this.spawnFace, pitch: 1, dist: 10, cur: 10 });
     /* Coal Bats (sculpted from design/mine/img/critters.jpg) */
-    for (const f of L.floors) for (const [x, z] of f.bats) game.mobs.add(x, z, { kind: BAT, respawn: Infinity });
+    /* bats come back once a day, not on every visit (they drop coal; review 2026-12-17) */
+    for (const f of L.floors){ const ids = f.bats.map((_, i) => f.n + ':' + i), left = new Set(batsLeft(st, ids, date));
+      f.bats.forEach(([x, z], i) => { if (!left.has(ids[i])) return; const m = game.mobs.add(x, z, { kind: BAT, respawn: Infinity });
+        if (m) m.respawnFn = () => { batDown(st, ids[i], bangkokDate()); save(); return Infinity; }; }); }
     /* the bag: what we started with, and the gains staged for home a moment after each change and on the way out */
     this.startBag = JSON.parse(JSON.stringify(homeBag()));
+    if (!game.net.guest) for (const b of back){ const id = BLOCKS[b]?.id; if (id) game.inv.add(id, 1, true); }   /* lights from an older map: back in the bag, home on the way out */
     /* the lift (D5B): a battery in F1's panel powers it for the day */
     this.lift?.dispose(); this.lift = L.lift ? new MineLift(game, L, st, save, at, this.group) : null;
     this.offInv?.(); this.offInv = game.bus.on('inv', () => { clearTimeout(this.stageT); this.stageT = setTimeout(() => this.stage(game), 1500); });
@@ -89,7 +96,11 @@ export default {
     game.hud.say(game.t('mine_hint'), 4000);
   },
   // the gains so far replace the last staged gains (never added twice); the home adds them to the bag on its next load
-  stage(game){ const save = store.get(HOME_SAVE); if (!save) return; save.mineLoot = Object.fromEntries(mineGains(this.startBag, game.inv.save()).map(g => [g.id, g.n])); store.set(HOME_SAVE, save); },
+  /* gains wait for the next home load; what was used up here (crafting, lights placed for good) comes off the home bag now, once: the start bag
+     takes the same cut, so calling this again changes nothing (review 2026-12-17: every visit copied crafted inputs and placed torches) */
+  stage(game){ const save = store.get(HOME_SAVE); if (!save) return; const now = game.inv.save(), lost = mineLosses(this.startBag, now);
+    if (lost.length){ if (!game.net?.guest) takeFrom(save.inv, lost); takeFrom(this.startBag, lost); }
+    save.mineLoot = Object.fromEntries(mineGains(this.startBag, now).map(g => [g.id, g.n])); store.set(HOME_SAVE, save); },
   leave(game){ this.stage(game); leadTravel(game, 'home'); },
   // where you come back after a fall: F1's entry, lit by the sculpted lantern hanging beside the ladder (ladder()); this adds only its glow
   lantern(p){ const light = new THREE.PointLight(C.glow, TUNING.mine.lanternLight, 9, 1.4); light.position.set(p.x, p.y + 2, p.z); this.group.add(light); },

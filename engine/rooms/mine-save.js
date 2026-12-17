@@ -5,7 +5,18 @@ export const MINE_KEY = 'fc-mine-v1';
 export const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
 export function loadMine(raw){ const s = raw && typeof raw === 'object' ? raw : {};
-  return { dug: s.dug && typeof s.dug === 'object' ? { ...s.dug } : {}, lit: Array.isArray(s.lit) ? s.lit.slice() : [], power: typeof s.power === 'string' ? s.power : null }; }
+  return { dug: s.dug && typeof s.dug === 'object' ? { ...s.dug } : {}, lit: Array.isArray(s.lit) ? s.lit.slice() : [], power: typeof s.power === 'string' ? s.power : null,
+    sig: typeof s.sig === 'string' ? s.sig : null, bats: s.bats && typeof s.bats.date === 'string' && Array.isArray(s.bats.k) ? { date: s.bats.date, k: s.bats.k.slice() } : null }; }
+
+// the map's signature: if the map changed (generator code or admin numbers), saved cells point at the wrong blocks, so dug cells reset and every
+// placed light goes back to the family (returns their block ids). The first visit only signs (review 2026-12-17)
+export function rekey(st, sig){ let back = [];
+  if (st.sig && st.sig !== sig){ back = st.lit.map(l => l[3]); st.dug = {}; st.lit = []; }
+  st.sig = sig; return back; }
+
+// bats come back once a day (they drop coal): ids are 'floor:index'
+export function batDown(st, id, date){ if (!st.bats || st.bats.date !== date) st.bats = { date, k: [] }; if (!st.bats.k.includes(id)) st.bats.k.push(id); }
+export const batsLeft = (st, ids, date) => st.bats && st.bats.date === date ? ids.filter(i => !st.bats.k.includes(i)) : ids.slice();
 
 // a cell was dug: coal remembers the date (it grows back), anything else is open for good (0)
 export function recordDig(st, key, cell, date){ st.dug[key] = cell === 'coal_ore' ? date : 0; }

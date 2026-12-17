@@ -6,6 +6,7 @@ import { clay } from '../fx/materials.js';
 import { store } from '../core/core.js';
 import { TUNING } from '../data/tuning.js';
 import { i18n } from '../core/i18n.js';
+import { takeFrom } from './mine-bag.js';
 import { HOME_SAVE } from './dungeon/rewards.js';
 import { propInto } from '../world/props.js';
 import { bangkokDate } from './mine-layout.js';
@@ -49,13 +50,15 @@ export class MineLift {
   light(){ const on = this.on; this.lamp.material.color.set(on ? C.sun : C.lampOff); this.lamp.material.emissiveIntensity = on ? 1.4 : 0; this.lampLight.intensity = on ? 2.2 : 0; }
   // the battery is used up: take one off the bag here and off the home bag too (the mine only ever adds gains to the home)
   useBattery(startBag){ const g = this.g; g.inv.remove('battery_small', 1); g.bus.emit('inv', { gained: -1, slot: -1 });
-    const save = store.get(HOME_SAVE), drop = bag => { const s = Array.isArray(bag) && bag.find(s => s && s.id === 'battery_small' && s.n > 0); if (s) s.n--; };
-    if (save && !g.net.guest){ drop(save.inv); store.set(HOME_SAVE, save); } drop(startBag); }
+    const save = store.get(HOME_SAVE), one = [{ id: 'battery_small', n: 1 }];   /* an emptied slot becomes null, never a 0-count stack */
+    if (save && !g.net.guest){ takeFrom(save.inv, one); store.set(HOME_SAVE, save); } takeFrom(startBag, one); }
   toast(key, ms = 3200){ if (this.say > 0) return; this.say = 6; this.g.hud.say(this.g.t(key), ms); }
   update(dt, startBag){
     const g = this.g, P = g.player.body; this.say -= dt;
     if (this.ride){ const r = this.ride; r.t += dt; const T = Math.max(.6, TUNING.mine.liftSec || 2.2);
       if (!r.moved && r.t >= T / 2){ r.moved = true; g.player.spawn(r.to.p.x, r.to.p.z); g.sound.play?.('step'); }
+      /* knocked out on the way down: respawn moved the player off the cage, so the ride is off (review 2026-12-17) */
+      if (!r.moved && Math.hypot(P.x - r.from.p.x, P.z - r.from.p.z) > 1.5){ r.from.g.position.y = r.from.p.y; this.fade.style.opacity = 0; this.ride = null; this.hold = -1; return; }
       if (!r.moved){ P.x = r.from.p.x; P.z = r.from.p.z; P.vy = 0; r.from.g.position.y = r.from.p.y - Math.min(1, r.t / (T / 2)) * .5; }
       else r.to.g.position.y = r.to.p.y - (1 - Math.min(1, (r.t - T / 2) / (T / 2))) * .5;
       if (r.t >= T * .5 - .35 && !r.moved) this.fade.style.opacity = 1; else if (r.moved) this.fade.style.opacity = 0;
