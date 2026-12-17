@@ -47,6 +47,16 @@ C.boneMeal = await run(`const M = await import('./engine/items/items.js'), F = g
   for (let r = 0; r < 20; r++) for (let dx = -r; dx <= r; dx++) for (const dz of [-r, r]){ const x = c0 + dx, z = c0 + dz; let y = -1; for (let k = 40; k > 0; k--) if (W.get(x, k, z)){ y = k; break; }
     if (y < 0 || W.get(x, y, z) !== V.BLOCK.grass || (W.lock && W.lock(x, z))) continue; g.deco.clear(x, z); if (!F.till(x, y, z) || !F.plant(x, y, z, 'carrot')) continue; const c = F.at(x, y, z), s0 = c.stage, take = g.inv.takeSel; g.inv.takeSel = () => {};
     P.farmUse(M.ITEMS.bone_meal, { x, y, z }); g.inv.takeSel = take; return F.at(x, y, z).stage === s0 + 1 ? true : 'stage ' + s0 + ' -> ' + F.at(x, y, z).stage; } return 'no farm spot'`);
+// 10. the edge chip: a skeleton hunting me behind the camera shows one chip; one in front of me shows none
+C.chip = await run(`g.day.set(22); H.setNightMode('normal'); const f = new (await import('three')).Vector3(); g.camera.getWorldDirection(f); f.y = 0; f.normalize();
+  const cx = c => Math.round(c + W.H0), me = g.net && g.net.on ? g.net.id : 'me';
+  const m = g.mobs.makeHunter(cx(B.x - f.x * 10), cx(B.z - f.z * 10), { target: me }); m.riseT = 9; await wait(400);
+  const behind = document.querySelectorAll('.nightChip.on').length; m.body.x = B.x + f.x * 5; m.body.z = B.z + f.z * 5; await wait(400);
+  const front = document.querySelectorAll('.nightChip.on').length; g.mobs.leave(m); return behind === 1 && front === 0 ? true : behind + '/' + front`);
+// 11. Settings: Off / Easy / Normal show, Hard stays hidden; tapping Easy saves it
+C.settings = await run(`const bs = [...document.querySelectorAll('#nightMode button')]; const shown = bs.filter(b => !b.hidden).map(b => b.dataset.v).join(',');
+  bs.find(b => b.dataset.v === 'easy').click(); const v = localStorage.getItem('fc-night'), on = document.querySelector('#nightMode button.on')?.dataset.v; H.setNightMode('normal');
+  return shown === 'off,easy,normal' && v === 'easy' && on === 'easy' ? true : shown + ' ' + v + ' ' + on`);
 C.noErrors = errs.length === 0 || errs.slice(0, 3).join(' | ');
 console.log(JSON.stringify(C, null, 1)); await b.close();
 process.exit(Object.values(C).every(v => v === true) ? 0 : 1);

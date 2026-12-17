@@ -8,6 +8,7 @@ import { i18n } from '../core/i18n.js';
 import { vaultIcon } from '../rooms/dungeon/vault-ui.js';
 import { store } from '../core/core.js';
 import { profiles, profilesOn, ROLES } from '../data/profiles.js';
+import { setNightMode, nightNow } from '../entity/hunters.js';
 import { gemIcon } from './dressing-room.js';
 import { initBtnSize, apply as applyBtnSize } from './btn-size.js';
 
@@ -93,6 +94,7 @@ export class Hud {
     const vibration = $('vibrationSetting');
     vibration.checked = store.get('fc-vibration', true);
     vibration.onchange = () => store.set('fc-vibration', vibration.checked);
+    document.querySelectorAll('#nightMode button').forEach(b => { if (b.dataset.v === 'hard') b.hidden = !TUNING.night.hardOn; b.onclick = () => { setNightMode(b.dataset.v); game.track && game.track('setting_change', { key: 'night', value: b.dataset.v }); this.syncSet(); }; });   /* night hunters (owner 2026-12-16): the host's choice rules a shared game */
     $('sOn').onclick = () => { game.sound.set(true); this.syncSet(); }; $('sOff').onclick = () => { game.sound.set(false); this.syncSet(); };
     document.querySelectorAll('#skins button').forEach(b => b.onclick = () => this.skin(b.dataset.s));
     this.skin((location.search.match(/skin=([abc])/) || [])[1] || store.get('fc-skin', 'c'));
@@ -113,7 +115,7 @@ export class Hud {
     this.slots(); this.syncSet(); this.view(game.cam ? game.cam.mode : 'third');
   }
   skin(k){ document.body.classList.remove('skin-a', 'skin-b', 'skin-c'); document.body.classList.add('skin-' + k); store.set('fc-skin', k); document.querySelectorAll('#skins button').forEach(b => b.classList.toggle('on', b.dataset.s === k)); }
-  syncSet(){ $('lTh').classList.toggle('on', i18n.lang === 'th'); $('lEn').classList.toggle('on', i18n.lang === 'en'); $('sOn').classList.toggle('on', this.g.sound.on); $('sOff').classList.toggle('on', !this.g.sound.on); $('mOn').classList.toggle('on', this.g.music.on); $('mOff').classList.toggle('on', !this.g.music.on);
+  syncSet(){ const nm = nightNow().name; document.querySelectorAll('#nightMode button').forEach(b => b.classList.toggle('on', b.dataset.v === nm)); $('lTh').classList.toggle('on', i18n.lang === 'th'); $('lEn').classList.toggle('on', i18n.lang === 'en'); $('sOn').classList.toggle('on', this.g.sound.on); $('sOff').classList.toggle('on', !this.g.sound.on); $('mOn').classList.toggle('on', this.g.music.on); $('mOff').classList.toggle('on', !this.g.music.on);
     const L = this.g.look; if (L){ document.querySelectorAll('#gfxStyle button').forEach(b => b.classList.toggle('on', b.dataset.v === L.style)); document.querySelectorAll('#gfxQ button').forEach(b => b.classList.toggle('on', b.dataset.v === L.q)); } }
   slotHtml(s){ if (!s) return ''; const it = ITEMS[s.id], k = it.dur && s.d !== undefined ? s.d / it.dur : 1;
     const bar = k < 1 ? `<i class="dur"><u style="width:${Math.max(4, k * 100).toFixed(0)}%;background:${k > .5 ? '#6BCB4F' : k > .2 ? '#FFC94D' : '#E5484D'}"></u></i>` : '';   // wear bar, shown once used
