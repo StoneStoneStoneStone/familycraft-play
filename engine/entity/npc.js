@@ -174,7 +174,11 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     this.g.hud.say(n.def[i18n.lang] + ': ' + L[k], (N.greetSec ?? 3) * 1000, { plain: true });
   }
   w(n, k, v){ let s = n.def.words[i18n.lang][k] || k; for (const a in v || {}) s = s.replace('{' + a + '}', v[a]); return s; }
+  // the top HUD plates a 3D name tag must not draw over; re-measured twice a second (they move when the map tucks or the guest chip shows)
+  hudRects(dt){ if ((this.hudT = (this.hudT || 0) - dt) > 0 && this.hudR) return this.hudR; this.hudT = .5;
+    this.hudR = [...document.querySelectorAll('#pcard,#coins,#stars,#clock,#set,#gear,#togChip,.mm-mini,.mm-tucked')].filter(e => !e.hidden && getComputedStyle(e).display !== 'none').map(e => e.getBoundingClientRect()).filter(r => r.width && r.height); return this.hudR; }   /* fixed plates have no offsetParent */
   update(dt, t){
+    this.hudRects(dt);   // one re-measure per frame at most, shared by every tag
     const P = this.g.player.body, v = new THREE.Vector3(); let near = null;
     for (const n of this.list){ if (n.hidden) continue;
       const dx = P.x - n.p.x, dz = P.z - n.p.z, d = Math.hypot(dx, dz), close = d < TUNING.npc.talkRange && Math.abs(P.y - n.p.y) < 2;
@@ -189,7 +193,9 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
         n.nod = (n.nod || 0) + (seen - (n.nod || 0)) * Math.min(1, dt * 3); n.m.rotation.order = 'YXZ'; n.m.rotation.z = Math.sin(w) * (N.swayDeg || 0) * r; n.m.rotation.x = n.nod * Math.max(0, Math.sin(w * 2)) * (N.nodDeg || 0) * r; }
       if (close && (!near || d < near.d)) near = { n, d };
       v.set(n.p.x, n.p.y + n.def.size + .45, n.p.z).project(this.g.camera); const on = v.z < 1 && !this.talking && d < 14;
-      n.tag.style.display = on ? '' : 'none'; if (on){ const key = n.def[i18n.lang] + (close ? 1 : 0) + (n.note || ''); if (n.tagKey !== key){ n.tagKey = key; n.tag.innerHTML = '<i></i><span>' + n.def[i18n.lang] + (n.note ? '<small>' + n.note + '</small>' : '') + '</span>';   /* n.note: a short line under the name (the Fishy Cat: on his way) */ n.tag.classList.toggle('near', close); } n.tag.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; }
+      n.tag.style.display = on ? '' : 'none'; if (on){ const key = n.def[i18n.lang] + (close ? 1 : 0) + (n.note || ''); if (n.tagKey !== key){ n.tagKey = key; n.tag.innerHTML = '<i></i><span>' + n.def[i18n.lang] + (n.note ? '<small>' + n.note + '</small>' : '') + '</span>';   /* n.note: a short line under the name (the Fishy Cat: on his way) */ n.tag.classList.toggle('near', close); } const tx = (v.x * .5 + .5) * innerWidth, ty = (-v.y * .5 + .5) * innerHeight; n.tag.style.transform = `translate(${tx}px,${ty}px) translate(-50%,-100%)`;
+        if (n.tagW == null || n.tagKeyW !== n.tagKey){ n.tagKeyW = n.tagKey; n.tagW = n.tag.offsetWidth; n.tagH = n.tag.offsetHeight; }   /* measured once per text, not every frame */
+        const hw = n.tagW / 2, hit = this.hudRects(0).some(r => tx + hw > r.left && tx - hw < r.right && ty > r.top && ty - n.tagH < r.bottom); n.tag.classList.toggle('under-hud', hit); }   /* a name tag never floats over the player card, coins, clock or map (bug 2026-12-17) */
     }
     this.near = near && !this.talking ? near.n : null;
   }
