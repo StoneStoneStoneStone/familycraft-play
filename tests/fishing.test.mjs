@@ -84,7 +84,7 @@ try {
   /* Review 2: the rod's last use is this bite: the catch still lands, the rod is gone, the button goes back to the hand */
   C.rodBreaks = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv; T.reset(); const k = T.rod(1), rods = I.count('rod_wood'); T.place(0); F.tapCast(); T.toBite(); F.tapCast();
     await new Promise(r => setTimeout(r, 100));
-    return I.count('fish_mackerel') === 1 && I.slots[k] === null && I.count('rod_wood') === rods - 1 && document.getElementById('bMine').dataset.kind === 'hand' && F.state === 'idle' && T.hint() === g.t('tool_broke'); });
+    return I.count('fish_mackerel') === 1 && I.slots[k] === null && I.count('rod_wood') === rods - 1 && document.getElementById('bMine').dataset.kind === 'hand' && F.state === 'idle' && !!T.hint() && g.t('tool_broke').startsWith(T.hint()); });   /* the sign shows the message's first part (main 2026-12-17 made it longer) */
   /* Review 3: switching item, walking away or opening a panel mid-cast reels in, bait kept, no stuck state */
   C.cancelOnSwitch = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv, tick = () => new Promise(r => setTimeout(r, 400)); T.reset(); const k = T.rod(10);   /* 400 ms: a busy machine runs fewer frames */ T.place(0); I.add('bait_worm', 2, true);
     const r = [];
@@ -375,10 +375,10 @@ try {
   await shot(0, 1, -3, 'fishing-marker-pier.jpg'); await shot(2, 0, 3, 'fishing-marker-pond.jpg', .75);
   /* the fish book survives a save and a reload; a save from before fishing (no fishing key) loads with an empty book */
   const book = await p.evaluate(() => { const g = window.__g; g.save(); return JSON.stringify(g.room.fishing.book()); });
-  await p.reload({ waitUntil: 'networkidle0', timeout: 90000 }); await ready();
+  await p.goto(BASE + 'game.html?debug', { waitUntil: 'networkidle0', timeout: 90000 })   /* no ?fresh: since 2026-12-17 it really clears the save */; await ready();
   C.keptAfterReload = await p.evaluate(b => { const F = window.__g.room.fishing; return JSON.stringify(F.book()) === b && F.book().mackerel >= 1; }, book);
   await p.evaluate(() => { window.__g.save = () => {}; const s = JSON.parse(localStorage.getItem('fc-save2-home')); delete s.fishing;   /* no save on the way out, so the old-style save is what loads */ localStorage.setItem('fc-save2-home', JSON.stringify(s)); });
-  await p.reload({ waitUntil: 'networkidle0', timeout: 90000 }); await ready();
+  await p.goto(BASE + 'game.html?debug', { waitUntil: 'networkidle0', timeout: 90000 }); await ready();
   C.oldSaveLoads = await p.evaluate(() => { const g = window.__g, F = g.room.fishing; return !!F && Object.keys(F.book()).length === 0 && F.save().freeRod === false && F.state === 'idle'; });
   /* final review 2, I1: a save from before the jetty and platforms keeps a player's builds and holes on deck cells (never deleted, still diggable); the rest of each deck is laid and locked */
   const deckCells = () => { const out = [], L = [[68, 73, 101, 103], [39, 40, 57, 58], [65, 66, 59, 60], [31, 32, 81, 82], [87, 88, 77, 78]]; L.forEach(([x0, x1, z0, z1], k) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) out.push([x, z, k]); }); return out; };
@@ -396,7 +396,7 @@ try {
     const s4 = R.fishSpots.find(s => s.i === 4), ln = [s4.stand[0] + s4.out[0], s4.stand[1] + s4.out[1]], lt = W.top(ln[0], ln[1]); W.set(ln[0], lt, ln[1], BLOCK.planks);   /* and one in the outer-beach cast lane */
     W.lock = lk; g.save(); return { B: { stone: BLOCK.stone, planks: BLOCK.planks, deck: BLOCK.boat_deck }, hole: [hx, ht - 1, hz], bank: [bx, bt, bz], sea: [sx, sy, sz],
       ring: { stall: [qx, qt, qz], lane: [ln[0], lt, ln[1]], plans: s2.plans.map(P => [P.stall, P.rest]) } }; });
-  await p.reload({ waitUntil: 'networkidle0', timeout: 90000 }); await ready();
+  await p.goto(BASE + 'game.html?debug', { waitUntil: 'networkidle0', timeout: 90000 }); await ready();
   C.oldSaveBuildsKept = await p.evaluate(o => { const W = window.__g.world, B = o.B;
     return W.get(69, 1, 102) === B.stone && W.get(69, 2, 102) === B.stone && W.get(70, 0, 101) === B.planks && !W.get(...o.hole) && W.get(...o.bank) === B.planks && W.get(...o.sea) === B.stone; }, old);
   C.oldSaveBuildsFree = await p.evaluate(o => { const W = window.__g.world; return [[69, 102], [70, 101], [o.hole[0], o.hole[2]], [o.bank[0], o.bank[2]], [o.sea[0], o.sea[2]]].every(([x, z]) => !W.lock(x, z)); }, old);
