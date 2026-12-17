@@ -10,6 +10,7 @@ import obby from './rooms/obby.js';
 import code from './rooms/code.js';
 import dungeon from './rooms/dungeon.js';
 import skull from './rooms/skull.js';
+import mine from './rooms/mine.js';
 import { mountTogether } from './ui/together.js';
 import { loadData } from './data/tuning.js';
 import { boot } from './core/boot.js';
@@ -17,7 +18,7 @@ import { profilesOn } from './data/profiles.js';
 import { mountSchoolYear, mountStart } from './ui/dressing-room.js';
 boot.progress(.35, 'island');
 
-const ROOMS = { home, tower, blueprint, dig, escape, code, obby, dungeon, skull };
+const ROOMS = { home, tower, blueprint, dig, escape, code, obby, dungeon, skull, mine };
 const id = (location.search.match(/room=(\w+)/) || [])[1] || 'home';
 i18n.apply();
 // links from the Family Journey app: ?player=strong|stark|dad|mom (or a character id) picks who plays,

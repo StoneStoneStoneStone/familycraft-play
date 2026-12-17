@@ -3,6 +3,7 @@ import { TUNING } from '../data/tuning.js';
 // tested without a browser); this file lays them into the voxel world and builds the props. Cells are (x, z); north is -z.
 // Yaw: 0 = +z (south), PI = north, PI / 2 = east.
 import * as THREE from 'three';
+import { propInto } from '../world/props.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BLOCK } from '../world/voxel.js';
@@ -610,4 +611,51 @@ export function skullProxy(game){
   [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.CircleGeometry(.9, 20), dark); e.scale.y = .7; e.position.set(s * 2.2, 1.9, 2.65); g.add(e); });
   const outline = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#FFF8EC', side: THREE.BackSide })); outline.scale.set(6.2, 2.95, 5.2); outline.position.z = -1.2; g.add(outline);
   g.traverse(o => { if (o.isMesh) o.raycast = () => {}; }); g.name = 'skull island far away'; game.scene.add(g); return g;
+}
+
+// The mine portal (owner pick D7A 2026-12-10, design/mine/img/entrance-a.jpg): a timber mine mouth set into a pile of dark boulders beside
+// Uncle Buffy's lot. Oak posts leaning in a little, a heavy lintel and a gable of planks, a board 'เหมือง / Mine', two warm lanterns on iron
+// brackets, a dark opening, a stone step, and a coal cart on the east side. Faces south (+z), towards the trail. Returns the group (y = ground).
+const PORTAL_LAMP = [.95, 1.25, .45];   /* where the sculpt's lantern glass hangs, from the arch's centre (x either side, height, forward) */
+export function buildMinePortal(game){
+  const W = game.world, [ax, az] = LAYOUT.mine.arch, x = Math.floor(ax), z = Math.floor(az);
+  const g = new THREE.Group(); g.position.set(W.wx(ax - .5) + .5, W.top(x, z), W.wx(z) + .2); g.name = 'Mine portal';
+  const rock = '#5E5650', rockL = '#6E655E', iron = '#4A4F55';
+  /* the built stand-in (t): boulders, mouth, step and timbers show until the sculpt of the owner's design (models/prop-portal.glb from
+     design/mine/img/portal-a.png) has loaded. The sculpt brings its own timber-lined doorway, and the basalt hill stands behind it, so none of
+     these stay on screen (owner 2026-12-16: no grey stand-in pieces showing around the gate) */
+  const t = new THREE.Group(); t.name = 'built stand-in'; g.add(t);
+  /* the hillside: big rounded boulders behind and beside the mouth */
+  [[-2.2, .7, -1.1, 1.1], [2.3, .75, -1.0, 1.15], [-1.1, 1.2, -1.6, 1.25], [1.2, 1.3, -1.7, 1.3], [0, 1.9, -1.9, 1.35], [-2.6, .35, .1, .6], [2.9, .3, .2, .55]].forEach(([bx, by, bz, r], i) => {
+    const b = new THREE.Mesh(new RoundedBoxGeometry(r * 1.6, r * 1.3, r * 1.4, 3, r * .35), mat(i % 2 ? rockL : rock)); b.position.set(bx, by, bz); b.rotation.y = i * .7; b.castShadow = b.receiveShadow = true; t.add(b); });
+  /* the dark mouth and the stone step */
+  /* the mouth stays dark even with the sculpt: its tunnel reaches into the basalt block behind, whose face would otherwise show through */
+  const mouth = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.15), new THREE.MeshBasicMaterial({ color: '#1A1410' })); mouth.position.set(0, 1.08, -.18); g.add(mouth);
+  box(t, 2.2, .14, .7, rockL, 0, .07, .2);
+  /* posts leaning in, cross braces, lintel and the gable planks */
+  [-1, 1].forEach(s => { const p = box(t, .32, 2.6, .34, C.oak, s * 1.12, 1.3, 0); p.rotation.z = s * .05; box(t, .44, .3, .44, rock, s * 1.14, .15, 0);
+    const br = box(t, .16, .9, .18, C.oakL, s * .82, 2.05, .06); br.rotation.z = s * .75; box(t, .2, .2, .08, iron, s * 1.12, 2.35, .19); });
+  box(t, 2.9, .34, .42, C.oakL, 0, 2.66, 0); box(t, 3.1, .12, .48, C.bark, 0, 2.86, 0);
+  [-1, 1].forEach(s => { const r = box(t, 2.0, .26, .5, C.oak, s * .78, 3.25, -.02); r.rotation.z = -s * .5; });
+  const b = board(['เหมือง', 'Mine'], 1.1, .62, { bg: C.oakL, fg: C.ink }); b.position.set(0, 3.12, .27); t.add(b);
+  box(t, 1.18, .7, .06, C.bark, 0, 3.12, .23);
+  /* two lanterns on iron brackets, glowing warm, and one small light between them */
+  const glow = new THREE.MeshStandardMaterial({ color: C.sun, emissive: '#FFB347', emissiveIntensity: 1.6, roughness: .5 });
+  [-1, 1].forEach(s => { box(t, .08, .08, .42, iron, s * 1.12, 1.95, .3); const l = new THREE.Group(); l.position.set(s * 1.12, 1.62, .5); t.add(l);
+    box(l, .26, .06, .26, iron, 0, .2, 0); box(l, .26, .06, .26, iron, 0, -.2, 0); const c = new THREE.Mesh(new THREE.BoxGeometry(.2, .34, .2), glow); l.add(c); });
+  const light = new THREE.PointLight('#FFB347', 1.4, 6, 1.6); light.position.set(0, 1.8, .9); g.add(light);
+  /* the coal cart on the east side, on two short rails */
+  const cartAt = new THREE.Group(); cartAt.position.set(2.15, 0, .75); cartAt.rotation.y = -.25; g.add(cartAt); const cart = new THREE.Group(); cartAt.add(cart);
+  [-.28, .28].forEach(rz => box(cartAt, 1.5, .06, .08, iron, 0, .03, rz));   /* the rails stay under the sculpted cart */
+  box(cart, 1.0, .5, .66, C.oak, 0, .55, 0); box(cart, 1.06, .08, .72, iron, 0, .82, 0); box(cart, 1.06, .08, .72, iron, 0, .32, 0);
+  [-.32, .32].forEach(wx => [-.36, .36].forEach(wz => { const w = cyl(cart, .17, .08, iron, wx, .2, wz, 14); w.rotation.x = Math.PI / 2; }));
+  [[-.2, .95, -.1], [.15, .98, .1], [.05, 1.08, -.05], [-.05, .93, .18], [.3, .93, -.15]].forEach(([cx, cy, cz], i) => { const c = new THREE.Mesh(new RoundedBoxGeometry(.24, .2, .22, 2, .05), mat('#2E2A27')); c.position.set(cx, cy, cz); c.rotation.set(i, i * .6, 0); cart.add(c); });
+  propInto(g, 'prop-portal', { axis: 'y', size: 3.6, stand: t, glow: .25 });
+  /* the sculpt's two hanging lanterns light up at night (owner 2026-12-16): a warm glow over each lantern's glass (black + additive = invisible by day)
+     and a lamp light; the island clock (game.day.lamp) turns both up as night falls */
+  g.updateMatrixWorld(true); [-1, 1].forEach(sd => { const m = new THREE.MeshStandardMaterial({ color: '#000', emissive: '#FFB347', emissiveIntensity: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(.17, 12, 8), m); glass.scale.set(1, 1.3, 1); glass.position.set(sd * PORTAL_LAMP[0], PORTAL_LAMP[1], PORTAL_LAMP[2]); g.add(glass);
+    if (game.day) game.day.lamp(glass.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, .5)), m); });
+  propInto(cartAt, 'prop-cart', { axis: 'x', size: 1.2, stand: cart });
+  game.scene.add(g); return g;
 }

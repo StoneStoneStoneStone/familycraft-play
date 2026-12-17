@@ -53,6 +53,7 @@ export async function loadCharacter(def){
 
 // items shown in the hand (and as drops in the world)
 import { blockMaterials, BLOCK } from '../world/voxel.js';
+import { pieceModel } from '../world/pieces.js';
 import { ITEMS, MATS } from '../items/items.js';
 import { kayLibrary, KayRetarget } from './kayanim.js';
 import { rodModel } from '../rooms/fishing-look.js';
@@ -474,7 +475,8 @@ export function heldMesh(id){
   if (it && it.kind === 'rod'){ const r = rodModel(it.mat); r.scale.setScalar(ROD_HOLD.scale); g.add(r); g.userData.g = ROD_HOLD.grip; g.rotation.order = 'ZYX'; return shadowAll(g); }   /* fishing rod (models/rods.glb): drawn at ROD_HOLD.scale with the pole thickness and tier pole colour modelled in tools/fishing_lowpoly.py */
   const fm = freeMesh(base); if (fm) return shadowAll(tierTint(fm, it));
   const tm = toolMesh(base, base === 'can' ? it.mat : undefined); if (tm) return shadowAll(tierTint(tm, it));
-  if (it && (it.place ?? it.look) !== undefined){ const m = new THREE.Mesh(new THREE.BoxGeometry(.28, .28, .28), blockMaterials[it.place ?? it.look]); m.position.y = .1; g.add(m); }
+  if (it && it.piece){ const m = pieceModel(it.piece); m.scale.setScalar(it.piece === 'door' ? .2 : .3); m.position.y = -.02; g.add(m); }   /* a door / window / fence / gate in the hand is a small copy of the piece itself (pieces.js) */
+  else if (it && (it.place ?? it.look) !== undefined){ const m = new THREE.Mesh(new THREE.BoxGeometry(.28, .28, .28), blockMaterials[it.place ?? it.look]); m.position.y = .1; g.add(m); }
   else if (id === 'sword'){
     const b = new THREE.Mesh(roundBox(.1, .62, .04, .015), clay('#dfe8f2', { roughness: .35, metalness: .3 })); b.position.y = .42;
     const gd = new THREE.Mesh(roundBox(.3, .07, .08, .02), clay('#e9b949', { roughness: .4, metalness: .4 })); gd.position.y = .09;

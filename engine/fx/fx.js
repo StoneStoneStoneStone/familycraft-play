@@ -96,7 +96,7 @@ export class Floaters {      // "+1" style labels that rise and fade over a 3D p
 }
 
 /* monster hits (owner 2026-12-05): each kind sounds like what it is made of. Kind -> sound key played through Sound.play; unknown kinds get the soft thud */
-export const HIT_BY_KIND = { bonelet: 'hit-bone', nightbone: 'hit-bone', boss: 'hit-bone', jelly: 'hit-squish', frost: 'hit-ice', beetle: 'hit-shell', spiky: 'hit-leaf', moss: 'hit-moss', dummy: 'hit-leaf' };
+export const HIT_BY_KIND = { bonelet: 'hit-bone', nightbone: 'hit-bone', boss: 'hit-bone', jelly: 'hit-squish', frost: 'hit-ice', beetle: 'hit-shell', spiky: 'hit-leaf', moss: 'hit-moss', coalbat: 'hit-moss', dummy: 'hit-leaf' };
 
 export class Sound {
   constructor(){ this.on = store.get('fc-sound', true); this.ctx = null; const unlock = () => { this.ensure(); removeEventListener('pointerdown', unlock); }; addEventListener('pointerdown', unlock); }
@@ -149,6 +149,10 @@ export class Sound {
     if (slot === 'move'){ if (now < (this.mobMoveAt || 0)) return true; this.mobMoveAt = now + T.moveGapMs; }
     if (this.dungeon && (slot === 'ouch' || slot === 'die')){ const last = (this.dungeonMobAt ??= {}), key = slot === 'die' ? 'mob-die' : 'mob-hurt'; if (now < (last[key] ?? 0)) return true; last[key] = now + TUNING.dungeonFx.mobSoundGapMs; }
     mobVoice(this.ctx, this.master, this.mobSmp, kind, slot, (T[slot] ?? 1) * near); return true; }
+  /* door, gate and building sounds (night hunters Part 2): open / shut / knock / latch / place at world point pos; one knock a second at most (the nearest skeleton's) */
+  piece(slot, pos){ const P = this.game?.player?.body, d = pos && P ? Math.hypot(pos.x - P.x, pos.z - P.z) : 0, now = performance.now();
+    if (slot === 'knock'){ if (now < (this.knockAt || 0)) return; this.knockAt = now + 1000; }
+    this.mobCry('piece', slot, d); }
   set(on){ this.on = on; store.set('fc-sound', on); if (!on) this.npcStop(); }
   volume(){ return store.get('fc-sfx-vol', TUNING.audio.sfxVol); }   /* Settings slider, 0-1; also scales the sounds of the place (ambience.js) */
   setVolume(v){ store.set('fc-sfx-vol', v); if (this.master) this.master.gain.value = TUNING.audio.sfxBoost * v; }

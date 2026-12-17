@@ -21,6 +21,12 @@ C.noneBefore21 = await run(`H.setNightMode('normal'); g.day.set(20); g.mobs.hunt
 C.rises = await run(`g.day.set(22); g.mobs.huntT = 0; await wait(800); const h = ${live}; if (h.length !== 1) return 'count ' + h.length;
   const m = h[0], d = Math.hypot(m.body.x - B.x, m.body.z - B.z); return d > 6 && d < TUNING.night.far + 2 && (m.maxHp === TUNING.night.normalHp || m.maxHp === Math.round(TUNING.night.normalHp * TUNING.night.bigHp)) ? true : 'd ' + d.toFixed(1) + ' hp ' + m.maxHp`);
 C.modelLoaded = await run(`for (let i = 0; i < 40; i++){ const m = ${live}[0]; if (m && m.g.userData.ready) return true; await wait(250); } return false`);
+// 2b. it climbs fully out of the ground before it walks: never walking with its hips below the ground (owner 2026-12-17 "ไม่ควรจมเข้าไปในดิน")
+C.noSinkWalk = await run(`const me = g.net && g.net.on ? g.net.id : 'me', THREE = await import('three'), v = new THREE.Vector3(); const m = g.mobs.makeHunter(Math.round(B.x + W.H0) + 9, Math.round(B.z + W.H0), { target: me });
+  for (let i = 0; i < 20 && !m.g.userData.ready; i++) await wait(100); let bad = 0, moved = 0, x0 = m.body.x, z0 = m.body.z, ex = '';
+  for (let i = 0; i < 60; i++){ await wait(80); const hip = m.g.getObjectByName('hips'); if (!hip) continue; m.g.updateMatrixWorld(true); hip.getWorldPosition(v);
+    const low = v.y - m.body.y < .15, moving = Math.hypot(m.body.x - x0, m.body.z - z0) > .05; if (low && moving){ bad++; ex = ex || (v.y - m.body.y).toFixed(2) + '@' + i; } x0 = m.body.x; z0 = m.body.z; }
+  g.mobs.kill(m); return bad === 0 ? true : 'walked sunk ' + bad + ' frames, first ' + ex`);
 C.walksToMe = await run(`const m = ${live}[0], d0 = Math.hypot(m.body.x - B.x, m.body.z - B.z); await wait(3500); const d1 = Math.hypot(m.body.x - B.x, m.body.z - B.z); return d1 < d0 - 2 ? true : d0.toFixed(1) + ' -> ' + d1.toFixed(1)`);
 // 3. right next to me it swings and I lose hearts (after the respawn shield)
 C.bites = await run(`const m = ${live}[0]; P.safe = 0; P.shieldT = 0; const hp0 = P.hp; m.body.x = B.x + .5; m.body.z = B.z; m.body.y = B.y; m.riseT = 0; m.biteT = 0;
@@ -33,8 +39,8 @@ C.dawn = await run(`const n0 = g.drops.list.length; const m = g.mobs.list.find(o
   for (let i = 0; i < 60 && !m.dead; i++) await wait(100); return m.dead && g.drops.list.length <= n0 ? true : 'dead ' + m.dead`);
 // 6. Off: none rise at night
 C.offNone = await run(`H.setNightMode('off'); g.day.set(23); g.mobs.huntT = 0; await wait(2500); const n = ${live}.length; H.setNightMode('normal'); return n === 0`);
-// 7. Hard stays hidden (falls back to Normal) until doors exist
-C.hardHidden = await run(`H.setNightMode('hard'); const n = H.nightNow().name; H.setNightMode('normal'); return n === 'normal'`);
+// 7. Hard works now that doors exist (Part 2)
+C.hardOn = await run(`H.setNightMode('hard'); const n = H.nightNow().name; H.setNightMode('normal'); return n === 'hard' ? true : n`);
 // 8. co-op: an ordinary critter at night goes for the nearest player, a friend who stands next to it
 C.coopNearest = await run(`const ps = g.mobs.players.bind(g.mobs); g.mobs.players = () => [...ps(), { id: 'friend', x: 0, y: 0, z: 0 }];
   const m = g.mobs.list.find(o => !o.hunter && !o.dead && !o.K.dummy && o.kind !== 'bonelet'); if (!m){ g.mobs.players = ps; return 'no critter'; }
@@ -53,10 +59,10 @@ C.chip = await run(`g.day.set(22); H.setNightMode('normal'); const f = new (awai
   const m = g.mobs.makeHunter(cx(B.x - f.x * 10), cx(B.z - f.z * 10), { target: me }); m.riseT = 9; await wait(400);
   const behind = document.querySelectorAll('.nightChip.on').length; m.body.x = B.x + f.x * 5; m.body.z = B.z + f.z * 5; await wait(400);
   const front = document.querySelectorAll('.nightChip.on').length; g.mobs.leave(m); return behind === 1 && front === 0 ? true : behind + '/' + front`);
-// 11. Settings: Off / Easy / Normal show, Hard stays hidden; tapping Easy saves it
+// 11. Settings: Off / Easy / Normal / Hard show; tapping Easy saves it
 C.settings = await run(`const bs = [...document.querySelectorAll('#nightMode button')]; const shown = bs.filter(b => !b.hidden).map(b => b.dataset.v).join(',');
   bs.find(b => b.dataset.v === 'easy').click(); const v = localStorage.getItem('fc-night'), on = document.querySelector('#nightMode button.on')?.dataset.v; H.setNightMode('normal');
-  return shown === 'off,easy,normal' && v === 'easy' && on === 'easy' ? true : shown + ' ' + v + ' ' + on`);
+  return shown === 'off,easy,normal,hard' && v === 'easy' && on === 'easy' ? true : shown + ' ' + v + ' ' + on`);
 C.noErrors = errs.length === 0 || errs.slice(0, 3).join(' | ');
 console.log(JSON.stringify(C, null, 1)); await b.close();
 process.exit(Object.values(C).every(v => v === true) ? 0 : 1);

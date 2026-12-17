@@ -62,6 +62,8 @@ export const KINDS = {
   moss:   { ...gearMobDefaults('moss'), hop: true,  drop: 'seeds', r: .28, h: .52, sight: 5, respawn: 20, roam: 8, top: '#5DAA3C', base: '#E9D7B0', dark: '#3E7A28', look: 'moss' },   /* moss cube with two leaves (reference sheet) */
   // the scarecrow in the corn field (island v6, owner 2026-12-09): a training dummy that takes hits, wobbles and never falls
   dummy:  { hp: 99, speed: 0, hop: false, drop: null, r: .4, h: 2.2, sight: 0, respawn: 1e9, roam: 0, dummy: true, top: '#E5484D', base: '#F5E6D3', dark: '#B57A4E', look: 'dummy' },
+  // the mine (floors 1-2): a lump of coal with oak wings that hops low and drops coal (design/mine/MINE-SPEC.md)
+  coalbat: { ...gearMobDefaults('coalbat'), hop: true, drop: 'coal_ore', r: .26, h: .48, sight: 5, respawn: 1e9, roam: 4, top: '#3A1F08', base: '#F5E6D3', dark: '#B57A4E', look: 'coalbat' },
   frost:  { ...gearMobDefaults('frost'), hop: true,  drop: 'gel',   r: .27, h: .50, sight: 5, respawn: 20, roam: 8, top: '#5ec8f0', base: '#f2fbff', dark: '#2b8fc0', look: 'frost' }   /* snow map: icy jelly with a snow cap */
 };
 const skinCache = {};
@@ -186,6 +188,7 @@ export class Mobs {
   update(dt){
     if (this.g.room.boss?.talk?.paused) return;
     const P = this.g.player.body, guest = this.g.net && this.g.net.guest, T = TUNING.mob, night = this.g.day && this.g.day.on ? this.g.day.night : 0;
+    if (!this.dmg) this.dmg = new Map(); this.houseTick(dt);   /* skeletons crack house blocks: crack pictures, dawn clear (hunters.js) */
     if (!guest && this.g.day && this.g.day.on) this.hunt(dt);
     const N = nightNow(), ps = guest ? null : this.players();   /* the night mode's numbers for ordinary critters; everyone in the room, so critters go for the nearest player, not only the host's (co-op fix 2026-12-16) */
     for (const m of this.list){

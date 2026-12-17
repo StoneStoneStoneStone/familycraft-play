@@ -15,6 +15,7 @@ import { BLOCKS, BLOCK } from '../world/voxel.js';
 import { angDiff } from '../core/core.js';
 import { levelAt, maxLevelFor, cellsFor, swingProfile } from './charge.js';
 import { BuildGuide } from './build-guide.js';
+import { pieceName, facingFor } from '../world/piece-ids.js';
 /* charge swing comes with the new family, which everyone plays since 2026-12-05; game.html?fam=old brings back the old models and hold-to-dig */
 /* how fast the held item digs a block: its own tool fast, any other tool slow, a sword very slow (owner 2026-12-10: the sword can cut blocks too, just not worth it) */
 const digSpeed = (it, b) => it.tool && it.tool === b.tool ? (it.dig || 4) : it.kind === 'sword' ? (TUNING.dig.swordDig ?? .25) : TUNING.dig.wrongTool;
@@ -50,13 +51,15 @@ export class Player {
     const g = this.g, W = g.world, inp = g.input, cam = g.camera; let t = null;
     if (g.cam.mode === 'first'){ ray.setFromCamera(v2.set(0, 0), cam); t = W.raycast(ray.ray.origin, ray.ray.direction, REACH + 1); }
     else if (inp.hover){ ray.setFromCamera(v2.set(inp.hover.x / innerWidth * 2 - 1, -inp.hover.y / innerHeight * 2 + 1), cam); t = W.raycast(ray.ray.origin, ray.ray.direction, 40); if (t && !this.inReach(t)) t = null; }
-    if (!t && this.tapped && this.inReach(this.tapped) && W.solid(this.tapped.x, this.tapped.y, this.tapped.z)) t = this.tapped;
+    if (!t && this.tapped && this.inReach(this.tapped) && (W.solid(this.tapped.x, this.tapped.y, this.tapped.z) || W.lit(this.tapped.x, this.tapped.y, this.tapped.z))) t = this.tapped;
     if (!t && g.cam.mode !== 'first' && !inp.hover){ const d = new THREE.Vector3(Math.sin(this.face), -this.body.h * .85, Math.cos(this.face)).normalize(); t = W.raycast(this.eye(), d, 3); }   /* no pointer: look at the ground one cell ahead, whatever the character's height (a fixed angle overshot the reach of the taller son, so the hoe and shovel did nothing, 2026-12-04) */
     if (t && !this.inReach(t)) t = null;
     this.target = t;
     /* holding a block: show where it would go and whether it fits (build-guide.js); otherwise the outline on the aimed block */
     const it = g.inv && g.inv.item, c = t && g.rules.build && it && it.place != null && !it.farm ? this.placeCell(t) : null;
-    if (c){ this.guide.show(W, c.x, c.y, c.z, it.place, c.ok); this.cursor.visible = false; }
+    if (c && it.piece){ const f = facingFor(Math.atan2(W.wx(c.x) - this.body.x, W.wx(c.z) - this.body.z)), up = it.piece !== 'door' || (W.inside(c.x, c.y + 1, c.z) && !W.get(c.x, c.y + 1, c.z));
+      this.guide.show(W, c.x, c.y, c.z, BLOCK[pieceName(it.piece, f)], c.ok && up); this.cursor.visible = false; }   /* a piece's guide is the piece itself, facing me */
+    else if (c){ this.guide.show(W, c.x, c.y, c.z, it.place, c.ok); this.cursor.visible = false; }
     else { this.guide.hide(); this.cursor.visible = !!t; if (t) this.cursor.position.copy(W.center(t.x, t.y, t.z)); }
   }
   /* the cell a held block would be built in when aiming at t, and whether it can go there (the same checks place() makes) */
@@ -64,12 +67,33 @@ export class Player {
     let x = t.x + t.n[0], y = t.y + t.n[1], z = t.z + t.n[2];
     // aiming at the side of a block at your feet would build into yourself: build on top of it instead
     if (inBody(x, y, z) && t.n[1] === 0 && !W.solid(t.x, t.y + 1, t.z) && !inBody(t.x, t.y + 1, t.z)){ x = t.x; y = t.y + 1; z = t.z; }
-    if (!W.inside(x, y, z) || W.solid(x, y, z) || y < 1 || inBody(x, y, z)) return { x, y, z, ok: false };
+    if (!W.inside(x, y, z) || W.solid(x, y, z) || W.lit(x, y, z) || y < 1 || inBody(x, y, z)) return { x, y, z, ok: false };   /* a placed light is not solid but takes its cell */
     if (W.lock && W.lock(x, z, y)) return { x, y, z, ok: false, locked: true };
     const bx = W.wx(x), bz = W.wx(z);
     for (const m of g.mobs.list) if (!m.dead && Math.abs(m.body.x - bx) < .5 + m.body.r && Math.abs(m.body.z - bz) < .5 + m.body.r && y < m.body.y + m.body.h && y + 1 > m.body.y) return { x, y, z, ok: false };
     return { x, y, z, ok: true }; }
-  tap(sx, sy){ const g = this.g; ray.setFromCamera(v2.set(sx / innerWidth * 2 - 1, -sy / innerHeight * 2 + 1), g.camera); const t = g.world.raycast(ray.ray.origin, ray.ray.direction, 40); this.tapped = t && this.inReach(t) ? t : null; }
+  tap(sx, sy){ const g = this.g; ray.setFromCamera(v2.set(sx / innerWidth * 2 - 1, -sy / innerHeight * 2 + 1), g.camera); const t = g.world.raycast(ray.ray.origin, ray.ray.direction, 40); if (t && this.swingable(t) && this.nearPiece(t)){ this.toggle(t); this.tapped = null; return; } this.tapped = t && this.inReach(t) ? t : null; }
+  /* door / gate pieces (night hunters Part 2): a tap on either face, or the main button aimed at one, opens or shuts it; an axe digs it out instead */
+  swingable(t){ const P = t && BLOCKS[this.g.world.get(t.x, t.y, t.z)]?.piece; return !!P && (P.kind === 'door' || P.kind === 'gate'); }
+  nearPiece(t){ const W = this.g.world, b = this.body; return Math.hypot(W.wx(t.x) - b.x, W.wx(t.z) - b.z) <= TUNING.night.doorReach && Math.abs(t.y - b.y) < 2.5; }
+  /* something standing in cell (x, y, z): me, a friend, a critter (a door never shuts on anyone) */
+  occupied(x, y, z){ const W = this.g.world, cx = W.wx(x), cz = W.wx(z), inCell = (p, r, h) => Math.abs(p.x - cx) < .5 + r && Math.abs(p.z - cz) < .5 + r && y < p.y + h && y + 1 > p.y;
+    return this.g.mobs.players().some(p => inCell(p, .28, 1.2)) || this.g.mobs.list.some(m => !m.dead && inCell(m.body, m.body.r, m.body.h)); }
+  toggle(t){ const g = this.g, W = g.world; let { x, y, z } = t, P = BLOCKS[W.get(x, y, z)].piece; if (P.upper){ y--; P = BLOCKS[W.get(x, y, z)]?.piece; } if (!P) return;
+    const cells = P.kind === 'door' ? [y, y + 1] : [y], open = !P.open;
+    if (!open && cells.some(cy => this.occupied(x, cy, z))) return this.nope();
+    cells.forEach((cy, k) => { W.set(x, cy, z, BLOCK[pieceName(P.kind, P.f, open, k === 1)]); if (g.net && g.net.on) g.net.send({ k: 'blk', x, y: cy, z, b: W.get(x, cy, z) }); });
+    g.saveSoon && g.saveSoon(); g.sound.piece && g.sound.piece(P.kind === 'gate' ? 'latch' : open ? 'open' : 'shut', W.center(x, y, z)); this.swing = .2;
+    g.track('piece_toggle', { kind: P.kind, open }); }
+  /* building a piece: it faces me; a door takes the cell above too */
+  placePiece(it, t){ const g = this.g, W = g.world, B = this.body, c = this.placeCell(t), { x, y, z } = c;
+    if (!c.ok){ if (c.locked) this.lockedSay(); return this.nope(); }
+    const f = facingFor(Math.atan2(W.wx(x) - B.x, W.wx(z) - B.z)), cells = it.piece === 'door' ? [y, y + 1] : [y];
+    if (it.piece === 'door' && (!W.inside(x, y + 1, z) || W.get(x, y + 1, z) || (W.lock && W.lock(x, z, y)) || this.occupied(x, y + 1, z))){ g.hud.say(g.t('noDoorRoom'), 2000); return this.nope(); }
+    g.inv.takeSel(); g.deco.clear(x, z);
+    cells.forEach((cy, k) => { const b = BLOCK[pieceName(it.piece, f, false, k === 1)]; W.set(x, cy, z, b); g.bus.emit('block_place', { x, y: cy, z, b }); });
+    g.particles.burst(W.center(x, y, z), { color: '#EFA043', n: 8, speed: 1.5, up: 1.5 }); g.sound.piece ? g.sound.piece('place', W.center(x, y, z)) : g.sound.play('place'); this.swing = .25;
+    g.track('block_place', { block: it.piece, x, y, z }); }
 
   jump(){ if (this.body.ground){ this.stand(); this.body.vy = this.sp > 0 ? TUNING.player.jump : TUNING.player.tiredJump; this.body.ground = false; this.tire(TUNING.stamina.jump); this.g.sound.play('jump'); } }
   // stamina: running uses a little, digging and fighting more; at zero you walk slowly until you rest
@@ -96,7 +120,7 @@ export class Player {
     this.stand(); const b = this.body; b.x = c.x; b.z = c.z; b.y = c.y + .5; b.vy = 0; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play("pop"); }
   sleep(){ const g = this.g; this.stand(); this.setBuff(null); g.hud.fade(() => { this.sp = this.maxSp; this.hp = Math.min(this.maxHp, this.hp + 4); g.hud.hearts(this.hp, this.maxHp); g.hud.stamina(this.sp, this.maxSp); g.room.spawn = [this.body.x, this.body.z]; g.hud.say(g.t('slept'), 2500); g.track('rest', { kind: 'sleep', sec: 0 }); }); }
   // mine button / left mouse: hit a critter in front if there is one, otherwise dig the aimed block while held
-  mineDown(){ this.stand(); const it = this.g.inv.item;
+  mineDown(){ this.stand(); const it = this.g.inv.item; if (this.target && this.swingable(this.target) && it.tool !== 'axe' && !this.g.mobs.list.some(m => !m.dead && m.hunter && Math.hypot(m.body.x - this.body.x, m.body.z - this.body.z) < 1.6)) return this.toggle(this.target);
     if (it.farm && !(CHARGE_ON && (it.farm === 'till' || it.farm === 'water'))){ this.use(); return; }
     if (CHARGE_ON){ this.chg = { t: 0, level: 0, max: maxLevelFor(it), item: it }; return; } this.mining = true; this.strikeMob(); }
   mineUp(){ const FR = this.g.room && this.g.room.fishing; if (FR && FR.release && FR.release()) return;   /* lifting the rod button casts at the aim ring (fishing.js) */
@@ -168,7 +192,7 @@ export class Player {
     if (!this.inReach(t) || W.get(t.x, t.y, t.z) !== t.b) return;   /* the block it was swung at moved away or changed: a miss */
     if (W.lock && W.lock(t.x, t.z, t.y)){ this.bonk(t); this.lockedSay(); return; }
     const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } return; }
-    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (b && b.solid && b.hard === Infinity) return this.bonk(t, b); if (!b || !b.solid) return;
+    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (b && b.solid && b.hard === Infinity) return this.bonk(t, b); if (!b || !(b.solid || b.light)) return;   /* a placed light is picked up like a block */
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / digSpeed(it, bb) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
     const time = need(b), right = !!it.tool && it.tool === b.tool; this.mineT += cyc * n; this.crackUntil = performance.now() + C.crackHold * 1000;
@@ -247,7 +271,7 @@ export class Player {
     /* swords dig too, very slowly (owner 2026-12-10; was fight-only from 2026-11-22); other weapons still only fight */
     const held = g.inv.item; if (held.melee && !held.tool && held.kind !== 'sword'){ if (!this.noDigT || performance.now() - this.noDigT > 900){ this.noDigT = performance.now(); g.sound.play('no'); } this.stopDig(); return; }
     const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } this.mining = false; return; }
-    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !b.solid || b.hard === Infinity){ if (b && b.solid) this.bonk(t, b); this.stopDig(); return; }
+    const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !(b.solid || b.light) || b.hard === Infinity){ if (b && b.solid) this.bonk(t, b); this.stopDig(); return; }
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const J = TUNING.juice;
     const it = g.inv.item, right = !!it.tool && it.tool === b.tool, time = b.hard / digSpeed(it, b) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
@@ -271,7 +295,8 @@ export class Player {
   }
   breakBlock(t, b, drops){
     const g = this.g, W = g.world, p = W.center(t.x, t.y, t.z), J = TUNING.juice, rare = /_ore$|^gold$/.test(b.id);
-    if (this.proxy) this.dropProxy(); W.set(t.x, t.y, t.z, 0); g.deco.clear(t.x, t.z); if (this.tapped && this.tapped.x === t.x && this.tapped.y === t.y && this.tapped.z === t.z) this.tapped = null;
+    if (this.proxy) this.dropProxy(); W.set(t.x, t.y, t.z, 0);
+    if (b.piece && b.piece.kind === 'door'){ const oy = b.piece.upper ? t.y - 1 : t.y + 1; const was = W.get(t.x, oy, t.z); if (BLOCKS[was]?.piece?.kind === 'door'){ W.set(t.x, oy, t.z, 0); g.bus.emit('block_break', { x: t.x, y: oy, z: t.z, b: 0, was }); } } g.deco.clear(t.x, t.z); if (this.tapped && this.tapped.x === t.x && this.tapped.y === t.y && this.tapped.z === t.z) this.tapped = null;
     // the break (mining juice steps 4-5): a freeze frame, big chunks, a ring along the ground, a material crunch; rare blocks sparkle and throw their loot higher
     g.particles.bigChunks(p, tint(b.id), Math.round(J.chunks), J.chunkSize); g.particles.burst(p, { color: tint(b.id), n: 6, speed: 2.5 }); g.particles.ring(p, '#fff6dc', J.ring);
     if (rare) g.particles.burst(p, { color: GLOW[b.id] || '#ffd84a', shape: 'star', n: 10, speed: 3, up: 3 });
@@ -285,6 +310,7 @@ export class Player {
   use(){
     const g = this.g, it = g.inv.item, t0 = this.target;
     const rod = it.kind === 'rod', F = rod && g.room.fishing; if (F && F.press()) return;   /* a rod casts at a fishing spot (fishing.js) first; away from one, beds and ripe crops still work */
+    if (t0 && this.swingable(t0) && !it.piece) return this.toggle(t0);
     if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.bed) return this.sleep();
     if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.hay && !(g.inv.item && g.inv.item.place != null) && !g.world.get(t0.x, t0.y + 1, t0.z)) return this.hayRest(t0);   /* tap a hay bale (not holding a block to build): two side by side are a bed, one is a seat */
     if (t0){ const crop = g.farm.at(t0.x, t0.y, t0.z); if (crop && g.farm.ripe(crop)) return this.harvest(crop); }
@@ -293,11 +319,14 @@ export class Player {
     if (it.food){ if (this.action || (this.hp >= this.maxHp && !it.food.buff)) return this.nope(g.inv.sel); this.action = { type: 'eat', t: 0, dur: .9, at: .62, food: it }; g.sound.play('eat'); return; }
     if (it.place === undefined) return this.nope(g.inv.sel);
     const W = g.world, t = this.target; if (!g.rules.build || !t) return this.nope();
+    if (g.rules.place === 'light' && !it.light) return this.nope();   /* the mine: dig anything, but only lights can be set down */
+    if (W.lit(t.x, t.y, t.z)) return this.nope();   /* nothing is built against a placed light */
+    if (it.piece) return this.placePiece(it, t);
     const c = this.placeCell(t), { x, y, z } = c;
     if (!c.ok){ if (c.locked) this.lockedSay(); return this.nope(); }
     g.inv.takeSel(); W.set(x, y, z, it.place); g.deco.clear(x, z);
     g.particles.burst(W.center(x, y, z), { color: tint(BLOCKS[it.place].id), n: 6, speed: 1.5, up: 1.5 }); g.sound.play('place'); this.swing = .25;
-    g.track('block_place', { block: BLOCKS[it.place].id, x, y, z }); g.bus.emit('block_place', { x, y, z, b: it.place });
+    g.track('block_place', { block: BLOCKS[it.place].id, x, y, z }); g.bus.emit('block_place', { x, y, z, b: it.place, n: [x - t.x, y - t.y, z - t.z] });   /* n: which side of its neighbour it sits on (a torch on a wall faces out) */
   }
   farmUse(it, t){
     if (it.farm === 'water') return this.waterStrike(0, t);
@@ -479,7 +508,7 @@ export class Player {
 /* bigger puffs on loose ground (owner fix7, 2026-12-10): sand and dirt use their own cube count and size (TUNING.runDust nSand/sizeSand, nDirt/sizeDirt); grass, stone, wood keep n/size */
 const DUST_SAND = new Set(['sand', 'chalk_sand', 'ripple_sand']), DUST_DIRT = new Set(['soil', 'farmland', 'farmwet', 'packed_trail', 'ochre_clay']);
 export function dustFor(id, D){ const k = DUST_SAND.has(id) ? 'Sand' : DUST_DIRT.has(id) ? 'Dirt' : ''; return k ? { ...D, n: D['n' + k] ?? D.n, size: D['size' + k] ?? D.size, light: D['light' + k] ?? D.light } : D; }
-function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34', packed_trail: '#c9563f', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e', coal_ore: '#2e2a27', lava: '#f47b32' }[id] || '#fff3df'; }
+export function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34', packed_trail: '#c9563f', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e', coal_ore: '#2e2a27', lava: '#f47b32' }[id] || '#fff3df'; }
 // glow colour of the cracks just before a block breaks: ores glow in their own colour, everything else warm cream
 const GLOW = { iron_ore: '#ffc58a', copper_ore: '#ff9b5c', silver_ore: '#e4f6ff', diamond_ore: '#7ff3ff', gold: '#ffd84a' };
 function cracks(glow){   /* finer cracks (owner 2026-12-05): one branching crack drawn at 128 px that grows with each stage; each line is a thin dark groove with a pale lip under it, thinner towards its tips. glow: the main lines get a lit core in the glow colour */

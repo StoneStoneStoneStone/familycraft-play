@@ -42,7 +42,12 @@ export const ITEMS = {
   straw:   { icon: 'straw', stack: 64 },   // shaken out of the scarecrow in the corn field; craft it into hay bales
   hay:     { place: BLOCK.hay, stack: 64 },   // a hay bale block: build with it, tap it to sit, two side by side make a bed
   rope:    { icon: 'rope', stack: 64 },   // for Uncle Beaver's workshop roof; twisted from leaves
-  battery_small: { icon: 'battery_small', stack: 16 },   // a small toy cell: copper + paste + iron (Zoomy Fox's kart lamps 2026-12-16, the mine lift later); recipe in TUNING.mine.battery.small
+  battery_small: { icon: 'battery_small', stack: 16 },   // a small toy cell: copper + paste + iron (Zoomy Fox's kart lamps 2026-12-16, the mine lift); recipe in TUNING.mine.battery.small
+  // lights to carry into the mine and set down (owner 2026-12-15); light: true = may be placed even where building is off (the mine)
+  torch:    { place: BLOCK.torch,    light: true, stack: 64 },
+  lantern:  { place: BLOCK.lantern,  light: true, stack: 16 },
+  campfire: { place: BLOCK.campfire, light: true, stack: 8 },
+  candle:   { place: BLOCK.candle,   light: true, stack: 32 },
   plan_beaver: { icon: 'plan', stack: 1, quest: true }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
 };
 // Crafting: what you put in -> what you get. Shown in the craft panel in this order.
@@ -56,6 +61,13 @@ export const RECIPES = [
   { out: 'hoe',     n: 1, need: { planks: 2, stone: 1 } },
   { out: 'can',     n: 1, need: { planks: 3 } },   /* the wooden can; its other tiers are added below */
   { out: 'rope',    n: 2, need: { leaves: 3 } },
+  // lights (recipes approved by the owner 2026-12-15)
+  { out: 'torch',    n: 4, need: { coal_ore: 1, planks: 1 } },
+  { out: 'lantern',  n: 1, need: { iron: 1, torch: 1 } },
+  { out: 'campfire', n: 1, need: { log: 3, coal_ore: 1 } },
+  { out: 'candle',   n: 1, need: { gel: 1, planks: 1 } },
+  // the mine lift's battery (owner 2026-12-17: 1 iron + 1 copper, lasts the day); its cost lives in TUNING.mine.battery.small, shared with Zoomy Fox's battery bench
+  { out: 'battery_small', n: 1, get need(){ return { ...(TUNING.mine.battery?.small || { iron: 1, copper: 1 }) }; } },
   { out: 'hay',     n: 1, get need(){ return { straw: Math.max(1, TUNING.zone.hayStraw | 0) }; } }   /* read when shown (tuning.js loads after this file) */   /* a hay bale from the scarecrow's straw (owner 2026-12-09) */
 ];
 // Swords by material (owner 2026-11-27): one chunky short-sword shape, recoloured per material; better material = harder hit, lasts longer.
@@ -87,6 +99,9 @@ ITEMS.bone = { icon: 'bone', kind: 'mat', stack: 64 };
 ITEMS.bone_meal = { icon: 'bone_meal', stack: 64, farm: 'grow' };
 ITEMS.bone_bundle = { icon: 'bone_bundle', kind: 'mat', stack: 64, rare: true };
 RECIPES.push({ out: 'bone_meal', n: 2, need: { bone: 1 } }, { out: 'bone', n: 3, need: { bone_bundle: 1 } });
+// build pieces (night hunters Part 2, owner pick A 2026-12-17): placed like blocks, but a door is 2 tall and doors / gates open with a tap (player.js placePiece / toggle)
+for (const [id, k] of [['door', 'door'], ['window', 'window'], ['fence', 'fence'], ['gate', 'gate']]) ITEMS[id] = { icon: id, piece: k, place: BLOCK[k === 'door' ? 'door_lc0' : k === 'gate' ? 'gate_c0' : k === 'window' ? 'window_0' : 'fence'], stack: 16 };
+RECIPES.splice(RECIPES.findIndex(r => r.out === 'bed') + 1, 0, ...['door', 'window', 'fence', 'gate'].map(id => ({ out: id, get n(){ return TUNING.night[id + 'Get']; }, get need(){ return { planks: TUNING.night[id + 'Planks'] }; } })));
 ITEMS.sword_bone = { icon: 'sword_bone', kind: 'sword', mat: 'bone', melee: { dmg: gearWeaponDefaults('sword_bone'), reach: 1.5 }, stack: 1, dur: 140, get backBonus(){ return TUNING.items.swordBoneBackBonus; } };
 const boneSwordRecipe = { out: 'sword_bone', n: 1, need: { bone_bud_bone: 6, planks: 1 }, needsCard: 'bonebud' };
 RECIPES.push(boneSwordRecipe);
