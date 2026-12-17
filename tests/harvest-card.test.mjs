@@ -130,7 +130,13 @@ try {
       const L = R.lift; detail.remoteLift = [!!L?.mesh.parent, L?.id, L?.mesh.scale.x.toFixed(2), L ? (L.mesh.position.y - R.root.position.y).toFixed(2) : '-'].join(',');
       checks.remoteLift = !!L?.mesh.parent && L.id === 'corn' && L.mesh.scale.x > 1.2 && L.mesh.position.y - R.root.position.y > 1;
       R.s.a = null; R.update(1 / 30, 1); checks.remoteLift &&= !L?.mesh.parent;
-      R.remove(); N.remotes.delete('peerL'); N.tx = tx0; N.host = host0; }
+      R.remove(); N.remotes.delete('peerL');
+      /* a hostile lift crop id ("constructor", "__proto__", "toString"): no plant, nothing thrown */
+      let threw = null; const bad = [];
+      for (const lc of ['constructor', '__proto__', 'toString']){ try { N.recv({ k: 'st', f: 'peerX', x: b.x + 2, y: b.y, z: b.z, fa: 0, sp: 0, g: 1, vy: 0, a: 'lift', at: .3, lc, lg: 0, h: 'hand', av: '', nm: 'X' });
+        const X = N.remotes.get('peerX'); for (let i = 0; i < 5; i++) X.update(1 / 30, i / 30); bad.push(X.s.lc, !!X.lift); } catch (e) { threw = String(e); } }
+      N.remotes.get('peerX')?.remove(); N.remotes.delete('peerX');
+      detail.badLift = [threw, ...bad].join(','); checks.badLiftIgnored = !threw && bad.every(v => v === null || v === false); N.tx = tx0; N.host = host0; }
 
     // legacy: prepare a save whose learnedCrops says tomato, then reload (the second phase checks it)
     localStorage.removeItem('fc-cards'); g.save(); const saved = JSON.parse(localStorage.getItem('fc-save2-home')); saved.learnedCrops = ['tomato']; delete saved.cardsMigrated; localStorage.setItem('fc-save2-home', JSON.stringify(saved)); g.save = () => {};

@@ -362,7 +362,7 @@ export class Player {
      pickHoldsAt), then goes into the bag from his hands as the held copy goes. */
   pickHold(a, c){ const slot = this.model?.userData.bones?.slotR?.b; if (!c || !slot) return;
     const m = cropModel(c.type); m.scale.setScalar(.75); slot.add(m); a.held = { m, x: c.x, y: c.y, z: c.z }; this.pickOn = a;
-    (this.pulled || (this.pulled = [])).push({ x: c.x, y: c.y, z: c.z, until: performance.now() + (a.dur - a.t) * 1000 + 1000 });   /* a host answer arriving after the pull ended (ping): its produce still goes in from his hands, never from the plot */
+    const now = performance.now(); this.pulled = (this.pulled || []).filter(p => p.until > now).slice(-7); this.pulled.push({ x: c.x, y: c.y, z: c.z, until: now + (a.dur - a.t) * 1000 + 1000 });   /* a host answer arriving after the pull ended (ping): its produce still goes in from his hands, never from the plot */
     if (this.g.net.guest && c.m){ c.m.visible = false; setTimeout(() => { if (this.g.farm.at(c.x, c.y, c.z) === c && c.m) c.m.visible = true; }, 2500); } }   /* the host said no (or never answered): the plant comes back */
   pickFollow(){ const a = this.action, L = this.pickOn;
     if (L && L !== a){ L.held.m.removeFromParent(); this.pickOn = null; return; }
