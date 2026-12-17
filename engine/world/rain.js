@@ -5,8 +5,11 @@
 import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
 import { SEA } from '../physics/body.js';
+import { rainy } from './weather.js';
+import { i18n } from '../core/i18n.js';
+import { BLOCK } from './voxel.js';
 
-export const RAIN_DEFAULT = { style: 1, drops: 1300, radius: 11, height: 12, speed: 1, slant: .18, alpha: 1, splashes: 90, sky: .6, sun: .55, fog: .3, fade: 4 };
+export const RAIN_DEFAULT = { chance: .35, firstDay: 2, sound: .5, style: 1, drops: 1300, radius: 11, height: 12, speed: 1, slant: .18, alpha: 1, splashes: 90, sky: .6, sun: .55, fog: .3, fade: 4 };
 const R = () => Object.assign({}, RAIN_DEFAULT, TUNING.rain || {});
 // per look: geometry mode (0 billboard quad, 1 bead, 2 spinning paper), streak length, width, fall speed (cells/s), colour, how many of the drops show
 const LOOKS = {
@@ -95,6 +98,14 @@ export class Rain {
   constructor(game){ this.g = game; this.w = 0; this.want = 0; this.t = 0; this.style = 0; this.mesh = null; this.rings = null;
     const q = new URLSearchParams(location.search).get('rain'); this.forced = q ? Math.min(5, Math.max(1, +q || 1)) : 0; if (this.forced) this.w = 1; }
   set(on){ this.want = on ? 1 : 0; }
+  // today's weather from the island day (same on every device); a short sign at the start of a rainy day, then a fun fact
+  today(){ const d = this.g.day; return !!(d && d.on && rainy(d.d, R())); }
+  tell(dt){ const g = this.g, d = g.day; if (!g.hud || !d) return;
+    if (this.want && this.toldD !== d.d){ this.toldD = d.d; this.factT = 6; g.hud.say(i18n.t('rain_day'), 5000); }
+    if (this.factT > 0 && (this.factT -= dt) <= 0) g.hud.say(i18n.t('rain_fact'), 6500, { icon: 'img/ui/fact-bulb.png', fact: true }); }
+  // rain waters every planted cell and keeps it wet while it rains; growth runs on the room owner's device, so only it waters and shares
+  soak(dt){ const g = this.g, F = g.farm, W = g.world; if (!F || !W || this.w < .5 || (g.net && g.net.guest) || (this.soakT = (this.soakT || 0) - dt) > 0) return; this.soakT = 1;
+    for (const c of F.crops.values()){ const b = W.get(c.x, c.y, c.z); if (b === BLOCK.farmland){ if (F.water(c.x, c.y, c.z)) F.share(c.x, c.y, c.z, 'water'); } else if (b === BLOCK.farmwet) F.wet.set(F.key(c.x, c.y, c.z), TUNING.crops.wetSec); } }
   build(style){
     this.dispose(); const C = R(), L = LOOKS[style] || LOOKS[1], n = Math.max(50, C.drops | 0);
     const base = L.mode === 1 ? new THREE.SphereGeometry(.5, 8, 6) : new THREE.PlaneGeometry(1, 1);
@@ -116,7 +127,7 @@ export class Rain {
   tint(S){ const w = this.w; if (w <= 0) return; const C = R(), c = new THREE.Color(S.sky), n = this.g.day?.night || 0, grey = new THREE.Color('#9db2c2').lerp(new THREE.Color('#0e1a3a'), n), k = C.sky * w * (1 - n * .5);   /* rainy night stays deep navy, never grey (owner 2026-12-04 night rule) */
     S.sky = c.lerp(grey, k).getHex(); S.hs = new THREE.Color(S.hs).lerp(new THREE.Color('#d4dee6'), k).getHex(); S.k *= 1 - C.sun * w; S.near *= 1 - C.fog * w; S.far *= 1 - C.fog * w * .6; }
   update(dt){
-    const C = R(), on = this.forced ? 1 : this.want, g = this.g;
+    const C = R(), g = this.g; if (!this.forced) this.want = this.today() ? 1 : 0; const on = this.forced ? 1 : this.want; this.tell(dt); this.soak(dt);
     const w0 = this.w; this.w += Math.max(-dt / C.fade, Math.min(dt / C.fade, on - this.w)); if (Math.abs(this.w - w0) > 1e-4 && g.day) g.day.apply();
     if (this.w <= 0){ if (this.mesh) this.dispose(); return; }
     const style = this.forced || C.style || 1; if (!this.mesh || style !== this.style) this.build(style);

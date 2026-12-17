@@ -11,6 +11,8 @@ Object.assign(WORDS.th, { bone: 'กระดูก', bone_meal: 'ผงกร�
 Object.assign(WORDS.en, { bone: 'Bone', bone_meal: 'Bone meal (sprinkle on a crop to grow it)', bone_bundle: 'Bone bundle', bone_bud_bone: 'Bone Bud bone', sword_bone: 'Bone Sword' });
 Object.assign(WORDS.th, { coin: 'เหรียญ' });
 Object.assign(WORDS.en, { coin: 'Coin' });
+Object.assign(WORDS.th, { rain_day: 'วันนี้ฝนตก! ไม่ต้องรดน้ำ', rain_fact: 'แดดทำให้น้ำทะเลลอยขึ้นเป็นเมฆ แล้วตกลงมาเป็นฝน' });
+Object.assign(WORDS.en, { rain_day: 'Rainy day! No watering today.', rain_fact: 'The sun lifts sea water into clouds. Then it rains!' });
 Object.assign(WORDS.th, { apple: 'แอปเปิล', sword_stone: 'ดาบหิน' });
 Object.assign(WORDS.en, { apple: 'Apple', sword_stone: 'Stone sword' });
 Object.assign(WORDS.th, { can_empty: 'ฝักบัวหมดน้ำ! เดินไปหาน้ำ แล้วแตะเพื่อเติม', can_fill: 'เติมน้ำ', can_full: 'น้ำเต็มแล้ว!' });   /* watering-can water (owner 2026-12-16) */
