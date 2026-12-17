@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
+import { loadInv } from '../items/levels.js';
 import { store } from '../core/core.js';
 import { TUNING } from '../data/tuning.js';
 import { SEA } from '../physics/body.js';
@@ -24,7 +25,7 @@ export default {
     th: { skull_back: 'ออกมาจากดันเจี้ยนแล้ว เรืออยู่ที่ท่าด้านล่าง', skull_hint: 'เดินขึ้นไปที่ประตูหินบนหัวกะโหลก', skull_coin: 'ได้เหรียญ', skull_shell: 'เจอเปลือกหอยนำโชค' },
     en: { skull_back: 'Out of the dungeon. The boat waits at the landing below', skull_hint: 'Climb up to the stone arch on the skull', skull_coin: 'Found a coin', skull_shell: 'Found a lucky shell' }
   },
-  get start(){ const inv = store.get(HOME_SAVE)?.inv; return Array.isArray(inv) && inv.some(s => s && s.n > 0) ? inv : { sword: 1, pickaxe: 1 }; },   /* the family brings what they carry at home */
+  get start(){ const inv = loadInv(store.get(HOME_SAVE)); return Array.isArray(inv) && inv.some(s => s && s.n > 0) ? inv : { sword: { n: 1, lv: 1 }, pickaxe: { n: 1, lv: 2 } }; },   /* the family brings what they carry at home */
   spawn: [0, 0], spawnFace: Math.PI,
 
   build(game){

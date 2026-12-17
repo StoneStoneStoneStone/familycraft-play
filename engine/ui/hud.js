@@ -4,12 +4,21 @@ import { ITEMS, HOTBAR, RECIPES } from '../items/items.js';
 import { cards } from '../data/cards.js';
 import { BLOCKS, blockMaterials } from '../world/voxel.js';
 import { i18n } from '../core/i18n.js';
+import { LEVELLED, visualId, levelOf, isCracked, slotItem } from '../items/levels.js';
+import { TUNING } from '../data/tuning.js';
 import { vaultIcon } from '../rooms/dungeon/vault-ui.js';
 import { store } from '../core/core.js';
 import { profiles, profilesOn, ROLES } from '../data/profiles.js';
 import { gemIcon } from './dressing-room.js';
 
 const SVG = {
+  cut_stone: '<svg viewBox="0 0 32 32"><path d="M16 5l10 5v12l-10 5-10-5V10Z" fill="#737A83" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M16 5l10 5-10 5-10-5Z" fill="#9AA1AA"/><path d="M16 15v12l10-5V10Z" fill="#555B63"/><path d="M10 8l8 4M9 17l4 2M19 20l4-2" stroke="#3A1F08" stroke-width="1.3" stroke-linecap="round" opacity=".6"/></svg>',
+  ingot_iron: '<svg viewBox="0 0 32 32"><path d="M5 22l5-9h14l4 9Z" fill="#7E8A98" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M10 13h14l-2 4H11Z" fill="#B9C3CE"/><path d="M5 22h23l-1 3H6Z" fill="#2C3036" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M12 15h7" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></svg>',
+  ingot_copper: '<svg viewBox="0 0 32 32"><path d="M5 22l5-9h14l4 9Z" fill="#A2462A" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M10 13h14l-2 4H11Z" fill="#E0703F"/><path d="M5 22h23l-1 3H6Z" fill="#7A3420" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M12 15h7" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></svg>',
+  ingot_silver: '<svg viewBox="0 0 32 32"><path d="M5 22l5-9h14l4 9Z" fill="#DDE6F2" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M10 13h14l-2 4H11Z" fill="#F7FAFF"/><path d="M5 22h23l-1 3H6Z" fill="#8D99A7" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M12 15h7" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></svg>',
+  ingot_gold: '<svg viewBox="0 0 32 32"><path d="M5 22l5-9h14l4 9Z" fill="#E5A92E" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M10 13h14l-2 4H11Z" fill="#FFD45E"/><path d="M5 22h23l-1 3H6Z" fill="#C88A1C" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M12 15h7" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".7"/></svg>',
+  cut_diamond: '<svg viewBox="0 0 32 32"><path d="M9 7h14l5 7-12 13L4 14Z" fill="#53C3D6" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M9 7l3 7h8l3-7Z" fill="#A6EEF5"/><path d="M4 14h8l4 13Z" fill="#2C8796"/><path d="M20 14h8L16 27Z" fill="#3FA9BB"/><path d="M12 14l4 13 4-13" fill="none" stroke="#2C8796" stroke-width="1"/></svg>',
+  ore_lucky_kernel: '<svg viewBox="0 0 32 32"><path d="M7 19c-2-6 3-12 10-12 6 0 10 4 9 10-1 6-6 9-11 8-4-1-7-2-8-6Z" fill="#477B4C" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M10 12c2-3 6-4 9-3" stroke="#A6D670" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M14 15c3-1 6 1 6 4s-3 4-5 3c-2-1-3-5-1-7Z" fill="#FFC94D" stroke="#3A1F08" stroke-width="1.4"/><path d="M8 21c3 3 9 4 14 0" stroke="#264C38" stroke-width="2" stroke-linecap="round" fill="none"/></svg>',
   plan: '<svg viewBox="0 0 32 32"><path d="M6 5h16l4 4v18H6Z" fill="#A7D8FF" stroke="#3A1F08" stroke-width="2" stroke-linejoin="round"/><path d="M10 21v-7l6-4 6 4v7Z" fill="none" stroke="#FFF8EC" stroke-width="2" stroke-linejoin="round"/><path d="M14 21v-4h4v4" fill="none" stroke="#FFF8EC" stroke-width="2"/></svg>',
   fist: '<svg viewBox="0 0 32 32"><path d="M6 13.2a3.3 3.3 0 0 1 6.4-1.1 3.3 3.3 0 0 1 6.2-.3 3.3 3.3 0 0 1 6.4 1.2c.6 1 1 2.2 1 3.600V20c0 5-3.600 8.500-8.600 8.500h-2.800C9.600 28.500 6 25.300 6 20.500Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M12.500 12.200v5.200M18.700 11.900v5.500" fill="none" stroke="#5a3414" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><rect x="8.500" y="17.600" width="15.500" height="6" rx="3" transform="rotate(-6 16 20.600)" fill="#fff3d6" stroke="#5a3414" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   hand: '<svg viewBox="0 0 32 32"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#5a3414" stroke-width="7.4"><path d="M11 18 9.8 9.5M14.6 17V6.6M18.4 17l.5-10M22 18.5l1.4-8.3M10 22.5 5.8 17.6"/></g><path d="M9 19.5c0-2 2-3.3 7-3.3s7.5 1.3 7.5 3.6c0 5-3 8.2-7.500 8.2S9 24.500 9 19.500Z" fill="#fff3d6" stroke="#5a3414" stroke-width="2"/><g stroke="#fff3d6" stroke-width="3.6"><path d="M11 18 9.8 9.5M14.6 17V6.6M18.4 17l.5-10M22 18.5l1.4-8.3M10.500 22.500 5.8 17.6"/></g></g></svg>',
@@ -59,8 +68,25 @@ function cube(blockId){
 // painted item pictures (owner 2026-11-27: the drawn icons looked cheap); items without one keep their drawn icon or block cube
 const PAINTED = new Set(['apple', 'axe', 'bed', 'can', 'carrot', 'copper', 'diamond', 'gel', 'hoe', 'iron', 'log', 'pickaxe', 'plan_beaver', 'planks', 'rope', 'seeds', 'shovel', 'silver', 'sword', 'sword_copper', 'sword_diamond', 'sword_gold', 'sword_iron', 'sword_silver', 'sword_stone']);   /* every item icon drawn by GPT (owner 2026-11-27), cut by tools/iconcut.py */
 PAINTED.add('bone_bud_bone').add('sword_bone');
+for (const id of ['cut_stone', 'ingot_iron', 'ingot_copper', 'ingot_silver', 'ingot_gold', 'cut_diamond', 'ore_lucky_kernel']) PAINTED.add(id);   /* forge materials, cut from familycraft-home/art/forge-chips.png by tools/cut_forge_art.py */
 for (const id of ['waterspinach', 'tomato', 'corn', 'seeds_waterspinach', 'seeds_tomato', 'seeds_corn']) PAINTED.add(id);
 for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat) PAINTED.add(id);   /* material tier icons, including the watering cans (owner 2026-12-05) */
+// a bag slot's picture: the look of its level (sword Lv3 = the iron sword icon) plus a drawn ★n badge (SPEC 5, Q3-A); cracked items get an ink crack
+const CRACK = '<svg class="crack" viewBox="0 0 32 32"><path d="M19 3l-4 8 5 4-6 7 3 7" fill="none" stroke="#3A1F08" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 11l-5 2M14 22l-5 1" fill="none" stroke="#3A1F08" stroke-width="1.6" stroke-linecap="round"/></svg>';
+// level badge, star A (owner pick 2026-12-10): a rounded clay star with depth (gradient, under-bevel, highlight) and the number inside
+const STAR = 'M20 4.5c1.4 0 2.2 1 2.8 2.3l3 6.2 6.8 1c1.5.2 2.6.8 3 2 .4 1.3-.2 2.4-1.2 3.4l-5 4.8 1.2 6.8c.3 1.5 0 2.7-1.1 3.4-1.1.8-2.3.6-3.6-.1L20 33l-6 3.2c-1.3.7-2.5.9-3.6.1-1.1-.7-1.4-1.9-1.1-3.4l1.2-6.8-5-4.8c-1-1-1.6-2.1-1.2-3.4.4-1.2 1.5-1.8 3-2l6.8-1 3-6.2C17.8 5.5 18.6 4.5 20 4.5Z';
+let starDefs = false;
+const starGrad = () => { if (starDefs || typeof document === 'undefined') return; starDefs = true;
+  const d = document.createElement('div'); d.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+  d.innerHTML = '<svg width="0" height="0"><defs><linearGradient id="fcStarG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE98A"/><stop offset=".55" stop-color="#FFC94D"/><stop offset="1" stop-color="#F0A21E"/></linearGradient></defs></svg>';
+  (document.body || document.documentElement).appendChild(d); };
+export const lvBadge = lv => { if (!(lv > 0)) return ''; starGrad();
+  return `<b class="lvb" aria-label="Lv ${lv}"><svg viewBox="0 0 40 40"><path d="${STAR}" fill="#B8741A" transform="translate(0 2)"/><path d="${STAR}" fill="url(#fcStarG)" stroke="#3A1F08" stroke-width="2.6" stroke-linejoin="round"/><ellipse cx="15.5" cy="15" rx="4" ry="2.4" fill="#fff" opacity=".75" transform="rotate(-28 15.5 15)"/><circle cx="23" cy="11.5" r="1.3" fill="#fff" opacity=".7"/></svg><i>${lv}</i></b>`; };
+// the tile behind a levelled item is its material (owner 2026-12-10: no glow, the colour is the background): light top-left face, darker bottom
+const MAT_BG = ['#CDBFAE', '#E3AD72', '#9AA1AA', '#B9C3CE', '#E0703F', '#DDE6F2', '#FFD45E', '#7FD9E6'];
+const mix = (a, b, t) => '#' + [1, 3, 5].map(k => Math.round(parseInt(a.substr(k, 2), 16) * (1 - t) + parseInt(b.substr(k, 2), 16) * t).toString(16).padStart(2, '0')).join('');
+export const matBg = lv => { const c = MAT_BG[lv] || MAT_BG[0]; return `<i class="mbg" style="background:linear-gradient(160deg,${mix(c, '#FFFFFF', .55)} 0,${c} 55%,${mix(c, '#3A1F08', .3)} 100%)"></i>`; };
+export const slotIcon = s => !s ? '' : LEVELLED.has(s.id) ? matBg(levelOf(s)) + iconOf(visualId(s.id, levelOf(s))) + lvBadge(levelOf(s)) + (isCracked(s) ? CRACK : '') : iconOf(s.id);
 export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(`../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' || ITEMS[id]?.crop || ITEMS[id]?.food?.buff ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
 
 export class Hud {
@@ -105,9 +131,9 @@ export class Hud {
   skin(k){ document.body.classList.remove('skin-a', 'skin-b', 'skin-c'); document.body.classList.add('skin-' + k); store.set('fc-skin', k); document.querySelectorAll('#skins button').forEach(b => b.classList.toggle('on', b.dataset.s === k)); }
   syncSet(){ $('lTh').classList.toggle('on', i18n.lang === 'th'); $('lEn').classList.toggle('on', i18n.lang === 'en'); $('sOn').classList.toggle('on', this.g.sound.on); $('sOff').classList.toggle('on', !this.g.sound.on); $('mOn').classList.toggle('on', this.g.music.on); $('mOff').classList.toggle('on', !this.g.music.on);
     const L = this.g.look; if (L){ document.querySelectorAll('#gfxStyle button').forEach(b => b.classList.toggle('on', b.dataset.v === L.style)); document.querySelectorAll('#gfxQ button').forEach(b => b.classList.toggle('on', b.dataset.v === L.q)); } }
-  slotHtml(s){ if (!s) return ''; const it = ITEMS[s.id], k = it.dur && s.d !== undefined ? s.d / it.dur : 1;
-    const bar = k < 1 ? `<i class="dur"><u style="width:${Math.max(4, k * 100).toFixed(0)}%;background:${k > .5 ? '#6BCB4F' : k > .2 ? '#FFC94D' : '#E5484D'}"></u></i>` : '';   // wear bar, shown once used
-    return iconOf(s.id) + (it.stack > 1 ? `<b class="n">${s.n}</b>` : '') + bar; }
+  slotHtml(s){ if (!s) return ''; const it = slotItem(s), k = it.dur && s.d !== undefined ? s.d / it.dur : 1, warn = k <= TUNING.upgrade.durability.warnFraction;
+    const bar = k < 1 ? `<i class="dur"><u style="width:${Math.max(4, k * 100).toFixed(0)}%;background:${warn ? '#F08A24' : k > .5 ? '#6BCB4F' : k > .2 ? '#FFC94D' : '#E5484D'}"></u></i>` : '';   // wear bar, shown once used; orange near cracking (SPEC 2c)
+    return slotIcon(s) + (it.stack > 1 ? `<b class="n">${s.n}</b>` : '') + bar; }
   slots(){
     const inv = this.g.inv;
     for (let i = 0; i < HOTBAR; i++){ const c = this.bar.children[i]; c.innerHTML = this.slotHtml(inv.slots[i]); c.classList.toggle('on', i === inv.sel); c.classList.toggle('none', !inv.slots[i]); }
@@ -131,7 +157,7 @@ export class Hud {
     RECIPES.forEach(r => { if (Object.keys(r.need).some(i => ITEMS[i] && ITEMS[i].rare && !inv.count(i))) return;   // recipes needing a material not found yet stay hidden
       if (r.needsCard && !cards.has(r.needsCard)) return;
       const ok = inv.canCraft(r), d = document.createElement('button'); d.className = 'recipe' + (ok ? ' ok' : '');
-      d.innerHTML = `<span class="out">${iconOf(r.out)}${r.n > 1 ? `<b class="n">${r.n}</b>` : ''}</span><span class="eq">=</span>` + Object.entries(r.need).map(([id, n]) => `<span class="ing ${inv.count(id) >= n ? 'have' : 'miss'}">${iconOf(id)}<b class="n">${inv.count(id)}/${n}</b></span>`).join('');
+      d.innerHTML = `<span class="out">${iconOf(visualId(r.out, 0))}${r.n > 1 ? `<b class="n">${r.n}</b>` : ''}</span><span class="eq">=</span>` + Object.entries(r.need).map(([id, n]) => `<span class="ing ${inv.count(id) >= n ? 'have' : 'miss'}">${iconOf(id)}<b class="n">${inv.count(id)}/${n}</b></span>`).join('');
       d.onclick = () => { if (inv.craft(r)){ this.g.sound.play('star'); this.g.track('craft', { item: r.out, n: r.n }); this.drawCraft(); } else { this.g.sound.play('no'); d.classList.remove('no'); void d.offsetWidth; d.classList.add('no'); } };
       el.appendChild(d); });
   }

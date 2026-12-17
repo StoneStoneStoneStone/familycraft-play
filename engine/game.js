@@ -18,6 +18,7 @@ import { clay } from './fx/materials.js';
 import { SoftLook } from './fx/softlook.js';
 import { SoftGrass } from './fx/softgrass.js';
 import { Inventory, ITEMS, HOTBAR } from './items/items.js';
+import { loadInv, visualId, levelOf, INV_V } from './items/levels.js';
 import { CHARACTERS, OLD_AVATAR, loadCharacter, Animator } from './entity/character.js';
 import { SwordFx } from './fx/sword-fx.js';
 import { Player } from './entity/player.js';
@@ -64,8 +65,8 @@ export class Game {
     // A dungeon visit can record progress before the home world has ever been created.
     if (room.id === 'home' && saved && !saved.world && !saved.rv) saved = null;
     if (saved && room.migrate){ const m = room.migrate(saved); if (m !== saved){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); saved = m; } }   /* a room that can carry an old save forward (home v5 -> v6 keeps what the family built) */
-    if (saved && (saved.rv || 1) !== (room.saveVer || 1)){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); const kept = { inv: saved.inv }; for (const k of room.carry || []) if (saved[k] !== undefined) kept[k] = saved[k]; saved = kept; }   // the room was rebuilt bigger: keep the old save aside, start a fresh world, but carry the inventory and the room's carry keys (no world, player, drops, farm or clock, so the player spawns on the pier)
-    this.inv = new Inventory(this.bus, saved ? saved.inv : room.start);
+    if (saved && (saved.rv || 1) !== (room.saveVer || 1)){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); const kept = { inv: saved.inv, invV: saved.invV }; for (const k of room.carry || []) if (saved[k] !== undefined) kept[k] = saved[k]; saved = kept; }   // the room was rebuilt bigger: keep the old save aside, start a fresh world, but carry the inventory and the room's carry keys (no world, player, drops, farm or clock, so the player spawns on the pier)
+    this.inv = new Inventory(this.bus, saved ? loadInv(saved) : room.start);   /* loadInv: old tier ids -> { base, lv } once (item levels, SPEC 3) */
     this.coins = this.coins || new Coins(this); this.day = this.day || new Clock(this); this.day.show(room.id === 'home'); this.net = new Net(this); this.player = new Player(this); this.hud = new Hud(this);
     this.inv.collectCoins = n => { this.coins.add(n, 'dungeon_loot'); return n; };
     this.telemetry = new Telemetry({ profile: store.get('fc-profile', 'child'), room: room.id });
@@ -110,7 +111,7 @@ export class Game {
   toggleView(){ return;   // first-person view is off for now (owner, 2026-11-26)
     const m = this.cam.toggle(); if (m === 'first') this.cam.yaw = this.player.face; this.hud.view(m); this.track('setting_change', { key: 'view', value: m }); }
   saveSoon(){ this.saveT = 1.5; }
-  holding(){ const s = this.inv.slots[this.inv.sel]; return s ? s.id : 'hand'; }
+  holding(){ const s = this.inv.slots[this.inv.sel]; return s ? visualId(s.id, levelOf(s)) : 'hand'; }   /* the look of the held item: sword Lv3 shows (and sends) sword_iron */
   applySnapshot(m){ if (this.room.applySnapshot) this.room.applySnapshot(this, m); this.world.dirty = true; this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); }
   save(){
     if (!this.room.persist) return;
@@ -124,7 +125,7 @@ export class Game {
       return;
     }
     const P = this.player;
-    store.set(key, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(),
+    store.set(key, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), invV: INV_V, drops: this.drops.save(),
       player: { x: P.body.x, z: P.body.z, hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: P.face },
       farm: this.farm.save(), learnedCrops, ...(this.room.id === 'home' && { cropSeedsGift: true }), ...this.room.save(this) });
   }

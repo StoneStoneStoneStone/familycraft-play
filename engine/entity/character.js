@@ -95,7 +95,7 @@ function swordPaint(mat, SW){ if (SWP[mat]) return SWP[mat];
       for (let i = 0; i < 12; i++){ const px = R() * w, py = R() * h; x.fillStyle = 'rgba(255,255,255,.9)'; x.fillRect(px - 3, py - .5, 7, 1.2); x.fillRect(px - .5, py - 3, 1.2, 7); } }
     if (kind !== 'wood'){ x.fillStyle = 'rgba(255,255,255,.35)'; for (let k = 0; k < 6; k++) x.fillRect(k * w / 6 - 1, 0, 2.5, h); }   // bright facet edges
   };
-  const kind = { wood: 'wood', stone: 'stone', iron: 'metal', silver: 'metal', copper: 'copper', gold: 'gold', diamond: 'diamond' }[mat] || 'metal';
+  const kind = { plain: 'wood', wood: 'wood', stone: 'stone', iron: 'metal', silver: 'metal', copper: 'copper', gold: 'gold', diamond: 'diamond' }[mat] || 'metal';
   const m = (tex, rough, metal, extra) => new THREE.MeshStandardMaterial(Object.assign({ map: tex, roughness: rough, metalness: metal, flatShading: true }, extra || {}));
   const shiny = kind === 'wood' || kind === 'stone' ? 0 : kind === 'diamond' ? .05 : .35;
   const blade = m(cv(192, 384, (x, w, h) => paint(SW.blade, x, w, h, kind)), kind === 'wood' ? .7 : kind === 'stone' ? .85 : kind === 'diamond' ? .12 : .32, shiny, kind === 'diamond' ? { emissive: '#7FF0F5', emissiveIntensity: .12 } : null);

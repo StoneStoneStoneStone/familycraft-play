@@ -1,0 +1,213 @@
+/* Uncle Buffy's forge, layout A (familycraft-home/upgrade-system/FORGE-SCREEN.md B). Every box is (x,y,w,h) on an 844 x 390 board,
+   scaled to the screen by engine/ui/forge.js. Ink #3A1F08, Cream #F5E6D3, Paper #FFF8EC, Sun #FFC94D, Oak #B57A4E, basalt #302D2B/#53504A. No purple. */
+#forgeP{position:fixed;inset:0;z-index:60;display:none;background:#302D2B;overflow:hidden;color:#3A1F08;font:600 14px/1.25 var(--fc-font-body,Prompt,sans-serif);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#forgeP.on{display:block}
+/* the forge behind the board: soft-focus and a little darker while choosing (Uncle Buffy isn't the subject), sharp on the hammer stage (owner 2026-12-10) */
+#forgeP::before{content:'';position:absolute;inset:-24px;background:url(../img/forge/bg.webp) center/cover no-repeat;filter:blur(7px) brightness(.72) saturate(.9);transition:filter .35s ease}
+#forgeP.staging::before{filter:none}
+#forgeP .fs{position:absolute;left:50%;top:50%;width:844px;height:390px;transform-origin:50% 50%}
+#forgeP button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#forgeP .plaque{background:#F5E6D3;border:3px solid #3A1F08;border-radius:12px;box-shadow:0 3px 0 rgba(58,31,8,.55)}
+#forgeP .paper{background:#FFF8EC;border:3px solid #3A1F08;border-radius:12px;box-shadow:0 3px 0 rgba(58,31,8,.55)}
+#forgeP .mi{display:inline-flex;width:22px;height:22px;vertical-align:-6px;margin:0 2px}
+#forgeP .mi>*{width:100%;height:100%;object-fit:contain}
+#forgeP em{font-style:normal;color:#B8341F}
+#forgeP small{font-size:12px;font-weight:500}
+
+/* top band */
+#forgeP .tabs{position:absolute;left:16px;top:8px;display:flex;gap:8px}
+#forgeP .tab{width:152px;height:48px;border:3px solid #3A1F08;border-radius:12px;background:#B57A4E;color:#FFF8EC;font:700 17px/1 var(--fc-font-head,Mitr,sans-serif);box-shadow:0 3px 0 #3A1F08}
+#forgeP .tab.on{background:#FFC94D;color:#3A1F08;transform:translateY(2px);box-shadow:0 1px 0 #3A1F08}
+#forgeP .status{position:absolute;left:496px;top:8px;width:272px;height:48px;margin:0;display:flex;align-items:center;padding:0 10px;box-sizing:border-box;background:#FFF8EC;border:3px solid #3A1F08;border-radius:12px;font-size:13px;line-height:1.15;overflow:hidden}
+#forgeP .back{position:absolute;left:776px;top:8px;width:48px;height:48px;padding:8px;border:3px solid #3A1F08;border-radius:12px;background:#F5E6D3;box-shadow:0 3px 0 #3A1F08;z-index:5}
+#forgeP .back svg{width:100%;height:100%}
+
+/* body boxes */
+#forgeP .body{position:absolute;inset:0;pointer-events:none}
+#forgeP .body>*,#forgeP .body .mid>*,#forgeP .body .right>*{pointer-events:auto}
+#forgeP .anvil{pointer-events:none!important}
+#forgeP .mid,#forgeP .right{display:contents}
+#forgeP .bag{position:absolute;left:16px;top:64px;width:192px;height:312px;box-sizing:border-box;padding:6px;background:rgba(245,230,211,.92);border:3px solid #3A1F08;border-radius:14px;overflow-y:auto;overscroll-behavior:contain}
+#forgeP .grid{display:grid;grid-template-columns:repeat(3,48px);gap:8px;padding:2px}
+#forgeP .tile{position:relative;width:48px;height:48px;padding:4px;border:3px solid #3A1F08;border-radius:10px;background:#FFF8EC;display:grid;place-items:center}
+#forgeP .tile>svg:first-child,#forgeP .tile>img{width:36px;height:36px;object-fit:contain}
+#forgeP .tile.on{background:#FFC94D;box-shadow:0 0 0 3px #FFF8EC,0 0 0 6px #3A1F08}
+#forgeP .tile.crk{box-shadow:0 0 0 3px #F08A24}
+#forgeP .tile.on.crk{box-shadow:0 0 0 3px #F08A24,0 0 0 6px #3A1F08}
+#forgeP .tile b.lvb{position:absolute;left:-10px;top:-11px;width:28px;height:28px;z-index:3;pointer-events:none}
+#forgeP .tile img.pic,#forgeP .tile>svg:not(.crack){position:relative;z-index:1}
+#forgeP .tile svg.crack{position:absolute;inset:4px;width:36px;height:36px}
+#forgeP .empty{margin:8px 4px;font:700 15px/1.3 var(--fc-font-head,Mitr,sans-serif);text-align:center}
+
+#forgeP .anvil{position:absolute;left:216px;top:64px;width:352px;height:144px;pointer-events:none}
+#forgeP .anvil .pv{position:absolute;width:64px;height:64px;padding:6px;box-sizing:border-box;background:rgba(255,248,236,.92);border:3px solid #3A1F08;border-radius:14px;top:68px}
+#forgeP .anvil .pv>*{width:100%;height:100%;object-fit:contain}
+#forgeP .anvil .now{left:24px}
+#forgeP .anvil .arr{position:absolute;left:112px;top:80px;width:128px;height:40px;filter:drop-shadow(0 3px 0 rgba(58,31,8,.6))}
+#forgeP .anvil .arr svg{width:100%;height:100%}
+#forgeP .anvil .next{right:24px;background:#FFC94D}
+#forgeP .anvil .now:only-child{left:24px}
+#forgeP .anvil .pv b.lvb,#forgeP .anvil .pv svg.crack,#forgeP .anvil .pv i.mbg{display:none}
+#forgeP .name{position:absolute;left:216px;top:216px;width:296px;height:48px;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 10px;font:700 17px/1 var(--fc-font-head,Mitr,sans-serif);white-space:nowrap;overflow:hidden}
+#forgeP .lvs{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-size:15px}
+#forgeP .lvs b.lvb,#forgeP .stage .cap b.lvb{position:relative;display:inline-block;width:30px;height:30px;vertical-align:middle}
+#forgeP .lvs b.lvb i,#forgeP .stage .cap b.lvb i{font-size:14px}
+#forgeP i.lv0{font:800 13px/1 var(--fc-font-head,Fredoka,sans-serif);font-style:normal;padding:3px 5px;border-radius:7px;background:#CDBFAE;box-shadow:0 0 0 2px #3A1F08}
+#forgeP .ben{position:absolute;left:216px;top:272px;width:352px;height:48px;box-sizing:border-box;padding:3px 10px;font-size:13px;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#forgeP .tray{position:absolute;left:216px;top:328px;width:352px;height:48px;display:flex;gap:0}
+#forgeP .chip{position:relative;width:48px;height:48px;padding:3px;border:3px solid #3A1F08;border-radius:10px;background:#FFF8EC}
+#forgeP .chip img{width:100%;height:100%;object-fit:contain}
+#forgeP .chip .tb{position:absolute;left:-2px;top:-4px;min-width:15px;height:15px;border-radius:5px;background:#3A1F08;color:#FFF8EC;font:800 11px/15px var(--fc-font-head,Fredoka,sans-serif);text-align:center}
+#forgeP .chip .st{position:absolute;right:-4px;bottom:-4px;width:17px;height:17px}
+#forgeP .chip .st svg{width:100%;height:100%}
+#forgeP .chip.ok{background:#FFF8EC;border-color:#3A1F08}
+#forgeP .chip.short{background:#E8DCCB}
+#forgeP .chip.low{background:#B7AFA6;filter:grayscale(.85);opacity:.75}
+#forgeP .chip.on{background:#FFC94D;transform:translateY(-6px);box-shadow:0 6px 0 #3A1F08;z-index:2}
+
+#forgeP .gauge{position:absolute;left:576px;top:64px;width:248px;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:6px;padding:0 10px}
+#forgeP .gauge .heads{display:flex;gap:2px}
+#forgeP .gauge .heads svg{width:30px;height:24px}
+#forgeP .gauge b{margin-left:auto;font:700 18px/1 var(--fc-font-head,Mitr,sans-serif)}
+#forgeP .tone-leaf b{color:#2F8A3A}#forgeP .tone-sun b{color:#C88A1C}#forgeP .tone-oak b{color:#9A5A2A}#forgeP .tone-ink b{color:#3A1F08}
+#forgeP .gauge.off{opacity:.6}
+#forgeP .luck{position:absolute;left:576px;top:128px;width:48px;height:48px;padding:3px;border:3px dashed #3A1F08;border-radius:12px;background:rgba(245,230,211,.9)}
+#forgeP .luck.on{border-style:solid;background:#E8F5D6}
+#forgeP .luck.off{opacity:.5}
+#forgeP .luck img{width:100%;height:100%;object-fit:contain}
+#forgeP .luck .dash{display:block;width:22px;height:22px;margin:auto;border-radius:50%;border:2.5px dashed #477B4C}
+#forgeP .luckL{position:absolute;left:632px;top:128px;width:192px;height:48px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:0 10px;background:#F5E6D3;border:3px solid #3A1F08;border-radius:12px}
+#forgeP .luckL b{font:700 15px/1.1 var(--fc-font-head,Mitr,sans-serif)}
+#forgeP .cost{position:absolute;left:576px;top:184px;width:248px;height:72px;box-sizing:border-box;padding:5px 10px;font-size:13px;line-height:1.3;overflow:auto}
+#forgeP .nums{position:absolute;left:576px;top:264px;width:248px;height:48px;border:3px solid #3A1F08;border-radius:12px;background:#F5E6D3;font:700 15px/1 var(--fc-font-head,Mitr,sans-serif);box-shadow:0 3px 0 #3A1F08}
+#forgeP .go{position:absolute;left:576px;top:320px;width:248px;height:56px;display:flex;align-items:center;justify-content:center;gap:8px;border:3px solid #3A1F08;border-radius:14px;background:#FFC94D;box-shadow:0 4px 0 #B57A4E,0 6px 0 #3A1F08;font:800 20px/1 var(--fc-font-head,Mitr,sans-serif)}
+#forgeP .go svg{width:34px;height:34px}
+#forgeP .go:active{transform:translateY(3px);box-shadow:0 1px 0 #B57A4E,0 3px 0 #3A1F08}
+#forgeP .go.off{background:#D8CCBC;color:#7A6A58;box-shadow:0 3px 0 #3A1F08;cursor:default}
+#forgeP .numsP{position:absolute;left:216px;top:72px;width:352px;height:248px;box-sizing:border-box;padding:14px 66px 10px 16px;z-index:4}
+#forgeP .numsP .x{position:absolute;right:8px;top:8px;width:48px;height:48px;padding:9px;border:3px solid #3A1F08;border-radius:12px;background:#F5E6D3}
+#forgeP .numsP table{width:100%;border-collapse:collapse;font-size:14px}
+#forgeP .numsP td{padding:4px 2px;border-bottom:2px dotted rgba(58,31,8,.3)}
+#forgeP .numsP td+td{text-align:right;font-weight:800}
+#forgeP .numsP .tot td{font:800 16px/1.2 var(--fc-font-head,Mitr,sans-serif);border:0;padding-top:8px}
+
+/* refine */
+#forgeP .rlist{display:flex;flex-direction:column;gap:8px}
+#forgeP .rrow{flex:none;height:48px;display:flex;align-items:center;gap:6px;padding:0 8px;border:3px solid #3A1F08;border-radius:10px;background:#FFF8EC;text-align:left;font-size:13px}
+#forgeP .rrow .mi{width:30px;height:30px;vertical-align:0}
+#forgeP .rrow b{margin-left:auto}
+#forgeP .rrow.on{background:#FFC94D}
+#forgeP .frec{position:absolute;left:216px;top:64px;width:352px;height:200px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;padding:8px}
+#forgeP .fing{display:flex;flex-direction:column;align-items:center;width:84px;text-align:center}
+#forgeP .fing .mi{width:52px;height:52px}
+#forgeP .fing b{font:800 18px/1.1 var(--fc-font-head,Fredoka,sans-serif)}
+#forgeP .fing small{font-size:11px;line-height:1.15}
+#forgeP .fing.miss b{color:#B8341F}
+#forgeP .fing.out .mi{width:60px;height:60px}
+#forgeP .plus,#forgeP .arrow{font:800 22px/1 var(--fc-font-head,Fredoka,sans-serif);font-style:normal}
+#forgeP .tip{position:absolute;left:216px;top:280px;width:352px;min-height:48px;box-sizing:border-box;margin:0;padding:10px 12px;font:600 15px/1.3 var(--fc-font-head,Mitr,sans-serif)}
+#forgeP .sum{position:absolute;left:576px;top:64px;width:248px;height:56px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 10px;font:700 16px/1.1 var(--fc-font-head,Mitr,sans-serif)}
+#forgeP .sum .mi{width:36px;height:36px}
+#forgeP .fuel{position:absolute;left:576px;top:128px;width:120px;height:48px;display:flex;align-items:center;justify-content:center;gap:2px;border:3px solid #3A1F08;border-radius:12px;background:#F5E6D3;font-size:13px}
+#forgeP .fuel.f2{left:704px}
+#forgeP .fuel.on,#forgeP .bt.on{background:#FFC94D}
+#forgeP .batches{position:absolute;left:576px;top:184px;width:248px;height:48px;display:flex;gap:8px}
+#forgeP .bt{flex:72px 0 0;height:48px;border:3px solid #3A1F08;border-radius:12px;background:#F5E6D3;font:800 16px/1 var(--fc-font-head,Fredoka,sans-serif)}
+#forgeP .bt:last-child{flex-basis:88px;font-family:var(--fc-font-head,Mitr,sans-serif);font-size:15px}
+#forgeP .batches~.cost{top:240px}
+/* repair */
+#forgeP .usebar{position:absolute;left:216px;top:272px;width:352px;height:48px;box-sizing:border-box;overflow:hidden;padding:0}
+#forgeP .usebar i{position:absolute;left:0;top:0;bottom:0}
+#forgeP .usebar .after{background:#BFE3A8}
+#forgeP .usebar .now{background:#6BCB4F}
+#forgeP .usebar b{position:relative;display:flex;height:100%;align-items:center;justify-content:center;font:800 16px/1 var(--fc-font-head,Fredoka,sans-serif)}
+
+/* the anvil stage */
+#forgeP.staging .tabs,#forgeP.staging .status{display:none}
+#forgeP .stage{display:none;position:absolute;inset:0}
+#forgeP.staging .stage{display:block;cursor:pointer}
+/* Option 2 over-the-shoulder (stage-ad/STAGE-AD.md, owner pick 2026-12-10). Boxes x,y,w,h on the 844 x 390 board.
+   Backdrop = GPT plate with the anvil top centred near (397,260); 3D Buffy canvas 0,0,600,390; rail 600,20,228,352 (widened from 208 so the change line fits). */
+#forgeP.staging .stage{background:url(../img/forge/stage/backdrop-noanvil.webp) center/100% 100% no-repeat}
+#forgeP .stage::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 340px 300px at -40px 300px,rgba(255,150,60,.55),rgba(255,120,40,.18) 55%,transparent 75%);mix-blend-mode:screen}   /* warm light from the left so the left side isn't empty (A+C, owner 2026-12-18) */
+#forgeP .stage .anvil3{position:absolute;left:196px;top:238px;width:408px;height:152px;background:url(../img/forge/stage/anvil.webp) center/100% 100% no-repeat;pointer-events:none}   /* anvil cut from the plate (backdrop minus backdrop-noanvil) so Buffy stands behind it */
+#forgeP.staging .back{left:16px;top:16px}
+#forgeP .stage.a3d .anvil3{display:none}   /* the 3D anvil is drawn in the Buffy scene */
+#forgeP .stage canvas.buffy{position:absolute;left:0;top:0;width:600px;height:390px;pointer-events:none}
+#forgeP .stage .piece{position:absolute;left:318px;top:202px;width:160px;height:64px}   /* the item lies on the anvil's top face (owner 2026-12-17: no floating, it must make sense) */
+#forgeP .stage .piece::before{content:'';position:absolute;left:24px;right:24px;bottom:12px;height:14px;border-radius:50%;background:rgba(30,18,8,.5);filter:blur(4px)}
+#forgeP .stage .pv{position:absolute;inset:0;display:grid;place-items:center}
+#forgeP .stage .pv>*{width:100px;height:100px;object-fit:contain;transform:rotate(48deg) scale(1,.72);filter:drop-shadow(0 3px 0 rgba(58,31,8,.35))}
+#forgeP .stage .paint{clip-path:inset(0 100% 0 0)}
+#forgeP .stage .hstar{position:absolute;left:128px;top:6px;width:32px;height:32px}
+#forgeP .stage .hstar .lvb{position:relative;display:block;width:32px;height:32px}
+#forgeP .stage .piece.hit{animation:fgHit .32s ease-out}
+@keyframes fgHit{0%{transform:none}30%{transform:translateY(5px) scale(1.05,.92)}100%{transform:none}}
+#forgeP .stage .piece.hop{animation:fgHop var(--ms,720ms) ease-out}
+/* the item flies in: on stage open it arcs down from the item card onto the anvil and lands with a bump;
+   on success the new item stands up, leaps toward the viewer with a spin and a warm glow, then lies back down (owner 2026-12-18: no plain pop-in) */
+#forgeP .stage .piece.enter{animation:fgEnter var(--ems,620ms) cubic-bezier(.3,.6,.4,1) both}
+@keyframes fgEnter{0%{transform:translate(300px,-170px) scale(.55);opacity:0}15%{opacity:1}72%{transform:translate(0,0) scale(1.06,.9)}86%{transform:translate(0,-8px) scale(.98,1.03)}100%{transform:none}}
+#forgeP .stage .piece.enter .pv>*{animation:fgSpinIn var(--ems,620ms) ease-out both}
+@keyframes fgSpinIn{0%{transform:rotate(-260deg) scale(.8)}72%,100%{transform:rotate(48deg) scale(1,.72)}}
+#forgeP .stage .piece.launch{animation:fgLaunch var(--ms,1100ms) cubic-bezier(.25,.7,.35,1) both;z-index:4}
+@keyframes fgLaunch{0%{transform:none}32%{transform:translateY(var(--hop,-84px)) scale(1.55)}62%{transform:translateY(calc(var(--hop,-84px) * .9)) scale(1.6)}100%{transform:none}}
+#forgeP .stage .piece.launch .pv.now>*{animation:fgStand var(--ms,1100ms) ease-in-out both}
+@keyframes fgStand{0%{transform:rotate(48deg) scale(1,.72)}30%{transform:rotate(-10deg) scale(1)}62%{transform:rotate(370deg) scale(1)}84%,100%{transform:rotate(408deg) scale(1,.72)}}
+#forgeP .stage .piece.launch::after{content:'';position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px;border-radius:50%;z-index:-1;pointer-events:none;background:radial-gradient(circle,rgba(255,244,200,.95),rgba(255,196,90,.55) 38%,rgba(255,140,40,0) 70%);animation:fgGlow var(--ms,1100ms) ease-out both}
+@keyframes fgGlow{0%{transform:scale(.2);opacity:0}30%{transform:scale(1.15);opacity:1}70%{opacity:.8}100%{transform:scale(1.4);opacity:0}}
+@keyframes fgHop{0%{transform:none}35%{transform:translateY(var(--hop,-16px)) scale(1.06)}70%{transform:translateY(0)}100%{transform:none}}
+/* hit sparks, same style as the sword hit the owner picked (B, 2026-12-09): hot streaks that point where they fly, a quick flash and a thin ring, plus a few falling embers. They start where the hammer meets the work. */
+#forgeP .sparks{position:absolute;left:50%;top:var(--sy,66%);width:0;height:0;z-index:3;pointer-events:none}
+#forgeP .sparks i{position:absolute;left:0;top:-1.5px;width:var(--len,26px);height:5px;margin-top:-1px;border-radius:5px;transform-origin:0 50%;background:linear-gradient(90deg,rgba(255,170,60,.2),#FFB43A 30%,#FFF4C2 75%,#FFFFFF);box-shadow:0 0 0 1px rgba(90,40,8,.55),0 0 10px 3px rgba(255,130,30,.85);animation:fgSpark 280ms cubic-bezier(.2,.7,.3,1) forwards}
+#forgeP .sparks i.em{width:7px;height:7px;top:-3.5px;border-radius:50%;background:#FFD66A;box-shadow:0 0 0 1px rgba(90,40,8,.5),0 0 8px 2px rgba(255,130,30,.9);animation-name:fgEmber;animation-timing-function:cubic-bezier(.3,.4,.6,1)}
+#forgeP .sparks b{position:absolute;left:-45px;top:-45px;width:90px;height:90px;border-radius:50%;pointer-events:none}
+#forgeP .sparks b.fl{background:radial-gradient(circle,#FFFBEA 0,rgba(255,214,110,.9) 30%,rgba(255,140,40,0) 70%);animation:fgFlash 160ms ease-out forwards}
+#forgeP .sparks b.rg{border:3.5px solid #FFE08A;box-shadow:0 0 8px rgba(255,170,60,.8);animation:fgRing 260ms ease-out forwards}
+@keyframes fgSpark{0%{transform:rotate(var(--r)) translateX(4px) scaleX(.5);opacity:1}55%{opacity:1}100%{transform:rotate(var(--r)) translateX(var(--d)) scaleX(.8);opacity:0}}
+@keyframes fgEmber{0%{transform:translate(0,0);opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
+@keyframes fgFlash{0%{transform:scale(.3);opacity:1}100%{transform:scale(1.5);opacity:0}}
+@keyframes fgRing{0%{transform:scale(.2);opacity:1}100%{transform:scale(1.9);opacity:0}}
+#forgeP .stars{position:absolute;left:50%;top:50%;width:0;height:0}
+#forgeP .stars i{position:absolute;width:22px;height:22px;margin:-11px;transform:rotate(var(--a)) translateY(-46px) rotate(calc(-1 * var(--a)));animation:fgStar .7s ease-out both}
+#forgeP .stars i svg{width:100%;height:100%}
+@keyframes fgStar{0%{opacity:0;transform:rotate(var(--a)) translateY(-30px) rotate(calc(-1 * var(--a))) scale(.3)}100%{opacity:1}}
+/* the oak rail: GPT board, corners (nails) kept by border-image */
+#forgeP .stage .rail{position:absolute;left:600px;top:20px;width:228px;height:352px;box-sizing:border-box;border:34px solid transparent;border-image:url(../img/forge/stage/rail.webp) 70 fill / 34px stretch;filter:drop-shadow(0 4px 0 rgba(58,31,8,.6))}
+#forgeP .stage .rail>div{position:absolute;inset:-18px;display:flex;flex-direction:column;gap:10px}
+#forgeP .stage .out,#forgeP .stage.done .tap{display:none!important}
+#forgeP .stage.done .out{display:flex!important}
+#forgeP .stage .head{display:flex;align-items:center;gap:8px}
+#forgeP .stage .tile{position:relative;flex:none;width:60px;height:60px;border:3px solid #3A1F08;border-radius:12px;overflow:hidden;display:grid;place-items:center;box-shadow:0 3px 0 rgba(58,31,8,.55)}
+#forgeP .stage .tile .mbg{position:absolute;inset:0}
+#forgeP .stage .tile>img,#forgeP .stage .tile>svg{position:relative;width:46px;height:46px;object-fit:contain}
+#forgeP .stage .tile .lvb{position:absolute;left:-2px;top:-2px;width:24px;height:24px}
+#forgeP .stage .tile .lvb i{font-size:11px}
+#forgeP .stage .iname,#forgeP .stage .o1{margin:0;padding:6px 8px;background:#FFF8EC;border:3px solid #3A1F08;border-radius:10px;font:700 14px/1.3 var(--fc-font-head,Mitr,sans-serif);color:#3A1F08}
+#forgeP .stage .iname{flex:1;min-width:0;font-size:13px}
+#forgeP .stage .iname i,#forgeP .stage .o1 i{font-style:normal;margin:0 4px;color:#B57A4E}
+#forgeP .stage .iname i{display:block;margin:0;line-height:1}
+#forgeP .stage .pips{display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 6px;background:rgba(58,31,8,.35);border-radius:12px}
+#forgeP .stage .pp{display:flex;gap:4px}
+#forgeP .stage .pp i{width:42px;height:42px;background:url(../img/forge/stage/pip-off.webp) center/contain no-repeat}
+#forgeP .stage .pp i.on{background-image:url(../img/forge/stage/pip-on.webp);animation:fgPip .28s ease-out}
+@keyframes fgPip{0%{transform:scale(.6)}60%{transform:scale(1.15)}100%{transform:none}}
+#forgeP .stage .cnt{font:800 20px/1 var(--fc-font-head,Fredoka,sans-serif);color:#FFF8EC;-webkit-text-stroke:4px #3A1F08;paint-order:stroke fill}
+#forgeP .stage .say{position:relative;margin:0 0 0 0;min-height:52px;padding:8px 10px;box-sizing:border-box;background:#FFF8EC;border:3px solid #3A1F08;border-radius:14px;display:flex;align-items:center;font:700 15px/1.3 var(--fc-font-head,Mitr,sans-serif)}
+/* Buffy's line: round face + box, no tail (owner pick 2026-12-18, a tail poking into the oak frame looked odd) */
+#forgeP .stage .say{border-color:#6b3d17;padding-left:62px;min-height:56px}
+#forgeP .stage .say::before{content:'';position:absolute;left:6px;top:50%;transform:translateY(-50%);width:46px;height:46px;box-sizing:border-box;border:3px solid #6b3d17;border-radius:50%;background:#e9d3b0 url(../img/forge/stage/buffy-face.webp) center/cover}
+#forgeP .stage .btnimg{margin:0;min-height:56px;display:flex;align-items:center;justify-content:center;border:0;padding:0 8px 6px;background:center/100% 100% no-repeat;font:700 19px/1 var(--fc-font-head,Mitr,sans-serif);color:#3A1F08}
+#forgeP .stage .btnimg.sun{background-image:url(../img/forge/stage/btn-sun.webp)}
+#forgeP .stage .btnimg.sun:active{background-image:url(../img/forge/stage/btn-sun-press.webp)}
+#forgeP .stage .btnimg.cream{background-image:url(../img/forge/stage/btn-cream.webp)}
+#forgeP .stage .go{position:static;left:auto;top:auto;width:auto;height:auto;margin-top:auto;pointer-events:none;box-shadow:none}
+#forgeP .stage .oh{margin:0;text-align:center;font:800 24px/1.2 var(--fc-font-head,Mitr,sans-serif);color:#FFF8EC;-webkit-text-stroke:5px #3A1F08;paint-order:stroke fill}
+#forgeP .stage.win .oh{color:#FFC94D}
+#forgeP .stage .o2{margin:0;padding:6px 8px;background:rgba(255,248,236,.92);border:3px solid #3A1F08;border-radius:10px;font:600 14px/1.35 var(--fc-font-body,Prompt,sans-serif)}
+#forgeP .stage .osay{font-size:14px}
+#forgeP .stage .obtn{margin-top:auto;display:flex;gap:6px}
+#forgeP .stage .obtn .btnimg{flex:1;font-size:17px}
+#forgeP .stage .obtn .b-back{flex:.8}
+#forgeP .stage.done{cursor:default}
+@media (prefers-reduced-motion:reduce){#forgeP .stage .piece.hit,#forgeP .stage .piece.hop,#forgeP .stage .piece.enter,#forgeP .stage .piece.enter .pv>*,#forgeP .stage .piece.launch,#forgeP .stage .piece.launch .pv.now>*,#forgeP .stage .piece.launch::after,#forgeP .stars i,#forgeP .stage .pp i.on{animation:none}#forgeP .sparks{display:none}}

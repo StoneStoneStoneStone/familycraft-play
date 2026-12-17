@@ -323,3 +323,12 @@ html body #hint#hint .hIcon{position:absolute;left:-14px;top:50%;width:76px;heig
   html body #hint#hint.hasIcon .hHead{left:44px}
   html body #hint#hint .hIcon{width:54px;height:54px;left:-12px}
 }
+
+/* Uncle Buffy's forge: item level badge (top-left, drawn star + number) and an ink crack on cracked items */
+.slot b.lvb{position:absolute;left:-9%;top:-11%;width:46%;height:46%;max-width:30px;max-height:30px;min-width:22px;min-height:22px;z-index:3;pointer-events:none}
+.slot b.lvb svg,b.lvb svg{position:absolute!important;inset:0;width:100%!important;height:100%!important;z-index:1!important}
+b.lvb i{position:absolute;z-index:2;inset:0;display:grid;place-items:center;padding-top:9%;font:800 12px/1 'Fredoka','Baloo 2',sans-serif;font-style:normal;color:#fff;-webkit-text-stroke:2.6px #3A1F08;paint-order:stroke fill}
+.slot i.mbg,#forgeP .tile i.mbg{position:absolute;inset:2px;border-radius:9px;box-shadow:inset 0 3px 0 rgba(255,255,255,.45),inset 0 -4px 0 rgba(58,31,8,.22);z-index:0;pointer-events:none}
+.slot img.pic,.slot>svg:not(.crack){position:relative;z-index:1}
+.slot svg.crack{position:absolute;inset:8%;width:84%;height:84%;z-index:3;pointer-events:none;opacity:.9}
+.slot:has(svg.crack) img.pic,.slot:has(svg.crack)>svg:first-child{filter:grayscale(.75) brightness(.85)}

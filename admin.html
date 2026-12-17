@@ -63,8 +63,9 @@ input.changed{border-color:var(--fc-sun);background:#fff7dc}
 import { snapshot, apply, TUNING, fetchPublished } from './engine/data/tuning.js';
 import { BLOCKS } from './engine/world/voxel.js';
 import { ITEMS, MATS } from './engine/items/items.js';
+import { LEGACY_TIER, LEVELLED, LADDER } from './engine/items/levels.js';
 
-const TH = { hand:'มือเปล่า', sword:'ดาบไม้', sword_stone:'ดาบหิน', sword_iron:'ดาบเหล็ก', sword_copper:'ดาบทองแดง', sword_silver:'ดาบเงิน', sword_gold:'ดาบทอง', sword_diamond:'ดาบเพชร', iron_ore:'แร่เหล็ก', copper_ore:'แร่ทองแดง', silver_ore:'แร่เงิน', diamond_ore:'แร่เพชร', iron:'เหล็ก', copper:'ทองแดง', silver:'เงิน', diamond:'เพชร', axe:'ขวาน', pickaxe:'อีเต้อ', shovel:'พลั่ว', hoe:'จอบ', can:'บัวรดน้ำ', apple:'แอปเปิ้ล', carrot:'แครอท', seeds:'เมล็ด', seeds_waterspinach:'เมล็ดผักบุ้ง', seeds_tomato:'เมล็ดมะเขือเทศ', seeds_corn:'เมล็ดข้าวโพด', waterspinach:'ผักบุ้ง', tomato:'มะเขือเทศ', corn:'ข้าวโพด', gel:'เยลลี่', bed:'เตียง',
+const TH = { cut_stone:'หินตัด', ingot_iron:'แท่งเหล็ก', ingot_copper:'แท่งทองแดง', ingot_silver:'แท่งเงิน', ingot_gold:'แท่งทอง', cut_diamond:'เพชรเจียระไน', ore_lucky_kernel:'แร่เมล็ดเฮง', coal_ore:'ถ่านหิน', hand:'มือเปล่า', sword:'ดาบ', sword_stone:'ดาบหิน', sword_iron:'ดาบเหล็ก', sword_copper:'ดาบทองแดง', sword_silver:'ดาบเงิน', sword_gold:'ดาบทอง', sword_diamond:'ดาบเพชร', iron_ore:'แร่เหล็ก', copper_ore:'แร่ทองแดง', silver_ore:'แร่เงิน', diamond_ore:'แร่เพชร', iron:'เหล็ก', copper:'ทองแดง', silver:'เงิน', diamond:'เพชร', axe:'ขวาน', pickaxe:'อีเต้อ', shovel:'พลั่ว', hoe:'จอบ', can:'บัวรดน้ำ', apple:'แอปเปิ้ล', carrot:'แครอท', seeds:'เมล็ด', seeds_waterspinach:'เมล็ดผักบุ้ง', seeds_tomato:'เมล็ดมะเขือเทศ', seeds_corn:'เมล็ดข้าวโพด', waterspinach:'ผักบุ้ง', tomato:'มะเขือเทศ', corn:'ข้าวโพด', gel:'เยลลี่', bed:'เตียง',
   soil:'ดิน', grass:'หญ้า', stone:'หิน', log:'ท่อนไม้', planks:'ไม้แผ่น', leaves:'ใบไม้', sand:'ทราย', brick:'อิฐ', gold:'ทอง', farmland:'แปลงผัก', farmwet:'แปลงรดน้ำ',
   packed_trail:'ดินทางเดิน', ochre_clay:'ดินเหนียวสีเหลือง', moss_turf:'พรมมอส', pebble_bed:'กรวดลำธาร', basalt:'หินบะซอลต์', shell_limestone:'หินปูนเปลือกหอย', chalk_sand:'ทรายสีงาช้าง', ripple_sand:'ทรายลายคลื่น',
   jelly:'ผึ้งน้ำผึ้ง', beetle:'ด้วงจุด', spiky:'ดอกหนาม', frost:'เจลลี่หิมะ (แผนที่หิมะ)' };
@@ -246,6 +247,7 @@ const hitsToKill = (dmg, hp) => Math.ceil(hp / Math.max(.01, dmg));
 const KIND_IDS = Object.keys(D.critters).filter(k => k !== 'frost');
 
 const TABS = [['weapons','อาวุธและเครื่องมือ'],['blocks','บล็อก'],['critters','มอนสเตอร์'],['player','ตัวละคร พลังงาน มินิเกม'],['recipes','สูตรประดิษฐ์']];
+TABS.push(['forge', 'ระดับไอเท็ม · เตาลุงบัฟฟี่']);
 TABS.push(['history', 'ประวัติ · เผยแพร่']);
 let tab = (location.hash || '#weapons').slice(1); if (!TABS.some(t => t[0] === tab)) tab = 'weapons';
 const tabsEl = document.getElementById('tabs');
@@ -270,7 +272,9 @@ function render(){
   if (tab === 'weapons'){
     card.insertAdjacentHTML('beforeend', '<h2>อาวุธและเครื่องมือ</h2><p class="lead">พลังโจมตีต่อ 1 ที ระยะตี (1.5 = หนึ่งช่องรอบตัว) และความเร็วขุดของเครื่องมือ ช่องขวามือคำนวณให้ว่าต้องตีกี่ที</p>');
     const tb = tbl(['ไอเท็ม', 'พลังโจมตี', 'ระยะตี', 'ขุดเร็ว ×', 'ใช้ได้ (ครั้ง)', 'ผลลัพธ์']);
+    card.insertAdjacentHTML('beforeend', '<p class="lead">ดาบ เครื่องมือ และบัวรดน้ำ มีระดับ Lv0–7 แล้ว ตัวเลขของพวกนี้อยู่ที่แท็บ <b>ระดับไอเท็ม · เตาลุงบัฟฟี่</b></p>');
     for (const [id, o] of Object.entries(D.items)){ if (o.dmg === undefined && o.dig === undefined && o.dur === undefined) continue;
+      if (LEVELLED.has(id) || LEGACY_TIER[id] || /_plain$/.test(id)) continue;
       const it = ITEMS[id];
       row(tb, [`<div class="name"><b>${name(id)}</b><small>${id}${it.tool ? ' · เครื่องมือ' : ' · อาวุธ'}</small></div>`, o.dmg !== undefined ? inp(['items', id, 'dmg'], o.dmg, 1) : '–', o.reach !== undefined ? inp(['items', id, 'reach'], o.reach, .1) : '–', o.dig !== undefined ? inp(['items', id, 'dig'], o.dig, .5) : '<small>ขุดไม่ได้</small>', o.dur !== undefined ? inp(['items', id, 'dur'], o.dur, 10) : '–'],
         () => { let h = KIND_IDS.map(k => chip(name(k), hitsToKill(D.items[id].dmg ?? D.tuning.gear.handAtk, k === 'bonelet' ? D.tuning.boss.minionHp : D.critters[k].hp) + ' ที')).join('');
@@ -307,7 +311,7 @@ function render(){
     card.insertAdjacentHTML('beforeend', '<h2>ตัวละครและพลังงาน</h2><p class="lead">พลังงานเต็ม = ' + D.tuning.player.stamina + ' หน่วย ค่าที่ "ใช้" คือพลังงานที่หายไปต่อครั้งหรือต่อวินาที</p>');
     const tb = tbl(['ค่า', 'ตัวเลข', 'ผลลัพธ์']);
     const flat = (o, path) => Object.entries(o).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, [...path, k]) : [[[...path, k], v]]);   // nested groups (bridge.cap.wood) show as one row each
-    for (const [path, v] of flat(D.tuning, [])){ const g = path[0], f = path.at(-1), th = k => (g === 'swing' && SWING_TH[k]) || TUNE_TH[k] || k, label = path.length > 2 ? path.slice(1).map(th).join(' · ') : th(f);
+    for (const [path, v] of flat(D.tuning, [])){ if (path[0] === 'upgrade') continue; const g = path[0], f = path.at(-1), th = k => (g === 'swing' && SWING_TH[k]) || TUNE_TH[k] || k, label = path.length > 2 ? path.slice(1).map(th).join(' · ') : th(f);
       row(tb, [`<div class="name"><b>${label}</b><small>${TUNE_TH[g] || g} · ${path.slice(1).join('.')}</small></div>`, inp(['tuning', ...path], v, g === 'swing' ? .001 : ['gear', 'gearItems', 'gearMobs'].includes(g) ? .01 : g === 'crops' && f === 'guardReduction' ? .01 : .1)], () => {
         const T = D.tuning; if (g === 'player' && f === 'hp') return chip('หัวใจ', (T.player.hp / 2) + ' ดวง');
         if (g === 'stamina' && f === 'hit') return chip('ตีได้ก่อนหมดแรง', Math.floor(T.player.stamina / Math.max(.01, v)) + ' ที');
@@ -324,6 +328,37 @@ function render(){
     D.recipes.forEach((r, i) => { const t = document.createElement('input'); t.type = 'text'; t.value = Object.entries(r.need).map(([k, n]) => k + ':' + n).join(', ');
       t.oninput = () => { const need = {}; let ok = true; t.value.split(',').forEach(p => { const [k, n] = p.split(':').map(x => x.trim()); if (ITEMS[k] && +n >= 1) need[k] = +n; else if (p.trim()) ok = false; }); t.style.borderColor = ok ? '' : '#E5484D'; if (ok && Object.keys(need).length){ r.need = need; outs(); } };
       row(tb, [`<div class="name"><b>${name(r.out)}</b><small>${r.out}</small></div>`, inp(['recipes', i, 'n'], r.n, 1, '64px'), t], () => Object.entries(D.recipes[i].need).map(([k, n]) => chip(name(k), '×' + n)).join('')); });
+  }
+
+  if (tab === 'forge'){
+    /* item levels and Uncle Buffy's forge (TUNING.upgrade, familycraft-home/upgrade-system/SPEC.md): one input per level */
+    const LV_TH = ['Lv0 ธรรมดา', 'Lv1 ไม้', 'Lv2 หิน', 'Lv3 เหล็ก', 'Lv4 ทองแดง', 'Lv5 เงิน', 'Lv6 ทอง', 'Lv7 เพชร'], U = D.tuning.upgrade;
+    card.insertAdjacentHTML('beforeend', '<h2>ระดับไอเท็ม</h2><p class="lead">ทุกไอเท็มเริ่มที่ Lv0 (ของที่คราฟเอง) ลุงบัฟฟี่ตีให้สูงขึ้นได้ถึง Lv7 · หนึ่งช่องต่อหนึ่งระดับ</p>');
+    const arr = (tb, key, label, step, from = 0) => { const tr = document.createElement('tr'); tr.innerHTML = `<td><div class="name"><b>${label}</b><small>upgrade.${key}</small></div></td>`;
+      const td = document.createElement('td'); td.style.whiteSpace = 'nowrap'; const a = key.split('.').reduce((o, k) => o[k], U);
+      a.forEach((v, i) => { const w = document.createElement('label'); w.style.cssText = 'display:inline-flex;flex-direction:column;font-size:11px;margin-right:4px;text-align:center'; w.append(LV_TH[i + from].split(' ')[0]); w.appendChild(inp(['tuning', 'upgrade', ...key.split('.'), i], v, step, '52px')); td.appendChild(w); });
+      tr.appendChild(td); tb.appendChild(tr); };
+    const t1 = tbl(['ค่า', 'แต่ละระดับ']);
+    arr(t1, 'swordAtk', 'ดาบ พลังโจมตี', 1); arr(t1, 'swordUses', 'ดาบ ใช้ได้ (ครั้ง)', 10); arr(t1, 'digSpeed', 'เครื่องมือ ขุดเร็ว ×', .5);
+    arr(t1, 'usesMul', 'เครื่องมือ/บัวรดน้ำ ใช้ได้ × (เทียบระดับหิน)', .1); arr(t1, 'chargeMax', 'ชาร์จได้สูงสุด (1-3)', 1);
+    arr(t1, 'repair.ironByLevel', 'ซ่อม ใช้แท่งเหล็ก (แท่ง)', 1);
+    card.insertAdjacentHTML('beforeend', '<h2 style="margin-top:22px">โอกาสตีสำเร็จ (ตามระดับที่จะตีไป)</h2><p class="lead">โอกาส = พื้นฐาน + แร่เมล็ดเฮง + แต้มโชค (LUK) × ค่า + ตีพลาดมาแล้ว × ค่า (ไม่เกินเพดานสะสม) · พลาดครบกี่ครั้งแล้วครั้งต่อไปสำเร็จแน่</p>');
+    const t2 = tbl(['ค่า', 'แต่ละระดับ']);
+    arr(t2, 'chance.basePct', 'โอกาสพื้นฐาน (%)', 1, 1); arr(t2, 'chance.capPct', 'เพดานโอกาส (%)', 1, 1);
+    const one = (tb, path, label, step) => { const v = path.reduce((o, k) => o[k], U); row(tb, [`<div class="name"><b>${label}</b><small>upgrade.${path.join('.')}</small></div>`, inp(['tuning', 'upgrade', ...path], v, step)], () => ''); };
+    const t3 = tbl(['ค่า', 'ตัวเลข', 'ผลลัพธ์']);
+    [[['chance', 'lukBonusPp'], 'เพิ่มโอกาสต่อแต้มโชค (%)', 1], [['chance', 'pityStepPp'], 'เพิ่มโอกาสเมื่อตีพลาด (%)', 1], [['chance', 'pityCapPp'], 'เพดานโอกาสสะสมจากการพลาด (%)', 1], [['chance', 'hardPityFails'], 'พลาดครบกี่ครั้ง ครั้งต่อไปสำเร็จแน่', 1], [['chance', 'jumpPenaltyPp'], 'ลดโอกาสต่อระดับที่ข้าม (%)', 1],
+     [['failure', 'refundFraction'], 'ตีพลาด คืนวัตถุดิบ (สัดส่วน ปัดลง)', .1], [['luckOre', 'bonusPp'], 'แร่เมล็ดเฮง เพิ่มโอกาส (%)', 1], [['luckOre', 'dropProbability'], 'แร่เมล็ดเฮง โอกาสได้ต่อถ่านหินบนภูเขาไฟ (0-1)', .01], [['luckOre', 'bossFirstWin'], 'แร่เมล็ดเฮง ที่ได้เมื่อชนะบอสครั้งแรก', 1],
+     [['repair', 'restore'], 'ซ่อม คืนการใช้งาน (สัดส่วนของเต็ม ปัดขึ้น)', .1], [['durability', 'warnFraction'], 'เตือนใกล้แตก เมื่อเหลือ (สัดส่วน)', .01], [['talkRange'], 'ระยะคุยกับลุงบัฟฟี่ (ช่อง)', .1], [['direct'], 'ตีข้ามระดับได้ (1 ได้ / 0 ทีละขั้น)', 1],
+     [['stage', 'impactMs'], 'เคาะ: ค้อนลงหลังแตะ (มิลลิวินาที)', 10], [['stage', 'sparkFadeMs'], 'เคาะ: สะเก็ดไฟจางใน (มิลลิวินาที)', 10], [['stage', 'successMs'], 'ตีสำเร็จ: เวลาโชว์ของใหม่ (มิลลิวินาที)', 10], [['stage', 'enterMs'], 'เริ่มตี: ของบินลงทั่งใน (มิลลิวินาที)', 10], [['stage', 'hopPx'], 'ตีสำเร็จ: ของกระโดดสูง (px)', 1], [['stage', 'stars'], 'ตีสำเร็จ: จำนวนดาว', 1], [['stage', 'failRecedeMs'], 'ตีพลาด: สีจางใน (มิลลิวินาที)', 10],
+     ...[0, 1, 2].flatMap(k => [[['stage', 'buffy', 'windupMs', k], `ลุงบัฟฟี่ เคาะที่ ${k + 1}: ยกค้อนก่อนลง (มิลลิวินาที)`, 10], [['stage', 'buffy', 'hitStopMs', k], `ลุงบัฟฟี่ เคาะที่ ${k + 1}: ค้างตอนกระทบ (มิลลิวินาที)`, 10], [['stage', 'buffy', 'twistDeg', k], `ลุงบัฟฟี่ เคาะที่ ${k + 1}: บิดตัว (องศา)`, 1]]),
+     [['stage', 'buffy', 'recoverMs'], 'ลุงบัฟฟี่: กลับท่าเตรียมใน (มิลลิวินาที)', 10], [['stage', 'buffy', 'turnDeg'], 'ลุงบัฟฟี่: หันหาทั่ง (องศา)', 1], [['stage', 'buffy', 'nodMs'], 'ลุงบัฟฟี่ สำเร็จ: พยักหน้านาน (มิลลิวินาที)', 10],
+     [['boneUses'], 'ดาบกระดูก ใช้ได้ที่ Lv0', 10], [['boneAtkCap'], 'ดาบกระดูก พลังโจมตีสูงสุด', 1]].forEach(([p, l, st]) => one(t3, p, l, st));
+    card.insertAdjacentHTML('beforeend', '<h2 style="margin-top:22px">วัตถุดิบต่อระดับ และการแปรรูป</h2>');
+    const t4 = tbl(['ค่า', 'ตัวเลข', 'ผลลัพธ์']);
+    for (let lv = 1; lv <= 7; lv++) one(t4, ['levels', lv, 'cost'], `${LV_TH[lv]} ใช้ ${name(U.levels[lv].item)} (ชิ้น)`, 1);
+    for (const t of ['pickaxe', 'axe', 'shovel', 'hoe', 'can']) one(t4, ['toolUses', t], `${name(t)} ใช้ได้ที่ระดับหิน (ครั้ง)`, 10);
+    [[['refine', 'cutStone', 'stone'], 'หินตัด ใช้หิน (ก้อน)'], [['refine', 'ingot', 'raw'], 'แท่งโลหะ ใช้แร่ (ก้อน)'], [['refine', 'ingot', 'coal'], 'แท่งโลหะ ใช้ถ่าน (ก้อน)'], [['refine', 'ingot', 'planks'], 'แท่งโลหะ ใช้ไม้แผ่นแทนถ่าน (แผ่น)'], [['refine', 'cutDiamond', 'cutStone'], 'เพชรเจียระไน ใช้หินตัด (ก้อน)']].forEach(([p, l]) => one(t4, p, l, 1));
   }
   if (tab === 'history'){ outs = () => {}; showHistory(card); return; }
   outs = () => rows.forEach(f => f()); outs();

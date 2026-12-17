@@ -10,6 +10,7 @@ import { BLOCK } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
 import { store } from '../core/core.js';
 import { ITEMS } from '../items/items.js';
+import { loadInv } from '../items/levels.js';
 import { HOME_SAVE } from './dungeon/rewards.js';
 import { islandSign } from './home-island.js';
 import { leadTravel } from './dungeon/travel.js';
@@ -205,11 +206,11 @@ export default {
     en: { ...balloonWords.en, bossSubtitle: 'the bragging bone', dunGoal: 'Defeat monsters to open the door', dunFight: 'Defeat the monsters first', dunLever: 'Pull the lever', dunKey: 'Key acquired', dunLocked: 'Door is locked' }
   },
   get start(){
-    const savedItems = store.get(HOME_SAVE)?.inv;
+    const savedItems = loadInv(store.get(HOME_SAVE));
     const swords = Array.isArray(savedItems) ?
       savedItems.filter(slot => slot?.n > 0 && ITEMS[slot.id]?.kind === 'sword') : [];
     // Inventory copies the slots. Only chest rewards are staged for the trip home.
-    return swords.length ? swords : { sword: 1 };
+    return swords.length ? swords : { sword: { n: 1, lv: 1 } };
   },
   spawn: [0, 0], spawnFace: 0,
   build(game){

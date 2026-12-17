@@ -11,6 +11,8 @@ import { TUNING } from '../data/tuning.js';
 import * as THREE from 'three';
 import { Body, SEA } from '../physics/body.js';
 import { ITEMS, toolTier } from '../items/items.js';
+import { luckOreDrop } from '../items/forge-logic.js';
+import { keepsOnBreak } from '../items/levels.js';
 import { BLOCKS, BLOCK } from '../world/voxel.js';
 import { angDiff } from '../core/core.js';
 import { levelAt, maxLevelFor, cellsFor, swingProfile } from './charge.js';
@@ -225,6 +227,7 @@ export class Player {
     g.sound.crumble(b.id, rare); g.cam.shake = Math.max(g.cam.shake, J.breakShake); g.hitStop(J.breakStopMs);
     const item = drops ? (typeof b.drop === 'function' ? b.drop() : b.drop) : null; if (item) g.drops.spawn(item, p.x, p.y, p.z, { hop: rare ? J.rareHop : 1 });
     if (b.id === 'grass' && Math.random() < .3) g.drops.spawn('seeds', p.x, p.y, p.z);
+    if (drops && luckOreDrop(b.id, g.room.onVolcano?.(t.x, t.z))) g.drops.spawn('ore_lucky_kernel', p.x, p.y + .3, p.z, { hop: J.rareHop });   /* lucky kernel ore from volcano coal (SPEC 2b) */
     const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .5, p.z); g.farm.remove(crop); }
     g.track('block_break', { block: b.id, x: t.x, y: t.y, z: t.z, tool: g.inv.item.id, dropped: !!item }); g.bus.emit('block_break', { x: t.x, y: t.y, z: t.z, b: 0 });
   }
@@ -342,8 +345,13 @@ export class Player {
     const id = b ? b.id : g.world.get(t.x, t.y, t.z), bb = b || BLOCKS[id], it = g.inv.item; g.sound.blocked(bb ? bb.id : 'stone', it.tool || it.melee ? toolTier(it) : '');
     g.particles.burst(g.world.center(t.x, t.y, t.z), { color: '#FFE9A8', n: B.sparks, speed: 3.2, up: 1.2 }); g.cam.shake = Math.max(g.cam.shake, B.shake); }
   lockedSay(){ const n = performance.now(); if (this.lockT && n - this.lockT < 2500) return; this.lockT = n; this.g.sound.play('no'); this.g.hud.say(this.g.t('home_locked'), 2500); }
-  wearTool(){ const g = this.g, id = g.inv.item.icon; if (g.inv.wear(1)){ g.sound.play('no'); g.sound.tone(520, 180, .3, 'triangle', .3); g.cam.shake = .15;
-      const p = new THREE.Vector3(this.body.x, this.body.y + .9, this.body.z); g.particles.burst(p, { color: '#c9d1d9', n: 10, speed: 3 }); g.hud.say(g.t('tool_broke'), 2500); g.track('tool_break', { item: id }); this.mineUp(); } }
+  wearTool(){ const g = this.g, inv = g.inv, it = inv.item, s = inv.slots[inv.sel], id = it.id, lv = it.lv || 0, was = s && s.d;
+    if (inv.wear(1)){ g.sound.play('no'); g.sound.tone(520, 180, .3, 'triangle', .3); g.cam.shake = .15;
+      const p = new THREE.Vector3(this.body.x, this.body.y + .9, this.body.z); g.particles.burst(p, { color: '#c9d1d9', n: 10, speed: 3 }); g.hud.say(g.t('tool_broke'), 2500); g.track('tool_break', { item: id, lv }); this.mineUp(); return; }
+    if (!s || !it.dur || s.d === was) return;
+    if (s.d <= 0){ g.sound.play('no'); g.sound.tone(380, 220, .3, 'triangle', .3); g.cam.shake = .12; g.hud.say(g.t('tool_cracked'), 3000); g.track('tool_crack', { item: id, lv }); this.mineUp(); return; }   /* Lv1+ / boss items crack, never vanish (SPEC 2c) */
+    const warnAt = Math.max(1, Math.floor(it.dur * TUNING.upgrade.durability.warnFraction));
+    if (s.d === warnAt) g.hud.say(g.t(keepsOnBreak(s) ? 'warn_crack' : 'warn_break'), 2600); }   /* once per item: only on the use that reaches the warning line */
   nope(slot){ this.g.sound.play('no'); this.g.hud.shake(slot); }
 
   update(dt, t, impactPaused = false){
@@ -375,7 +383,12 @@ export class Player {
     this.aim();
     if (this.mining && !(this.action && this.action.type !== 'mine')){ if (!this.strikeMob()){ this.dig(dt); if (!this.mineT) this.airSwing(); } }
     if (CHARGE_ON && !this.kitDone){ this.kitDone = true;   /* test kit for the owner: game.html?fam=A&kit adds better tools, so charge levels 2 and 3 can be tried */
-      if (new URLSearchParams(location.search).has('kit')) for (const id of ['pickaxe_iron', 'pickaxe_diamond', 'shovel_diamond', 'hoe_iron', 'hoe_diamond', 'sword_iron', 'sword_diamond']) if (ITEMS[id] && !this.g.inv.count(id)) this.g.inv.add(id, 1, true); }
+      if (new URLSearchParams(location.search).has('kit')) for (const [id, lv] of [['pickaxe', 3], ['pickaxe', 7], ['shovel', 7], ['hoe', 3], ['hoe', 7], ['sword', 3], ['sword', 7]]) if (!this.g.inv.slots.some(s => s && s.id === id && (s.lv || 0) === lv)) this.g.inv.add(id, 1, true, lv); }   /* levels (item levels, SPEC 2): iron Lv3, diamond Lv7 */
+      if (!this.forgeKit && typeof location !== 'undefined' && new URLSearchParams(location.search).has('forge')){ this.forgeKit = true; const inv = this.g.inv;   /* test link: forge materials, a plain axe and a cracked sword, then Uncle Buffy's forge opens */
+        for (const [id, n] of [['coal_ore', 3], ['planks', 9], ['stone', 10], ['iron', 4], ['cut_stone', 6], ['ingot_iron', 6], ['ingot_gold', 6], ['cut_diamond', 4], ['ore_lucky_kernel', 2]]) if (inv.count(id) < n) inv.add(id, n - inv.count(id), true);
+        if (!inv.slots.some(s => s && s.id === 'axe' && !s.lv)) inv.add('axe', 1, true);
+        if (!inv.slots.some(s => s && s.id === 'sword' && s.lv === 2)){ inv.add('sword', 1, true, 2); const s = inv.slots.find(s => s && s.id === 'sword' && s.lv === 2); if (s) s.d = 0; }
+        import('../ui/forge.js').then(m => m.openForge(this.g)); }
     this.chargeTick(dt); if (CHARGE_ON){ if (this.proxy) this.wobble(dt); if (this.mineKey && performance.now() > (this.crackUntil || 0)) this.stopDig(); }
     /* swings: one clock (advanceSwing); while a hit's freeze frame holds, the swing and its pose hold too. Other actions keep their timers. */
     let sw = null, contact = false, done = false, hold = false;

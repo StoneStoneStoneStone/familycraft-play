@@ -3,6 +3,7 @@
 // in localStorage (fc-data-try) wins over the file so a designer can test without saving.
 import { ITEMS, RECIPES } from '../items/items.js';
 import { restoreBoneSwordRecipe } from '../items/items.js';
+import { LEGACY_TIER, LEVELLED, clearLevelCache } from '../items/levels.js';
 import { BLOCKS } from '../world/voxel.js';
 import { KINDS } from '../entity/things.js';
 import { store } from '../core/core.js';
@@ -22,6 +23,25 @@ export const TUNING = {
   gearItems: { explorer: { sta: 5 }, explorer_fern: { luk: 1 }, explorer_sky: { critChance: .03 }, acorn_vest: { def: 1 }, duckling_shield: { def: 1 }, sprout_shorts: { dodge: .05 }, puddle_boots: { spd: .08 }, honey_pin: { luk: 2 }, oat_charm: { sta: 10 }, toast_pack: { bagExtra: 4 } },
   gearMobs: Object.fromEntries(Object.keys(KINDS).map(kind => [kind, { def: 0, dodge: 0, luk: 0 }])),
   items: { swordBoneBackBonus: 1.25 },
+  /* item levels Lv0-7 and Uncle Buffy's forge (familycraft-home/upgrade-system/SPEC.md rev 3, owner 2026-12-09/10). Every array is one value per level 0..7
+     (chance arrays: per TARGET level 1..7). Lv1-7 = wood, stone, iron, copper, silver, gold, diamond, exactly the old tier numbers; Lv0 = the plain item a player crafts. */
+  upgrade: {
+    maxLevel: 7, direct: 1,   /* direct 1 = item + any higher material jumps straight there; 0 = next level only */
+    levels: { 1: { item: 'planks', cost: 3 }, 2: { item: 'cut_stone', cost: 3 }, 3: { item: 'ingot_iron', cost: 2 }, 4: { item: 'ingot_copper', cost: 2 }, 5: { item: 'ingot_silver', cost: 3 }, 6: { item: 'ingot_gold', cost: 3 }, 7: { item: 'cut_diamond', cost: 2 } },
+    swordAtk: [1, 2, 3, 4, 5, 6, 7, 9], swordUses: [40, 60, 100, 160, 200, 260, 320, 500],
+    digSpeed: [2.5, 3, 4, 5, 5.5, 6, 6.5, 8], usesMul: [.4, .6, 1, 1.6, 2, 2.6, 3.2, 5], chargeMax: [1, 1, 1, 2, 2, 3, 3, 3],
+    toolUses: { pickaxe: 120, axe: 120, shovel: 120, hoe: 80, can: 150 },   /* uses at Lv2 (stone); other levels x usesMul */
+    boneUses: 140, boneAtkCap: 9,   /* the bone sword: Lv0 uses, and its attack never passes this */
+    refine: { cutStone: { stone: 2, out: 1 }, ingot: { raw: 1, coal: 1, planks: 2, out: 1 }, cutDiamond: { raw: 1, cutStone: 1, out: 1 } },   /* refining at Uncle Buffy: stone -> cut stone; raw ore + coal (or planks) -> ingot; diamond + cut stone -> cut diamond */
+    repair: { iron: 1, restore: .5, ironByLevel: [1, 1, 1, 1, 1, 1, 1, 1] },   /* repair: iron ingots per level, share of max uses it gives back (rounded up) */
+    durability: { warnFraction: .10 },   /* the 'almost cracked / almost broken' warning shows when uses left drop to this share */
+    chance: { basePct: [95, 90, 85, 75, 65, 55, 45], capPct: [100, 100, 95, 95, 95, 95, 95], jumpPenaltyPp: 0, lukBonusPp: 2, pityStepPp: 10, pityCapPp: 30, hardPityFails: 3 },   /* success chance by target Lv1-7 (%), its ceiling, minus per skipped level, plus per LUK point, plus per earlier miss (up to pityCap), and after hardPityFails misses in a row the next forge always works */
+    failure: { refundFraction: .5 },   /* a miss gives back this share of the material, rounded down (owner rule Y) */
+    luckOre: { bonusPp: 12, slotMax: 1, dropProbability: .02, bossFirstWin: 1 },   /* lucky kernel ore: chance it adds, how many fit the slot, chance per coal block mined on the volcano, how many the first win against each boss gives */
+    taps: 3, talkRange: 2.6, sparkleLv: 7,
+    stage: { impactMs: 120, beatMs: [600, 600, 720], sparks: [8, 12, 18], sparkFadeMs: 340, successMs: 1100, hopPx: 84, enterMs: 620, stars: 6, failRecedeMs: 360,
+      buffy: { windupMs: [170, 210, 280], hitStopMs: [0, 40, 110], recoverMs: 260, liftPx: [20, 45, 70], twistDeg: [6, 14, 22], squash: [.04, .06, .09], turnDeg: -12, poseYaw: { ready: 0, raise: 0, strike: 0, proud: 0, miss: 24 }, anvil: { x: -.28, z: 1.0, scale: 1.2, scaleY: .64, yawDeg: -45, topZ: 0, pieceDy: 18, bright: 1.45 }, poseOff: { strike: [.05, 0, 0] }, poseScale: { ready: 1, raise: 1, strike: 1, proud: 1, miss: 1 }, nodMs: 700, nodDeg: 9, scale: 1, camX: -.17, camY: 1, camZ: 5.6, lookX: -.17, lookY: .98 } }   /* 3D Uncle Buffy (Option 2): per tap, how long he winds up on the raised pose before the hammer lands, the freeze on contact, the time back to ready; how high (thousandths of his height) and how far he turns while winding up, how much he squashes on contact; how far he faces the anvil, the proud nod; camera place */   /* the anvil stage (FORGE-SCREEN B): hammer hits this long into each tap, length of each tap's beat, sparks per tap, how long sparks and the success hop last */
+  },
   player: { hp: 10, stamina: 100, walk: 3.6, tiredWalk: 2.0, jump: 7.4, tiredJump: 6.2, run: 5.4, runAt: .85, runSteps: 1.35 },   /* run: speed when the stick is pushed past runAt (0-1) and there is stamina; runSteps = how much faster the feet go when running */
   runDust: { n: 4, size: .85, life: .5, back: 1.1, up: .8, spread: .26, light: .3, opacity: .9, lift: .07, plant: .025, runVol: 1.25 },   /* running dust (owner 2026-12-05, option B): little clay cubes in the colour of the ground, a puff comes out of each foot as it lands, n = cubes per puff, lift/plant = how high a foot must rise and how low it must come back (blocks) to count as a step, runVol = footstep loudness when running, back/up = how fast they drift behind and up, light = how much paler than the ground (0-1) */
   crit: { chance: .1, jumpChance: .3, mult: 2, knock: 1.6, stopMs: 90, shake: .55, stars: 12, textSize: 1.5, airReachY: 2.2 },   /* critical hits: chance on the ground / when swinging in the air, damage x mult, knockback x knock, freeze-frame ms, camera shake, gold stars, size of the number, how far up/down a swing in the air still reaches */
@@ -146,6 +166,10 @@ export function snapshot(){
 
 export function apply(d){
   if (!d || typeof d !== 'object') return;
+  // numbers the back office saved on the old tier ids (items.sword_gold.dmg ...) move to their level in TUNING.upgrade (SPEC 3), before d.tuning, which wins
+  for (const [old, o] of Object.entries(d.items || {})){ const t = LEGACY_TIER[old], U = TUNING.upgrade; if (!t || !o) continue; const [b, lv] = t;
+    if (b === 'sword'){ if (num(o.dmg)) U.swordAtk[lv] = o.dmg; if (num(o.dur) && o.dur >= 1) U.swordUses[lv] = Math.round(o.dur); }
+    else if (ITEMS[b] && ITEMS[b].tool && num(o.dig) && o.dig > 0) U.digSpeed[lv] = o.dig; }
   for (const [id, o] of Object.entries(d.items || {})){ const it = ITEMS[id]; if (!it || !o) continue;
     if (it.melee && num(o.dmg)) it.melee.dmg = o.dmg; if (it.melee && num(o.reach)) it.melee.reach = o.reach;
     if (it.tool && num(o.dig) && o.dig > 0) it.dig = o.dig; if (it.food && num(o.heal)) it.food.heal = o.heal; if (num(o.stack) && o.stack >= 1) it.stack = Math.round(o.stack); if (it.dur && num(o.dur) && o.dur >= 1) it.dur = Math.round(o.dur); }
@@ -153,10 +177,14 @@ export function apply(d){
   for (const [id, o] of Object.entries(d.critters || {})){ const k = KINDS[id]; if (!k || !o) continue; for (const f of FIELDS.critter) if (num(o[f])) k[f] = o[f]; }
   if (Array.isArray(d.recipes) && d.recipes.length){ const ok = d.recipes.filter(r => r && ITEMS[r.out] && num(r.n) && r.n >= 1 && r.need && Object.keys(r.need).length && Object.entries(r.need).every(([i, n]) => ITEMS[i] && num(n) && n >= 1));
     if (ok.length) RECIPES.splice(0, RECIPES.length, ...ok.map(r => ({ out: r.out, n: Math.round(r.n), need: Object.fromEntries(Object.entries(r.need).map(([i, n]) => [i, Math.round(n)])) }))); }
+  for (let i = RECIPES.length - 1; i >= 0; i--){ const out = RECIPES[i].out; if (LEGACY_TIER[out] && !LEVELLED.has(out) || /_plain$/.test(out)) RECIPES.splice(i, 1); }   /* no tier recipes ever again: tiers come from the forge */
+  for (const [out, need] of [['sword', { planks: 1 }], ['pickaxe', { planks: 2 }], ['axe', { planks: 2 }], ['shovel', { planks: 2 }], ['hoe', { planks: 2 }], ['can', { planks: 2 }]])
+    if (!RECIPES.some(r => r.out === out)) RECIPES.push({ out, n: 1, need });
   restoreBoneSwordRecipe();
   // numbers copy over at any depth (TUNING.bridge.cap.wood ...); only keys TUNING already has, only finite non-negative numbers
   const deep = (dst, src) => { for (const k of Object.keys(dst)){ const v = src && src[k]; if (dst[k] && typeof dst[k] === 'object') deep(dst[k], v); else if (num(v)) dst[k] = v; } };
   if (d.tuning) deep(TUNING, d.tuning);
+  clearLevelCache();
   if (KINDS.bonelet){ KINDS.bonelet.hp = TUNING.boss.minionHp; KINDS.bonelet.speed = TUNING.bossFx.minionSpeed; }
 }
 

@@ -9,6 +9,7 @@
 import { BLOCK } from '../world/voxel.js';
 import { TUNING, gearWeaponDefaults } from '../data/tuning.js';
 import { cards } from '../data/cards.js';
+import { LEVELLED, LEGACY_TIER, levelOf, durAt, slotItem, keepsOnBreak } from './levels.js';
 
 function cropFood(id, buff){
   return { get heal(){ return TUNING.crops.heal[id]; }, set heal(n){ TUNING.crops.heal[id] = n; }, buff };
@@ -47,12 +48,13 @@ export const ITEMS = {
 export const RECIPES = [
   { out: 'planks',  n: 4, need: { log: 1 } },
   { out: 'bed',     n: 1, need: { planks: 3, gel: 3 } },
-  { out: 'pickaxe', n: 1, need: { planks: 2, stone: 3 } },
-  { out: 'axe',     n: 1, need: { planks: 2, stone: 2 } },
-  { out: 'shovel',  n: 1, need: { planks: 2, stone: 1 } },
+  { out: 'sword',   n: 1, need: { planks: 1 } },   /* Lv0 plain items (owner 2026-12-09): a crafted item is always Lv0; Uncle Buffy's forge raises the level */
+  { out: 'pickaxe', n: 1, need: { planks: 2 } },
+  { out: 'axe',     n: 1, need: { planks: 2 } },
+  { out: 'shovel',  n: 1, need: { planks: 2 } },
   { out: 'brick',   n: 4, need: { stone: 2, sand: 2 } },
-  { out: 'hoe',     n: 1, need: { planks: 2, stone: 1 } },
-  { out: 'can',     n: 1, need: { planks: 3 } },   /* the wooden can; its other tiers are added below */
+  { out: 'hoe',     n: 1, need: { planks: 2 } },
+  { out: 'can',     n: 1, need: { planks: 2 } },
   { out: 'rope',    n: 2, need: { leaves: 3 } },
   { out: 'hay',     n: 1, get need(){ return { straw: Math.max(1, TUNING.zone.hayStraw | 0) }; } }   /* read when shown (tuning.js loads after this file) */   /* a hay bale from the scarecrow's straw (owner 2026-12-09) */
 ];
@@ -66,7 +68,8 @@ export const MATS = {
   copper:  { th: 'ทองแดง', en: 'Copper',  blade: '#E0703F', guard: '#A2462A', grip: '#5A3A22', wrap: '#2FB39E', metal: .4 },
   silver:  { th: 'เงิน',    en: 'Silver',  blade: '#F7FAFF', guard: '#DDE6F2', grip: '#3A4A6B', wrap: '#4A9BD8', metal: .5 },
   gold:    { th: 'ทอง',    en: 'Gold',    blade: '#FFD45E', guard: '#E5A92E', grip: '#6B2E2A', wrap: '#D9504A', metal: .5 },
-  diamond: { th: 'เพชร',   en: 'Diamond', blade: '#A6EEF5', guard: '#53C3D6', grip: '#3A2E6B', wrap: '#8E6BD8', metal: .15 }
+  diamond: { th: 'เพชร',   en: 'Diamond', blade: '#A6EEF5', guard: '#53C3D6', grip: '#184B52', wrap: '#2AA69B', metal: .15 },   /* teal grip and wrap: no purple (owner rule) */
+  plain:   { th: 'ธรรมดา', en: 'Plain', blade: '#CDBFAE', guard: '#B9AC9A', grip: '#B57A4E', wrap: '#C98B5A', metal: 0 }   /* Lv0: raw clay with an oak grip (SPEC 5) */
 };
 export const SWORDS = [   // [material, item id, damage, uses, recipe]
   ['wood',    'sword',         gearWeaponDefaults('sword'),  60, { planks: 2 }],
@@ -78,9 +81,11 @@ export const SWORDS = [   // [material, item id, damage, uses, recipe]
   ['diamond', 'sword_diamond', gearWeaponDefaults('sword_diamond'), 500, { planks: 1, diamond: 2 }]
 ];
 for (const m of ['iron', 'copper', 'silver', 'diamond']) ITEMS[m] = { icon: 'ore', mat: m, stack: 64, rare: true, look: BLOCK[m + '_ore'] };   // dug from ore blocks; shown as a small ore block
-SWORDS.forEach(([mat, id, dmg, dur, need], i) => { ITEMS[id] = { icon: id, kind: 'sword', line: 'sword', mat, melee: { dmg, reach: 1.5 }, stack: 1, dur }; RECIPES.splice(4 + i, 0, { out: id, n: 1, need }); });
+SWORDS.forEach(([mat, id, dmg, dur]) => { ITEMS[id] = { icon: id, kind: 'sword', line: 'sword', mat, melee: { dmg, reach: 1.5 }, stack: 1, dur }; });   /* tier swords are looks only now (levels.js visualId); no recipes */
 ITEMS.bone_bud_bone = { icon: 'bone_bud_bone', kind: 'mat', stack: 64 };
-ITEMS.sword_bone = { icon: 'sword_bone', kind: 'sword', mat: 'bone', melee: { dmg: gearWeaponDefaults('sword_bone'), reach: 1.5 }, stack: 1, dur: 140, get backBonus(){ return TUNING.items.swordBoneBackBonus; } };
+// refined materials, made at Uncle Buffy's forge (SPEC 1), and the lucky kernel ore that raises a forge's chance (SPEC 2b)
+for (const id of ['cut_stone', 'ingot_iron', 'ingot_copper', 'ingot_silver', 'ingot_gold', 'cut_diamond', 'ore_lucky_kernel']) ITEMS[id] = { icon: id, kind: 'mat', stack: 64 };
+ITEMS.sword_bone = { icon: 'sword_bone', kind: 'sword', mat: 'bone', keepOnBreak: true, melee: { dmg: gearWeaponDefaults('sword_bone'), reach: 1.5 }, stack: 1, dur: 140, get backBonus(){ return TUNING.items.swordBoneBackBonus; } };
 const boneSwordRecipe = { out: 'sword_bone', n: 1, need: { bone_bud_bone: 6, planks: 1 }, needsCard: 'bonebud' };
 RECIPES.push(boneSwordRecipe);
 
@@ -92,18 +97,18 @@ export function restoreBoneSwordRecipe(){
 // Better material digs faster and lasts longer (uses scale like SWORDS: x of the stone tool); its charge swing reaches higher levels (TUNING.charge.tierMax).
 export const TOOLS = { pickaxe: 3, axe: 2, shovel: 1, hoe: 2 };   // tool -> pieces of material in its recipe (plus 2 planks); wood tools take 3 planks
 export const TOOL_TIERS = { wood: [3, .6], stone: [4, 1], iron: [5, 1.6], copper: [5.5, 2], silver: [6, 2.6], gold: [6.5, 3.2], diamond: [8, 5] };   // [dig speed, uses x stone tool]
-for (const [t, k] of Object.entries(TOOLS)){ const base = ITEMS[t]; base.line = t; let at = RECIPES.findIndex(r => r.out === t);
+for (const [t, k] of Object.entries(TOOLS)){ const base = ITEMS[t]; base.line = t; 
   for (const [mat, [dig, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.keys(MATS).indexOf(mat);
-    if (mat === 'stone'){ Object.assign(base, { mat, tier, dig }); at++; continue; }
-    const id = t + '_' + mat; ITEMS[id] = { ...base, melee: { ...base.melee }, icon: id, mat, tier, dig, dur: Math.round(base.dur * uses) };
-    RECIPES.splice(at++, 0, { out: id, n: 1, need: mat === 'wood' ? { planks: 3 } : { planks: 2, [mat]: k } }); } }   /* wood sits before the stone recipe, the rest after it; rare materials stay hidden until held (hud.js) */
+    if (mat === 'stone'){ Object.assign(base, { mat, tier, dig }); continue; }
+    const id = t + '_' + mat; ITEMS[id] = { ...base, melee: { ...base.melee }, icon: id, mat, tier, dig, dur: Math.round(base.dur * uses) }; } }   /* tier tools are looks only now (levels.js visualId); no recipes */
 // Watering can tiers (owner 2026-12-05): every tier pours. The bare id 'can' is the WOOD can (owner 2026-12-08: "the first one is wood"),
 // so old saves and new starters both hold a wooden can; the rest are can_<mat> (can_stone ... can_diamond).
-const can = ITEMS.can, CAN_DUR = can.dur; let canAt = RECIPES.findIndex(r => r.out === 'can');
+const can = ITEMS.can, CAN_DUR = can.dur;
 for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.keys(MATS).indexOf(mat), dur = Math.round(CAN_DUR * uses);
-  if (mat === 'wood'){ Object.assign(can, { line: 'can', mat, tier, dur }); RECIPES[canAt++].need = { planks: 3 }; continue; }
-  const id = 'can_' + mat; ITEMS[id] = { ...can, icon: id, line: 'can', mat, tier, dur };
-  RECIPES.splice(canAt++, 0, { out: id, n: 1, need: { planks: 2, [mat]: 2 } }); }
+  if (mat === 'wood'){ Object.assign(can, { line: 'can', mat, tier, dur }); continue; }
+  const id = 'can_' + mat; ITEMS[id] = { ...can, icon: id, line: 'can', mat, tier, dur }; }
+// Lv0 looks (raw clay, SPEC 5): visual-only ids, never in a bag
+for (const t of ['sword', 'pickaxe', 'axe', 'shovel', 'hoe', 'can']){ const b = ITEMS[t]; ITEMS[t + '_plain'] = { ...b, ...(b.melee && { melee: { ...b.melee } }), icon: t + '_plain', mat: 'plain' }; }
 export const ALIAS = { can_wood: 'can', corn_seeds: 'seeds_corn' };   // ids that were renamed: saves made 2026-12-05..08 hold can_wood, which is now 'can'; the web island v6 build (2026-12-09) gave corn_seeds, merged into seeds_corn 2026-12-10
 export const toolTier = it => (it && (it.tool || it.kind === 'sword') && it.mat) || 'wood';   // material of a held tool or sword; anything else counts as wood
 for (const [id, it] of Object.entries(ITEMS)){ it.id = id; if (it.place !== undefined) it.icon = 'block'; }
@@ -112,26 +117,34 @@ export const HOTBAR = 8, BAG = 22;   // 8 shortcut slots (owner 2026-11-27); 30 
 export class Inventory {
   constructor(bus, start = []){
     this.bus = bus; this.slots = Array(HOTBAR + BAG).fill(null); this.sel = 0;
-    if (Array.isArray(start)) start.forEach((s, i) => { if (s && ALIAS[s.id]) s = { ...s, id: ALIAS[s.id] }; if (s && ITEMS[s.id]) this.slots[i] = { id: s.id, n: s.n, ...(ITEMS[s.id].dur ? { d: s.d ?? ITEMS[s.id].dur } : {}) }; });
-    else for (const [id, n] of Object.entries(start || {})) this.add(id, n, true);
+    if (Array.isArray(start)) start.forEach((s, i) => { if (s && ALIAS[s.id]) s = { ...s, id: ALIAS[s.id] }; if (s && ITEMS[s.id]) this.slots[i] = this.fresh(s.id, s.n, levelOf(s), s.d, s.pity); });
+    else for (const [id, v] of Object.entries(start || {})) v && typeof v === 'object' ? this.add(id, v.n || 1, true, v.lv || 0) : this.add(id, v, true);   /* starter kits may give a level: { pickaxe: { n: 1, lv: 2 } } */
   }
-  get item(){ const s = this.slots[this.sel]; return s ? ITEMS[s.id] : ITEMS.hand; }
+  // a slot as saved: { id, n, d? (uses left), lv? (0 left out), pity? (forge misses by target level) }
+  fresh(id, n, lv = 0, d, pity){ const dur = LEVELLED.has(id) ? durAt(id, lv) : ITEMS[id].dur, s = { id, n };
+    if (dur) s.d = d ?? dur; if (lv) s.lv = lv; if (pity && Object.keys(pity).length) s.pity = { ...pity }; return s; }
+  get item(){ return slotItem(this.slots[this.sel]); }
+  itemAt(i){ return slotItem(this.slots[i]); }
   count(id){ return this.slots.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0); }
-  add(id, n = 1, quiet = false){
+  add(id, n = 1, quiet = false, lv = 0){
     if (id === 'coin') return this.collectCoins?.(n) ?? 0;
-    const it = ITEMS[id]; if (!it) return 0; const max = it.stack || 1; let left = n, first = -1;
-    for (let i = 0; i < this.slots.length && left; i++){ const s = this.slots[i]; if (s && s.id === id && s.n < max){ const k = Math.min(left, max - s.n); s.n += k; left -= k; if (first < 0) first = i; } }
-    for (let i = 0; i < this.slots.length && left; i++) if (!this.slots[i]){ const k = Math.min(left, max); this.slots[i] = { id, n: k, ...(it.dur ? { d: it.dur } : {}) }; left -= k; if (first < 0) first = i; }
+    if (LEGACY_TIER[id] && !LEVELLED.has(id)) [id, lv] = LEGACY_TIER[id];   /* an old tier id (a saved drop, an older client, ?kit) arrives as base + level */
+    const it = ITEMS[id]; if (!it) return 0; const max = LEVELLED.has(id) ? 1 : it.stack || 1; let left = n, first = -1;
+    if (max > 1) for (let i = 0; i < this.slots.length && left; i++){ const s = this.slots[i]; if (s && s.id === id && s.n < max){ const k = Math.min(left, max - s.n); s.n += k; left -= k; if (first < 0) first = i; } }
+    for (let i = 0; i < this.slots.length && left; i++) if (!this.slots[i]){ const k = Math.min(left, max); this.slots[i] = this.fresh(id, k, lv); left -= k; if (first < 0) first = i; }
     if (!quiet) this.bus.emit('inv', { id, gained: n - left, slot: first }); return n - left;
   }
   takeSel(n = 1){ const s = this.slots[this.sel]; if (!s || s.n < n) return false; s.n -= n; if (!s.n) this.slots[this.sel] = null; this.bus.emit('inv', { gained: -n, slot: this.sel }); return true; }
-  // one use of the held tool; at zero uses it breaks and leaves the slot (returns true when it broke)
-  wear(n = 1){ const s = this.slots[this.sel], it = s && ITEMS[s.id]; if (!it || !it.dur) return false; s.d = Math.max(0, (s.d ?? it.dur) - n);
-    if (s.d > 0){ this.bus.emit('inv', { wear: true, slot: this.sel }); return false; } this.slots[this.sel] = null; this.bus.emit('inv', { broke: s.id, slot: this.sel }); return true; }
+  // one use of the held tool. A plain Lv0 item breaks and leaves the slot (returns true when it broke); a Lv1+ or boss item cracks
+  // instead: it stays, keeps its level, and does nothing until it is repaired with an iron ingot (SPEC 2c)
+  wear(n = 1){ const s = this.slots[this.sel], it = this.item; if (!s || !it || !it.dur || it.cracked) return false; s.d = Math.max(0, (s.d ?? it.dur) - n);
+    if (s.d > 0){ this.bus.emit('inv', { wear: true, slot: this.sel, left: s.d / it.dur }); return false; }
+    if (keepsOnBreak(s)){ this.bus.emit('inv', { cracked: s.id, slot: this.sel }); return false; }
+    this.slots[this.sel] = null; this.bus.emit('inv', { broke: s.id, slot: this.sel }); return true; }
   select(i){ if (i >= 0 && i < HOTBAR){ this.sel = i; this.bus.emit('inv', { select: true, slot: i }); } }
   swap(a, b){ [this.slots[a], this.slots[b]] = [this.slots[b], this.slots[a]]; this.bus.emit('inv', { swap: true }); }
   remove(id, n){ for (let i = this.slots.length - 1; i >= 0 && n; i--){ const s = this.slots[i]; if (s && s.id === id){ const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) this.slots[i] = null; } } }
   canCraft(r){ return (!r.needsCard || cards.has(r.needsCard)) && Object.entries(r.need).every(([id, n]) => this.count(id) >= n); }
-  craft(r){ if (!this.canCraft(r)) return false; for (const [id, n] of Object.entries(r.need)) this.remove(id, n); this.add(r.out, r.n); return true; }
-  save(){ return this.slots.map(s => s && { id: s.id, n: s.n, ...(s.d !== undefined ? { d: s.d } : {}) }); }
+  craft(r){ if (!this.canCraft(r)) return false; for (const [id, n] of Object.entries(r.need)) this.remove(id, n); this.add(r.out, r.n); return true; }   /* always Lv0 */
+  save(){ return this.slots.map(s => s && this.fresh(s.id, s.n, levelOf(s), s.d, s.pity)); }
 }

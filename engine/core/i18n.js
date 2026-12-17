@@ -9,6 +9,13 @@ const WORDS = {
 };
 Object.assign(WORDS.th, { bone_bud_bone: 'กระดูกโบนบัด', sword_bone: 'ดาบกระดูก' });
 Object.assign(WORDS.en, { bone_bud_bone: 'Bone Bud bone', sword_bone: 'Bone Sword' });
+// item levels + Uncle Buffy's forge (2026-12-10)
+Object.assign(WORDS.th, { sword: 'ดาบ', sword_bone: 'ดาบกระดูก', pickaxe: 'อีเต้อ', axe: 'ขวาน', shovel: 'พลั่ว', hoe: 'จอบ', can: 'บัวรดน้ำ', coal_ore: 'ถ่านหิน', stone: 'หิน', planks: 'ไม้แผ่น', iron: 'แร่เหล็ก', copper: 'แร่ทองแดง', silver: 'แร่เงิน', diamond: 'แร่เพชร', gold: 'ทอง',
+  cut_stone: 'หินตัด', ingot_iron: 'แท่งเหล็ก', ingot_copper: 'แท่งทองแดง', ingot_silver: 'แท่งเงิน', ingot_gold: 'แท่งทอง', cut_diamond: 'เพชรเจียระไน', ore_lucky_kernel: 'แร่เมล็ดเฮง',
+  tool_cracked: 'แตกแล้ว เอาแท่งเหล็กไปซ่อมนะ', warn_crack: 'ใกล้แตกแล้ว เอาแท่งเหล็กไปซ่อมนะ', warn_break: 'ใกล้หักแล้ว', repair: 'ซ่อม', repairCost: 'แท่งเหล็ก {n}', repaired: 'ซ่อมแล้ว ใช้ได้อีก {n} ครั้ง' });
+Object.assign(WORDS.en, { sword: 'Sword', sword_bone: 'Bone sword', pickaxe: 'Pickaxe', axe: 'Axe', shovel: 'Shovel', hoe: 'Hoe', can: 'Watering can', coal_ore: 'Coal', stone: 'Stone', planks: 'Planks', iron: 'Iron ore', copper: 'Copper ore', silver: 'Silver ore', diamond: 'Diamond ore', gold: 'Gold',
+  cut_stone: 'Cut stone', ingot_iron: 'Iron ingot', ingot_copper: 'Copper ingot', ingot_silver: 'Silver ingot', ingot_gold: 'Gold ingot', cut_diamond: 'Cut diamond', ore_lucky_kernel: 'Lucky Kernel Ore',
+  tool_cracked: 'It cracked. Repair it with an iron ingot', warn_crack: 'Almost cracked. Repair it with an iron ingot.', warn_break: 'Almost broken', repair: 'Repair', repairCost: '{n} iron ingot', repaired: 'Repaired. {n} uses left' });
 Object.assign(WORDS.th, { coin: 'เหรียญ' });
 Object.assign(WORDS.en, { coin: 'Coin' });
 Object.assign(WORDS.th, { apple: 'แอปเปิล', sword_stone: 'ดาบหิน' });

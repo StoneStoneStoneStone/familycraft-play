@@ -227,6 +227,12 @@ export class Sound {
       case 'star':   { const t = performance.now(); if (!(this.starT && t - this.starT < 1300) && this.sample('levelup', { vol: .8 })){ this.starT = t; return; }   /* the jingle plays at its own pitch, and never on top of itself: quick repeats (coins coming in) get the short chime */
         [880, 1110, 1320, 1760].forEach((f, i) => this.tone(f, f, .12, 'triangle', .22, i * .07)); return; }
       case 'no':     return this.tone(200, 150, .12, 'square', .12);
+      /* Uncle Buffy's anvil (FORGE-SCREEN B): each tap rings a little higher; the third one rings out */
+      case 'forge_clang_low': this.tone(110, 70, .14, 'sine', 0.25); this.noise(.08, 500, 0.20);  this.tone(392, 380, .22, 'triangle', .28); this.tone(784, 760, .14, 'sine', .12); return this.noise(.05, 2600, .22);
+      case 'forge_clang_mid': this.tone(110, 70, .14, 'sine', 0.30); this.noise(.08, 500, 0.24);  this.tone(523, 505, .26, 'triangle', .3); this.tone(1046, 1010, .16, 'sine', .14); return this.noise(.05, 3000, .24);
+      case 'forge_clang_ring': this.tone(110, 70, .14, 'sine', 0.38); this.noise(.08, 500, 0.30); this.tone(659, 640, .6, 'triangle', .32); this.tone(1318, 1290, .5, 'sine', .16); this.tone(1976, 1950, .35, 'sine', .06); return this.noise(.06, 3400, .26);
+      case 'hearth':  this.noise(.35, 320, .3); return this.tone(110, 160, .3, 'sine', .2);
+      case 'forge_miss': return this.tone(330, 247, .32, 'sine', .18);
       case 'pop':    if (this.one('ui-pop', 1)) return; return this.tone(500, 900, .1, 'sine', .2);
       case 'water':  if (this.one('water', .9)) return; for (let i = 0; i < 9; i++){ setTimeout(() => this.noise(.09, 2200 + Math.random() * 1800, .1), i * 80); this.tone(700 + Math.random() * 500, 1100 + Math.random() * 500, .05, 'sine', .07, i * .08 + .03); } return;   /* a trickle: soft hiss bursts with little drips */
     }

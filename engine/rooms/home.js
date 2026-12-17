@@ -10,7 +10,7 @@ import { rng, store } from '../core/core.js';
 import { FoxQuest } from './quest-fox.js';
 import { BeaverQuest } from './quest-beaver.js';
 import { ISLAND, locked, buildTerrain, scatter, buildPier, buildRacePlot, buildHostScenes, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, foxSpots, TREE_GROUND, addOres, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
-import { LAYOUT } from './island-layout.js';
+import { LAYOUT, cellKind } from './island-layout.js';
 import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
 import { buildBoat, boatCells } from '../world/boat.js';
@@ -36,7 +36,8 @@ export default {
     return { seeds_waterspinach: n, seeds_tomato: n, seeds_corn: n };
   },
   get start(){
-    return { pickaxe: 1, axe: 1, shovel: 1, sword: 1, hoe: 1, can: 1, seeds: Math.round(TUNING.crops.startSeeds), planks: 8, apple: 2, ...this.newCropSeeds };
+    return { pickaxe: { n: 1, lv: 2 }, axe: { n: 1, lv: 2 }, shovel: { n: 1, lv: 2 }, sword: { n: 1, lv: 1 }, hoe: { n: 1, lv: 2 }, can: { n: 1, lv: 1 },   /* the first tools keep their old power: stone tools (Lv2), a wood sword and can (Lv1) */
+      seeds: Math.round(TUNING.crops.startSeeds), planks: 8, apple: 2, ...this.newCropSeeds };
   },
   spawn: [ISLAND.spawn[0] - (ISLAND.size - 1) / 2, ISLAND.spawn[1] - (ISLAND.size - 1) / 2], spawnFace: Math.PI,   // on the pier, looking north up the boardwalk
   locked,
@@ -226,6 +227,7 @@ export default {
     if (m.boat) this.showBoat(game);
     else if (!m.boat && this.boatBuilt){ this.boatBuilt = false; if (this.boat) this.boat.visible = false; if (this.boatRing){ this.boatRing.dispose(); this.boatRing = null; } const f = this.yard.getObjectByName('boat frame'); if (f) f.visible = true; this.drawBoard(game); }
   },
+  onVolcano(x, z){ return cellKind(x, z) === 'volcano'; },   /* coal here can give a lucky kernel ore (Uncle Buffy's forge, SPEC 2b) */
   jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 1), z: W.wx(ez) + .5 }; },
   save(game){ const P = game.player;
     return { ...(this.sail && { player: { ...this.jetty(game), hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: -Math.PI / 2 } }), boat: !!this.boatBuilt, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
