@@ -48,7 +48,9 @@ export function pickJob({ band, jobParam, progress, dayKey = dayKeyOf() }) {
 // Should the pass card promise the wage? A story job whose saved best was 0 before this pass, or a daily job not yet
 // paid today (localStorage fc-bridge-daily-paid = dayKey). The posted fc-bridge-result is unchanged either way.
 export function wageDue({ daily, prevBest = 0, paidDay = null, dayKey = dayKeyOf() }) {
-  return daily ? paidDay !== dayKey : !((prevBest || 0) >= 1);
+  if (!daily) return !((prevBest || 0) >= 1);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(paidDay || '')) return true;
+  return dayKey > paidDay;
 }
 
 // The piece covering cell (x, y), or null.
@@ -212,12 +214,21 @@ export function objectiveText(job, ball, lang) {
   const who = ball === '?' ? names['?'] : String(ball).includes('+') ? names.two
     : en ? 'the ' + (lab ? lab.en.toLowerCase() : 'ball') : (lab ? lab.th : 'บอล');
   const lane = ((job && job.cfg && job.cfg.CH) || []).length > 0;
-  if (en) return `Roll ${who} across the creek into the goal box` + (lane ? (job.tallBoat ? '. Leave room for the tall duck boat' : '. Leave room for the duck boat') : '');
-  return `พา${who}ข้ามลำธาร ลงกล่องเส้นชัย` + (lane ? (job.tallBoat ? ' เว้นทางให้เรือเป็ดลำสูงลอด' : ' เว้นทางให้เรือเป็ดลอด') : '');
+  if (en) return `Roll ${who} across the creek into the goal hole` + (lane ? (job.tallBoat ? '. Leave room for the tall duck boat' : '. Leave room for the duck boat') : '');
+  return `พา${who}ข้ามลำธาร ลงหลุมเส้นชัย` + (lane ? (job.tallBoat ? ' เว้นทางให้เรือเป็ดลำสูงลอด' : ' เว้นทางให้เรือเป็ดลอด') : '');
 }
 
 // v4 board "play again" (and the "Try again!" chips): the same job again. A bare reload would pick the first unpassed job,
 // which after a pass is the next one (review finding), so the job goes into the address.
 export function replaySearch(search, jobNo, daily) {
   const q = new URLSearchParams(search); q.set('job', daily ? 'daily' : String(jobNo)); return q.toString();
+}
+
+// Jobs whose answer sketch was opened: star 3 stays off on a reload or replay until that job is passed once.
+export const SKETCHED_KEY = 'fc-bridge-sketched';
+export function wasSketched(id, s) { const list = unjson(read(s, SKETCHED_KEY)); return Array.isArray(list) && list.includes(id); }
+export function markSketched(id, s, on = true) {
+  const old = unjson(read(s, SKETCHED_KEY)), list = Array.isArray(old) ? old.filter(x => x !== id) : [];
+  if (on) list.push(id);
+  write(s, SKETCHED_KEY, JSON.stringify(list));
 }

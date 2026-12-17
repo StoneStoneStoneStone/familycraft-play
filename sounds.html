@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FamilyCraft · ฟังเสียง Sounds</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M16 3 28 9.5V22.5L16 29 4 22.5V9.5Z%22 fill=%22%236fd04a%22 stroke=%22%235a3414%22 stroke-width=%222%22/%3E%3Cpath d=%22M4 9.5 16 16 28 9.5M16 16V29%22 fill=%22none%22 stroke=%22%235a3414%22 stroke-width=%222%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/brand.css">
+<style>
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--fc-white); color:var(--fc-ink); font-family:var(--fc-font-body); -webkit-tap-highlight-color:transparent; }
+  header{ position:sticky; top:0; z-index:2; display:flex; align-items:center; gap:14px; padding:10px max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left)); background:var(--fc-wood); border-bottom:var(--fc-edge); color:var(--fc-paper); }
+  header h1{ margin:0; font:600 22px/1.1 var(--fc-font-head); text-shadow:0 2px 0 var(--fc-ink); flex:1; }
+  header h1 small{ display:block; font:500 13px/1.2 var(--fc-font-body); opacity:.92; text-shadow:none; }
+  .seg{ display:flex; border:var(--fc-edge); border-radius:var(--fc-r-pill); overflow:hidden; background:var(--fc-cream); }
+  .seg button{ min-width:56px; min-height:44px; border:0; background:none; font:600 16px var(--fc-font-head); color:var(--fc-ink); padding:0 12px; }
+  .seg button.on{ background:var(--fc-sun); }
+  main{ padding:12px max(14px,env(safe-area-inset-right)) 28px max(14px,env(safe-area-inset-left)); display:grid; gap:12px; }
+  .warn{ display:none; background:#FFE3E3; border:var(--fc-edge); border-radius:var(--fc-r-md); padding:10px 14px; font-weight:500; }
+  .warn.on{ display:block; }
+  .row{ display:grid; grid-template-columns:minmax(150px,220px) 1fr; gap:12px; align-items:center; background:var(--fc-paper); border:var(--fc-edge); border-radius:var(--fc-r-lg); padding:12px 14px; box-shadow:0 4px 0 var(--fc-ink); }
+  .name b{ display:block; font:600 20px/1.15 var(--fc-font-head); }
+  .name span{ display:block; font-size:14px; opacity:.75; }
+  .name small{ display:block; font-size:12px; opacity:.6; margin-top:2px; }
+  .opts{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .opt{ position:relative; min-width:132px; min-height:64px; border:var(--fc-edge); border-radius:var(--fc-r-md); background:var(--fc-cream); color:var(--fc-ink); padding:8px 12px 8px 50px; text-align:left; box-shadow:0 4px 0 var(--fc-ink); cursor:pointer; }
+  .opt:active,.opt.play{ transform:translateY(3px); box-shadow:0 1px 0 var(--fc-ink); background:var(--fc-sky); }
+  .opt i{ position:absolute; left:10px; top:50%; transform:translateY(-50%); width:32px; height:32px; border-radius:50%; background:var(--fc-teal); border:2.5px solid var(--fc-ink); color:#fff; font:700 17px/27px var(--fc-font-head); font-style:normal; text-align:center; }
+  .opt b{ display:block; font:600 16px/1.15 var(--fc-font-head); }
+  .opt span{ display:block; font-size:12.5px; opacity:.75; }
+  .opt .tag{ position:absolute; top:-12px; right:8px; background:var(--fc-sun); border:2px solid var(--fc-ink); border-radius:var(--fc-r-pill); font:700 11.5px/1 var(--fc-font-head); padding:4px 8px; }
+  .opt .now{ position:absolute; bottom:-11px; right:8px; background:var(--fc-leaf-light); border:2px solid var(--fc-ink); border-radius:var(--fc-r-pill); font:600 11px/1 var(--fc-font-body); padding:3px 7px; }
+  .line{ grid-column:1/-1; min-height:22px; font-size:15px; color:var(--fc-bark); }
+  .line:empty{ display:none; }
+  .sub{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  .sub .seg button{ min-height:40px; font-size:14px; min-width:0; }
+  footer{ font-size:12.5px; opacity:.7; padding:0 4px; }
+  @media (max-height:500px){ .row{ grid-template-columns:170px 1fr; padding:9px 12px; } .name b{ font-size:17px; } .opt{ min-height:58px; min-width:124px; } header h1{ font-size:19px; } }
+  @media (max-width:560px){ .row{ grid-template-columns:1fr; } }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+</head>
+<body>
+<header>
+  <h1>ฟังเสียงใหม่ในเกม <small>Listen to the new game sounds · กดปุ่มเพื่อฟัง แล้วเลือกแบบในหน้าแอดมิน</small></h1>
+  <div class="seg" id="lang"><button data-l="th" class="on">ไทย</button><button data-l="en">EN</button></div>
+</header>
+<main id="main">
+  <div class="warn" id="muted">เสียงในเกมปิดอยู่ (ตั้งค่า &gt; เสียง) เปิดก่อนแล้วกลับมาฟัง · Game sound is off in Settings: turn it on first.</div>
+</main>
+<script type="module">
+/* The listening page (owner 2026-12-16): the same Sound class and voices.js recipes the game plays, through the same master volume and mute
+   (Settings sound slider / sound on-off are shared through this browser's storage). "AD pick" = the default in engine/data/tuning.js;
+   "ในเกมตอนนี้ / in game now" = what the game uses after the published admin numbers load. */
+import { Sound } from './engine/fx/fx.js';
+import { REEL, BITE, VOICES } from './engine/fx/voices.js';
+import { TUNING, loadData } from './engine/data/tuning.js';
+
+const PICK = { reel: TUNING.fishing.reelSound, bite: TUNING.fishing.biteSound, ...Object.fromEntries(Object.keys(VOICES).map(id => [id, TUNING.npcVoice[id]])) };
+await loadData().catch(() => {});
+const NOW = { reel: TUNING.fishing.reelSound, bite: TUNING.fishing.biteSound, ...Object.fromEntries(Object.keys(VOICES).map(id => [id, TUNING.npcVoice[id]])) };
+const sound = new Sound(); let lang = 'th', fish = 'M';
+
+const ROWS = [
+  { k: 'reel', th: 'ม้วนสายเบ็ด', en: 'Fishing reel', key: 'fishing.reelSound', opts: { A: ['กลไกโลหะ', 'Metal ratchet'], B: ['ไม้ดีดเบาๆ', 'Wooden clicker'], C: ['หมุนเร็วซิ่ง', 'Fast spin'] } },
+  { k: 'bite', th: 'ปลากินเบ็ด!', en: 'Fish bites!', key: 'fishing.biteSound', opts: { A: ['ป๋อม + ติ๊ง!', 'Plop + ding!'], B: ['บึ๋มๆ + กระดิ่ง', 'Bloops + bell jingle'], C: ['ป๋อม + ผิวปาก', 'Plop + whistle'] } },
+  { k: 'beaver', th: 'ลุงบีเวอร์', en: 'Uncle Beaver', key: 'npcVoice.beaver', opts: { A: ['ฮัมทุ้มอุ่นๆ', 'Low warm hum'], B: ['บ๊อมเสียงไม้', 'Woody bwom'] },
+    say: { th: 'สวัสดีจ้ะ ลุงบีเวอร์เอง ช่างสร้างสะพานประจำเกาะ', en: "Hello there! I'm Uncle Beaver, the island's bridge builder." } },
+  { k: 'sing', th: 'จิ้งจอกซิ่ง', en: 'Zoomy Fox', key: 'npcVoice.sing', opts: { A: ['จิ๊บเร็วๆ', 'Quick chirp'], B: ['ยิ๊บแหลม', 'Yippy yip'] },
+    say: { th: 'เฮ้ย หยุดก่อน! ฉันคือจิ้งจอกซิ่ง กล้าแข่งไหมล่ะ?', en: 'Hey, hold up! I am Zoomy Fox. Fancy a race?' } },
+  { k: 'otter', th: 'เถ้าแก่นาก', en: 'Boss Otter', key: 'npcVoice.otter', opts: { A: ['บลุบแบบเจ้านาย', 'Bossy blub'], B: ['ฟองปุดๆ', 'Bubbly bubbles'] },
+    say: { th: 'หวัดดี! ฉันเถ้าแก่นาก เจ้าของร้านลอยน้ำ!', en: 'Ahoy! I’m Boss Otter, owner of this floating shop!' } },
+  { k: 'buffy', th: 'ลุงบัฟฟี่ ช่างตีเหล็ก', en: 'Uncle Buffy, blacksmith', key: 'npcVoice.buffy', opts: { A: ['ฮึ่มทุ้มห้าว', 'Gruff grunt'], B: ['เฮอะ! ลมหายใจ', 'Breathy hmph'], C: ['ฮึ่ม + ติ๊งทั่ง', 'Grunt + anvil tink'] },
+    say: { th: 'มาแล้วเหรอ เอาของมาให้ลุงตีให้แกร่งขึ้นสิ', en: 'There you are. Bring your gear, I’ll make it stronger.' } }
+];
+
+const main = document.getElementById('main'), muted = document.getElementById('muted');
+const flash = b => { b.classList.add('play'); setTimeout(() => b.classList.remove('play'), 220); };
+let typing = null;
+function typeLine(el, txt, ms){ clearInterval(typing); let k = 0; el.textContent = ''; typing = setInterval(() => { el.textContent = txt.slice(0, ++k); if (k >= txt.length) clearInterval(typing); }, ms); }
+
+function play(r, opt, lineEl){
+  sound.ensure(); muted.classList.toggle('on', !sound.on); const F = TUNING.fishing;
+  if (r.k === 'reel') return sound.reel(fish ? F.reelSecCatch : .5, fish ? F.reelSpeedCatch * ({ S: 1.15, L: .85 }[fish] || 1) : F.reelSpeedEmpty, opt);   /* the same speeds as fishing.js reelSound() */
+  if (r.k === 'bite') return sound.bite(opt);
+  const txt = r.say[lang]; typeLine(lineEl, txt, 24); sound.npcLine(r.k, txt, { opt, charMs: 24 });   /* like a talk card: the line types at 24 ms a letter */
+}
+function render(){
+  main.querySelectorAll('.row').forEach(e => e.remove());
+  for (const r of ROWS){
+    const row = document.createElement('section'); row.className = 'row';
+    const T = lang === 'th' ? [r.th, r.en] : [r.en, r.th];
+    row.innerHTML = `<div class="name"><b>${T[0]}</b><span>${T[1]}</span><small>${r.key}</small></div><div class="opts"></div><div class="line"></div>`;
+    const box = row.querySelector('.opts'), lineEl = row.querySelector('.line');
+    for (const [o, [th, en]] of Object.entries(r.opts)){
+      const b = document.createElement('button'); b.className = 'opt';
+      b.innerHTML = `<i>${o}</i><b>${lang === 'th' ? th : en}</b><span>${lang === 'th' ? en : th}</span>` + (PICK[r.k] === o ? '<em class="tag">AD pick</em>' : '') + (NOW[r.k] === o && NOW[r.k] !== PICK[r.k] ? '<em class="now">ในเกมตอนนี้ · in game now</em>' : '');
+      b.onclick = () => { flash(b); play(r, o, lineEl); }; box.appendChild(b);
+    }
+    if (r.k === 'reel'){ const s = document.createElement('div'); s.className = 'sub';
+      s.innerHTML = `<span>${lang === 'th' ? 'ม้วนแบบ' : 'Reel with'}</span><div class="seg">${[['S', 'ปลาเล็ก', 'small fish'], ['M', 'ปลากลาง', 'medium'], ['L', 'ปลาใหญ่', 'big fish'], ['', 'สายเปล่า', 'empty line']].map(([k, th, en]) => `<button data-f="${k}" class="${fish === k ? 'on' : ''}">${lang === 'th' ? th : en}</button>`).join('')}</div>`;
+      s.querySelectorAll('button').forEach(b => b.onclick = () => { fish = b.dataset.f; s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); }); box.appendChild(s); }
+    main.appendChild(row);
+  }
+  const cat = document.createElement('section'); cat.className = 'row';
+  cat.innerHTML = `<div class="name"><b>${lang === 'th' ? 'เหมียวฟิชชี่ (เดิม)' : 'Fishy Cat (already in)'}</b><span>${lang === 'th' ? 'ไว้เทียบ' : 'for comparison'}</span><small>fishing.meowTalkVolume</small></div><div class="opts"><button class="opt"><i>♪</i><b>${lang === 'th' ? 'เหมียว' : 'Meow'}</b><span>meow</span></button></div>`;
+  cat.querySelector('button').onclick = e => { flash(e.currentTarget); sound.ensure(); muted.classList.toggle('on', !sound.on); sound.meow(TUNING.fishing.meowTalkVolume); };
+  main.appendChild(cat);
+  let f = main.querySelector('footer'); if (!f){ f = document.createElement('footer'); }
+  f.textContent = lang === 'th' ? 'เปลี่ยนแบบที่ใช้ในเกมได้ที่หน้าแอดมิน แท็บ "ตัวละคร พลังงาน มินิเกม" (fishing.reelSound, fishing.biteSound, npcVoice) · ความดังตามแถบเสียงในเกม' : 'Switch the option the game uses in admin.html, tab "player" (fishing.reelSound, fishing.biteSound, npcVoice). Loudness follows the game sound slider.';
+  main.appendChild(f);
+}
+document.querySelectorAll('#lang button').forEach(b => b.onclick = () => { lang = b.dataset.l; document.documentElement.lang = lang; document.querySelectorAll('#lang button').forEach(x => x.classList.toggle('on', x === b)); render(); });
+render(); muted.classList.toggle('on', !sound.on);
+window.__sounds = { sound, ROWS, play };   /* test hook */
+</script>
+</body>
+</html>

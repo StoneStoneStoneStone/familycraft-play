@@ -53,7 +53,7 @@ check('crit chance identity, including an override above cap', () => {
 });
 
 const g = { inv: {}, mobs: {}, room: {}, net: {}, rules: { damage: true }, cam: { yaw: 0 },
-  sound: { play: noop, charge: noop, mobHit: noop }, hud: { say: noop, hurt: noop, hearts: noop, stamina: noop },
+  sound: { play: noop, charge: noop, mobHit: noop, mobCry: noop }, hud: { say: noop, hurt: noop, hearts: noop, stamina: noop },
   particles: { burst: noop }, floaters: { add: noop }, track: noop, hitStop: noop, swordFx: { begin: noop, hit: noop } };   // swordFx: sword trail + hit ring (origin 2026-12-09)
 const p = Object.assign(Object.create(Player.prototype), { g, sp: 100, face: 0, body: { x: 0, y: 2, z: 0, ground: true } });
 const mob = { kind: 'jelly', body: { x: 0, y: 2, z: 1 } };

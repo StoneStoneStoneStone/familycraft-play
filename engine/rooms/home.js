@@ -9,8 +9,14 @@ import { clay } from '../fx/materials.js';
 import { rng, store } from '../core/core.js';
 import { FoxQuest } from './quest-fox.js';
 import { BeaverQuest } from './quest-beaver.js';
-import { ISLAND, locked, buildTerrain, scatter, buildPier, buildRacePlot, buildHostScenes, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, foxSpots, TREE_GROUND, addOres, buildMinePortal, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
-import { LAYOUT } from './island-layout.js';
+import { fishSign } from './fishing-look.js';
+import { Fishing } from './fishing.js';
+import { Kradok, KradokShop, KRADOK, KRADOK_PROPS } from './kradok.js';
+import { registerNpc } from '../entity/npc.js';
+import { SPOT_HABITAT } from './fishing-rules.js';
+import { ISLAND, locked, deckLocked, columnNatural, buildTerrain, scatter, buildPier, buildRacePlot, buildHostScenes, buildWater, buildSites, buildTrailArch, buildYard, buildCatPads, buildJetty, buildPlatform, platformTop, signSpots, foxSpots, TREE_GROUND, addOres, buildMinePortal, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
+import { LAYOUT, isWater, lockedBase, topAt } from './island-layout.js';
+import { layoutEnv, castCell, stopPlans, jettyPlans, stopRing, treeShade } from './stop-ring.js';
 import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
 import { buildBoat, boatCells } from '../world/boat.js';
@@ -19,7 +25,7 @@ import { TradeBoatDay } from './trade-boat-day.js';
 import { TradeShop } from './trade-shop.js';
 import { Regrow, crossed, NIGHT_HOUR, DAWN_HOUR, liftTrees } from '../world/regrow.js';
 import { OreRegrow } from '../world/ore-regrow.js';
-import { islandTrees, relayFieldArea } from './home-island.js';
+import { islandTrees, relayFieldArea, relayBeachArea } from './home-island.js';
 import { columnAt, lavaAt } from './island-layout.js';
 import { migrateSave, overlayV5 } from './island-migrate.js';
 import { Zones } from './island-zones.js';
@@ -31,7 +37,7 @@ export default {
   words: { th: { home_hint: 'เดินตามทางไม้ขึ้นเกาะ แล้วไปหาจิ้งจอกซิ่ง', lava_hot: 'ร้อน! โดนลาวาเลือดลดนะ', home_done: 'เก็บดาวครบแล้ว เก่งมาก', home_locked: 'ตรงนี้เป็นที่ของชาวเกาะ ขุดหรือสร้างไม่ได้' },
            en: { home_hint: 'Follow the boardwalk and find Zoomy Fox', lava_hot: 'Hot! Lava hurts', home_done: 'All stars collected. Well done', home_locked: 'This spot belongs to an islander. No digging or building here' } },
   rules: { build: true, damage: true },
-  carry: ['fox', 'cropSeedsGift'],   // a rebuilt island starts a fresh world but keeps the inventory and Zoomy Fox's progress (game.js, save version mismatch)
+  carry: ['fox', 'cropSeedsGift', 'fishing'],   // a rebuilt island starts a fresh world but keeps the inventory, Zoomy Fox's progress and the fishing book (game.js, save version mismatch)
   get newCropSeeds(){
     const n = Math.round(TUNING.crops.newSeeds);
     return { seeds_waterspinach: n, seeds_tomato: n, seeds_corn: n };
@@ -95,9 +101,10 @@ export default {
   },
   build(game, saved){ this.saved = saved;
     const W = game.world;
-    game.day.set(saved && saved.clock != null ? saved.clock : TUNING.clock.startHour); if (saved && saved.world){ W.load(saved.world); if (!saved.field3) relayFieldArea(game, this.tree.bind(this)); scatter(game, 9); if (!saved.ores) addOres(W); if (!saved.mineRoad) this.mineRoad(W); this.liftOld(W, saved); }   // islands saved before ores get them once
+    game.day.set(saved && saved.clock != null ? saved.clock : TUNING.clock.startHour); game.day.d = Math.max(0, (saved && saved.day) | 0);   /* the island day: picks the Fishy Cat's stall stop */
+    if (saved && saved.world){ W.load(saved.world); if (!saved.field3) relayFieldArea(game, this.tree.bind(this)); if (!saved.beach2) relayBeachArea(game); scatter(game, 9); if (!saved.ores) addOres(W); if (!saved.mineRoad) this.mineRoad(W); this.liftOld(W, saved); }   // islands saved before ores get them once
     else { this.terrain(game); if (saved && saved.v5world){ const n = overlayV5(W.cells, W.N, W.H, saved.v5world); W.dirty = true; this.liftOld(W, saved); console.info('[island] carried', n, 'v5 columns into v6'); } }
-    W.lock = (x, z) => locked(x, z) || (this.boatBuilt && this.deckCell(x, z));   /* islanders' plots, the pier and the green cannot be dug or built on (owner, 2026-11-26); nor can the boat deck */
+    W.lock = (x, z) => lockedBase(x, z) || deckLocked(W, x, z) || this.ringLocked(W, x, z) || (this.boatBuilt && this.deckCell(x, z));   /* the fishing decks lock cell by cell (home-island.js deckLocked); the ring round each fishing stop the same way (fix6, stop-ring.js) */   /* islanders' plots, the pier and the green cannot be dug or built on (owner, 2026-11-26); nor can the boat deck */
     this.spawners.forEach(s => game.mobs.add(s.x, s.z, s));
     this.zones = new Zones(game);   /* monster zones, the corn field, the scarecrow and the lava (island-zones.js) */
     /* felled trees grow back (owner 2026-12-08): a sapling at the sunrise after a night, the full tree a night later (engine/world/regrow.js) */
@@ -131,7 +138,10 @@ export default {
     if (!joining && Object.keys(pending).length) game.saveSoon();
     if (joining && progress.mineLoot){ delete progress.mineLoot; store.set(HOME_SAVE, progress); }   /* a guest never saves the home, so the mine's gains are taken off once they are in the bag (never added twice) */
     // places that wait for their islanders (mole, pangolin, frog sites; the rabbit and turtle arch), the boatyard and the cat shelves: props only, no NPCs yet
-    this.sites = buildSites(game); this.arch = buildTrailArch(game); this.yard = buildYard(game); this.catPads = buildCatPads(game);
+    this.sites = TUNING.sites.show ? buildSites(game) : []; this.arch = buildTrailArch(game); this.yard = buildYard(game);
+    this.fishJetty = buildJetty(game); this.platforms = LAYOUT.platforms.map(p => p && buildPlatform(game, p));   /* fishing stop 1's beach jetty and the platforms at stops 2-5 (owner 2026-12-10) */
+    this.catPads = buildCatPads(game); this.buildFishSpots(game);
+    this.fishing = new Fishing(game, saved && saved.fishing, LAYOUT.catPads);   /* the fishing loop (owner 2026-12-09): cast, nibbles, bite, catch card, fish book */
     /* the family boat (owner 2026-12-05): built at the yard from planks and rope, moored at the end of the yard's jetty, sails to the skull island */
     this.boatBuilt = !!(saved && saved.boat); this.skull = skullProxy(game); this.buildBoard(game);
     if (this.boatBuilt) this.placeBoat(game);
@@ -149,6 +159,10 @@ export default {
     this.racePlot.userData.banner.visible = false;
     // Uncle Beaver and his workshop (bridge game); his real bridge spans the creek east of his plot (cells x36-39, row z58)
     const B = ISLAND.hosts.beaver; this.beaver = null; game.npcs.add('beaver', B.at[0], B.at[1], { face: B.face, prop: B.hut, propFace: Math.PI }).then(n => { if (n) this.beaver = new BeaverQuest(game, n, saved && saved.beaver, [ISLAND.bridge.span[0], ISLAND.bridge.span[1], ISLAND.bridge.span[2]]); });
+    /* the Fishy Cat (code name kradok) and his basket stall (Task 6): today's fishing stop, a new stop each dawn (Kradok.stopFor) */
+    const kp = LAYOUT.catPads[game.day.d % LAYOUT.catPads.length]; this.kradok = this.kradokShop = null; registerNpc(KRADOK, KRADOK_PROPS); game.npcs.add('kradok', kp[0], kp[1], { prop: [kp[0], kp[1] - 1] }).then(n => { if (!n) return;
+      this.kradokShop = n.quest = new KradokShop(game, n, this.fishing); this.kradok = new Kradok(game, n, this);
+      this.kradok.onMove = () => { this.kradokShop.close(); if (game.npcs.talking === n) game.npcs.end(); };   /* dawn moves him: his shop and talk close */ });
     if (!saved || !saved.player){ game.cam.yaw = Math.PI; game.cam.pitch = .38; game.player.face = Math.PI; }
     if (saved) for (const [id, n, x, y, z] of saved.drops || []) game.drops.spawn(id, x, y, z, { n, pop: false });
     this.got = new Set(saved ? saved.stars || [] : []); this.meshes = [];
@@ -159,6 +173,42 @@ export default {
     this.total = this.meshes.length; game.hud.goal(this.total ? this.got.size + '/' + this.total : '');
     /* no opening 'find Zoomy Fox' sign (owner 2026-12-03: open world, nobody is sent anywhere) */
   },
+  fishBlocked(x, z){   /* cells that read as sea to isWater but are a deck or a boat (the pier, the berth, the trading boat, the boardwalk, the fishing jetty and platforms): nobody casts there */
+    const r = ([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
+    return r(LAYOUT.pier) || r(LAYOUT.berth) || r(TRADE_BOAT.area) || LAYOUT.boardwalk.some(r) || r(LAYOUT.jetty.deck) || LAYOUT.platforms.some(p => p && r(p.deck));
+  },
+  /* fishing (owner 2026-12-09, stops reworked 2026-12-10): at each stop the child's stand cell, a cast cell out in open water and the fish-board post.
+     Stop 1 is the beach jetty (LAYOUT.jetty: cast east along the south row), stops 2-5 a small platform (LAYOUT.platforms: cast straight out over the water).
+     The arrival pier has no fishing spot any more. The sign faces the land, so it reads from the lane behind. */
+  buildFishSpots(game){
+    const W = game.world, R = TUNING.fishing.castRange, blocked = (x, z) => this.fishBlocked(x, z), shade = treeShade(); this.fishSpots = []; this.stopRing = new Set();
+    /* the deck props (benches, seats, lamps, pot, rails): built from the layout at every load, so host and guests see the same */
+    const keepBoxes = [...((this.pier && this.pier.userData.keepOut) || []), ...((this.fishJetty && this.fishJetty.userData.keepOut) || [])], FR = .6;
+    const keep = (x, z) => { const wx = W.wx(x), wz = W.wx(z); return keepBoxes.some(k => Math.hypot(Math.max(k.x0 - wx, 0, wx - k.x1), Math.max(k.z0 - wz, 0, wz - k.z1)) < FR); };
+    this.stopEnv = layoutEnv(blocked, keep);
+    LAYOUT.catPads.forEach(([cx, cz], i) => {
+      const J = LAYOUT.jetty, P = i === 0 ? J : LAYOUT.platforms[i], stand = P.stand, post = P.post;
+      const wet = []; if (i) for (let x = P.deck[0]; x <= P.deck[1]; x++) for (let z = P.deck[2]; z <= P.deck[3]; z++) if (isWater(x, z)) wet.push([x, z]);
+      const out = i === 0 ? [1, 0] : (() => { const mx = wet.reduce((a, c) => a + c[0], 0) / wet.length, mz = wet.reduce((a, c) => a + c[1], 0) / wet.length, lx = (P.deck[0] + P.deck[1]) / 2, lz = (P.deck[2] + P.deck[3]) / 2; return [Math.sign(mx - lx), Math.sign(mz - lz)]; })();
+      /* the cast cell (stop-ring.js castCell): from the layout (open water, not under a tree), so the ring's cast lane is the same everywhere;
+         water a player has built in (an older save: the ring keeps new builds out) is skipped, as before (final review 2, M8) */
+      const S = { stand, out, castRow: i === 0 && !!J.castRow }, layoutCast = castCell(S, blocked, R, (x, z) => !shade.has(x + ',' + z));
+      const cast = castCell(S, blocked, R, (x, z) => !shade.has(x + ',' + z) && W.top(x, z) <= topAt(x, z)) || layoutCast;
+      if (!cast){ console.warn('fishing spot', i, 'has no open water within', R); return; }
+      /* the fish signs (fix7, design A): two on the jetty's side edges, one on each platform's water lip; spot.post stays the layout cell beside the child */
+      const signs = signSpots(W, i).map(o => { const m = fishSign(); m.position.set(o.x, o.y, o.z); m.rotation.y = o.yaw; game.scene.add(m); return m; }), marker = signs[0];
+      const spot = { signs, i, pad: [cx, cz], stand, half: 0, top: i === 0 ? 1 : platformTop(P), out, deck: i === 0 ? J.deck : P.deck, habitat: SPOT_HABITAT[i], cast: [cast[0], cast[1]], post: [post[0], post[1]], at: [post[0], post[1]], marker };
+      /* the Fishy Cat's plan and fallbacks, from the layout only (fix6: host and guests always agree), and the protected ring round the stop */
+      spot.plans = i === 0 ? jettyPlans(keep) : stopPlans(spot, this.stopEnv);
+      stopRing(spot, spot.plans[0], layoutCast, this.stopEnv).forEach(c => this.stopRing.add(c));
+      this.fishSpots.push(spot);
+    });
+  },
+  /* a ring cell (stop-ring.js) is locked while it is as the island laid it; a player's block or hole there from an older save stays free to dig and build */
+  ringLocked(W, x, z){ return !!this.stopRing && this.stopRing.has(x + ',' + z) && columnNatural(W, x, z); },
+  /* may the cat or his stall stand on this planned cell? The jetty deck as laid, or the island's own ground (no player's block or hole) */
+  stopCellFree(W, x, z){ const J = LAYOUT.jetty.deck;
+    return x >= J[0] && x <= J[1] && z >= J[2] && z <= J[3] ? deckLocked(W, x, z) : columnNatural(W, x, z); },
   deckCell(x, z){ const [cx, cz] = this.dock; return x >= cx - 2 && x <= cx + 2 && z >= cz && z <= cz + 1; },
   get dock(){ const [ex, ez] = LAYOUT.yard.dockEnd; return [ex + 4, ez]; },   /* the middle of the deck: five cells long, its stern against the jetty's end */
   deckY(game){ const [ex, ez] = LAYOUT.yard.dockEnd; return game.world.top(ex + 1, ez) - 1; },   /* one step down from the jetty */
@@ -251,13 +301,15 @@ export default {
     this.mineRing && this.mineRing.update(dt);
     if (this.boatRing && !this.sail) this.boatRing.update(dt); this.updateSail(game, dt); this.trade && this.trade.update(dt);
     if (this.buildBtn){ const Q = game.player.body, near = !this.boatBuilt && !game.net.guest && Math.hypot(Q.x - this.boardAt.x, Q.z - this.boardAt.z) < 2.6 && Math.abs(Q.y - this.boardAt.y) < 1.5; this.buildBtn.hidden = !near; if (near) this.drawBoard(game); }
-    const P = game.player.body; this.fox && this.fox.update(dt, t); this.beaver && this.beaver.update(dt, t);
+    const P = game.player.body; this.fox && this.fox.update(dt, t); this.beaver && this.beaver.update(dt, t); this.fishing && this.fishing.update(dt, t); this.kradok && this.kradok.update(dt);
     // the pier's rope rails hold: on the deck you cannot step off the sides (the open south end, the boardwalk and the trading boat's gangplank stay free)
     const W = game.world, pz = P.z + W.H0, [qx0, qx1, qz0, qz1] = ISLAND.pier; if (pz > qz0 - .4 && pz < qz1 + .6 && P.y > 2.6){ const gap = !!(this.trade && this.trade.deck) && Math.abs(pz - TRADE_BOAT.plankZ) < .32, a = W.wx(qx0) - .22, b = W.wx(qx1) + .22; if (P.x > a - .5 && P.x < b + .5) P.x = gap ? Math.min(b, P.x) : Math.max(a, Math.min(b, P.x)); }
+    /* the fishing jetty's rope rails hold too: on its deck you stay on the boards (the north edge to the plaza is open) */
+    { const b = this.fishJetty && this.fishJetty.userData.bounds; if (b && P.y > .9 && P.y < 1.6 && P.z > b.z0 + .3 && P.z < b.z1 + .6 && P.x > b.x0 - .6 && P.x < b.x1 + .6){ P.x = Math.max(b.x0, Math.min(b.x1, P.x)); P.z = Math.min(b.z1, P.z); } }
     // the trading boat's gangplank meets the pier one block up: a little hop, like a step, when walking from the plank towards the pier
     { const T = TRADE_BOAT, px = P.x + W.H0; if (Math.abs(pz - T.plankZ) < .5 && px > qx0 - 1.9 && px < qx0 - .5 && P.ground && P.y < 2.5 && P.vx > .5) P.vy = Math.max(P.vy, 7.2); }
     // protected ground shows its darker tone only around the player, so the island keeps its normal colours
-    const cx = Math.round(P.x + W.H0), cz = Math.round(P.z + W.H0); if (cx !== W.px || cz !== W.pz){ W.px = cx; W.pz = cz; W.dirty = true; }
+    const cx = Math.round(P.x + W.H0), cz = Math.round(P.z + W.H0); W.setFocus(cx, cz);
     for (const s of this.meshes){ if (!s.visible) continue; s.rotation.y = t * 1.6;
       if (Math.hypot(s.position.x - P.x, s.position.z - P.z) < .9 && Math.abs(s.position.y - P.y - .8) < 1.4) this.collect(game, s.userData.k, false); }
   },
@@ -271,7 +323,7 @@ export default {
     game.saveSoon();
   },
   applySnapshot(game, m){
-    const W = game.world; W.cells.fill(0); W.load(m.world); game.deco.clearAll();
+    game.world.load(m.world); game.deco.clearAll();
     this.got = new Set(m.stars || []); this.meshes.forEach(s => s.visible = !this.got.has(s.userData.k)); game.hud.goal(this.got.size + '/' + this.total);
     game.drops.clear(); for (const [uid, id, n, x, y, z] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false });
     for (const c of [...game.farm.crops.values()]) game.farm.remove(c); game.farm.wet.clear(); game.farm.load(m.farm);
@@ -283,5 +335,5 @@ export default {
   jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 1), z: W.wx(ez) + .5 }; },
   save(game){ const P = game.player;
     return { ...(this.sail && { player: { ...this.jetty(game), hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: -Math.PI / 2 } }), boat: !!this.boatBuilt, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
-    dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, regrow: this.regrow ? this.regrow.save() : undefined, oreRegrow: this.oreRegrow ? this.oreRegrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, field3: 1, minePad: 1, mineRoad: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade) }; }
+    dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, day: game.day.d, regrow: this.regrow ? this.regrow.save() : undefined, oreRegrow: this.oreRegrow ? this.oreRegrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, field3: 1, beach2: 1, minePad: 1, mineRoad: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade), fishing: this.fishing ? this.fishing.save() : (this.saved && this.saved.fishing) }; }
 };

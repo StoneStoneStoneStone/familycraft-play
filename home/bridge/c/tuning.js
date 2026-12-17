@@ -11,9 +11,9 @@ export const TRUSS_DEFAULTS = {
   jobs: {
     c1: { gap: 2, par: 6, budget: 16, beamGoal: 1 },
     c2: { gap: 3, par: 18, budget: 32, beamGoal: 3 },
-    c3: { gap: 4, par: 29, budget: 46, beamGoal: 7 },
+    c3: { gap: 4, par: 16, budget: 46, beamGoal: 4 },
     c4: { gap: 3, laneLeft: 1, laneRight: 2, par: 24, budget: 44, beamGoal: 5 },
-    c5: { gap: 4, anchorDepth: 1.5, par: 39, budget: 64, beamGoal: 4 },
+    c5: { gap: 4, anchorDepth: 1.5, par: 20, budget: 64, beamGoal: 4 },
     c6: { gap: 6, towers: 2, par: 34, budget: 56, beamGoal: 8 },
     c7: { gap: 4, towers: 1.5, laneLeft: .5, laneRight: 3.5, par: 38, budget: 48, beamGoal: 6 },
     c8: { gap: 3, towers: 2, laneLeft: .5, laneRight: 1.5, hingeSpan: 1.5, hingeClearance: .45, par: 24, budget: 40, beamGoal: 4 },

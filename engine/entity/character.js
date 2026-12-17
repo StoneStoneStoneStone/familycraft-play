@@ -55,12 +55,13 @@ export async function loadCharacter(def){
 import { blockMaterials, BLOCK } from '../world/voxel.js';
 import { ITEMS, MATS } from '../items/items.js';
 import { kayLibrary, KayRetarget } from './kayanim.js';
+import { rodModel } from '../rooms/fishing-look.js';
 import { chopPose } from './chop.js';
 import { swingSampleTime } from './charge.js';
 let KAYLIB = null; kayLibrary().then(lib => { KAYLIB = lib; });   // KayKit skeleton + clips, loaded once at start
 const handle = (len = .5) => { const h = new THREE.Mesh(new THREE.CylinderGeometry(.03, .035, len, 8), clay('#a8693c')); h.position.y = len / 2 - .08; return h; };
 // only weapons and tools are carried in the hand; blocks, food and seeds stay in the bag (user's call, 2026-11-22)
-export const inHand = id => { const it = ITEMS[id]; return !!(it && (it.melee || it.tool || it.farm === 'water' || it.food)); };   // food is held too, so eating shows (owner 2026-11-27)
+export const inHand = id => { const it = ITEMS[id]; return !!(it && (it.melee || it.tool || it.farm === 'water' || it.food || it.kind === 'rod')); };   // food is held too, so eating shows (owner 2026-11-27)
 // Hand tools built to design/weapons/weapons-spec.md (drafted with Codex): origin at the handle bottom, +Y up the
 // handle, +X toward the working edge. userData.g = grip height (where the fist closes). Tier colours: H handle,
 // A head, B trim, D detail.
@@ -154,9 +155,13 @@ export function HOLD(it, id, k){
   k *= FREE[id] ? 1 : 1.2; it.quaternion.identity(); it.scale.setScalar(k); it.position.set(0, -(it.userData.g ?? .1) * k, 0);
   const R = HOLD_TURN[id] || HOLD_TURN[d.tool] || [0, 0, 0], lean = d.tool || d.kind === 'sword' ? HOLD_LEAN : 0; it.rotation.set(R[0] + lean, R[1], R[2]); it.position.applyEuler(it.rotation);   /* the lean turns about the grip point, so the grip stays inside the fist (owner 2026-12-04: the sword sat beside the hand) */
   if (d.tool && d.tool !== 'shovel') it.position.y += HOLD_SLIDE * k; }
-const HOLD_TURN = { axe: [0, Math.PI, 0], shovel: [2.6, 0, 0] };   /* the shovel hangs blade-down from its D-handle (owner 2026-12-03: it was held the wrong way up) */   /* per-item turn on the KayKit slot, radians (x, y, z) */
+const HOLD_TURN = { axe: [0, Math.PI, 0], shovel: [2.6, 0, 0], rod: [.5, 0, .35] };   /* the shovel hangs blade-down from its D-handle (owner 2026-12-03: it was held the wrong way up) */   /* per-item turn on the KayKit slot, radians (x, y, z) */
 /* tools and swords lean this far out to the side (radians): KayKit moves were made for a small head, so an upright handle went through our big chibi face (owner 2026-12-02) */
 const HOLD_LEAN = .5;
+/* the held fishing rod (Task 10, owner review 2026-12-10: too thin, tiers alike, reel hidden behind the fist): its size on the slot, how much fatter
+   its shaft is drawn, and (HOLD_TURN.rod) the tip raised forward-up and the rod turned so the reel hangs below the rod on the outer side, clear of the fist */
+const FISH_CLIP = { cast: 'FC_Cast', fishwait: 'FC_FishWait', reel: 'FC_Reel', holdup: 'FC_HoldUp' };   /* player action type -> clip in assets/anim/FC_Fish.glb */
+const ROD_HOLD = { scale: .75, grip: -.12 };
 /* during the thrust the blade tips this far along the swing grip toward the forearm line (1 = the charge grip), so the point leads */
 const STAB_TIP = 1.1;
 /* how far up the shaft from KayKit's grip (by the blade) the shovel is carried, in model units (owner 2026-12-04: he held it by the blade) */
@@ -466,6 +471,7 @@ export function heldMesh(id){
     g.userData.g = GRIP.sword;
     return shadowAll(g);
   }
+  if (it && it.kind === 'rod'){ const r = rodModel(it.mat); r.scale.setScalar(ROD_HOLD.scale); g.add(r); g.userData.g = ROD_HOLD.grip; g.rotation.order = 'ZYX'; return shadowAll(g); }   /* fishing rod (models/rods.glb): drawn at ROD_HOLD.scale with the pole thickness and tier pole colour modelled in tools/fishing_lowpoly.py */
   const fm = freeMesh(base); if (fm) return shadowAll(tierTint(fm, it));
   const tm = toolMesh(base, base === 'can' ? it.mat : undefined); if (tm) return shadowAll(tierTint(tm, it));
   if (it && (it.place ?? it.look) !== undefined){ const m = new THREE.Mesh(new THREE.BoxGeometry(.28, .28, .28), blockMaterials[it.place ?? it.look]); m.position.y = .1; g.add(m); }
@@ -647,6 +653,9 @@ export class Animator {
         for (let i = 0; i < pa.count; i++){ v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); const d = v.distanceTo(fist); if (d > best){ best = d; bv = [o, new THREE.Vector3().fromBufferAttribute(pa, i)]; } } });
       m.userData.work = bv; }
     const [o, lv] = m.userData.work; return { tip: lv.clone().applyMatrix4(o.matrixWorld), fist }; }
+  /* the held rod's tip (the ring at its end) in the world, or null when no rod model is in the hand: the fishing line leaves from here */
+  rodTip(out){ for (const id in this.held){ const m = this.held[id]; if (!m.visible || ITEMS[id]?.kind !== 'rod') continue; let tip = null; m.traverse(o => { if (!tip && o.isMesh && /_tipguide$/.test(o.name)) tip = o; });
+      if (!tip) return null; tip.updateWorldMatrix(true, false); if (!tip.geometry.boundingBox) tip.geometry.computeBoundingBox(); return tip.geometry.boundingBox.getCenter(out).applyMatrix4(tip.matrixWorld); } return null; }
   mesh(id){ const m = this.held[id];
     if (m && ITEMS[id]?.line === 'can' && FREE_SRC.can && m.userData.g !== 0){ m.removeFromParent(); delete this.held[id]; }
     if (!this.held[id]){ this.held[id] = heldMesh(id); this.held[id].visible = false; } return this.held[id]; }
@@ -667,7 +676,7 @@ export class Animator {
     if (SW){ clip = A.clip; loop = false; }
     else if (jumpChop){ clip = 'FC_TapSlash'; loop = false; speed = 1.4; }
     else if (!s.ground) clip = 'Jump_Idle';
-    else if (sitting) clip = 'Sit_Floor_Idle';
+    else if (sitting) clip = A.chair ? 'Sit_Chair_Idle' : 'Sit_Floor_Idle';
     else if (A && A.type === 'mine'){ clip = it0.tool === 'pickaxe' ? 'Pickaxing' : it0.tool === 'axe' ? 'Pickaxing' : it0.tool === 'shovel' || it0.tool === 'hoe' ? 'Digging' : 'Working_A'; speed = 1.4; }
     else if (A && A.type === 'slash'){ if (A.cut === undefined) A.cut = (this.cutN = ((this.cutN || 0) + 1) % 3);   /* KayKit 1H cuts in turn: diagonal, sideways (the straight chop went off to the side while the head rocked, owner 2026-12-04) */
       clip = ['FC_TapSlash', 'Melee_1H_Attack_Slice_Horizontal', 'Melee_1H_Attack_Stab'][A.cut];   /* third in turn: a straight thrust like fencing (owner 2026-12-04) */ loop = false; speed = A.cut ? 1.6 : 1.4;   /* first in turn: our own straight chop down the middle instead of the diagonal cut, so only one cut goes sideways (owner 2026-12-04) */ }
@@ -678,6 +687,7 @@ export class Animator {
     else if (A && A.type === 'charge' && chopTool){ clip = it0.tool === 'axe' ? 'FC_ChopAxe' : it0.tool === 'hoe' ? 'FC_Hoe' : 'FC_Chop'; loop = false; }   /* the hoe has its own straight chop down onto the plot (owner 2026-12-10) */   /* pickaxe/axe charge: lift straight up along the chop clip and hold at its top, no flick or sweep (owner 2026-12-10), see below */
     else if (A && A.type === 'charge'){ clip = A.level >= 1 ? 'FC_Wind' + A.level : 'FC_Raise'; loop = false; }
     else if (A && A.type === 'strike'){ clip = it0.kind === 'sword' && A.level >= 2 ? 'FC_Spin' : 'FC_Strike'; loop = false; }   /* the charged sword chop is our own overhead strike, down the middle */
+    else if (A && FISH_CLIP[A.type]){ clip = FISH_CLIP[A.type]; loop = A.type === 'fishwait'; }   /* fishing (Task 10): our own keyed rod clips, the rod in the hold it has when idle */
     else if (A && A.type === 'water'){ clip = 'Interact'; loop = false; speed = 1.1; }
     else if (A && A.type === 'till'){ clip = 'FC_Tap'; loop = false; }
     else if (A && A.type === 'punch'){ clip = 'Melee_Unarmed_Attack_Punch_A'; loop = false; speed = 1.6; }
@@ -729,7 +739,8 @@ export class Animator {
     if (full && B.chest) B.chest.b.rotateZ(Math.sin((s.t || 0) * 75) * .028);
     if (this.blush > .01 || U.blushOn){ if (!U.headMats){ U.headMats = []; m.traverse(o => { if (o.isMesh && /head/i.test(o.name + ' ' + (o.parent ? o.parent.name : ''))) U.headMats.push([o.material, o.material.color.clone()]); }); }
       for (const [mat, c0] of U.headMats) mat.color.copy(c0).lerp(BLUSH, this.blush * .5); U.blushOn = this.blush > .01; }
-    m.position.y = U.baseY; m.scale.setScalar(U.s0);
+    m.position.set(U.baseX, U.baseY, U.baseZ); m.scale.setScalar(U.s0);
+    if (sitting && A.chair && U.kay.cur?.getClip().name === 'Sit_Chair_Idle') this.fitChair(m, B, U);
     // held item in the right fist slot (sitting puts it away)
     const it = tool && !sitting ? this.mesh(s.hold) : null, slot = B.slotR.b;
     if (it && !s.hideHeld){ if (it.parent !== slot){ slot.add(it); slot.updateWorldMatrix(true, false); const sc = new THREE.Vector3(); slot.getWorldScale(sc); const k = 1 / sc.x * (U.H / 1.45);
@@ -781,11 +792,15 @@ export class Animator {
         if (!ctr) this.ctrA = 0; }
     }
   }
+  // The player's root is on the slat surface; align the posed pelvis for each avatar size (owner 2026-12-09).
+  fitChair(m, B, U){ const hip = (B.legL || B.hips).b.getWorldPosition(_cv[0]);
+    if (B.legL && B.legR) hip.lerp(B.legR.b.getWorldPosition(_cv[1]), .5);
+    m.parent.worldToLocal(hip); m.position.sub(hip); m.position.y += U.H * .06; }
   update(dt, s){
     const m = s.model; for (const k in this.held) this.held[k].visible = false; if (!m) return;
     const B = m.userData.bones, A = s.action, U = m.userData, t = s.t || 0, tool = inHand(s.hold);
     if (U.legH === undefined){ m.updateWorldMatrix(true, true); const v = new THREE.Vector3(), box = new THREE.Box3().setFromObject(m), H = box.max.y - box.min.y; (B.legL || B.hips).b.getWorldPosition(v);
-      U.legH = Math.min(H * .5, Math.max(0, v.y - box.min.y - H * .06)); U.baseY = m.position.y; U.H = H; U.s0 = m.scale.x; }
+      U.legH = Math.min(H * .5, Math.max(0, v.y - box.min.y - H * .06)); U.baseX = m.position.x; U.baseY = m.position.y; U.baseZ = m.position.z; U.H = H; U.s0 = m.scale.x; }
     if (B.slotR){ this.kayUpdate(dt, s, m, B, U, A, tool); return; }   // rebuilt family models (longer arms, fists, item slots) play KayKit animations
     if (!U.fistR && !s.plainHands && B.handR && B.foreR) makeFists(m, B, s.skin);   // islanders keep their own modelled hands
     swayWear(m, t);
@@ -806,10 +821,12 @@ export class Animator {
       if (this.landT < .265) tgt = this.landT < .075 ? mix(tgt, J.land, E.out(this.landT / .075)) : mix(J.land, tgt, E.sine((this.landT - .075) / .19)), rate = 26; }
     this.wasGround = s.ground;
     // ---- sitting (own clock: the caller only says "sitting")
-    const sitting = !!(A && A.type === 'sit');
+    const chair = A?.type === 'sit' && A.chair, sitting = A?.type === 'sit' && !chair;
+    if (chair) this.sitT = this.standT = -1;
     if (sitting){ if (this.sitT < 0){ this.sitT = 0; this.standT = -1; } this.sitT += dt; } else if (this.sitT >= 0){ this.standT = 0; this.sitT = -1; }
     let seat = 0;
-    if (sitting){ const T = this.sitT, sway = Math.sin(t * 2 * Math.PI / 3.6) * .02, wig = Math.max(0, Math.sin(t * 2.2)) * Math.sin(t * 15) * .05;
+    if (chair){ tgt = SIT.seat; rate = 22; }
+    else if (sitting){ const T = this.sitT, sway = Math.sin(t * 2 * Math.PI / 3.6) * .02, wig = Math.max(0, Math.sin(t * 2.2)) * Math.sin(t * 15) * .05;
       const rest = mix(SIT.rest, SIT.rest, 0); rest.chest[2] = sway; rest.head[2] = -sway; rest.shinL[0] += wig;
       tgt = clip([[.18, 'io', SIT.bend], [.20, 'in', SIT.reach], [.13, 'out', SIT.seat], [.09, 'out', SIT.bounce], [.15, 'sine', rest]], T, base); if (T > .75) tgt = rest;
       seat = T < .18 ? 0 : T < .38 ? .65 * E.in((T - .18) / .2) : T < .51 ? .65 + .35 * E.out((T - .38) / .13) : T < .6 ? 1 - .03 * E.out((T - .51) / .09) : 1; rate = 22; }
@@ -838,9 +855,10 @@ export class Animator {
     // a tail bone (Uncle Beaver) sways gently, swishes when walking, and flaps up and wags fast when happy
     if (B.tail){ const happy = A && (A.type === 'cheer' || A.type === 'raise'), sp = happy ? 11 : moving ? 6 : 2.2; this.tailT = (this.tailT || 0) + dt * sp; this.tailH = (this.tailH || 0) + ((happy ? 1 : 0) - (this.tailH || 0)) * Math.min(1, dt * 6);
       const amp = happy ? .32 : moving ? .14 : .05; pose(B, 'tail', -this.tailH * (.35 + .2 * Math.abs(Math.sin(this.tailT))), 0, Math.sin(this.tailT) * amp); }
-    m.position.y = U.baseY + c.y * U.H - U.legH * this.seat; const sy = c.sy, sx = 1 / Math.sqrt(sy); m.scale.set(U.s0 * sx, U.s0 * sy, U.s0 * sx);
+    m.position.set(U.baseX, U.baseY + c.y * U.H - U.legH * (chair ? 0 : this.seat), U.baseZ); const sy = c.sy, sx = 1 / Math.sqrt(sy); m.scale.set(U.s0 * sx, U.s0 * sy, U.s0 * sx);
     // ---- held item rides in the right grip hand
-    const away = this.seat > .25;   // sitting down: the tool is put away and both hands rest on the knees (owner, 2026-11-26)
+    if (chair) this.fitChair(m, B, U);
+    const away = chair || this.seat > .25;   // sitting down: the tool is put away and both hands rest on the knees (owner, 2026-11-26)
     const fist = U.fistR, it = tool && !away ? this.mesh(s.hold) : null, holding = !!(fist && it);
     if (fist && fist.visible !== holding){ fist.visible = holding; fist.userData.hb.scale.setScalar(holding ? .3 : 1); }
     if (fist && it && !s.hideHeld){ if (it.parent !== fist){ fist.add(it); if (ITEMS[s.hold] && ITEMS[s.hold].food) cupHold(it, fist); else { it.quaternion.copy(fist.userData.grip); it.position.copy(fist.userData.gripDir).multiplyScalar(-(it.userData.g || .1) * fist.userData.k); it.scale.setScalar(fist.userData.k); } }

@@ -1,12 +1,13 @@
 // Island v6 layout (v5 + monster zones, 104 x 104): pure data + terrain checks (node --test tests/island-layout.test.mjs)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LAYOUT, cellKind, topAt, columnAt, isPath, isWater, PROTECTED, locked, treeCells, lavaAt, coalAt, fieldRow, zoneCells, waterTop } from '../engine/rooms/island-layout.js';
+import { LAYOUT, cellKind, topAt, columnAt, isPath, isWater, PROTECTED, locked, treeCells, TREE_CANOPY_RADIUS, lavaAt, coalAt, fieldRow, zoneCells, waterTop } from '../engine/rooms/island-layout.js';
 
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
 const SIZE = LAYOUT.size;
 const inSpan = (x, z) => inRect(LAYOUT.bridge.span, x, z);
 const cells = (fn) => { const out = []; for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (fn(x, z)) out.push([x, z]); return out; };
+const nearKind = (x, z, r, kind) => { for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if ((dx || dz) && cellKind(x + dx, z + dz) === kind) return true; return false; };
 // walk a route's centre line, one cell at a time, along its right-angle legs
 const walk = (pts) => {
   const out = [];
@@ -45,11 +46,22 @@ test('meadowIsFlat5', () => {
 
 test('waterBeds', () => {
   const creek = cells((x, z) => cellKind(x, z) === 'creek'), pond = cells((x, z) => cellKind(x, z) === 'pond');
-  assert.ok(creek.length > 100 && pond.length === 8 * 8 );
+  assert.ok(creek.length > 100 && pond.length === 8 * 8 - 1);   // one pond corner is the step out of the pond (island v5 fix)
   const s0 = LAYOUT.bridge.span[2];
   for (const [x, z] of creek) { assert.equal(topAt(x, z), z < s0 - 4 ? 4 : z < s0 - 3 ? 3 : z < s0 - 2 ? 2 : 1, `creek ${x},${z}`); assert.ok(isWater(x, z)); assert.equal(waterTop(x, z), topAt(x, z) + .6); }
   assert.ok(creek.filter(([x, z]) => topAt(x, z) === 4).length > 80, 'a long knee-deep upper creek');
   for (const [x, z] of pond) { assert.equal(topAt(x, z), 2, `pond ${x},${z}`); assert.ok(isWater(x, z)); }
+});
+
+test('pondHasExit', () => {
+  const queue = [[65, 46]], seen = new Set(['65,46']);
+  for (const [x, z] of queue) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const nx = x + dx, nz = z + dz, key = nx + ',' + nz;
+    if (seen.has(key) || Math.abs(topAt(x, z) - topAt(nx, nz)) > 1) continue;
+    if (!isWater(nx, nz) && !inRect(LAYOUT.pond, nx, nz)) return;
+    if (inRect(LAYOUT.pond, nx, nz)) { seen.add(key); queue.push([nx, nz]); }
+  }
+  assert.fail('pond bed has no route to shore with steps of at most one block');
 });
 
 test('routesAreWalkable', () => {
@@ -75,6 +87,8 @@ test('longWayStaysLow', () => {
   for (const [x, z] of walk(LAYOUT.routes.longWay)) for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) assert.ok(topAt(x + dx, z + dz) <= 9, `long way ${x + dx},${z + dz} = ${topAt(x + dx, z + dz)}`);
 });
 
+// v6 host decks sit level at a fixed top and main keeps the beach beside them at 3-4 (island-layout.js): the fishing coast feather gives way within 2 cells of a deck (merge 2026-12-11)
+const nearDeck = (x, z) => Object.values(LAYOUT.hosts).some(h => h.deck && x >= h.deck[0] - 2 && x <= h.deck[1] + 2 && z >= h.deck[2] - 2 && z <= h.deck[3] + 2);
 test('coastIsFeathered', () => {
   // every 8-touching pair of dry cells (beach or land) that are both within 3 cells of a beach differs by at most 1
   const dry = (x, z) => inB(x, z) && !isWater(x, z);
@@ -82,14 +96,48 @@ test('coastIsFeathered', () => {
   const nearBeach = (x, z) => { for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) if (inB(x + dx, z + dz) && cellKind(x + dx, z + dz) === 'beach') return true; return false; };
   let pairs = 0;
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
-    if (cellKind(x, z) === 'beach') assert.ok([3, 4].includes(topAt(x, z)), `beach top ${x},${z} = ${topAt(x, z)}`);
-    if (!dry(x, z) || !nearBeach(x, z)) continue;
+    if (cellKind(x, z) === 'beach' && !nearDeck(x, z) && !inRect(LAYOUT.beachPlaza, x, z) && !LAYOUT.boardwalk.some(r => inRect(r, x, z))) {
+      const expected = nearKind(x, z, 1, 'meadow') ? 4 : nearKind(x, z, 1, 'sea') ? 1 : nearKind(x, z, 2, 'sea') ? 2 : 3;
+      assert.equal(topAt(x, z), expected, `beach top ${x},${z}`);
+    }
+    if (!dry(x, z) || !nearBeach(x, z) || nearDeck(x, z)) continue;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-      const nx = x + dx, nz = z + dz; if ((!dx && !dz) || !dry(nx, nz) || !nearBeach(nx, nz)) continue;
+      const nx = x + dx, nz = z + dz; if ((!dx && !dz) || !dry(nx, nz) || !nearBeach(nx, nz) || nearDeck(nx, nz)) continue;
       pairs++; assert.ok(Math.abs(topAt(x, z) - topAt(nx, nz)) <= 1, `coast ${x},${z} (${topAt(x, z)}) vs ${nx},${nz} (${topAt(nx, nz)})`);
     }
   }
   assert.ok(pairs > 1000);
+});
+
+test('beachMeetsWater', () => {
+  for (const [x, z] of cells((x, z) => !isWater(x, z) && !locked(x, z) && nearKind(x, z, 1, 'sea'))) {
+    if (['c', 'M', 'k'].includes(LAYOUT.map[z >> 2][x >> 2]) || nearDeck(x, z)) continue;   // cliffs and (v6) the volcano flank may stand over the sea
+    assert.ok(topAt(x, z) <= 1, `coast over sea at ${x},${z}`);
+  }
+  for (const [x, z] of cells((x, z) => LAYOUT.boardwalk.some(r => inRect(r, x, z)))) {
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx, nz = z + dz;
+      if (inRect(LAYOUT.pier, nx, nz)) assert.ok(Math.abs(topAt(x, z) - 3) <= 1, `pier join at ${x},${z}`);
+      else if (!isWater(nx, nz)) assert.ok(Math.abs(topAt(x, z) - topAt(nx, nz)) <= 1, `boardwalk join at ${x},${z} to ${nx},${nz}`);
+    }
+  }
+});
+
+test('wideBeachPlaza', () => {
+  const r = LAYOUT.beachPlaza;
+  assert.deepEqual(r, [62, 79, 92, 100]);
+  const trees = new Set(treeCells(7).map(([x, z]) => `${x},${z}`));
+  for (const [x, z] of cells((x, z) => inRect(r, x, z))) {
+    assert.equal(cellKind(x, z), 'beach');
+    assert.equal(columnAt(x, z).surface, 'sand');
+    assert.ok(!locked(x, z) && !trees.has(`${x},${z}`) && !LAYOUT.spawners.some(s => s.x === x && s.z === z));
+  }
+  const [x0, x1, z0, z1] = r;
+  assert.ok(cells((x, z) => x >= x0 && x + 13 <= x1 && z >= z0 && z + 5 <= z1).some(([x, z]) =>
+    cells((nx, nz) => inRect([x, x + 13, z, z + 5], nx, nz)).every(([nx, nz]) => topAt(nx, nz) === 1)));
+  for (const [a, b, c, d] of [LAYOUT.berth, LAYOUT.pier]) {
+    assert.ok(x0 > b + 1 || x1 < a - 1 || z0 > d + 1 || z1 < c - 1, 'plaza must clear the berth and pier');
+  }
 });
 
 test('hostFloorsAreFlatLand', () => {
@@ -101,10 +149,13 @@ test('hostFloorsAreFlatLand', () => {
 });
 
 test('protectedCells', () => {
-  const L = LAYOUT, yes = [[54, 98], [37, 66], ...L.catPads, [42, 78]];
+  const L = LAYOUT, yes = [[54, 98], [37, 66], ...L.catPads, [42, 78], [26, 49], [26, 52]];
+  assert.equal(cellKind(15, 16), 'sea');
+  assert.equal(cellKind(16, 16), 'beach');
   for (const r of [L.hosts.sing.plot, L.hosts.beaver.plot, ...Object.values(L.sites), L.rabbitTurtle.plot]) yes.push([r[0], r[2]], [r[1], r[2]], [r[0], r[3]], [r[1], r[3]]);
   for (const [x, z] of yes) assert.ok(locked(x, z), `locked ${x},${z}`);
   assert.equal(locked(55, 76), false);
+  assert.equal(locked(15, 16), false, 'open sea is buildable');
   assert.ok(Array.isArray(PROTECTED) && PROTECTED.every(r => r.length === 4));
 });
 
@@ -163,7 +214,13 @@ test('treesStayOff', () => {
     assert.ok(h >= 3);
     if (inRect(LAYOUT.forest, x, z)) inForest++;
   }
-  assert.ok(inForest >= 25, 'forest trees ' + inForest);
+  assert.ok(inForest >= 12, 'forest trees with canopy clearance ' + inForest);
+});
+
+test('treesLeaveHeadroom', () => {
+  for (const [x, z] of treeCells()) for (let dz = -TREE_CANOPY_RADIUS; dz <= TREE_CANOPY_RADIUS; dz++) for (let dx = -TREE_CANOPY_RADIUS; dx <= TREE_CANOPY_RADIUS; dx++) {
+    assert.ok(!isPath(x + dx, z + dz), `canopy at ${x},${z} over path at ${x + dx},${z + dz}`);
+  }
 });
 
 test('columnBlocks', () => {
@@ -197,3 +254,12 @@ test('minePadLockedAndWalkable', () => {
   assert.ok(isPath(M.trail[0], M.trail[3] + 1), 'the trail meets the Long Way');
 });
 test('minePadNextToBuffyLot', () => { assert.equal(LAYOUT.mine.pad[0], 46); assert.ok(!treeCells().some(([x, z]) => x >= 46 && x <= 49 && z >= 28 && z <= 33), 'no tree on the pad or trail'); });
+test('beachPlazaJoinsTheShore', () => {   // owner 2026-12-16: the plaza was a square of sand in the sea, cut off from the east beach by an inlet
+  for (let z = 84; z <= 100; z++) assert.ok(!isWater(79, z), `sand runs from the east beach down the plaza's east side at 79,${z}`);
+  for (let x = 62; x <= 79; x++) for (let z = 88; z <= 91; z++) assert.ok(!isWater(x, z), `no inlet north of the plaza at ${x},${z}`);
+  const [x0, x1, z0] = LAYOUT.jetty.deck;
+  for (const x of [x0 - 1, x1 + 1]) assert.ok(cellKind(x, z0) === 'beach' && topAt(x, z0) === 1, `sand beside the jetty's foot at ${x},${z0}`);
+  for (let x = x0; x <= x1; x++) assert.ok(topAt(x, z0 - 1) === 1, `level sand onto the jetty at ${x}`);
+  for (const [a, b, c, d] of [LAYOUT.berth, LAYOUT.pier, LAYOUT.yard.slip]) for (let z = c - 1; z <= d + 1; z++) for (let x = a - 1; x <= b + 1; x++)
+    if (inRect(LAYOUT.berth, x, z) || inRect(LAYOUT.yard.slip, x, z) && cellKind(x, z) === 'sea') assert.ok(!LAYOUT.beachShore.some(r => inRect(r, x, z)), `shore clear of the berth and slip at ${x},${z}`);
+});

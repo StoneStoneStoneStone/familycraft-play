@@ -19,9 +19,46 @@ C.v5MeadowGrass = await run('return W.topBlock(55,68)?.b === BL.grass');
 C.v5NoHostsForSites = await run('return !g.npcs.list.some(n => ["mole","pangolin","frog"].includes(n.def.id))');
 C.v5FoxAtWest = await run('const n = g.npcs.list.find(n => n.def.id === "sing"); return !!n && Math.abs(W.cellOf(n.p.x, 0, n.p.z)[0] - 22) <= 1');
 C.creekHasWater = await run('return !!g.room.water && g.room.water.count > 0');
-C.v5PierDeck = await run('return W.get(53,2,100) === BL.planks && W.get(54,2,96) === BL.planks && W.top(54,102) === 3');
-C.v5BoatMoored = await run('const b = g.room.pier && g.room.pier.userData.boat; if (!b || !b.parent) return false; const [cx,,cz] = W.cellOf(b.position.x, 0, b.position.z); return cx >= 56 && cx <= 59 && cz >= 97 && cz <= 101');
+C.v5PierDeck = await run(`const d=g.room.pier.getObjectByName('pier deck'), p=g.room.pier.getObjectByName('pier piles'); return W.get(53,2,100) === BL.boat_deck && W.get(54,2,96) === BL.boat_deck && W.top(54,102) === 3 && W.get(53,1,100) === 0 && d?.count >= 30 && p?.count === 12 && [90,92,94,95].every(z => W.top(54,z) === 3 && W.get(55,2,z) === BL.boat_deck) && W.get(54,1,95) === 0`);   // boardwalk: same deck, level all the way, open under the dip
+C.v5NoRowboat = await run('return !!g.room.pier && !g.room.pier.userData.boat');   // owner 2026-12-08: the small boat beside the spawn is gone
+// Promenade props and sit/stand (owner 2026-12-09).
+C.v5PierBenches = await run(`const seats=g.room.pier.userData.seats, near=(a,b)=>Math.abs(a-b)<.001;
+  const rows=[98,101.65].flatMap(z=>[-.57,0,.57].map(offset=>z+offset));
+  return seats?.length===6 && rows.every(z=>seats.some(s=>near(s.z,W.wx(z)))) && seats.every(s=>{
+    const [x,,z]=W.cellOf(s.x,0,s.z); return s.x>=W.wx(54.7) && s.x<=W.wx(55) && (x!==54 || z!==102)
+      && near(s.face,-Math.PI/2) && near(s.y-s.deckY,.34) && s.standX<s.x;
+  })`);
+C.v5PierLamps = await run(`const Wd=g.world, lamps=g.room.pier.userData.lamps, near=(a,b)=>Math.abs(a-b)<.01;   // QC rules (design/pier/qc-placement.md): four lanterns on the rail line at the deck corners, gateway pair taller
+  if (lamps?.length!==4) return false; const xs=[Wd.wx(52)-.3, Wd.wx(55)+.3], zs=[Wd.wx(96)-.3, Wd.wx(103)+.3];
+  const at=(x,z)=>lamps.find(l=>near(l.position.x,x)&&near(l.position.z,z)); const c=[at(xs[0],zs[0]),at(xs[1],zs[0]),at(xs[0],zs[1]),at(xs[1],zs[1])];
+  const top=l=>l.position.y+l.getObjectByName('opal glass').position.y*l.scale.y; return c.every(Boolean) && top(c[0])>top(c[2])+.1 && near(top(c[0]),top(c[1])) && near(top(c[2]),top(c[3]));`);
+C.v5BenchSit = await run(`const { TUNING }=await import('./engine/data/tuning.js'), seat=g.room.pier.userData.seats[0];
+  P.spawn(seat.standX,seat.z); await wait(100); P.sit(); await wait(350);
+  const kay=P.model?.userData.kay, chair=kay?.clips.Sit_Chair_Idle ? kay.cur?.getClip().name==='Sit_Chair_Idle' : P.sitPose?.chair===true;
+  const seated=P.sitting && P.seatSpot===seat && Math.hypot(B.x-seat.x,B.z-seat.z)<.1 && Math.abs(B.y-3-TUNING.pier.seatHeight)<.1 && chair;
+  P.stand(); await wait(100); const [x,,z]=W.cellOf(B.x,0,B.z);
+  return seated && !P.sitting && !P.seatSpot && Math.abs(B.y-3)<.1 && B.x<seat.x && x>=52 && x<=55 && z>=96 && z<=103`);
+C.v5FloorSitUnchanged = await run(`P.spawn(W.wx(55),W.wx(76)); await wait(100); P.sit(); await wait(350);
+  const kay=P.model?.userData.kay, floor=kay?.clips.Sit_Floor_Idle ? kay.cur?.getClip().name==='Sit_Floor_Idle' : true;
+  const ok=P.sitting && P.sitPose?.chair===false && !P.seatSpot && floor; P.stand(); return ok`);
 C.v5CreekBed = await run('return W.top(37,69) === 1 && W.topBlock(37,69)?.b === BL.pebble_bed');
+C.v5BeachPlaza = await run(`if (!(W.top(70, 98) === 1 && W.topBlock(70, 98)?.b === BL.sand)) return false;
+  const x=W.wx(70), z=W.wx(98); P.spawn(x,z); P.safe=0; P.hp=P.maxHp; await wait(1500);
+  return P.hp===P.maxHp && B.x===x && B.z===z`);
+C.v5TrailHeadroom = await run(`const { isPath, topAt } = await import('./engine/rooms/island-layout.js');
+  for (let z=0;z<W.N;z++) for (let x=0;x<W.N;x++) if (isPath(x,z)) for (let y=topAt(x,z);y<=topAt(x,z)+3;y++) if (W.get(x,y,z)===BL.leaves) return false;
+  return true`);
+C.v5PondExit = await run('return W.top(65,54) === 2 && W.top(64,54) === 3 && W.top(63,54) === 4');
+C.v5InlandWaterRescue = await run(`const x=W.wx(63), z=W.wx(54);
+  for (const [cx,cz] of [[65,54],[37,69]]) {
+    P.spawn(x,z); P.safe=0; P.hp=P.maxHp; P.spawn(W.wx(cx),W.wx(cz)); await wait(1400);
+    if (B.x!==x || B.z!==z || P.hp!==P.maxHp-1) return false;
+  }
+  P.hp=P.maxHp; P.safe=0; g.hud.hearts(P.hp,P.maxHp); return true`);
+C.v5SeaBuildArchLocked = await run(`put('planks',5); hold('planks'); const n=I.count('planks');
+  const y=W.top(16,16); W.set(16,y,16,BL.planks); P.target={x:16,y,z:16,n:[-1,0,0]}; P.use();
+  const ok = W.get(15,y,16)===BL.planks && I.count('planks')===n-1; W.set(15,y,16,0); W.set(16,y,16,0);
+  return ok && W.lock(26,52) && !W.lock(15,16)`);
 C.hotbarSix = await run(`return document.querySelectorAll('#bar .slot:not(.bagbtn)').length===8`);   // 8 shortcut slots since 2026-11-27
 C.startKit = await run(`return ['pickaxe','axe','shovel','sword','hoe','can','seeds'].every(id=>I.count(id)>0)`);
 // movement

@@ -25,7 +25,7 @@ test('builtBlocksAreKept', () => {
   put(55, 9, 60, 7); put(10, 3, 85, 4);   // something built on the meadow (v6 55,68) and in the far south-west
   const cells6 = new Uint8Array(N6 * N6 * H6).fill(2), changed = V5.changed();
   const n = overlayV5(cells6, N6, H6, rle(old), changed);
-  assert.ok(n > 6000, 'copied columns ' + n);
+  assert.ok(n > 5500, 'copied columns ' + n);   // the fishing beach plaza and pond step rebuild a few hundred more columns fresh (merge 2026-12-11)
   const at = (x, y, z) => cells6[(y * N6 + z) * N6 + x];
   assert.equal(changed[68 * N6 + 55], 0); assert.equal(at(55, 9, 68), 7); assert.equal(at(55, 23, 68), 0);
   // the new rows, the volcano and the corn field stay fresh

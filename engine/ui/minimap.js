@@ -8,7 +8,7 @@ import { i18n } from '../core/i18n.js';
 import { store } from '../core/core.js';
 
 const SEA = '#1fb0dd', SHALLOW = '#3fcdf0';
-const COL = { grass: '#6cc05a', soil: '#c8935a', stone: '#a7a59c', log: '#8a5530', planks: '#e0ad6c', leaves: '#3c9443', sand: '#f2d98f', brick: '#c8583e',
+const COL = { grass: '#6cc05a', soil: '#c8935a', stone: '#a7a59c', log: '#8a5530', planks: '#e0ad6c', boat_deck: '#e0ad6c', leaves: '#3c9443', sand: '#f2d98f', brick: '#c8583e',
   gold: '#e9c04a', bedrock: '#5d6a7a', bed: '#e8574a', farmland: '#93603a', farmwet: '#6a4424', iron_ore: '#b39c8a', copper_ore: '#c0896a', silver_ore: '#b9bcc4', diamond_ore: '#8fd0d0',
   packed_trail: '#c9563f', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e', coal_ore: '#2e2a27', lava: '#f47b32' };
 const DUN = { rock: '#17130F', rim: '#3E362F', floor: '#5E554C', cleared: '#887D70', here: '#B9AC97', door: '#FFC94D' };   // dungeon map colours (art pass A)
@@ -191,9 +191,10 @@ export class Minimap {
   }
   // an islander: their own face in a round sun-coloured badge (a plain badge until the picture has loaded)
   face(c, def, x, y, r){
-    let im = this.faces[def.id]; if (im === undefined && def.bust){ im = this.faces[def.id] = new Image(); im.src = def.bust + 'smug' + (def.ext || '.png'); }
+    let im = this.faces[def.id]; if (im === undefined && (def.bust || def.mapIcon)){ im = this.faces[def.id] = new Image(); im.src = def.bust ? def.bust + 'smug' + (def.ext || '.png') : def.mapIcon; }
     c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#FFC94D'; c.fill();
-    if (im && im.complete && im.naturalWidth){ c.clip(); const s = im.naturalWidth * .64, sx = im.naturalWidth * .54 - s / 2, sy = im.naturalHeight * .36 - s / 2;   /* the busts' faces sit about here */ c.drawImage(im, sx, sy, s, s, x - r, y - r, r * 2, r * 2); }
+    if (im && im.complete && im.naturalWidth && !def.bust){ c.clip(); c.drawImage(im, x - r * .92, y - r * .92, r * 1.84, r * 1.84); }   /* no bust yet: the islander's drawn map face (img/ui), whole */
+    else if (im && im.complete && im.naturalWidth){ c.clip(); const s = im.naturalWidth * .64, sx = im.naturalWidth * .54 - s / 2, sy = im.naturalHeight * .36 - s / 2;   /* the busts' faces sit about here */ c.drawImage(im, sx, sy, s, s, x - r, y - r, r * 2, r * 2); }
     c.restore(); c.beginPath(); c.arc(x, y, r, 0, 7); c.lineWidth = Math.max(1.5, r * .22); c.strokeStyle = '#3A1F08'; c.stroke();
   }
 }

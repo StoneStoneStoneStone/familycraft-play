@@ -1,5 +1,5 @@
 // The mine lift (owner D5B 2026-12-10, look picked from design/mine/img/lift-b.jpg): a cage at a landing beside the central shaft on F1 and on F2,
-// and a control panel on F1. A battery in the panel (battery_small: 1 coal + 1 raw copper ore) powers the lift until 00:00 Bangkok; standing in a
+// and a control panel on F1. A battery in the panel (battery_small: 1 iron + 1 copper, owner 2026-12-17) powers the lift until 00:00 Bangkok; standing in a
 // cage then rides to the other landing. Simple built shapes show until the sculpts (models/prop-lift-cage.glb, prop-lift-panel.glb) load.
 import * as THREE from 'three';
 import { clay } from '../fx/materials.js';
@@ -12,8 +12,8 @@ import { bangkokDate } from './mine-layout.js';
 import { powered, powerUp } from './mine-save.js';
 
 i18n.add({
-  th: { battery_small: 'แบตเตอรี่', lift_need: 'ลิฟต์ต้องใช้แบตเตอรี่ (ถ่าน 1 + ทองแดง 1)', lift_on: 'ลิฟต์ติดแล้ว ใช้ได้ทั้งวัน', lift_off: 'ใส่แบตเตอรี่ที่แผงข้างลิฟต์ชั้น 1 ก่อน' },
-  en: { battery_small: 'Battery', lift_need: 'The lift needs a battery (1 coal + 1 copper)', lift_on: 'The lift is on for today', lift_off: 'Put a battery in the panel by the floor 1 lift first' }
+  th: { battery_small: 'แบตเตอรี่', lift_need: 'ลิฟต์ต้องใช้แบตเตอรี่ (เหล็ก 1 + ทองแดง 1)', lift_on: 'ลิฟต์ติดแล้ว ใช้ได้ทั้งวัน', lift_off: 'ใส่แบตเตอรี่ที่แผงข้างลิฟต์ชั้น 1 ก่อน' },
+  en: { battery_small: 'Battery', lift_need: 'The lift needs a battery (1 iron + 1 copper)', lift_on: 'The lift is on for today', lift_off: 'Put a battery in the panel by the floor 1 lift first' }
 });
 const C = { iron: '#5B5550', ironD: '#3E3934', sun: '#FFC94D', stripe: '#2E2A26', panel: '#8A8580', lampOff: '#6B5A3A' };
 

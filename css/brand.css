@@ -1,7 +1,7 @@
 /* FamilyCraft CI: the locked mood and tone. Every page (game, home, parents) uses these tokens.
    Mood: a sunny block island, warm wood and leaf, soft cream paper, clear sky. Friendly, crafted, calm.
    Change a colour here, not in each file. See brand.html for the visual sheet. */
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Pixelify+Sans:wght@600&family=Mitr:wght@500;600&family=Prompt:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Pixelify+Sans:wght@600&family=Mitr:wght@400;500;600&family=Prompt:wght@400;500;600;700&display=swap');
 :root{
   /* core palette */
   --fc-leaf:#6BAF5D;   --fc-leaf-dark:#3F7F3A;  --fc-leaf-light:#A8DB8C;

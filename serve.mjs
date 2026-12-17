@@ -55,7 +55,7 @@ const server = http.createServer((req, res) => {
 
   if (room && req.method === 'POST') {
     let body = '', size = 0;
-    req.on('data', d => { size += d.length; if (size > 65536) req.destroy(); else body += d; });
+    req.on('data', d => { size += d.length; if (size > 2 * 1024 * 1024) req.destroy(); else body += d; });
     req.on('end', () => {
       let msg;
       try { msg = JSON.parse(body); } catch (e) { res.writeHead(400); return res.end(); }
