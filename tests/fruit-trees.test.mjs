@@ -126,6 +126,14 @@ try {
     TUNING.fruitTree.count = was; return JSON.stringify(res)`));
   D.cap = JSON.stringify(cap);
   C.capCount = cap.n1 > 3 && cap.n1 <= 12 && cap.saved === cap.n1 && cap.same && cap.ripe0 === false && cap.fruit0 === 0 && cap.flag === 1;
+  // heldFull: an addressed apple (wait 1.2) reaching an owner whose bag is full stays addressed for 3 s at the owner (hold timer is not the start delay)
+  const hf = JSON.parse(await run(A, `const B = g.player.body, add = g.inv.add; g.inv.add = () => false;
+    const d = g.drops.spawn("apple", B.x + 1.5, B.y + 2, B.z, { n: 1, to: N.id, pop: false, wait: 1.2 }); const t0 = performance.now(); let at = null, lost = null;
+    while (performance.now() - t0 < 7000){ const dist = Math.hypot(B.x - d.body.x, B.z - d.body.z); if (at === null && dist < .55) at = performance.now() - t0;
+      if (d.to === null && lost === null){ lost = performance.now() - t0; break; } await new Promise(r => setTimeout(r, 50)); }
+    g.inv.add = add; g.drops.remove(d.uid); return JSON.stringify({ at, lost })`));
+  D.held = JSON.stringify(hf);
+  C.heldFull = hf.at !== null && hf.lost !== null && hf.lost - hf.at >= 2900;
 } finally {
   console.log(C); console.log(D); if (errs.length) console.log('page errors', errs.slice(0, 5));
   await b.close();
