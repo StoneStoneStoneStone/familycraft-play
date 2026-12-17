@@ -5,6 +5,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { blockMaterials, BLOCKS } from '../world/voxel.js';
+import { pieceModel } from '../world/pieces.js';
+import { ROT } from '../world/piece-ids.js';
 
 const OK = '#FFF8EC', NO = '#FF5A4E', S = 1.03, BAR = .045;
 // owner 2026-12-16: long corner pieces with 4 short dashes between on each edge; the dashes run along the edges (picked "B" from
@@ -47,7 +49,11 @@ export class BuildGuide {
     this.ghosts.set(k, m); return m; }
   // world: the voxel world (center / solid), cell [x, y, z], b = block index held, ok = it can be built there
   show(world, x, y, z, b, ok){
-    const k = b + (ok ? '+' : '-'); if (k !== this.key){ this.key = k; this.box.material = this.mats(b, ok); this.dashMat.uniforms.uCol.value.set(ok ? OK : NO); }
+    const k = b + (ok ? '+' : '-'), P = BLOCKS[b] && BLOCKS[b].piece; if (k !== this.key){ this.key = k; this.box.material = this.mats(b, ok); this.dashMat.uniforms.uCol.value.set(ok ? OK : NO);
+      /* a door / window / fence / gate: a see-through copy of the piece itself, turned the way it will face; a door's box is 2 tall */
+      if (this.ghost){ this.root.remove(this.ghost); this.ghost = null; } this.box.visible = !P; const tall = P && P.kind === 'door' ? 2 : 1; this.dash.scale.y = tall; this.dash.position.y = (tall - 1) / 2;
+      if (P){ const gm = pieceModel(P.kind); gm.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .6; o.material.depthWrite = false; if (!ok) o.material.color.set('#ff8a80'); o.castShadow = false; } });
+        gm.rotation.y = ROT(P.f); gm.position.y = -.5; this.ghost = gm; this.root.add(gm); } }
     this.dashMat.uniforms.uShift.value = (performance.now() / 1000 * MARCH % 1000) * SLOT;   /* the dashes run (aim() calls show every frame) */
     this.root.position.copy(world.center(x, y, z)); this.root.visible = true;
     let gy = y; while (gy > 0 && y - gy < 8 && !world.solid(x, gy - 1, z)) gy--;   /* floating: soft dot on whatever is below */

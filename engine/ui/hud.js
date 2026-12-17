@@ -61,7 +61,7 @@ function cube(blockId){
 }
 // painted item pictures (owner 2026-11-27: the drawn icons looked cheap); items without one keep their drawn icon or block cube
 const PAINTED = new Set(['apple', 'axe', 'battery_small', 'bed', 'can', 'carrot', 'copper', 'diamond', 'gel', 'hoe', 'iron', 'log', 'pickaxe', 'plan_beaver', 'planks', 'rope', 'seeds', 'shovel', 'silver', 'sword', 'sword_copper', 'sword_diamond', 'sword_gold', 'sword_iron', 'sword_silver', 'sword_stone']);   /* every item icon drawn by GPT (owner 2026-11-27), cut by tools/iconcut.py */
-PAINTED.add('bone_bud_bone').add('sword_bone').add('bone').add('bone_meal').add('bone_bundle');
+PAINTED.add('bone_bud_bone').add('sword_bone').add('bone').add('bone_meal').add('bone_bundle').add('door').add('window').add('fence').add('gate');
 for (const id of ['torch', 'lantern', 'campfire', 'candle']) PAINTED.add(id);   /* the placeable lights, cut from design/mine/img/lights-a.png (owner 2026-12-15) */
 for (const id of ['waterspinach', 'tomato', 'corn', 'seeds_waterspinach', 'seeds_tomato', 'seeds_corn']) PAINTED.add(id);
 for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat) PAINTED.add(id);   /* material tier icons, including the watering cans (owner 2026-12-05) */

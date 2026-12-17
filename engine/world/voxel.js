@@ -3,6 +3,7 @@
 // reads like a block game while keeping our warm colours. Physics, targeting and the camera read it.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { PIECE_DEFS } from './piece-ids.js';
 
 // Block registry. tool: which tool digs it fast; needs: tool required for it to drop anything;
 // hard: seconds to dig by hand; drop: item id (or a function for random drops).
@@ -52,7 +53,8 @@ export const BLOCKS = [
   // the mine's dig zone A (owner 2026-12-16): hard rock and the cave floor never dig; rubble plugs in front of side rooms dig once and stay open
   { id: 'mine_rock',  solid: true, tool: 'none',    hard: Infinity, tex: 'mine_rock' },
   { id: 'mine_floor', solid: true, tool: 'none',    hard: Infinity, tex: 'mine_floor' },
-  { id: 'rubble',     solid: true, tool: 'pickaxe', hard: 1.5, drop: 'stone', needs: 'pickaxe', tex: 'rubble' }
+  { id: 'rubble',     solid: true, tool: 'pickaxe', hard: 1.5, drop: 'stone', needs: 'pickaxe', tex: 'rubble' },
+  ...PIECE_DEFS   /* door, window, fence, gate (night hunters Part 2, piece-ids.js): no tex, engine/world/pieces.js draws them */
 ];
 export const BLOCK = Object.fromEntries(BLOCKS.map((b, i) => [b.id, i]));
 
@@ -169,7 +171,8 @@ export class VoxelWorld {
   inside(x, y, z){ return x >= 0 && z >= 0 && y >= 0 && x < this.N && z < this.N && y < this.H; }
   get(x, y, z){ return this.inside(x, y, z) ? this.cells[this.idx(x, y, z)] : 0; }
   // lock(x, z): cells nobody may change once the room is built (islanders' plots, the pier); a room sets it after laying its terrain
-  set(x, y, z, b){ if (!this.inside(x, y, z) || (this.lock && this.lock(x, z))) return false; this.cells[this.idx(x, y, z)] = b; this.markChunk(x, z);
+  set(x, y, z, b){ if (!this.inside(x, y, z) || (this.lock && this.lock(x, z))) return false; const i0 = this.idx(x, y, z); if (this.pieceEdits && (BLOCKS[b]?.piece || BLOCKS[this.cells[i0]]?.piece)) this.pieceEdits.add(i0);   /* pieces.js redraws door/window/fence/gate cells */
+    this.cells[i0] = b; this.markChunk(x, z);
     // An edit can expose a face across a chunk boundary.
     if (x % CH === 0) this.markChunk(x - 1, z); if (x % CH === CH - 1) this.markChunk(x + 1, z);
     if (z % CH === 0) this.markChunk(x, z - 1); if (z % CH === CH - 1) this.markChunk(x, z + 1);
@@ -202,7 +205,7 @@ export class VoxelWorld {
     const H = this.H0;
     for (let x = Math.round(x0 + H); x <= Math.round(x1 + H); x++)
       for (let z = Math.round(z0 + H); z <= Math.round(z1 + H); z++)
-        for (let y = Math.floor(y0); y <= Math.floor(y1 - 1e-6); y++) if (this.solid(x, y, z)) return true;
+        for (let y = Math.floor(y0); y <= Math.floor(y1 - 1e-6); y++) if (this.solid(x, y, z) || (BLOCKS[this.get(x, y - 1, z)] || {}).tall) return true;   /* a fence or shut gate is 1.5 tall: the cell above it blocks walking too */
     return false;
   }
   lineHit(a, b, step = .12){
@@ -219,7 +222,7 @@ export class VoxelWorld {
     let tx = sx > 0 ? (x + 1 - o.x) * tdx : sx < 0 ? (o.x - x) * tdx : Infinity, ty = sy > 0 ? (y + 1 - o.y) * tdy : sy < 0 ? (o.y - y) * tdy : Infinity, tz = sz > 0 ? (z + 1 - o.z) * tdz : sz < 0 ? (o.z - z) * tdz : Infinity;
     let n = [0, 0, 0], t = 0;
     for (let i = 0; i < 64 && t <= maxDist; i++){
-      if (this.solid(x, y, z) || this.lit(x, y, z)) return { x, y, z, n, t };
+      if (this.solid(x, y, z) || this.lit(x, y, z) || (BLOCKS[this.get(x, y, z)] || {}).piece) return { x, y, z, n, t };   /* an open door or gate can still be aimed at (to shut it) */
       if (tx < ty && tx < tz){ x += sx; t = tx; tx += tdx; n = [-sx, 0, 0]; } else if (ty < tz){ y += sy; t = ty; ty += tdy; n = [0, -sy, 0]; } else { z += sz; t = tz; tz += tdz; n = [0, 0, -sz]; }
     }
     return null;
@@ -229,7 +232,7 @@ export class VoxelWorld {
     for (const k in meshes) meshes[k].count = 0; core.count = 0; coreKeys.length = 0;
     const x0 = id % this.chunkSide * CH, z0 = Math.floor(id / this.chunkSide) * CH, x1 = Math.min(x0 + CH, N), z1 = Math.min(z0 + CH, N);
     const renderBlock = this.renderBlock || ((x, y, z) => this.get(x, y, z));   /* a room can draw its cells differently (the dungeon's stone style) */
-    const leafy = b2 => !b2 || b2 === BLOCK.leaves || b2 === BLOCK.lava || BLOCKS[b2].light;   // lava is drawn as a liquid, so the rock round it must show
+    const leafy = b2 => !b2 || b2 === BLOCK.leaves || b2 === BLOCK.lava || BLOCKS[b2].light || !!BLOCKS[b2].see;   // lava is drawn as a liquid, so the rock round it must show; lights and see-through pieces too
     for (let y = 0; y < H; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++){
       const i = this.idx(x, y, z), b = this.renderBlock ? renderBlock(x, y, z) : this.cells[i]; if (!b || !this.nv[b] || i === this.hiddenIdx) continue;
       const open = leafy(renderBlock(x + 1, y, z)) || leafy(renderBlock(x - 1, y, z)) || leafy(renderBlock(x, y + 1, z)) || leafy(renderBlock(x, y, z + 1)) || leafy(renderBlock(x, y, z - 1)) || (y > 0 && leafy(renderBlock(x, y - 1, z)));
@@ -281,5 +284,5 @@ export class VoxelWorld {
     this.dirty = false; this.dirtyChunks.clear();
   }
   save(){ const out = []; let last = -1, run = 0; for (const v of this.cells){ if (v === last && run < 65535) run++; else { if (run) out.push(last, run); last = v; run = 1; } } out.push(last, run); return out; }
-  load(rle){ let i = 0; for (let k = 0; k < rle.length; k += 2){ this.cells.fill(rle[k], i, i + rle[k + 1]); i += rle[k + 1]; } this.dirty = true; }
+  load(rle){ this.loadCount = (this.loadCount || 0) + 1; let i = 0; for (let k = 0; k < rle.length; k += 2){ this.cells.fill(rle[k], i, i + rle[k + 1]); i += rle[k + 1]; } this.dirty = true; }
 }

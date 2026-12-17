@@ -114,6 +114,14 @@ function render(){
     b.innerHTML = `<b>${lang === 'th' ? th : en}</b><span>${lang === 'th' ? en : th}</span>`;
     b.onclick = () => { flash(b); sound.ensure(); muted.classList.toggle('on', !sound.on); sound.mobCry('nightbone', k, 0); }; nb.querySelector('.opts').appendChild(b); }
   main.appendChild(nb);
+  /* doors, gates and building pieces (night hunters Part 2, tools/night/build-pieces.py) */
+  const pc = document.createElement('section'); pc.className = 'row';
+  const PC = [['open', 'เปิดประตู', 'Door opens'], ['shut', 'ปิดประตู', 'Door shuts'], ['knock', 'โครงกระดูกเคาะ', 'Skeleton knocks'], ['latch', 'สลักประตูรั้ว', 'Gate latch'], ['place', 'วางชิ้นบ้าน', 'Piece placed']];
+  pc.innerHTML = `<div class="name"><b>${lang === 'th' ? 'ประตูและรั้ว' : 'Doors & gates'}</b><span>${lang === 'th' ? 'Doors & gates' : 'ประตูและรั้ว'}</span><small>piece</small></div><div class="opts"></div>`;
+  for (const [k, th, en] of PC){ const b = document.createElement('button'); b.className = 'opt'; b.dataset.pc = k;
+    b.innerHTML = `<b>${lang === 'th' ? th : en}</b><span>${lang === 'th' ? en : th}</span>`;
+    b.onclick = () => { flash(b); sound.ensure(); muted.classList.toggle('on', !sound.on); sound.mobCry('piece', k, 0); }; pc.querySelector('.opts').appendChild(b); }
+  main.appendChild(pc);
   let f = main.querySelector('footer'); if (!f){ f = document.createElement('footer'); }
   f.textContent = lang === 'th' ? 'เปลี่ยนแบบที่ใช้ในเกมได้ที่หน้าแอดมิน แท็บ "ตัวละคร พลังงาน มินิเกม" (fishing.reelSound, fishing.biteSound, npcVoice) · ความดังตามแถบเสียงในเกม' : 'Switch the option the game uses in admin.html, tab "player" (fishing.reelSound, fishing.biteSound, npcVoice). Loudness follows the game sound slider.';
   main.appendChild(f);

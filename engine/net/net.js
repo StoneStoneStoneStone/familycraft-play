@@ -194,6 +194,7 @@ export class Net {
         this.peer(m.f).set({ x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till'].includes(m.a) ? m.a : null, at: num(m.at), chair: m.a === 'sit' && m.chair === 1, lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16), year: isSchoolYear(m.year) ? m.year : null });
         if (m.bq) this.bossAnswer(m.f, int(m.bq.seq), int(m.bq.choice));
         break;
+      case 'knock': if (W.inside(int(m.x), int(m.y), int(m.z))) g.mobs.knock(null, { x: int(m.x), y: int(m.y), z: int(m.z) }, true); break;   /* a skeleton knocked on a door in the host's game */
       case 'blk': { const x = int(m.x), y = int(m.y), z = int(m.z), b = int(m.b); if (W.inside(x, y, z) && b >= 0 && b < BLOCKS.length && BLOCKS[b].id !== 'bedrock'){ const was = W.get(x, y, z); W.set(x, y, z, b); g.deco.clear(x, z); g.bus.emit(b ? 'block_place' : 'block_break', { x, y, z, b, was, remote: true, ...(Array.isArray(m.n) && { n: m.n.slice(0, 3).map(v => Math.sign(int(v))) }) }); } break; }
       case 'drop': if (typeof m.id === 'string' && ITEMS[m.id] && typeof m.uid === 'string') g.drops.spawn(m.id, num(m.x), num(m.y), num(m.z), { uid: m.uid, n: Math.max(1, Math.min(64, int(m.n))), remote: true }); break;
       case 'took': g.drops.remove(String(m.uid)); break;

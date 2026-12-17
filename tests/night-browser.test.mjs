@@ -33,8 +33,8 @@ C.dawn = await run(`const n0 = g.drops.list.length; const m = g.mobs.list.find(o
   for (let i = 0; i < 60 && !m.dead; i++) await wait(100); return m.dead && g.drops.list.length <= n0 ? true : 'dead ' + m.dead`);
 // 6. Off: none rise at night
 C.offNone = await run(`H.setNightMode('off'); g.day.set(23); g.mobs.huntT = 0; await wait(2500); const n = ${live}.length; H.setNightMode('normal'); return n === 0`);
-// 7. Hard stays hidden (falls back to Normal) until doors exist
-C.hardHidden = await run(`H.setNightMode('hard'); const n = H.nightNow().name; H.setNightMode('normal'); return n === 'normal'`);
+// 7. Hard works now that doors exist (Part 2)
+C.hardOn = await run(`H.setNightMode('hard'); const n = H.nightNow().name; H.setNightMode('normal'); return n === 'hard' ? true : n`);
 // 8. co-op: an ordinary critter at night goes for the nearest player, a friend who stands next to it
 C.coopNearest = await run(`const ps = g.mobs.players.bind(g.mobs); g.mobs.players = () => [...ps(), { id: 'friend', x: 0, y: 0, z: 0 }];
   const m = g.mobs.list.find(o => !o.hunter && !o.dead && !o.K.dummy && o.kind !== 'bonelet'); if (!m){ g.mobs.players = ps; return 'no critter'; }
@@ -53,10 +53,10 @@ C.chip = await run(`g.day.set(22); H.setNightMode('normal'); const f = new (awai
   const m = g.mobs.makeHunter(cx(B.x - f.x * 10), cx(B.z - f.z * 10), { target: me }); m.riseT = 9; await wait(400);
   const behind = document.querySelectorAll('.nightChip.on').length; m.body.x = B.x + f.x * 5; m.body.z = B.z + f.z * 5; await wait(400);
   const front = document.querySelectorAll('.nightChip.on').length; g.mobs.leave(m); return behind === 1 && front === 0 ? true : behind + '/' + front`);
-// 11. Settings: Off / Easy / Normal show, Hard stays hidden; tapping Easy saves it
+// 11. Settings: Off / Easy / Normal / Hard show; tapping Easy saves it
 C.settings = await run(`const bs = [...document.querySelectorAll('#nightMode button')]; const shown = bs.filter(b => !b.hidden).map(b => b.dataset.v).join(',');
   bs.find(b => b.dataset.v === 'easy').click(); const v = localStorage.getItem('fc-night'), on = document.querySelector('#nightMode button.on')?.dataset.v; H.setNightMode('normal');
-  return shown === 'off,easy,normal' && v === 'easy' && on === 'easy' ? true : shown + ' ' + v + ' ' + on`);
+  return shown === 'off,easy,normal,hard' && v === 'easy' && on === 'easy' ? true : shown + ' ' + v + ' ' + on`);
 C.noErrors = errs.length === 0 || errs.slice(0, 3).join(' | ');
 console.log(JSON.stringify(C, null, 1)); await b.close();
 process.exit(Object.values(C).every(v => v === true) ? 0 : 1);

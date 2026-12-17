@@ -7,7 +7,7 @@
 
 const KINDS = ['jelly', 'moss', 'beetle', 'spiky', 'bonelet', 'frost'], SLOTS = ['move', 'attack', 'ouch', 'die'], TAKES = 2;
 /* the night-hunter skeleton (owner 2026-12-16): its own slots and take counts; moan (3 takes) while it hunts, crumble at dawn. Made by tools/night/build-night.py */
-const OWN = { nightbone: { move: 2, attack: 2, ouch: 2, die: 2, moan: 3, crumble: 2 } };
+const OWN = { nightbone: { move: 2, attack: 2, ouch: 2, die: 2, moan: 3, crumble: 2 }, piece: { open: 2, shut: 2, knock: 2, latch: 2, place: 2 } };   /* piece = door / gate / building sounds (night hunters Part 2, tools/night/build-pieces.py) */
 const takes = (kind, slot) => OWN[kind] ? OWN[kind][slot] || 0 : KINDS.includes(kind) && SLOTS.includes(slot) ? TAKES : 0;
 export const MOB_SAMPLES = [...KINDS.flatMap(k => SLOTS.flatMap(s => Array.from({ length: TAKES }, (_, i) => `${k}-${s}-${i + 1}`))),
   ...Object.entries(OWN).flatMap(([k, o]) => Object.entries(o).flatMap(([s, n]) => Array.from({ length: n }, (_, i) => `${k}-${s}-${i + 1}`)))];

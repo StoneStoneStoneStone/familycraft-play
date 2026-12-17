@@ -99,6 +99,9 @@ ITEMS.bone = { icon: 'bone', kind: 'mat', stack: 64 };
 ITEMS.bone_meal = { icon: 'bone_meal', stack: 64, farm: 'grow' };
 ITEMS.bone_bundle = { icon: 'bone_bundle', kind: 'mat', stack: 64, rare: true };
 RECIPES.push({ out: 'bone_meal', n: 2, need: { bone: 1 } }, { out: 'bone', n: 3, need: { bone_bundle: 1 } });
+// build pieces (night hunters Part 2, owner pick A 2026-12-17): placed like blocks, but a door is 2 tall and doors / gates open with a tap (player.js placePiece / toggle)
+for (const [id, k] of [['door', 'door'], ['window', 'window'], ['fence', 'fence'], ['gate', 'gate']]) ITEMS[id] = { icon: id, piece: k, place: BLOCK[k === 'door' ? 'door_lc0' : k === 'gate' ? 'gate_c0' : k === 'window' ? 'window_0' : 'fence'], stack: 16 };
+RECIPES.splice(RECIPES.findIndex(r => r.out === 'bed') + 1, 0, ...['door', 'window', 'fence', 'gate'].map(id => ({ out: id, get n(){ return TUNING.night[id + 'Get']; }, get need(){ return { planks: TUNING.night[id + 'Planks'] }; } })));
 ITEMS.sword_bone = { icon: 'sword_bone', kind: 'sword', mat: 'bone', melee: { dmg: gearWeaponDefaults('sword_bone'), reach: 1.5 }, stack: 1, dur: 140, get backBonus(){ return TUNING.items.swordBoneBackBonus; } };
 const boneSwordRecipe = { out: 'sword_bone', n: 1, need: { bone_bud_bone: 6, planks: 1 }, needsCard: 'bonebud' };
 RECIPES.push(boneSwordRecipe);
