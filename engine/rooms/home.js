@@ -324,7 +324,7 @@ export default {
   },
   applySnapshot(game, m){
     game.world.load(m.world); game.deco.clearAll();
-    this.got = new Set(m.stars || []); this.meshes.forEach(s => s.visible = !this.got.has(s.userData.k)); game.hud.goal(this.got.size + '/' + this.total);
+    this.got = new Set(m.stars || []); this.meshes.forEach(s => s.visible = !this.got.has(s.userData.k)); game.hud.goal(this.total ? this.got.size + '/' + this.total : '');   /* no stars on this island: no '0/0' plate on the guest (bug 2026-12-17) */
     game.drops.clear(); for (const [uid, id, n, x, y, z] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false });
     for (const c of [...game.farm.crops.values()]) game.farm.remove(c); game.farm.wet.clear(); game.farm.load(m.farm);
     /* a guest sees the host's boat, built or not (the deck blocks came with the host's world) */

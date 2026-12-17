@@ -42,13 +42,13 @@ export const ITEMS = {
   straw:   { icon: 'straw', stack: 64 },   // shaken out of the scarecrow in the corn field; craft it into hay bales
   hay:     { place: BLOCK.hay, stack: 64 },   // a hay bale block: build with it, tap it to sit, two side by side make a bed
   rope:    { icon: 'rope', stack: 64 },   // for Uncle Beaver's workshop roof; twisted from leaves
-  plan_beaver: { icon: 'plan', stack: 1, quest: true },
+  battery_small: { icon: 'battery_small', stack: 16 },   // a small toy cell: copper + paste + iron (Zoomy Fox's kart lamps 2026-12-16, the mine lift); recipe in TUNING.mine.battery.small
   // lights to carry into the mine and set down (owner 2026-12-15); light: true = may be placed even where building is off (the mine)
   torch:    { place: BLOCK.torch,    light: true, stack: 64 },
   lantern:  { place: BLOCK.lantern,  light: true, stack: 16 },
   campfire: { place: BLOCK.campfire, light: true, stack: 8 },
   candle:   { place: BLOCK.candle,   light: true, stack: 32 },
-  battery_small: { icon: 'battery_small', stack: 16 }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
+  plan_beaver: { icon: 'plan', stack: 1, quest: true }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
 };
 // Crafting: what you put in -> what you get. Shown in the craft panel in this order.
 export const RECIPES = [
@@ -94,6 +94,11 @@ export const SWORDS = [   // [material, item id, damage, uses, recipe]
 for (const m of ['iron', 'copper', 'silver', 'diamond']) ITEMS[m] = { icon: 'ore', mat: m, stack: 64, rare: true, look: BLOCK[m + '_ore'] };   // dug from ore blocks; shown as a small ore block
 SWORDS.forEach(([mat, id, dmg, dur, need], i) => { ITEMS[id] = { icon: id, kind: 'sword', line: 'sword', mat, melee: { dmg, reach: 1.5 }, stack: 1, dur }; RECIPES.splice(4 + i, 0, { out: id, n: 1, need }); });
 ITEMS.bone_bud_bone = { icon: 'bone_bud_bone', kind: 'mat', stack: 64 };
+/* night hunters (owner 2026-12-16): skeletons drop bones; bone meal makes a crop grow one stage; a bone bundle unties into 3 bones */
+ITEMS.bone = { icon: 'bone', kind: 'mat', stack: 64 };
+ITEMS.bone_meal = { icon: 'bone_meal', stack: 64, farm: 'grow' };
+ITEMS.bone_bundle = { icon: 'bone_bundle', kind: 'mat', stack: 64, rare: true };
+RECIPES.push({ out: 'bone_meal', n: 2, need: { bone: 1 } }, { out: 'bone', n: 3, need: { bone_bundle: 1 } });
 ITEMS.sword_bone = { icon: 'sword_bone', kind: 'sword', mat: 'bone', melee: { dmg: gearWeaponDefaults('sword_bone'), reach: 1.5 }, stack: 1, dur: 140, get backBonus(){ return TUNING.items.swordBoneBackBonus; } };
 const boneSwordRecipe = { out: 'sword_bone', n: 1, need: { bone_bud_bone: 6, planks: 1 }, needsCard: 'bonebud' };
 RECIPES.push(boneSwordRecipe);

@@ -146,3 +146,5 @@ body .npc-dlg.picking .line{font-size:26px}
 .npc-game-x svg{width:26px;height:26px}
 /* the talk card sits a little above the bottom edge (owner 2026-12-09: it touched the screen edge) */
 body .npc-dlg{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+
+.npc-tag.under-hud{visibility:hidden!important}   /* over the player card / coins / clock / map: hidden, the HUD stays readable (bug 2026-12-17) */

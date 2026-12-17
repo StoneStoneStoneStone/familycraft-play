@@ -16,6 +16,7 @@ export class Ambience {
     const wash = (rate, type, freq, q, lfoHz, base, depth, dest) => { const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const sw = c.createGain(); sw.gain.value = base;
       const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = lfoHz; lg.gain.value = depth; l.connect(lg); lg.connect(sw.gain); l.start(); noise(rate).connect(f); f.connect(sw); sw.connect(dest); };
     this.sea = c.createGain(); this.sea.gain.value = 0; this.sea.connect(out); wash(1, 'lowpass', 480, .5, .11, .55, .45, this.sea); wash(.83, 'bandpass', 2200, .6, .17, .1, .09, this.sea);
+    this.rain = c.createGain(); this.rain.gain.value = 0; this.rain.connect(out); wash(1.1, 'lowpass', 1400, .4, .07, .7, .2, this.rain); wash(.9, 'highpass', 5200, .5, .13, .35, .15, this.rain);   /* rain: a soft steady hiss with a bright patter on top */
     this.forest = c.createGain(); this.forest.gain.value = 0; this.forest.connect(out); wash(.7, 'bandpass', 3400, .5, .23, .5, .4, this.forest);
   }
   blip(f, at, dur, vol, glide){ const c = this.s.ctx, o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at; o.frequency.setValueAtTime(glide || f, t); if (glide) o.frequency.exponentialRampToValueAtTime(f, t + dur * .6);
@@ -31,7 +32,7 @@ export class Ambience {
     this.out.gain.setTargetAtTime(on ? A.volume * .5 * this.s.volume() : 0, c.currentTime, .25); if (!on) return;
     if ((this.scanT -= dt) <= 0){ this.scanT = .35; this.scan(); }
     const L = this.lv, k = Math.min(1, dt * 1.6); L.sea += (this.want.sea - L.sea) * k; L.forest += (this.want.forest - L.forest) * k;
-    this.sea.gain.value = L.sea * .9; this.forest.gain.value = L.forest * .3;
+    this.sea.gain.value = L.sea * .9; this.forest.gain.value = L.forest * .3; this.rain.gain.value = (g.rain ? g.rain.w : 0) * (TUNING.rain?.sound ?? .5) * .8;
     const night = g.day && g.day.on ? g.day.night : 0, R = Math.random;
     if (night < .4 && L.forest > .15 && (this.birdT -= dt) <= 0){ this.birdT = 2.5 + R() * 6; const f = 2300 + R() * 1300, m = 2 + (R() * 3 | 0); for (let i = 0; i < m; i++) this.blip(f * (1 + i * .06), i * .13, .1, .045 * L.forest, f * (R() < .5 ? .8 : 1.25)); }   /* a bird in the trees */
     if (night > .5 && (this.bugT -= dt) <= 0){ this.bugT = .7 + R() * 1.6; const f = 4200 + R() * 300; for (let i = 0; i < 4; i++) this.blip(f, i * .075, .04, .01 * (.45 + L.forest)); }   /* crickets, louder among the trees */

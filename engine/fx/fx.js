@@ -27,6 +27,20 @@ export class Particles {
     for (let i = 0; i < 3; i++){ const m = this.pool.pop() || new THREE.Mesh(this.geo, clay(color)); m.geometry = this.geo; m.material = new THREE.MeshStandardMaterial({ color: sh[0].clone().lerp(new THREE.Color('#ffffff'), .45), roughness: 1, transparent: true, opacity: .55, depthWrite: false });
       m.position.copy(pos).add(new THREE.Vector3((Math.random() - .5) * .25, .05, (Math.random() - .5) * .25)); m.userData = { vx: (Math.random() - .5) * .6 + n.x * .5, vy: .5 + Math.random() * .4, vz: (Math.random() - .5) * .6 + n.z * .5, t: .5, life: .5, size: 1.8 + Math.random(), g: 0, puff: true };
       this.scene.add(m); this.live.push(m); } }
+  // a night skeleton turning to dust (owner 2026-12-17: "ตอนตายไป อาจจะมีควันๆ ผงๆขึ้นด้วย"): soft pale smoke balls that rise, swell and fade,
+  // plus fine bone-dust cubes that drift up and fall back. k scales it (the big one is bigger). Numbers in TUNING.night (smoke*).
+  boneSmoke(pos, k = 1){ const T = TUNING.night, base = new THREE.Color(T.smokeColor || '#E6DDCB');
+    if (!this.cube) this.cube = new THREE.BoxGeometry(.11, .11, .11);
+    for (let i = 0; i < Math.round((T.smokePuffs ?? 8) * k); i++){ const m = this.pool.pop() || new THREE.Mesh(this.geo, clay('#fff')); m.geometry = this.geo;
+      m.material = new THREE.MeshStandardMaterial({ color: base.clone().offsetHSL(0, 0, (Math.random() - .5) * .08), roughness: 1, transparent: true, opacity: .6, depthWrite: false });
+      const a = Math.random() * 6.283, r = Math.random() * .45 * k; m.position.set(pos.x + Math.cos(a) * r, pos.y + .15 + Math.random() * .5 * k, pos.z + Math.sin(a) * r);
+      const life = (T.smokeLife ?? 1.3) * (.8 + Math.random() * .4);
+      m.userData = { vx: Math.cos(a) * .35, vy: (T.smokeRise ?? 1.1) * (.7 + Math.random() * .6), vz: Math.sin(a) * .35, t: life, life, size: (2.2 + Math.random() * 1.4) * k, g: 0, puff: true, op: .6 };
+      m.castShadow = false; this.scene.add(m); this.live.push(m); }
+    for (let i = 0; i < Math.round(12 * k); i++){ const m = this.pool.pop() || new THREE.Mesh(this.geo, clay('#fff')); m.geometry = this.cube; m.material = clay(i % 2 ? '#F2E6CF' : '#D9C6A2', { roughness: .8 });
+      m.position.set(pos.x + (Math.random() - .5) * .5 * k, pos.y + .2 + Math.random() * .6 * k, pos.z + (Math.random() - .5) * .5 * k); const a = Math.random() * 6.283, s = .6 + Math.random() * 1.2;
+      m.userData = { vx: Math.cos(a) * s, vy: 1.6 + Math.random() * 2, vz: Math.sin(a) * s, t: .7 + Math.random() * .4, life: 1, size: .35 + Math.random() * .4, g: 6, spin: (Math.random() - .5) * 10 };
+      m.castShadow = false; this.scene.add(m); this.live.push(m); } }
   // running dust (owner 2026-12-05, option B): small cubes in the ground's colour pop out behind the feet, drift back and up a little, then shrink away
   runDust(pos, dx, dz, color, o){ if (!this.dustGeo) this.dustGeo = new THREE.BoxGeometry(.1, .1, .1); this.dustMat = this.dustMat || {};
     const c = new THREE.Color(color).lerp(new THREE.Color('#ffffff'), o.light), key = c.getHexString() + o.opacity;
@@ -61,7 +75,7 @@ export class Particles {
       if (u.bounce && u.vy < 0 && m.position.y + u.vy * dt < u.floor){ u.vy = -u.vy * .35; u.vx *= .5; u.vz *= .5; u.bounce = 0; }
       if (u.woodFade) m.material.opacity = Math.max(0, u.t / u.life);
       if (u.ring){ const k = 1 - u.t / u.life; m.scale.setScalar(.3 + u.size * (1 - (1 - k) * (1 - k)) * 2); m.material.opacity = .85 * Math.max(0, 1 - k); if (u.t <= 0){ this.scene.remove(m); m.material.dispose(); this.live.splice(i, 1); } continue; }
-      m.position.x += u.vx * dt; m.position.y += u.vy * dt; m.position.z += u.vz * dt; m.rotation.y += dt * 6; if (u.spin){ m.rotation.x += dt * u.spin; } m.scale.setScalar(Math.max(.01, u.puff ? u.size * (1.4 - u.t / u.life * .6) : u.size * Math.min(1, u.t / u.life * 2))); if (u.puff) m.material.opacity = .55 * Math.max(0, u.t / u.life);
+      m.position.x += u.vx * dt; m.position.y += u.vy * dt; m.position.z += u.vz * dt; m.rotation.y += dt * 6; if (u.spin){ m.rotation.x += dt * u.spin; } m.scale.setScalar(Math.max(.01, u.puff ? u.size * (1.4 - u.t / u.life * .6) : u.size * Math.min(1, u.t / u.life * 2))); if (u.puff) m.material.opacity = (u.op ?? .55) * Math.max(0, u.t / u.life);
       if (u.t <= 0){ this.scene.remove(m); this.live.splice(i, 1); this.pool.push(m); } }
   }
 }
@@ -81,7 +95,7 @@ export class Floaters {      // "+1" style labels that rise and fade over a 3D p
 }
 
 /* monster hits (owner 2026-12-05): each kind sounds like what it is made of. Kind -> sound key played through Sound.play; unknown kinds get the soft thud */
-export const HIT_BY_KIND = { bonelet: 'hit-bone', boss: 'hit-bone', jelly: 'hit-squish', frost: 'hit-ice', beetle: 'hit-shell', spiky: 'hit-leaf', moss: 'hit-moss', coalbat: 'hit-moss', dummy: 'hit-leaf' };
+export const HIT_BY_KIND = { bonelet: 'hit-bone', nightbone: 'hit-bone', boss: 'hit-bone', jelly: 'hit-squish', frost: 'hit-ice', beetle: 'hit-shell', spiky: 'hit-leaf', moss: 'hit-moss', coalbat: 'hit-moss', dummy: 'hit-leaf' };
 
 export class Sound {
   constructor(){ this.on = store.get('fc-sound', true); this.ctx = null; const unlock = () => { this.ensure(); removeEventListener('pointerdown', unlock); }; addEventListener('pointerdown', unlock); }
@@ -130,7 +144,7 @@ export class Sound {
   /* a critter's own voice (owner pick 2026-12-16, engine/fx/mob-voices.js): slot = move | attack | ouch | die, dist = cells from the player.
      Full loudness within 2 cells, fading to silence at TUNING.mobSfx.range. Returns false when the kind has no voice, so the caller plays the shared sound. */
   mobCry(kind, slot, dist = 0){ if (!hasVoice(kind)) return false; if (!this.on || !this.ctx) return true; const T = TUNING.mobSfx, now = performance.now();
-    const near = Math.max(0, Math.min(1, 1 - Math.max(0, dist - 2) / Math.max(.1, T.range - 2))); if (near <= 0) return true;
+    const range = slot === 'moan' || slot === 'crumble' ? TUNING.night.moanRange : T.range, near = Math.max(0, Math.min(1, 1 - Math.max(0, dist - 2) / Math.max(.1, range - 2)));   /* a skeleton's moan carries further (night hunters) */ if (near <= 0) return true;
     if (slot === 'move'){ if (now < (this.mobMoveAt || 0)) return true; this.mobMoveAt = now + T.moveGapMs; }
     if (this.dungeon && (slot === 'ouch' || slot === 'die')){ const last = (this.dungeonMobAt ??= {}), key = slot === 'die' ? 'mob-die' : 'mob-hurt'; if (now < (last[key] ?? 0)) return true; last[key] = now + TUNING.dungeonFx.mobSoundGapMs; }
     mobVoice(this.ctx, this.master, this.mobSmp, kind, slot, (T[slot] ?? 1) * near); return true; }
