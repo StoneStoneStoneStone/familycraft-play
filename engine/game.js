@@ -116,7 +116,7 @@ export class Game {
   }
   async setAvatar(i, track = true){
     this.avatarIdx = (i + CHARACTERS.length) % CHARACTERS.length; const def = CHARACTERS[this.avatarIdx];
-    const m = await loadCharacter(def); if (!m) return this.setAvatar(i + 1, track);
+    const m = await loadCharacter(def, store.get('fc-top', null)); if (!m) return this.setAvatar(i + 1, track);   /* fc-top: the outfit worn (leaf set), set by the dressing room */
     this.player.setModel(m, def); this.cam && this.cam.sleeve(def.sleeve); if (m) wear(m, m.userData.bones, store.get('fc-wear', null)); this.hud.who(); store.set('fc-avatar', def.id); if (track) this.track('avatar_change', { avatar: def.id });
   }
   nextAvatar(){ return this.setAvatar(this.avatarIdx + 1); }

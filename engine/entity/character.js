@@ -12,7 +12,7 @@ import { TUNING } from '../data/tuning.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { swayWear } from './wearables.js';
+import { swayWear, strawHat } from './wearables.js';
 import { clay, roundBox, shadowAll } from '../fx/materials.js';
 
 export const CHARACTERS = [   /* only the four family members for now (owner 2026-12-05: take the other characters out of the game) */
@@ -24,12 +24,14 @@ export const CHARACTERS = [   /* only the four family members for now (owner 202
 export const OLD_AVATAR = { girl: 'girl4', stark: 'boy', boy2: 'boy', boy3: 'boy', girl2: 'girl4', girl3: 'girl4' };   /* saves and links that still name a character who left */
 const loader = new GLTFLoader(), cache = new Map();
 // Each call returns a fresh copy (SkeletonUtils.clone), so two players can wear the same character.
-function template(def){
+const FAM_OUTFIT = { leaf: { boy: 'fam-boy-L1', man: 'fam-man-L1', woman: 'fam-woman-L1', girl4: 'fam-girl-L1' } };   /* leaf set (owner 2026-12-18): same family, leaf outfit, from design/backpack-chest/scripts/game_export.py */
+function template(def, outfit){
   const famA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') !== 'old';   /* the new KayKit-style family (design/family-v4) is the default since 2026-12-05 (owner: kids on the website still saw the old arms); ?fam=old brings back the old models */
   const FAM_A = { boy: 'fam-boy-S1', man: 'fam-man-S1', woman: 'fam-woman-S1', girl4: 'fam-girl-S1' };   /* A4: one headband with the bow on it, back band sculpted away in Blender (owner 2026-12-05) */   /* the family on the new rig; the scripted face clean-up (fam-*-F) made the Son worse, so all four keep their original faces (owner 2026-12-05) */   /* S1 (owner 2026-12-18): starter outfit (KayKit Rogue base) + school bag B on the chest bone, v3 hair strands; Daughter = old head, new eyes, longer soft-lock back hair. Built by design/backpack-chest/scripts/game_export.py */
   const file = def.file || (famA && FAM_A[def.id] ? 'design/family-v4/' + FAM_A[def.id] + '.glb' : 'models/std-' + def.id + '.glb');
-  if (!cache.has(def.id)) cache.set(def.id, new Promise(res => loader.load(file, gl => res(gl.scene), undefined, () => res(null))));
-  return cache.get(def.id);
+  const alt = !def.file && famA && FAM_OUTFIT[outfit] && FAM_OUTFIT[outfit][def.id], path = alt ? 'design/family-v4/' + alt + '.glb' : file;
+  if (!cache.has(path)) cache.set(path, new Promise(res => loader.load(path, gl => res(gl.scene), undefined, () => res(null))));
+  return cache.get(path);
 }
 // Outfit S1 wear (bag B): Blender's node-built colours and straw weave do not travel in glTF, so they are set here by material name
 // (same recipe as design/backpack-chest/test/index.html dress()).
@@ -53,13 +55,14 @@ function dressWear(o){ const m = o.material; if (!m || Array.isArray(m)) return;
     o.geometry = boxUV(o.geometry, 40); o.material = new THREE.MeshStandardMaterial({ map: n === 'rstraw_d' ? WEAVE[1] : WEAVE[0], roughness: .85 });
   } else if (WEAR_FLAT[n] !== undefined) o.material = new THREE.MeshStandardMaterial({ color: WEAR_FLAT[n], roughness: .7 });
 }
-export async function loadCharacter(def){
-  const src = await template(def); if (!src) return null;
+export async function loadCharacter(def, outfit = null){
+  const src = await template(def, outfit); if (!src) return null;
   const m = cloneSkinned(src), w = new THREE.Group(); w.add(m); w.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3());
   m.position.set(-c.x, -box.min.y, -c.z); w.scale.setScalar(def.size / (box.max.y - box.min.y));
   m.traverse(o => { if (o.isMesh){ dressWear(o); o.castShadow = true; o.receiveShadow = true; if (/Head/.test(o.name + ' ' + (o.parent ? o.parent.name : ''))) o.receiveShadow = false; /* the hair's own shadow smeared dark blotches over the face (owner 2026-12-05) */ o.material = o.material.clone(); o.material.roughness = .8; o.material.metalness = 0; if (o.isSkinnedMesh) o.frustumCulled = false;
     if (/^FC_(Eye|Mouth)/.test(o.material.name)){ /* flat painted eye and mouth patches (mouth: tools/face_clean.py) (tools/fc_build.py _eye_make): glossy, drawn just above the face, no shadow of their own; depth push kept small (factor 0) or the far eye showed through the cheek from the side, owner 2026-12-05 */ o.castShadow = false; o.receiveShadow = false; o.material.roughness = .5; o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = 0; o.material.polygonOffsetUnits = -1; o.renderOrder = 2; o.userData.fcEyes = true; } } });
+  strawHat(m, false); m.userData.outfit = outfit || null;   /* the straw hat and its hat-on head ride in the model, hidden until worn */
   let rig = null; m.traverse(o => { if (o.userData && o.userData.fc_down !== undefined) rig = o.userData; });
   m.updateMatrixWorld(true); const bones = {};
   m.traverse(o => { if (o.isBone) bones[o.name] = { b: o, rest: o.quaternion.clone(), pw: o.parent.getWorldQuaternion(new THREE.Quaternion()) }; });
