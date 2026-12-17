@@ -256,6 +256,23 @@ def spots(name, st, items, parent, seg=5, lift=.006):
         for k in range(seg): F.append((c, c + 1 + k, c + 1 + (k + 1) % seg)); C.append(col)     # a1 x a2 = n: faces point out
     return mk(name, V, F, C, parent, False, (0, 0, 0), recalc=False)
 
+def skin(name, st, items, parent, nu=3, nv=3, lift=.006):
+    """markings that follow the body: items = [(x0, x1, lo, hi, colour)], lo/hi = section angle (number or fn(x)), painted on both sides"""
+    V, F, C = [], [], []
+    f_ = lambda v, x: v(x) if callable(v) else v
+    for (x0, x1, lo, hi, col) in items:
+        for side in (1, -1):
+            b = len(V)
+            for i in range(nu + 1):
+                x = x0 + (x1 - x0) * i / nu; l, h = f_(lo, x), f_(hi, x)
+                for j in range(nv + 1):
+                    p, n = surf(st, x, l + (h - l) * j / nv); p.y *= side; n.y *= side; V.append(tuple(p + n * lift))
+            for i in range(nu):
+                for j in range(nv):
+                    q = (b + i * (nv + 1) + j, b + (i + 1) * (nv + 1) + j, b + (i + 1) * (nv + 1) + j + 1, b + i * (nv + 1) + j + 1)
+                    q = q if side < 0 else q[::-1]; F.append((q[0], q[1], q[2])); F.append((q[0], q[2], q[3])); C += [col, col]
+    return mk(name, V, F, C, parent, False, (0, 0, 0), recalc=False)
+
 # ------------------------------------------------------------------ the twelve animals
 FISH = {}
 def fish_root(fid, hold):
@@ -586,6 +603,184 @@ def build_mudcrab():
         fin('mudcrab_paddle_' + nm, [(0, -.03), (0, .03), (.1, .065), (.19, 0), (.1, -.065)], OL, .014, at(-.33, s * .46, .06, rx=90, rz=s * 115), R)
     # a crab is shown claws-first: turn the whole build so its front (eyes, claws) faces -Y (three.js +Z, toward the fish-book camera)
     for c in R.children: c.matrix_basis = Matrix.Rotation(radians(-90), 4, 'Z') @ c.matrix_basis
+
+# ------------------------------------------------------------------ the eight new animals (fishing redesign A, owner pick 2026-12-16)
+# design/fishing/redesign-2026-12-16 (answer.md field guide + decision.html): two more per water, same build language as the twelve above.
+def build_anchovy():
+    # ปลากะตัก: a slim little Stolephorus with a big eye, a long lower jaw line and the bright silver side stripe
+    R = fish_root('anchovy', (-.4, 0, 0))
+    st = [(-.44, .03, .045, 0), (-.34, .05, .08, 0), (-.16, .085, .12, .005), (.04, .095, .13, .01), (.22, .09, .12, .01), (.36, .07, .09, 0), (.45, .045, .055, -.01), (.5, 0, 0, -.015)]
+    angs = [90, 64, 40, 22, 6, -12, -45, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -50 < a < -5: return '#6B5A4E'             # the wide mouth line
+        if a > 64: return '#7F9A93'                                        # see-through olive back
+        if a > 40: return '#AFC1BA'
+        if 22 < a <= 40: return '#6F8A84'                                  # thin dark edge over the stripe
+        if 6 < a <= 22: return '#F6F7F2'                                   # THE silver side stripe
+        return '#CFC9B4' if a > -45 else '#DED8C6'
+    loft('anchovy_body', st, angs, col, R)
+    Y = '#C9BE8E'
+    fin('anchovy_tail', [(-.42, .03), (-.58, .2), (-.65, .19), (-.54, 0), (-.65, -.19), (-.58, -.2), (-.42, -.03)], Y, .022, parent=R)
+    fin('anchovy_dorsal', [(.02, .12), (-.12, .11), (-.06, .24)], Y, .018, parent=R)
+    fin('anchovy_anal', [(-.14, -.11), (-.3, -.07), (-.27, -.17)], Y, .018, parent=R)
+    side_fin('anchovy_pectoral', [(0, .02), (0, -.02), (-.13, -.03)], Y, .28, .08, -.06, 20, 10, R)
+    side_fin('anchovy_pelvic', [(0, 0), (0, -.02), (-.08, -.06)], Y, .0, .06, -.11, 16, 25, R)
+    eyes('anchovy', st, .38, 16, .062, R)
+
+def build_sardine():
+    # ปลาหลังเขียว: a deeper sardinella, blue-green back, a thin golden line, silver flanks and belly keel
+    R = fish_root('sardine', (-.42, 0, 0))
+    st = [(-.46, .03, .05, 0), (-.35, .055, .1, 0), (-.18, .09, .17, -.005), (.02, .105, .2, -.01), (.2, .1, .18, -.005), (.34, .08, .14, 0), (.44, .05, .08, -.01), (.5, 0, 0, -.015)]
+    angs = [90, 66, 48, 36, 12, -25, -60, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -45 < a < -8: return '#5E5A52'
+        if a > 66: return '#1F5E66'                                        # blue-green back
+        if a > 48: return '#2F7A7C'
+        if 36 < a <= 48: return '#D9B861'                                  # the thin golden line
+        if a > 12: return '#C8D3D0'
+        return '#DCE1DD' if a > -60 else '#EEEDE4'
+    loft('sardine_body', st, angs, col, R)
+    # a small dark spot behind the gill cover (sardinella shoulder spot)
+    spots('sardine_spots', st, [(.2, 40, s, .028, '#244C52') for s in (1, -1)], R, seg=6)
+    G = '#A9A27E'
+    fin('sardine_tail', [(-.44, .03), (-.6, .22), (-.67, .21), (-.56, 0), (-.67, -.21), (-.6, -.22), (-.44, -.03)], G, .022, parent=R)
+    fin('sardine_dorsal', [(.06, .19), (-.12, .18), (-.04, .34)], G, .018, parent=R)
+    fin('sardine_anal', [(-.16, -.13), (-.34, -.07), (-.32, -.16)], G, .018, parent=R)
+    side_fin('sardine_pectoral', [(0, .02), (0, -.02), (-.15, -.05)], G, .3, .09, -.08, 22, 12, R)
+    side_fin('sardine_pelvic', [(0, 0), (0, -.02), (-.09, -.08)], G, .02, .07, -.17, 16, 25, R)
+    eyes('sardine', st, .38, 20, .048, R)
+
+def build_rasbora():
+    # ปลาซิว: a small slim rasbora, coppery body, the dark wedge that points to the tail, orange fins
+    R = fish_root('rasbora', (-.38, 0, 0))
+    st = [(-.42, .03, .05, 0), (-.32, .05, .09, 0), (-.14, .08, .15, .005), (.04, .09, .165, .01), (.2, .085, .14, .005), (.33, .065, .1, 0), (.42, .04, .055, -.01), (.46, 0, 0, -.015)]
+    angs = [90, 60, 32, 8, -20, -55, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -45 < a < -5: return '#7A4E3A'
+        if a > 60: return '#B2774E'
+        if a < -50: return '#F3DCC4'
+        return '#DD9C6B' if a > 8 else '#EAB78F'
+    loft('rasbora_body', st, angs, col, R)
+    # the wedge: dark, tall at mid-body and narrowing to a point at the tail base
+    skin('rasbora_wedge', st, [(-.34, .06, lambda x: -2 - 26 * (x + .34) / .4, lambda x: 4 + 26 * (x + .34) / .4, '#2B211C')], R, nu=4, nv=3)
+    O = '#E9864A'
+    fin('rasbora_tail', [(-.4, .03), (-.55, .2), (-.62, .19), (-.52, 0), (-.62, -.19), (-.55, -.2), (-.4, -.03)], O, .022, parent=R)
+    fin('rasbora_dorsal', [(.0, .15), (-.13, .13), (-.06, .3)], O, .018, parent=R)
+    fin('rasbora_anal', [(-.12, -.13), (-.26, -.08), (-.22, -.22)], O, .018, parent=R)
+    side_fin('rasbora_pectoral', [(0, .02), (0, -.02), (-.12, -.04)], '#EFA36C', .27, .07, -.06, 20, 10, R)
+    side_fin('rasbora_pelvic', [(0, 0), (0, -.02), (-.08, -.07)], O, .04, .06, -.14, 16, 25, R)
+    eyes('rasbora', st, .33, 18, .05, R)
+
+def build_gourami():
+    # ปลากระดี่: a deep oval three-spot gourami, blue-grey with soft wavy bars, a dark spot mid-body and one at the tail base,
+    # and the two long thread pelvic fins it feels with
+    R = fish_root('gourami', (-.36, 0, 0))
+    st = [(-.38, .03, .07, 0), (-.3, .05, .14, 0), (-.16, .075, .23, 0), (.0, .085, .26, .005), (.16, .08, .23, 0), (.28, .065, .15, -.01), (.36, .045, .08, -.015), (.41, 0, 0, -.01)]
+    angs = [90, 60, 30, 0, -30, -60, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -30 < a < 10: return '#4F5A62'             # the small upturned mouth
+        if a > 60: return '#5F7F8F'
+        if a < -55: return '#D8DEDA'
+        return '#8FAABA' if i in (1, 3, 5) else '#A6BCC8'                 # faint wavy bars
+    loft('gourami_body', st, angs, col, R)
+    D = '#26313A'
+    spots('gourami_spots', st, [(.0, 0, s, .05, D) for s in (1, -1)] + [(-.32, 0, s, .038, D) for s in (1, -1)], R, seg=7)
+    F_ = '#7E98A6'
+    fin('gourami_dorsal', [(-.08, .24), (-.28, .14), (-.36, .2), (-.24, .3)], F_, .016, parent=R)
+    fin('gourami_anal', [(.12, -.2), (-.3, -.1), (-.38, -.18), (-.2, -.34), (.06, -.27)], F_, .016, parent=R)
+    fin('gourami_tail', [(-.38, .05), (-.48, .17), (-.58, .14), (-.6, 0), (-.58, -.14), (-.48, -.17), (-.38, -.05)], F_, .02, parent=R)
+    side_fin('gourami_pectoral', [(0, .03), (0, -.03), (-.12, -.02)], '#B6C6CE', .22, .075, -.03, 22, 10, R)
+    for s, nm in ((1, 'L'), (-1, 'R')):     # the feeler threads: from the throat, down and back past the tail
+        tube('gourami_thread_' + nm, [(.2, s * .04, -.2), (.12, s * .07, -.34), (-.06, s * .08, -.44), (-.26, s * .07, -.48)], [.016, .012, .009, 0], 3,
+             lambda i, a, s2: '#E0B04E', R, smooth=False)
+    eyes('gourami', st, .29, 24, .052, R)
+
+def build_goldfish():
+    # ปลาทอง: a round orange goldfish, tall dorsal and a split fan tail (two lobes swung apart), chunky not frilly
+    R = fish_root('goldfish', (-.28, 0, 0))
+    st = [(-.3, .04, .06, 0), (-.24, .09, .14, 0), (-.12, .16, .25, .01), (.04, .19, .28, .01), (.18, .17, .24, 0), (.28, .12, .16, -.01), (.35, .07, .08, -.02), (.39, 0, 0, -.025)]
+    angs = [90, 60, 30, 0, -30, -60, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -40 < a < -5: return '#B5482A'
+        if a > 60: return '#E2642A'
+        if a < -50: return '#F8CF86'
+        if a < -20: return '#F5A851'
+        return '#F08A3C' if i % 2 else '#F39446'
+    loft('goldfish_body', st, angs, col, R)
+    T = '#F6A04F'
+    fin('goldfish_dorsal', [(.12, .26), (-.18, .22), (-.12, .46), (.06, .42)], T, .018, parent=R)
+    for s, nm in ((1, 'L'), (-1, 'R')):     # the double tail: each lobe a wide fan, turned out to its side
+        fin('goldfish_tail_' + nm, [(-.28, .05), (-.42, .26), (-.6, .24), (-.66, .06), (-.62, -.14), (-.48, -.26), (-.3, -.06)], T, .02,
+            at(0, s * .012, 0, rz=s * 24), R)
+    fin('goldfish_anal', [(-.12, -.22), (-.2, -.22), (-.22, -.36)], T, .018, parent=R)
+    side_fin('goldfish_pectoral', [(0, .04), (0, -.04), (-.16, -.06), (-.14, .02)], T, .2, .16, -.06, 32, 12, R)
+    side_fin('goldfish_pelvic', [(0, 0), (0, -.02), (-.1, -.12)], T, .06, .09, -.22, 18, 25, R)
+    eyes('goldfish', st, .25, 24, .062, R)
+
+def build_carp():
+    # ปลาไน: a big bronze carp, scales read as a soft chequer of two bronzes, long dorsal, two pairs of short whiskers, red-brown lower tail lobe
+    R = fish_root('carp', (-.45, 0, 0))
+    st = [(-.48, .04, .065, 0), (-.36, .07, .12, 0), (-.18, .11, .2, .01), (.0, .125, .23, .02), (.16, .12, .21, .01), (.3, .1, .16, -.005), (.42, .07, .1, -.02), (.49, 0, 0, -.035)]
+    angs = [90, 64, 44, 24, 4, -18, -45, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -50 < a < -10: return '#5E4A2E'
+        if a > 64: return '#5F5E34'
+        if a < -40: return '#E2CF98'
+        k = (i + int((a + 90) // 20)) % 2                                   # the scale chequer
+        return ('#A98B4A' if k else '#94793D') if a > -20 else ('#C8AE6C' if k else '#B79C5B')
+    loft('carp_body', st, angs, col, R)
+    B = '#7E6034'
+    fin('carp_dorsal', [(.12, .21), (-.32, .12), (-.33, .2), (-.12, .26), (.06, .36)], B, .016, parent=R)
+    fin('carp_anal', [(-.18, -.16), (-.3, -.1), (-.32, -.24)], '#9A5A3A', .018, parent=R)
+    strip('carp_tail', [(-.46, -.06, .06), (-.54, -.16, .15), (-.62, -.22, .2), (-.68, -.18, .17), (-.72, -.08, .08)], [B, B, '#9A5A3A', '#9A5A3A'], .022, parent=R)
+    side_fin('carp_pectoral', [(0, .03), (0, -.03), (-.15, -.08), (-.13, .0)], '#9A5A3A', .3, .1, -.1, 24, 14, R)
+    side_fin('carp_pelvic', [(0, 0), (0, -.02), (-.1, -.1)], '#9A5A3A', .02, .08, -.2, 16, 25, R)
+    eyes('carp', st, .38, 26, .046, R)
+    for s, sd in ((1, 'L'), (-1, 'R')):    # two pairs of barbels at the corner of the mouth and on the upper lip
+        tube('carp_barbel_lip_' + sd, [(.48, s * .025, -.01), (.53, s * .05, -.04), (.55, s * .07, -.07)], [.011, .007, 0], 3, lambda i, a, s2: '#C9A56A', R, smooth=False)
+        tube('carp_barbel_corner_' + sd, [(.44, s * .05, -.05), (.48, s * .09, -.1), (.49, s * .12, -.15)], [.012, .008, 0], 3, lambda i, a, s2: '#C9A56A', R, smooth=False)
+
+def build_archerfish():
+    # ปลาเสือพ่นน้ำ: silver-white, a flat straight back up to a pointed snout with the upturned mouth, five black bands, fins set far back
+    R = fish_root('archerfish', (-.36, 0, 0))
+    st = [(-.4, .03, .07, .02), (-.3, .055, .15, .02), (-.14, .085, .23, .0), (.02, .095, .24, -.02), (.18, .085, .2, -.03), (.3, .065, .13, -.01), (.4, .04, .07, .03), (.47, 0, 0, .06)]
+    angs = [90, 60, 30, 0, -30, -60, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 2 and 0 < a < 45: return '#4A3A32'               # the mouth opens up at the snout tip
+        if a > 66: return '#A8AE9A'
+        return '#F0F1EA' if a < -50 else '#E2E5DD'
+    loft('archerfish_body', st, angs, col, R)
+    # five black bands (the first through the eye), hanging from the back down the flank like the banded archerfish
+    skin('archerfish_bands', st, [(x - .028, x + .028, lo, 78, '#2A2622') for x, lo in ((.25, -6), (.1, -24), (-.06, -28), (-.21, -14), (-.33, 10))], R, nu=1, nv=3)
+    K, Y = '#2E2A26', '#C9C39A'
+    fin('archerfish_dorsal', [(-.12, .2), (-.36, .1), (-.38, .2), (-.2, .3)], K, .016, parent=R)
+    fin('archerfish_anal', [(.02, -.22), (-.36, -.1), (-.38, -.2), (-.16, -.33)], Y, .016, parent=R)
+    fin('archerfish_tail', [(-.38, .05), (-.48, .17), (-.58, .16), (-.6, 0), (-.58, -.16), (-.48, -.17), (-.38, -.05)], Y, .02, parent=R)
+    side_fin('archerfish_pectoral', [(0, .03), (0, -.03), (-.12, -.03)], Y, .2, .08, -.05, 22, 10, R)
+    side_fin('archerfish_pelvic', [(0, 0), (0, -.02), (-.08, -.09)], Y, .1, .06, -.2, 16, 25, R)
+    eyes('archerfish', st, .3, 34, .056, R)
+
+def build_barramundi():
+    # ปลากะพงขาว: a big silver barramundi: the dip in the forehead, a big jaw, the yellow-gold eye, spiny then soft dorsal, round tail
+    R = fish_root('barramundi', (-.48, 0, 0))
+    st = [(-.5, .04, .07, 0), (-.38, .07, .12, 0), (-.2, .11, .2, .01), (.0, .125, .23, .015), (.16, .12, .2, .0), (.28, .105, .15, -.025), (.4, .08, .11, -.035), (.5, .05, .07, -.03), (.55, 0, 0, -.035)]
+    angs = [90, 62, 40, 20, 0, -25, -55, -90]
+    def col(x, a, i, side):
+        if i == len(st) - 2 and -55 < a < -5: return '#5E544A'             # the big jaw
+        if a > 62: return '#6F7E78'
+        if a > 40: return '#9BA7A2'
+        return '#E6E8E2' if a < -45 else '#CDD2CF'
+    loft('barramundi_body', st, angs, col, R)
+    G = '#8D8A7E'
+    top = [(.12, .2)]
+    for k in range(6): x = .08 - k * .045; top += [(x, .34 - k * .01), (x - .022, .22)]
+    top += [(-.2, .24), (-.26, .3), (-.42, .22), (-.46, .1)]
+    fin('barramundi_dorsal', top, G, 0, parent=R)
+    fin('barramundi_anal', [(-.2, -.18), (-.3, -.3), (-.44, -.18), (-.46, -.1)], G, .018, parent=R)
+    fin('barramundi_tail', [(-.48, .06), (-.58, .18), (-.7, .17), (-.75, 0), (-.7, -.17), (-.58, -.18), (-.48, -.06)], G, .022, parent=R)
+    side_fin('barramundi_pectoral', [(0, .03), (0, -.03), (-.15, -.05), (-.14, .01)], G, .26, .11, -.05, 24, 10, R)
+    side_fin('barramundi_pelvic', [(0, 0), (0, -.02), (-.1, -.1)], G, .14, .07, -.2, 16, 25, R)
+    eyes('barramundi', st, .44, 28, .05, R, white='#F2C14C')
 
 # ------------------------------------------------------------------ rods, baits, props
 TIER = {'wood': ('#B57A4E', '#D49A56'), 'stone': ('#65727D', '#A4A8A5'), 'iron': ('#424D57', '#81939F'), 'copper': ('#B76D48', '#E39B69'),
@@ -1090,7 +1285,8 @@ def build_junk():
 
 
 # ------------------------------------------------------------------ build, check, export
-for fn in (build_mackerel, build_puffer, build_squid, build_barb, build_perch, build_catfish, build_tilapia, build_snakehead, build_eel, build_mullet, build_mudskipper, build_mudcrab):
+for fn in (build_mackerel, build_puffer, build_squid, build_barb, build_perch, build_catfish, build_tilapia, build_snakehead, build_eel, build_mullet, build_mudskipper, build_mudcrab,
+           build_anchovy, build_sardine, build_rasbora, build_gourami, build_goldfish, build_carp, build_archerfish, build_barramundi):
     fn()
 RODS = build_rods(); BAITS = build_baits(); STALL = build_stall(); SIGN = build_sign(); BOB = build_bobber()
 build_junk()
@@ -1131,12 +1327,15 @@ def export(path, roots):
 
 if not ok:
     print('[fishing_lowpoly] CHECK FAILED'); sys.exit(1)
-if 'junk' not in ARGS and 'props' not in ARGS:   # `-- junk` / `-- props` write only that GLB (the others stay byte-identical)
+if 'fish' in ARGS:   # `-- fish` (2026-12-16, the eight new animals): write ONLY models/fish.glb, rods/props/junk stay byte-identical
+    export(HERE + 'models/fish.glb', list(FISH.values()))
+else:
+  if 'junk' not in ARGS and 'props' not in ARGS:   # `-- junk` / `-- props` write only that GLB (the others stay byte-identical)
     export(HERE + 'models/fish.glb', list(FISH.values()))
     export(HERE + 'models/rods.glb', RODS)
-if 'junk' not in ARGS:
+  if 'junk' not in ARGS:
     export(HERE + 'models/fish-props.glb', BAITS + [STALL, SIGN, BOB])
-if 'props' not in ARGS:
+  if 'props' not in ARGS:
     export(HERE + 'models/junk.glb', list(JUNK.values()))
 
 # ------------------------------------------------------------------ contact sheets
@@ -1164,7 +1363,8 @@ def render_sheets():
     def show(r):
         r.hide_render = False
         for c in r.children_recursive: c.hide_render = False
-    GRID = [['mackerel', 'barb', 'tilapia', 'mullet'], ['puffer', 'perch', 'snakehead', 'mudskipper'], ['squid', 'catfish', 'eel', 'mudcrab']]
+    GRID = [['mackerel', 'barb', 'tilapia', 'mullet'], ['puffer', 'perch', 'snakehead', 'mudskipper'], ['squid', 'catfish', 'eel', 'mudcrab'],
+            ['anchovy', 'rasbora', 'goldfish', 'archerfish'], ['sardine', 'gourami', 'carp', 'barramundi']]
     # 1) the lineup in the lp-fish-sheet layout, three-quarter view like the fish book
     hide_all(); tmp = []
     for ri, row in enumerate(GRID):
@@ -1172,21 +1372,21 @@ def render_sheets():
             r = FISH[fid]; show(r); r.location = (ci * 1.9, 0, -ri * 1.25); r.rotation_euler = (radians(12), 0, radians(-28))
             tmp.append(label(fid, (ci * 1.9, -1, -ri * 1.25 - .52), .1))
     for ci, h in enumerate(['sea', 'creek', 'pond', 'river mouth']): tmp.append(label(h, (ci * 1.9, -1, .62), .14))
-    for ri, h in enumerate(['both', 'day', 'night']): tmp.append(label(h, (-1.25, -1, -ri * 1.25), .14))
-    shoot(out + 'fish-sheet-3d.png', 1800, 1000, 2.5, -1.2, 8.2)
+    for ri, h in enumerate(['both', 'day', 'night', 'new C', 'new U']): tmp.append(label(h, (-1.25, -1, -ri * 1.25), .14))
+    shoot(out + 'fish-sheet-3d.png', 1800, 1400, 2.5, -2.45, 8.2)
     # 2) side, top and front of every animal (feature count check: arms, legs, barbels, fins)
     for ri, row in enumerate(GRID):
         for ci, fid in enumerate(row):
             r = FISH[fid]; r.rotation_euler = (0, 0, 0)
-    shoot(out + 'fish-sheet-3d-side.png', 1800, 1000, 2.5, -1.2, 8.2)
+    shoot(out + 'fish-sheet-3d-side.png', 1800, 1400, 2.5, -2.45, 8.2)
     for ri, row in enumerate(GRID):
         for ci, fid in enumerate(row):
             FISH[fid].rotation_euler = (radians(-90), 0, 0)
-    shoot(out + 'fish-sheet-3d-top.png', 1800, 1000, 2.5, -1.2, 8.2)
+    shoot(out + 'fish-sheet-3d-top.png', 1800, 1400, 2.5, -2.45, 8.2)
     for o in tmp: bpy.data.objects.remove(o)
     for fid in FISH: FISH[fid].location = (0, 0, 0); FISH[fid].rotation_euler = (0, 0, 0)
     # close-ups of the four busiest builds
-    for fid in ('squid', 'mudcrab', 'catfish', 'mudskipper'):
+    for fid in ('squid', 'mudcrab', 'catfish', 'mudskipper', 'anchovy', 'sardine', 'rasbora', 'gourami', 'goldfish', 'carp', 'archerfish', 'barramundi'):
         hide_all(); show(FISH[fid]); FISH[fid].rotation_euler = (radians(18), 0, radians(-30))
         shoot(out + 'zoom-%s.png' % fid, 900, 700, .05, .0, 1.5); FISH[fid].rotation_euler = (0, 0, 0)
         FISH[fid].rotation_euler = (radians(70), 0, radians(0))
