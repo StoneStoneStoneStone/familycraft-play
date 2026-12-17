@@ -32,6 +32,7 @@ import { Net } from './net/net.js';
 
 import { Coins } from './core/coins.js';
 import { Clock } from './world/clock.js';
+import { Rain } from './world/rain.js';
 import { boot } from './core/boot.js';
 const SAVE = 'fc-save2-';
 i18n.add({ th: { together_bad_snapshot: 'เข้าเกาะของเพื่อนไม่ได้ ตอนนี้ยังเล่นบนเกาะของตัวเองได้' },
@@ -71,7 +72,7 @@ export class Game {
     if (saved && room.migrate){ const m = room.migrate(saved); if (m !== saved){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); saved = m; } }   /* a room that can carry an old save forward (home v5 -> v6 keeps what the family built) */
     if (saved && (saved.rv || 1) !== (room.saveVer || 1)){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); const kept = { inv: saved.inv === undefined ? room.start : saved.inv }; for (const k of room.carry || []) if (saved[k] !== undefined) kept[k] = saved[k]; saved = kept; }   // the room was rebuilt bigger: keep the old save aside, start a fresh world, but carry the inventory and the room's carry keys (no world, player, drops, farm or clock, so the player spawns on the pier)
     this.inv = new Inventory(this.bus, saved ? saved.inv : room.start);
-    this.coins = this.coins || new Coins(this); this.day = this.day || new Clock(this); this.day.show(room.id === 'home'); this.net = new Net(this); this.player = new Player(this); this.hud = new Hud(this);
+    this.coins = this.coins || new Coins(this); this.day = this.day || new Clock(this); this.rain = this.rain || new Rain(this); this.day.show(room.id === 'home'); this.net = new Net(this); this.player = new Player(this); this.hud = new Hud(this);
     this.inv.collectCoins = n => { this.coins.add(n, 'dungeon_loot'); return n; };
     this.telemetry = new Telemetry({ profile: store.get('fc-profile', 'child'), room: room.id });
     setCardTracker((type, data) => this.track(type, data));
@@ -154,7 +155,7 @@ export class Game {
     this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;
     this.room.boss?.camera?.(this.camera, t);
     this.room.positionChests?.();
-    this.day.update(dt); this.ambience.update(dt); const p = this.player.body, D = this.day.dir; this.day.follow(this.camera, p); this.sun.position.set(p.x + D.x * 27, D.y * 27, p.z + D.z * 27); this.sun.target.position.set(p.x, 0, p.z);
+    this.day.update(dt); this.rain.update(dt); this.ambience.update(dt); const p = this.player.body, D = this.day.dir; this.day.follow(this.camera, p); this.sun.position.set(p.x + D.x * 27, D.y * 27, p.z + D.z * 27); this.sun.target.position.set(p.x, 0, p.z);
     this.telemetry.tick(dt); if (this.saveT > 0 && (this.saveT -= dt) <= 0) this.save();
     if (this.look.on) this.look.render(t); else this.renderer.render(this.scene, this.camera); this.swordFx.render(this.renderer); this.cam.renderHand(this.renderer); requestAnimationFrame(() => this.loop());
   }
