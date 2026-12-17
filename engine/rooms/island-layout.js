@@ -81,7 +81,7 @@ export const LAYOUT = {
     beaver: { plot: [30, 35, 63, 67], at: [33, 65], face: Math.PI / 2, floor: [33, 35, 65, 67], deck: [32, 35, 63, 65], deckTop: 4, hut: [34.25, 64.5] }
   },
   sites: { mole: [32, 35, 40, 43], pangolin: [74, 77, 60, 63], frog: [72, 75, 52, 55] },
-  rabbitTurtle: { plot: [23, 29, 44, 49], arch: [26, 50], ledge: [25, 27, 53, 55] },   // ledge: the rock in front of the yard that TurBot's head landed on (owner 2026-12-16: one part up high, built up to)
+  rabbitTurtle: { plot: [23, 29, 44, 49], arch: [26, 50], ledge: [52, 54, 72, 74] },   // ledge: the rock in the open meadow that TurBot's head landed on (owner 2026-12-16: one part up high, built up to; 2026-12-17: away from the code yard)
   yard: { slip: [75, 87, 81, 85], frame: [78, 82], dockEnd: [86, 82] },
   catPads: [[72, 102], [38, 58], [62, 54], [34, 82], [85, 78]],   // each is the centre of a protected 3 x 3 (stop 1 moved off the arrival pier onto the beach jetty, owner 2026-12-10); v6 cells (v5 z + 8)
   /* fishing stop 1 (owner 2026-12-10, option B, design/fishing/deck/deck.md): a timber jetty flush with the sand (deck top y 1), entered from the beach plaza
@@ -451,12 +451,8 @@ export function columnAt(x, z) {
   else if (k === 'cliff') surface = 'basalt';
   else if (k === 'beach') surface = RIPPLE[idx(x, z)] ? 'ripple_sand' : 'chalk_sand';
   else if ((k === 'land' || k === 'hill') && inRect(LAYOUT.forest, x, z)) surface = 'moss_turf';
-  else if (k === 'land' && touchesCreek(x, z)) surface = 'ochre_clay';
+  // creek banks stay plain grass (owner 2026-12-17: the pale clay blocks beside the river looked wrong)
   return { top, surface, under: 'soil', soilDepth: 2, deep: 'stone' };   // under: 2 blocks of soil, then stone below
-}
-function touchesCreek(x, z) {
-  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && cellKind(x + dx, z + dz) === 'creek') return true;
-  return false;
 }
 
 // ---- trees: deterministic scatter on forest, hill and land cells; never on paths, protected cells, the meadow or beaches ----
@@ -526,12 +522,14 @@ function nearestCell(x0, z0, ok, R = 8) {
 const nearWater = (x, z) => [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => isWater(x + dx, z + dz) && cellKind(x + dx, z + dz) !== 'sea');
 export function robotSpots() {
   const [ax, az] = LAYOUT.rabbitTurtle.arch, P = LAYOUT.rabbitTurtle.plot, inPlot = (x, z) => inRect(P, x, z) && dryFlat(x, z) && !isPath(x, z);
-  const [bx0, , bz0] = LAYOUT.bridge.approaches[0], L = LAYOUT.rabbitTurtle.ledge, Q = LAYOUT.pond;
+  const [bx0, , bz0] = LAYOUT.bridge.approaches[0], L = LAYOUT.rabbitTurtle.ledge, Q = LAYOUT.pond, F = LAYOUT.field.rect;
   const off = (x, z) => dryFlat(x, z) && !isPath(x, z) && ![...Object.values(LAYOUT.sites), ...LAYOUT.bridge.approaches, LAYOUT.bridge.span, LAYOUT.rabbitTurtle.plot, ...Object.values(LAYOUT.hosts).map(h => [h.plot[0] - 2, h.plot[1] + 2, h.plot[2] - 2, h.plot[3] + 2])].some(r => inRect(r, x, z));   /* 2 cells clear of every islander's plot, so a part never hides in Beaver's workshop */
+  const shade = new Set(); for (const [tx, tz] of islandTrees()) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) shade.add((tx + dx) + ',' + (tz + dz));   // a foot never hides under a canopy
   return {
     robobit: [P[0] + 5, P[2] + 3], turbot: [P[0] + 1, P[2] + 3],   // the tinker yard plan (design/npc-coder/scene/lp-yard-topdown.png): TurBot on B4, Robobit on F4
     body: nearestCell(bx0, bz0, (x, z) => off(x, z) && nearWater(x, z)),   // easy: by the creek at Beaver's bridge
     head: [(L[0] + L[1]) >> 1, (L[2] + L[3]) >> 1], high: 'head',             // a challenge: on top of the rock (robot-yard builds it), reached by stacking blocks
-    legs: nearestCell(Q[0] - 2, Q[2] + 1, (x, z) => off(x, z) && nearWater(x, z))   // far out: the pond's west bank
+    // the four feet, each alone (owner 2026-12-17): the pond's west bank, the corn field's edge, the south meadow, the creek's east bank
+    ...Object.fromEntries([[Q[0] - 2, Q[2] + 1, nearWater], [F[0] - 3, F[2] + 2], [56, 84], [47, 56, nearWater]].map(([x, z, w], i) => ['leg' + (i + 1), nearestCell(x, z, (a, b) => off(a, b) && !shade.has(a + ',' + b) && (!w || w(a, b)))]))
   };
 }

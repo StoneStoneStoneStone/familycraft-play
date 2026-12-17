@@ -220,7 +220,11 @@ export function buildRobotYard(game){
     for (let y = Math.max(low, y0 - 4); y < y0; y++){ W.cells[W.idx(x, y, z)] = BLOCK.boat_deck; cube(x, y, z); } }
   // steel stairs across the whole open front (owner 2026-12-16: easier to get in): one block per step down to the path, invisible solid blocks underneath
   for (let k = 1, z = P[3] + 1; k <= 3; k++, z++){ const top = y0 - k; if (top < 1) break; let any = false;
-    for (let x = x0; x <= P[1]; x++){ if (W.top(x, z) >= top || !plain(x, z)) continue; any = true;
+    let lower = 0; for (let x = x0; x <= P[1]; x++) if (W.top(x, z) < top) lower++;
+    if (k > 1 && lower * 2 < cols) break;   // the ground in front already meets this step: no stray steel block in the meadow
+    for (let x = x0; x <= P[1]; x++){
+      if (W.top(x, z) === top && plain(x, z)){ W.cells[W.idx(x, top - 1, z)] = BLOCK.boat_deck; cube(x, top - 1, z); any = true; continue; }   // a path or turf block already at tread height turns steel too, so each tread is one material
+      if (W.top(x, z) >= top || !plain(x, z)) continue; any = true;
       for (let y = W.top(x, z); y < top; y++){ W.cells[W.idx(x, y, z)] = BLOCK.boat_deck; cube(x, y, z); } }
     if (!any) break;
     const m = glow(C.cyan, .5); box(g, cols - .1, .03, .05, m, (left + right) / 2, top + .01, W.wx(z) + .47).castShadow = false; anim.roofStrips.push(m); }
