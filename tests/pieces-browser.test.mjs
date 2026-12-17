@@ -71,14 +71,14 @@ C.wayIn = await run(`B.x = W.wx(h.X); B.z = W.wx(h.Z - 3); B.y = h.Y + 1.05; P.s
   g.mobs.kill(m); W.set(h.X, h.Y + 1, h.Z - 1, K.door_lc0); W.set(h.X, h.Y + 2, h.Z - 1, K.door_uc0);
   return best <= 1.6 ? true : 'closest ' + best.toFixed(2) + ' after ' + t + ' s'`);
 // 8d. it can break in (owner 2026-12-17: "everything breaks if hit long enough"): with very few hits needed, a wall block shows a crack,
-//     gives way (drops as an item), the one above goes too and the skeleton walks in. Walls before the door. The hut is rebuilt after.
+//     gives way first (drops as an item), the one above goes too (even a window: it finishes its hole) and the skeleton walks in. Walls before the door. The hut is rebuilt after.
 C.breaksIn = await run(`B.x = W.wx(h.X); B.z = W.wx(h.Z - 3); B.y = h.Y + 1.05; P.safe = 0; P.shieldT = 0; H.setNightMode('normal'); g.day.set(22); g.mobs.huntT = 1e9;
   for (const o of g.mobs.list.filter(o => o.hunter)) g.mobs.kill(o); const keep = W.cells.slice(), wh = TUNING.night.wallHits; TUNING.night.wallHits = 1.2;
   let cracked = 0, broke = [], drops0 = g.drops.list ? g.drops.list.length : 0; const b0 = g.mobs.breakWall.bind(g.mobs); g.mobs.breakWall = (c, b) => { broke.push(b.id); return b0(c, b); };
   const m = g.mobs.makeHunter(h.X - 5, h.Z + 4, { target: g.net && g.net.on ? g.net.id : 'me' }); m.riseT = 0; let best = 99, dropped = 0;
   for (let i = 0; i < 120 && best > 1.6; i++){ await wait(500); P.hp = P.maxHp || P.hp; if (g.mobs.cracks && g.mobs.cracks.map.size) cracked++; if (g.drops.list && g.drops.list.length > drops0) dropped = 1; best = Math.min(best, Math.hypot(m.body.x - B.x, m.body.z - B.z)); }
   g.mobs.breakWall = b0; TUNING.night.wallHits = wh; g.mobs.kill(m); for (let i = 0; i < keep.length; i++) if (W.cells[i] !== keep[i]){ const x = i % W.N, z = Math.floor(i / W.N) % W.N, y = Math.floor(i / (W.N * W.N)); W.set(x, y, z, keep[i]); }
-  return cracked && broke.length >= 2 && !broke.some(id => /door|window/.test(id)) && best <= 1.6 && (dropped || !g.drops.list) ? true : JSON.stringify({ cracked, broke, best, dropped })`);
+  return cracked && broke.length >= 2 && !/door|window|gate|fence/.test(broke[0]) && best <= 1.6 && (dropped || !g.drops.list) ? true : JSON.stringify({ cracked, broke, best, dropped })`);
 // 9. co-op: a friend's 'blk' of an open door shows it open here; a 'knock' rocks the door
 C.coop = await run(`const n = g.net; const msg = { k: 'blk', f: 'friend', x: h.X, y: h.Y + 1, z: h.Z - 1, b: K.door_lo0 };
   const W0 = W.get(h.X, h.Y + 1, h.Z - 1); W.set(h.X, h.Y + 1, h.Z - 1, K.door_lo0); W.set(h.X, h.Y + 2, h.Z - 1, K.door_uo0); await wait(100);
