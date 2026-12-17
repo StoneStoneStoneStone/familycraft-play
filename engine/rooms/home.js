@@ -28,6 +28,7 @@ import { TradeBoatDay } from './trade-boat-day.js';
 import { TradeShop } from './trade-shop.js';
 import { Regrow, crossed, NIGHT_HOUR, DAWN_HOUR, liftTrees } from '../world/regrow.js';
 import { OreRegrow } from '../world/ore-regrow.js';
+import { FruitTrees, MAX_TREES } from '../world/fruit-trees.js';
 import { islandTrees, relayFieldArea, relayBeachArea, relayBanks } from './home-island.js';
 import { columnAt, lavaAt } from './island-layout.js';
 import { migrateSave, overlayV5 } from './island-migrate.js';
@@ -40,13 +41,13 @@ export default {
   words: { th: { home_hint: 'เดินตามทางไม้ขึ้นเกาะ แล้วไปหาจิ้งจอกซิ่ง', lava_hot: 'ร้อน! โดนลาวาเลือดลดนะ', home_done: 'เก็บดาวครบแล้ว เก่งมาก', home_locked: 'ตรงนี้เป็นที่ของชาวเกาะ ขุดหรือสร้างไม่ได้' },
            en: { home_hint: 'Follow the boardwalk and find Zoomy Fox', lava_hot: 'Hot! Lava hurts', home_done: 'All stars collected. Well done', home_locked: 'This spot belongs to an islander. No digging or building here' } },
   rules: { build: true, damage: true },
-  carry: ['fox', 'cropSeedsGift', 'fishing'],   // a rebuilt island starts a fresh world but keeps the inventory, Zoomy Fox's progress and the fishing book (game.js, save version mismatch)
+  carry: ['fox', 'cropSeedsGift', 'gotSickle', 'fishing'],   // a rebuilt island starts a fresh world but keeps the inventory, Zoomy Fox's progress and the fishing book (game.js, save version mismatch)
   get newCropSeeds(){
     const n = Math.round(TUNING.crops.newSeeds);
     return { seeds_waterspinach: n, seeds_tomato: n, seeds_corn: n };
   },
   get start(){
-    return { pickaxe: 1, axe: 1, shovel: 1, sword: 1, hoe: 1, can: 1, seeds: Math.round(TUNING.crops.startSeeds), planks: 8, apple: 2, ...this.newCropSeeds };
+    return { pickaxe: 1, axe: 1, shovel: 1, sword: 1, hoe: 1, can: 1, sickle: 1, seeds: Math.round(TUNING.crops.startSeeds), planks: 8, apple: 2, ...this.newCropSeeds };
   },
   spawn: [ISLAND.spawn[0] - (ISLAND.size - 1) / 2, ISLAND.spawn[1] - (ISLAND.size - 1) / 2], spawnFace: Math.PI,   // on the pier, looking north up the boardwalk
   locked,
@@ -62,7 +63,7 @@ export default {
   liftOld(W, saved){
     const was = saved.trunkExtra || 0, now = this.trunkExtra(); if (now <= was) return;
     const skip = new Set(Object.keys(saved.regrow || {}));
-    const n = liftTrees({ world: W, trees: islandTrees(), groundTop: (x, z) => columnAt(x, z).top, B: { log: BLOCK.log, leaves: BLOCK.leaves }, ground: [...TREE_GROUND, BLOCK.soil],
+    const n = liftTrees({ world: W, trees: islandTrees(), groundTop: (x, z) => columnAt(x, z).top, B: { log: BLOCK.log, leaves: BLOCK.leaves, fruit: BLOCK.fruit_leaves }, ground: [...TREE_GROUND, BLOCK.soil],
       build: (w, x, y0, z, h) => this.treeAt(w, x, y0, z, h), oldH: h => h + was, newH: h => h + now, skip });
     console.info('[trees] raised', n, 'trees by', now - was);
   },
@@ -102,6 +103,16 @@ export default {
     for (let dy = -2; dy <= 1; dy++){ const rad = dy === 1 ? 1 : 2; for (let dx = -rad; dx <= rad; dx++) for (let dz = -rad; dz <= rad; dz++){
       if (Math.abs(dx) === rad && Math.abs(dz) === rad && (dy === 1 || r() < .6)) continue; const yy = y0 + h + dy; if (!W.get(x + dx, yy, z + dz)) W.set(x + dx, yy, z + dz, BLOCK.leaves); } }
   },
+  /* apple trees (crop harvest Task 4, engine/world/fruit-trees.js): TUNING.fruitTree.count island trees near the middle, drawn by a fixed seed the first
+     time (an island saved before them has no fruitTreesV1: it gets its fruit once, on the trees standing whole); the list is saved and sent in the snapshot */
+  setupFruit(game, saved){ const W = game.world, ground = ['grass', 'moss_turf', 'ochre_clay'], B = { log: BLOCK.log, leaves: BLOCK.leaves, fruit: BLOCK.fruit_leaves };
+    const opts = { world: W, groundTop: (x, z) => columnAt(x, z).top, trunkH: h => h + this.trunkExtra(), B, g: game }, done = !!(saved && saved.fruitTreesV1 && FruitTrees.cleanTrees(saved.fruitTrees?.t));
+    if (done){ this.fruitTrees = new FruitTrees({ ...opts, trees: [], saved: saved.fruitTrees }); this.fruitTrees.dress(); W.dirty = true; return; }
+    /* the first load with apple trees: pick among the trees the island really built (standing whole, or felled and waiting to grow back) */
+    const all = islandTrees().filter(([x, z]) => ground.includes(columnAt(x, z).surface)), probe = new FruitTrees({ ...opts, trees: all, g: null }), felled = new Set(Object.keys((saved && saved.regrow) || {}));
+    const trees = FruitTrees.pick(all, Math.max(0, Math.min(MAX_TREES, Math.round(TUNING.fruitTree?.count ?? 3))), { near: [ISLAND.size / 2, ISLAND.size / 2], ok: t => probe.intact(probe.cols.get(t[0] + ',' + t[1])) || felled.has(t[0] + ',' + t[1]) });
+    this.fruitTrees = new FruitTrees({ ...opts, trees });
+    console.info('[fruit] apple trees', this.fruitTrees.migrate(), 'of', trees.length); W.dirty = true; },
   build(game, saved){ this.saved = saved;
     const W = game.world;
     game.day.set(saved && saved.clock != null ? saved.clock : TUNING.clock.startHour); game.day.d = Math.max(0, (saved && saved.day) | 0);   /* the island day: picks the Fishy Cat's stall stop */
@@ -111,8 +122,9 @@ export default {
     this.spawners.forEach(s => game.mobs.add(s.x, s.z, s));
     this.zones = new Zones(game);   /* monster zones, the corn field, the scarecrow and the lava (island-zones.js) */
     /* felled trees grow back (owner 2026-12-08): a sapling at the sunrise after a night, the full tree a night later (engine/world/regrow.js) */
-    this.regrow = new Regrow({ world: W, trees: islandTrees(), groundTop: (x, z) => columnAt(x, z).top, B: { log: BLOCK.log, leaves: BLOCK.leaves }, ground: [...TREE_GROUND, BLOCK.soil],   /* under a trunk the grass turns to soil */
-      build: (w, x, y0, z, h) => this.treeAt(w, x, y0, z, h), tuning: TUNING.regrow, saved: saved && saved.regrow }); this.lastHour = null; this.growT = 0;
+    this.regrow = new Regrow({ world: W, trees: islandTrees(), groundTop: (x, z) => columnAt(x, z).top, B: { log: BLOCK.log, leaves: BLOCK.leaves, fruit: BLOCK.fruit_leaves }, ground: [...TREE_GROUND, BLOCK.soil],   /* under a trunk the grass turns to soil */
+      build: (w, x, y0, z, h) => this.treeAt(w, x, y0, z, h), grown: (x, z) => this.fruitTrees?.regrown(x, z) || [], tuning: TUNING.regrow, saved: saved && saved.regrow }); this.lastHour = null; this.growT = 0;
+    this.setupFruit(game, saved);
     /* mined ores grow back in the same cell (owner pick D8A 2026-12-10, engine/world/ore-regrow.js): buried ores after some nights, the volcano coal seam on a timer */
     this.oreRegrow = new OreRegrow({ world: W, B: { coal_ore: BLOCK.coal_ore, iron_ore: BLOCK.iron_ore, copper_ore: BLOCK.copper_ore, silver_ore: BLOCK.silver_ore, diamond_ore: BLOCK.diamond_ore },
       seams: LAYOUT.volcano.coal, tuning: TUNING.oreRegrow, saved: saved && saved.oreRegrow });
@@ -286,7 +298,7 @@ export default {
     const R = this.regrow, h = game.day.h, last = this.lastHour; this.lastHour = h; if (!R || game.net.guest || last == null) return;
     const O = this.oreRegrow;
     if (crossed(last, h, NIGHT_HOUR)){ R.dusk(); O.dusk(); game.saveSoon(); }
-    if (crossed(last, h, DAWN_HOUR)){ R.dawn(); O.dawn(); this.growT = 0; }
+    if (crossed(last, h, DAWN_HOUR)){ R.dawn(); O.dawn(); this.growT = 0; this.ripenFruit(game); }
     if ((this.growT -= dt) > 0) return; const step = 1 - this.growT; this.growT = 1;
     const W = game.world, near = (p, x, z) => p && Math.abs(p.x - W.wx(x)) < 1.3 && Math.abs(p.z - W.wx(z)) < 1.3;
     const standing = (x, z) => near(game.player.body, x, z) || [...(game.net.remotes || new Map()).values()].some(r => near(r.pos, x, z));
@@ -298,6 +310,10 @@ export default {
       const k = x + ',' + z; if (b === BLOCK.log && !seen.has(k)){ seen.add(k); const p = W.center(x, y, z); if (Math.hypot(p.x - P.x, p.z - P.z) < 18) game.particles.burst(p.setY(y + 1), { color: '#9be07a', shape: 'star', n: 10, speed: 2 }); } }
     game.saveSoon();
   },
+  // sunrise: bare apple trees count a night; those that waited TUNING.fruitTree.regrowNights get their fruit back (the blocks and the state go to the others)
+  ripenFruit(game){ const F = this.fruitTrees; if (!F) return; const { cells, ids } = F.dawn(), n = game.net;
+    if (n.on){ for (const [x, y, z, b] of cells) n.send({ k: 'blk', x, y, z, b }); for (const id of ids) n.send({ k: 'fruit', id, r: 1 }); }
+    game.saveSoon(); },
   // ore that grew back: tell the others, a little cream sparkle when it is close to us
   growOres(game, cells){
     if (!cells.length) return; const P = game.player.body, W = game.world;
@@ -306,7 +322,7 @@ export default {
     game.saveSoon();
   },
   update(game, dt, t){
-    this.updateRegrow(game, dt); this.zones && this.zones.update(dt, t);
+    this.updateRegrow(game, dt); this.fruitTrees?.update(dt); this.zones && this.zones.update(dt, t);
     this.mineRing && this.mineRing.update(dt);
     if (this.boatRing && !this.sail) this.boatRing.update(dt); this.updateSail(game, dt); this.trade && this.trade.update(dt);
     if (this.buildBtn){ const Q = game.player.body, near = !this.boatBuilt && !game.net.guest && Math.hypot(Q.x - this.boardAt.x, Q.z - this.boardAt.z) < 2.6 && Math.abs(Q.y - this.boardAt.y) < 1.5; this.buildBtn.hidden = !near; if (near) this.drawBoard(game); }
@@ -334,8 +350,9 @@ export default {
   applySnapshot(game, m){
     game.world.load(m.world); game.deco.clearAll();
     this.got = new Set(m.stars || []); this.meshes.forEach(s => s.visible = !this.got.has(s.userData.k)); game.hud.goal(this.total ? this.got.size + '/' + this.total : '');   /* no stars on this island: no '0/0' plate on the guest (bug 2026-12-17) */
-    game.drops.clear(); for (const [uid, id, n, x, y, z] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false });
+    game.drops.clear(); for (const [uid, id, n, x, y, z, to] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false, ...(typeof to === 'string' && to && to.length <= 40 && { to }) });
     for (const c of [...game.farm.crops.values()]) game.farm.remove(c); game.farm.wet.clear(); game.farm.load(m.farm);
+    if (this.fruitTrees && m.fruit && typeof m.fruit === 'object'){ this.fruitTrees.setTrees([]); this.fruitTrees.load(m.fruit); }   /* the host's apple trees (their crowns came with the world) */
     /* a guest sees the host's boat, built or not (the deck blocks came with the host's world) */
     if (this.trade) this.trade.deck = null; if (m.trade && this.shop) this.shop.onTrade(m.trade);   /* the host's world came with its own deck blocks: lay ours again from the clock */
     if (m.boat) this.showBoat(game);
@@ -344,5 +361,5 @@ export default {
   jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 1), z: W.wx(ez) + .5 }; },
   save(game){ const P = game.player;
     return { ...(this.sail && { player: { ...this.jetty(game), hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: -Math.PI / 2 } }), boat: !!this.boatBuilt, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
-    dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, day: game.day.d, regrow: this.regrow ? this.regrow.save() : undefined, oreRegrow: this.oreRegrow ? this.oreRegrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, field3: 1, beach2: 1, minePad: 1, mineRoad: 1, banks1: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), robots: this.robots ? this.robots.save() : (this.saved && this.saved.robots), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade), fishing: this.fishing ? this.fishing.save() : (this.saved && this.saved.fishing) }; }
+    dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, day: game.day.d, regrow: this.regrow ? this.regrow.save() : undefined, fruitTrees: this.fruitTrees ? this.fruitTrees.save() : undefined, fruitTreesV1: 1, oreRegrow: this.oreRegrow ? this.oreRegrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, field3: 1, beach2: 1, minePad: 1, mineRoad: 1, banks1: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), robots: this.robots ? this.robots.save() : (this.saved && this.saved.robots), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade), fishing: this.fishing ? this.fishing.save() : (this.saved && this.saved.fishing) }; }
 };

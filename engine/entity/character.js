@@ -12,7 +12,7 @@ import { TUNING } from '../data/tuning.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { swayWear } from './wearables.js';
+import { swayWear, strawHat } from './wearables.js';
 import { clay, roundBox, shadowAll } from '../fx/materials.js';
 
 export const CHARACTERS = [   /* only the four family members for now (owner 2026-12-05: take the other characters out of the game) */
@@ -24,20 +24,52 @@ export const CHARACTERS = [   /* only the four family members for now (owner 202
 export const OLD_AVATAR = { girl: 'girl4', stark: 'boy', boy2: 'boy', boy3: 'boy', girl2: 'girl4', girl3: 'girl4' };   /* saves and links that still name a character who left */
 const loader = new GLTFLoader(), cache = new Map();
 // Each call returns a fresh copy (SkeletonUtils.clone), so two players can wear the same character.
-function template(def){
+const FAM_OUTFIT = { leaf: { boy: 'fam-boy-L1', man: 'fam-man-L1', woman: 'fam-woman-L1', girl4: 'fam-girl-L1' } };   /* leaf set (owner 2026-12-18): same family, leaf outfit, from design/backpack-chest/scripts/game_export.py */
+function template(def, outfit){
   const famA = typeof location !== 'undefined' && new URLSearchParams(location.search).get('fam') !== 'old';   /* the new KayKit-style family (design/family-v4) is the default since 2026-12-05 (owner: kids on the website still saw the old arms); ?fam=old brings back the old models */
-  const FAM_A = { boy: 'fam-boy-A2', man: 'fam-man-A3', woman: 'fam-woman-A3', girl4: 'fam-girl-A4' };   /* A4: one headband with the bow on it, back band sculpted away in Blender (owner 2026-12-05) */   /* the family on the new rig; the scripted face clean-up (fam-*-F) made the Son worse, so all four keep their original faces (owner 2026-12-05) */
+  const FAM_A = { boy: 'fam-boy-S1', man: 'fam-man-S1', woman: 'fam-woman-S1', girl4: 'fam-girl-S1' };   /* A4: one headband with the bow on it, back band sculpted away in Blender (owner 2026-12-05) */   /* the family on the new rig; the scripted face clean-up (fam-*-F) made the Son worse, so all four keep their original faces (owner 2026-12-05) */   /* S1 (owner 2026-12-18): starter outfit (KayKit Rogue base) + school bag B on the chest bone, v3 hair strands; Daughter = old head, new eyes, longer soft-lock back hair. Built by design/backpack-chest/scripts/game_export.py */
   const file = def.file || (famA && FAM_A[def.id] ? 'design/family-v4/' + FAM_A[def.id] + '.glb' : 'models/std-' + def.id + '.glb');
-  if (!cache.has(def.id)) cache.set(def.id, new Promise(res => loader.load(file, gl => res(gl.scene), undefined, () => res(null))));
-  return cache.get(def.id);
+  const alt = !def.file && famA && FAM_OUTFIT[outfit] && FAM_OUTFIT[outfit][def.id], path = alt ? 'design/family-v4/' + alt + '.glb' : file;
+  if (!cache.has(path)) cache.set(path, new Promise(res => loader.load(path, gl => res(gl.scene), undefined, () => res(null))));
+  return cache.get(path);
 }
-export async function loadCharacter(def){
-  const src = await template(def); if (!src) return null;
+// Outfit S1 wear (bag B): Blender's node-built colours and straw weave do not travel in glTF, so they are set here by material name
+// (same recipe as design/backpack-chest/test/index.html dress()).
+let WEAVE = null;
+function weaveTex(a, b, line){ const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++){ const hz = (i + j) % 2 == 0; x.fillStyle = a; x.fillRect(i * 16, j * 16, 16, 16); x.fillStyle = b;
+    for (let k = 0; k < 4; k++){ hz ? x.fillRect(i * 16, j * 16 + k * 4 + 2, 16, 1.4) : x.fillRect(i * 16 + k * 4 + 2, j * 16, 1.4, 16); }
+    x.strokeStyle = line; x.lineWidth = 1; x.strokeRect(i * 16 + .5, j * 16 + .5, 15, 15); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+function boxUV(g, s){ g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++){ const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)); let u, v;
+    if (ay >= ax && ay >= az){ u = p.getX(i); v = p.getZ(i); } else if (ax >= az){ u = p.getZ(i); v = p.getY(i); } else { u = p.getX(i); v = p.getY(i); } uv[i * 2] = u * s; uv[i * 2 + 1] = v * s; }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; }
+const WEAR_FLAT = { 'racc_#6BAF5D': 0x6BAF5D, rpipe: 0xFFF4E4, band: 0x6BAF5D, leaf: 0x6BAF5D, strapw: 0xB9773F, rzip: 0x6E4424, rwood: 0x7A4A26 };
+function dressWear(o){ const m = o.material; if (!m || Array.isArray(m)) return;
+  if (m.metalness > .5 && !m.metalnessMap) m.metalness = 0;   // a re-exported head can come out as full metal
+  const n = (m.name || '').replace(/\.\d+$/, '');
+  if (/^(rstraw|hatweave|brimweave)/.test(n)){
+    if (typeof document === 'undefined') return;
+    WEAVE = WEAVE || [weaveTex('#EBCB7E', '#DDB767', '#C9A058'), weaveTex('#DDB767', '#CFA757', '#B48B45')];
+    o.geometry = boxUV(o.geometry, 40); o.material = new THREE.MeshStandardMaterial({ map: n === 'rstraw_d' ? WEAVE[1] : WEAVE[0], roughness: .85 });
+  } else if (WEAR_FLAT[n] !== undefined) o.material = new THREE.MeshStandardMaterial({ color: WEAR_FLAT[n], roughness: .7 });
+}
+/* an unseen rounded shape a little inside the head that casts the head's shadow (on the ground, and the head's own dark side) in place of the
+   head mesh, whose hair would shade the face in blotches; a child of the head, so it turns, hides and swaps with it (the straw hat's head) */
+const CASTER_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+function headCaster(head){ const gb = head.geometry; if (!gb) return; if (!gb.boundingBox) gb.computeBoundingBox(); const bb = gb.boundingBox, sz = bb.getSize(new THREE.Vector3());
+  const c = new THREE.Mesh(new THREE.SphereGeometry(.5, 20, 14), CASTER_MAT); bb.getCenter(c.position); c.scale.copy(sz).multiplyScalar(.9);
+  c.castShadow = true; c.receiveShadow = false; c.raycast = () => {}; c.name = 'headCaster'; head.add(c); }
+export async function loadCharacter(def, outfit = null){
+  const src = await template(def, outfit); if (!src) return null;
   const m = cloneSkinned(src), w = new THREE.Group(); w.add(m); w.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3());
   m.position.set(-c.x, -box.min.y, -c.z); w.scale.setScalar(def.size / (box.max.y - box.min.y));
-  m.traverse(o => { if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; if (/Head/.test(o.name + ' ' + (o.parent ? o.parent.name : ''))) o.receiveShadow = false; /* the hair's own shadow smeared dark blotches over the face (owner 2026-12-05) */ o.material = o.material.clone(); o.material.roughness = .8; o.material.metalness = 0; if (o.isSkinnedMesh) o.frustumCulled = false;
-    if (/^FC_(Eye|Mouth)/.test(o.material.name)){ /* flat painted eye and mouth patches (mouth: tools/face_clean.py) (tools/fc_build.py _eye_make): glossy, drawn just above the face, no shadow of their own; depth push kept small (factor 0) or the far eye showed through the cheek from the side, owner 2026-12-05 */ o.castShadow = false; o.receiveShadow = false; o.material.roughness = .5; o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = 0; o.material.polygonOffsetUnits = -1; o.renderOrder = 2; o.userData.fcEyes = true; } } });
+  m.traverse(o => { if (o.isMesh){ dressWear(o); o.castShadow = true; o.receiveShadow = true; if (/Head/.test(o.name + ' ' + (o.parent ? o.parent.name : ''))){ o.castShadow = false; o.userData.fcHead = true; }   /* the head takes the world's shade (trees, roofs; owner 2026-12-18) but casts none itself: its hair is in the same mesh and smeared dark blotches over the face (owner 2026-12-05); headCaster stands in for its shadow */ /* the hair's own shadow smeared dark blotches over the face (owner 2026-12-05) */ o.material = o.material.clone(); o.material.roughness = .8; o.material.metalness = 0; if (o.isSkinnedMesh) o.frustumCulled = false;
+    if (/^FC_(Eye|Mouth)/.test(o.material.name)){ /* flat painted eye and mouth patches (mouth: tools/face_clean.py) (tools/fc_build.py _eye_make): glossy, drawn just above the face, no shadow of their own; depth push kept small (factor 0) or the far eye showed through the cheek from the side, owner 2026-12-05 */ o.castShadow = false; o.receiveShadow = true; o.material.roughness = .5; o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = 0; o.material.polygonOffsetUnits = -1; o.renderOrder = 2; o.userData.fcEyes = true; } } });
+  m.traverse(o => { if (o.userData.fcHead) headCaster(o); });
+  strawHat(m, false); m.userData.outfit = outfit || null;   /* the straw hat and its hat-on head ride in the model, hidden until worn */
   let rig = null; m.traverse(o => { if (o.userData && o.userData.fc_down !== undefined) rig = o.userData; });
   m.updateMatrixWorld(true); const bones = {};
   m.traverse(o => { if (o.isBone) bones[o.name] = { b: o, rest: o.quaternion.clone(), pw: o.parent.getWorldQuaternion(new THREE.Quaternion()) }; });
@@ -75,7 +107,7 @@ const TIERS = {
   gold:    { H: '#7A4A22', A: '#FFC94D', B: '#B57A4E', D: '#F5E6D3' },
   crystal: { H: '#3A1F08', A: '#8E6BD8', B: '#A7D8FF', D: '#F5E6D3' }
 };
-const GRIP = { sword: .082, axe: .095, pickaxe: .105, shovel: .103, hoe: .11, can: .086 };
+const GRIP = { sword: .082, axe: .095, pickaxe: .105, shovel: .103, hoe: .11, can: .086, sickle: .08 };
 // Painted sword surfaces (owner 2026-11-27: "paint them nicely, with detail", smooth, no raised bumps): every material gets its own
 // hand-painted canvas: wood grain and knots, speckled stone with chips, brushed metal with bright facet edges, copper with a little
 // verdigris, warm gold with shine streaks, diamond with light and dark facets and sparkles. Blade and guard share the look; the grip is leather.
@@ -128,6 +160,9 @@ export function toolMesh(id, tier = 'stone'){
   else if (id === 'shovel'){ cyl(.042, .42, T.H, 0, .21); cyl(.065, .06, T.B, 0, .405); rb(.155, .122, .048, T.A, 0, .48);
     const toe = fr(.204, .1, .08, T.A, 0, .569); toe.rotation.y = Math.PI / 4; toe.scale.z = .32; const d = fr(.028, .01, .045, T.D, 0, .489, .024, 8); d.rotation.x = Math.PI; }
   else if (id === 'hoe'){ cyl(.042, .478, T.H, 0, .239); cyl(.064, .054, T.B, 0, .456); rb(.176, .048, .05, T.A, .071, .472); rb(.044, .103, .104, T.A, .148, .431, 0, -.13); cyl(.028, .012, T.D, .062, .472, .026, 'z'); }
+  else if (id === 'sickle'){ cyl(.044, .3, T.H, 0, .15); cyl(.058, .042, T.B, 0, .31);   /* crop harvest (2026-12-16): short handle, trim collar, a flat crescent blade curving out to +X and hooking down; tierTint recolours the stone-grey blade */
+    const bl = new THREE.Mesh(new THREE.TorusGeometry(.12, .021, 6, 18, Math.PI * 1.15), M(T.A)); bl.position.set(.12, .33, 0); bl.rotation.z = -Math.PI * .15; bl.scale.z = .4; g.add(bl);
+    const tip = fr(.03, .004, .07, T.A, .211, .245, 0, 6); tip.rotation.z = 2.67; tip.scale.z = .45; cyl(.026, .012, T.D, 0, .31, .03, 'z'); }
   else if (id === 'can'){ const color = MATS[tier].blade; cyl(.038, .172, color, 0, .086); rb(.118, .026, .035, color, .054, .014); rb(.118, .026, .035, color, .054, .158); rb(.22, .182, .162, color, .199, .085);
     cyl(.112, .022, color, .178, .181); const sp = cyl(.043, .152, color, .344, .125); sp.rotation.z = -1.08; const ro = fr(.041, .074, .042, color, .425, .169, 0, 14); ro.rotation.z = -1.08; rb(.02, .01, .038, T.D, .178, .194).rotation.y = .55; }
   else return null;
@@ -163,6 +198,7 @@ const HOLD_TURN = { axe: [0, Math.PI, 0], shovel: [2.6, 0, 0], rod: [.5, 0, .35]
 const HOLD_LEAN = .5;
 /* the held fishing rod (Task 10, owner review 2026-12-10: too thin, tiers alike, reel hidden behind the fist): its size on the slot, how much fatter
    its shaft is drawn, and (HOLD_TURN.rod) the tip raised forward-up and the rod turned so the reel hangs below the rod on the outer side, clear of the fist */
+const SWING_FALLBACK = { FC_Sickle: 'FC_Tap', FC_Pick: 'Interact' };   /* crop harvest: if a keyed clip (assets/anim/FC_Sickle.glb, FC_Pick.glb) failed to load, play a clip that did */
 const FISH_CLIP = { cast: 'FC_Cast', fishwait: 'FC_FishWait', reel: 'FC_Reel', holdup: 'FC_HoldUp' };   /* player action type -> clip in assets/anim/FC_Fish.glb */
 const ROD_HOLD = { scale: .75, grip: -.12 };
 /* during the thrust the blade tips this far along the swing grip toward the forearm line (1 = the charge grip), so the point leads */
@@ -679,7 +715,7 @@ export class Animator {
     const it0 = ITEMS[s.hold] || {}, moving = s.speed > .1 && s.ground, sitting = A && A.type === 'sit', SW = !!(A && A.id && A.clip);   /* SW: a tool swing record (player.js beginSwing) owns its clip, pose and clock */
     const shovel = it0.tool === 'shovel', scoop = shovel && !(SW && A.pose !== 'scoop');   /* only the shovel scoops; the hoe is swung overhead like a pickaxe, so its head stays clear of the face (checked in game 2026-12-04) */
     let clip = 'Idle_A', loop = true, speed = 1;
-    const jumpChop = SW ? A.pose === 'straight' && A.tool !== 'sword' : A && (A.jump || !s.ground) && !/^(charge|eat|hurt|wave|raise|cheer)$/.test(A.type);   /* a swing keeps the clip it started with, through jumps and landings */
+    const jumpChop = SW ? A.pose === 'straight' && A.tool !== 'sword' : A && (A.jump || !s.ground) && !/^(charge|eat|hurt|wave|raise|lift|cheer)$/.test(A.type);   /* a swing keeps the clip it started with, through jumps and landings */
     /* weights that bend the clip (grip, arm out, dips, hair clearance): during a swing they follow the swing's own clock from the value
        they had when it started, so 30 and 60 fps reach the same pose at contact; otherwise they ease as before */
     const S0 = TUNING.swing || {}, entry = SW ? Math.min(1, A.t / Math.max(1e-3, Math.min(S0.entryBlendSec ?? .07, A.dur * A.contactPhase))) : 0;
@@ -705,10 +741,12 @@ export class Animator {
     else if (A && A.type === 'punch'){ clip = 'Melee_Unarmed_Attack_Punch_A'; loop = false; speed = 1.6; }
     else if (A && A.type === 'eat'){ clip = 'Use_Item'; }
     else if (A && A.type === 'wave'){ clip = 'Waving'; }
-    else if (A && (A.type === 'raise' || A.type === 'cheer')){ clip = 'Cheering'; }
+    else if (A && A.type === 'lift' && U.kay.clips.FC_Lift){ clip = 'FC_Lift'; loop = false; }   /* first find: the keyed hop + V lift (Blender 2026-12-17); the crop itself floats large above the head (player.js liftFollow), the short arms present it */
+    else if (A && (A.type === 'raise' || A.type === 'lift' || A.type === 'cheer')){ clip = 'Cheering'; }
     else if (A && A.type === 'hurt'){ clip = 'Hit_A'; loop = false; }
     else if (moving) { clip = s.speed > 4.2 ? 'Running_A' : 'Walking_A'; speed = Math.max(.7, Math.min(1.6, s.speed / 3)); }
     else if (tool) clip = 'Idle_A';   /* everything held low at the side: KayKit's Holding_A/B/C raise the item in front of our big chibi face (owner 2026-12-02) */
+    if (SW && !U.kay.clips[clip] && SWING_FALLBACK[clip]) clip = SWING_FALLBACK[clip];
     if (SW){ const ok = U.kay.sampleSwing(A.id, clip, swingSampleTime(A, A.phase ?? 0, U.kay.clips[clip]?.duration), entry); if (!ok) U.kay.update(dt); this.kayKey = 'swing' + A.id; this.kayAct = A; }
     else { if (U.kay.swId) U.kay.endSwing();
     const key = clip + (A ? A.t0 ?? '' : ''); if (this.kayKey !== clip + (A ? A.cut ?? '' : '') || (!loop && A && A !== this.kayAct)){ U.kay.play(clip, { loop, speed, fade: clip.startsWith('FC_') ? .07 : .2 }); this.kayKey = clip + (A ? A.cut ?? '' : ''); this.kayAct = A; }
@@ -790,7 +828,7 @@ export class Animator {
          way down, held at contact and let go in recovery. TUNING.swing.centerMaxDeg caps the turn; centerHead is how much the head turns back. */
       /* pickaxe and axe: our own overhead chop, straight down in front (engine/entity/chop.js, GPT design 2026-12-09); the hoe keeps the turn below */
       if (K && K.w > .001) chopPose(this, m, B, U, A.type === 'charge' ? { ...A, face: s.face ?? A.face } : A, K, it, s.hold);
-      const ctr = SW && A.pose === 'tool' && !K && B.chest ? 1 : 0;
+      const ctr = SW && A.pose === 'tool' && !K && B.chest && A.type !== 'reap' && A.type !== 'pick' ? 1 : 0;   /* not the sickle sweep or the hand pull: their keyed clips aim themselves, and the turn fought the sideways sweep (2026-12-17) */
       if (ctr || this.ctrY){ const cp = A ? A.contactPhase : 1, u = A ? (A.phase ?? 0) : 1;
         const env = ctr ? (u <= cp ? (x => x * x * (3 - 2 * x))(Math.min(1, u / Math.max(.05, cp * .6))) : Math.max(0, 1 - (u - cp) / Math.max(.05, (1 - cp) * .8))) : 0;
         let want = 0; const G = ctr && env > .001 && this.swingGeometry(s.hold);
@@ -859,7 +897,7 @@ export class Animator {
     else if (A && A.type === 'hurt') act = clip(HURT, A.t, base);
     else if (A && A.type === 'wave'){ const s = Math.sin(A.t * 9); act = mix(base, base, 0); act.armR = [-1.75, 0, -.2 + s * .12]; act.foreR = [-.5, 0, s * .5]; }   // a host waving hello: right arm up, forearm swinging
     else if (A && A.type === 'cheer'){ const w = Math.sin(A.t * 10), d = -(95 + w * 12) * Math.PI / 180; /* owner 2026-11-27: arms not too high (raising them high tore Uncle Beaver's shoulders) */ act = mix(base, base, 0); act.armL = [d, 0, .3 + w * .1]; act.armR = [d, 0, -.3 - w * .1]; act.foreL = [-.3, 0, 0]; act.foreR = [-.3, 0, 0]; act.y = Math.abs(Math.sin(A.t * 10)) * .035; }   // happy: both arms up, bouncing
-    else if (A && A.type === 'raise'){ const d = -(A.deg ?? 150) * Math.PI / 180; act = mix(base, base, 0); act.armL = [d, 0, .12]; act.armR = [d, 0, -.12]; act.foreL = [-.12, 0, 0]; act.foreR = [-.12, 0, 0]; }
+    else if (A && (A.type === 'raise' || A.type === 'lift')){ const d = -(A.deg ?? 150) * Math.PI / 180; act = mix(base, base, 0); act.armL = [d, 0, .12]; act.armR = [d, 0, -.12]; act.foreL = [-.12, 0, 0]; act.foreR = [-.12, 0, 0]; }
     if (act){ if (moving || !s.ground || sitting){ const o = mix(tgt, tgt, 0); for (const k of UPPER) o[k] = act[k]; o.sp = act.sp; if (sitting){ o.hips = tgt.hips; o.chest = [tgt.chest[0] * .5 + act.chest[0] * .5, act.chest[1], act.chest[2]]; } act = o; } tgt = act; rate = 34; }
     // ---- ease the shown pose toward the target (no pops), then apply
     if (!this.cur || this.model !== m){ this.cur = mix(tgt, tgt, 0); this.model = m; this.seat = seat; }
@@ -867,7 +905,7 @@ export class Animator {
     c.y += (tgt.y - c.y) * k; c.sy += (tgt.sy - c.sy) * Math.min(1, dt * 22); c.sp += (tgt.sp - c.sp) * k; this.seat += (seat - this.seat) * Math.min(1, dt * 24); this.swordPitch = c.sp;
     for (const b of BONES){ if (U.rigid && /^(fore|shin)/.test(b)){ pose(B, b, 0); continue; } pose(B, b, c[b][0], c[b][1], c[b][2]); }
     // a tail bone (Uncle Beaver) sways gently, swishes when walking, and flaps up and wags fast when happy
-    if (B.tail){ const happy = A && (A.type === 'cheer' || A.type === 'raise'), sp = happy ? 11 : moving ? 6 : 2.2; this.tailT = (this.tailT || 0) + dt * sp; this.tailH = (this.tailH || 0) + ((happy ? 1 : 0) - (this.tailH || 0)) * Math.min(1, dt * 6);
+    if (B.tail){ const happy = A && (A.type === 'cheer' || A.type === 'raise' || A.type === 'lift'), sp = happy ? 11 : moving ? 6 : 2.2; this.tailT = (this.tailT || 0) + dt * sp; this.tailH = (this.tailH || 0) + ((happy ? 1 : 0) - (this.tailH || 0)) * Math.min(1, dt * 6);
       const amp = happy ? .32 : moving ? .14 : .05; pose(B, 'tail', -this.tailH * (.35 + .2 * Math.abs(Math.sin(this.tailT))), 0, Math.sin(this.tailT) * amp); }
     m.position.set(U.baseX, U.baseY + c.y * U.H - U.legH * (chair ? 0 : this.seat), U.baseZ); const sy = c.sy, sx = 1 / Math.sqrt(sy); m.scale.set(U.s0 * sx, U.s0 * sy, U.s0 * sx);
     // ---- held item rides in the right grip hand

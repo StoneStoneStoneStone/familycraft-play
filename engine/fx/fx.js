@@ -7,6 +7,7 @@ import { TUNING } from '../data/tuning.js';
 import { REEL, BITE, playLine } from './voices.js';
 import { mobVoice, hasVoice, MOB_SAMPLES } from './mob-voices.js';
 import * as WS from './water-sounds.js';
+import { keepAwake, needsWake } from './audio-wake.js';
 
 export class Particles {
   constructor(scene){ this.scene = scene; this.live = []; this.pool = []; this.geo = new THREE.SphereGeometry(.1, 8, 6); this.star = new THREE.OctahedronGeometry(.09, 0); }
@@ -108,8 +109,8 @@ export class Sound {
     source.connect(this.master);
     source.start();
   }
-  constructor(){ this.on = store.get('fc-sound', true); this.ctx = null; const unlock = () => { this.ensure(); removeEventListener('pointerdown', unlock); }; addEventListener('pointerdown', unlock); }
-  ensure(){ if (!this.ctx){ try{ this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = TUNING.audio.sfxBoost * this.volume(); const lim = this.ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 8; lim.attack.value = .003; lim.release.value = .12; this.master.connect(lim); lim.connect(this.ctx.destination); this.limiter = lim; this.loadSfx(); }catch(e){} } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+  constructor(){ this.on = store.get('fc-sound', true); this.ctx = null; keepAwake(() => this.ctx, () => this.ensure()); }   /* every touch, key and return to the page wakes the effects again (owner 2026-12-18: after a lock screen or app switch only the music came back) */
+  ensure(){ if (!this.ctx){ try{ this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = TUNING.audio.sfxBoost * this.volume(); const lim = this.ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 8; lim.attack.value = .003; lim.release.value = .12; this.master.connect(lim); lim.connect(this.ctx.destination); this.limiter = lim; this.loadSfx(); }catch(e){} } if (needsWake(this.ctx)) this.ctx.resume().catch(() => {}); }
   // recorded sound effects (Kenney Impact Sounds, CC0; audio/sfx/LICENSE-kenney-impact-sounds-CC0.txt), 5 takes each so repeats never sound identical
   loadSfx(){ if (this.sfxLoading || !this.ctx) return this.sfxLoading; const base = new URL('../../audio/sfx/', import.meta.url), names = ['dig-stone', 'dig-wood', 'dig-soft', 'dig-leaves', 'break-wood', 'break-soft', 'rare', 'pickup-stone', 'pickup-wood', 'pickup-metal', 'pickup-cloth', 'step-grass', 'step-wood', 'step-stone', 'step-sand', 'place', 'land'];
     /* made to order with ElevenLabs sound effects (owner's plan, 2026-12-04), 3 takes each; see audio/CREDITS.md */
@@ -221,7 +222,7 @@ export class Sound {
     return this.noise(.06, 260 + r * 120, .14); }   // grass and soil: a soft low thump
   // digging (mining juice step 2): each strike sounds like the material, and climbs in pitch as the block gets closer to breaking
   // (k = 0..1 progress, rise = semitones at the last strike). Kinds: soft (soil, grass, sand), wood, stone (stone, brick, ores), leaves.
-  matOf(id){ return /log|planks|bed/.test(id) ? 'wood' : /stone|brick|gold|_ore/.test(id) ? 'stone' : id === 'leaves' ? 'leaves' : 'soft'; }
+  matOf(id){ return /log|planks|bed/.test(id) ? 'wood' : /stone|brick|gold|_ore/.test(id) ? 'stone' : id === 'leaves' || id === 'fruit_leaves' ? 'leaves' : 'soft'; }
   dig(id, k = 0, rise = 4){ if (!this.on || !this.ctx) return; const p = Math.pow(2, k * rise / 12), m = this.matOf(id), r = 1 + (Math.random() - .5) * .06;
     if (this.sample('dig-' + m, { rate: p * r, vol: { stone: .75, wood: .85, leaves: .7, soft: 1 }[m] })) return;   // recorded take; the generated sound below is the fallback
     if (m === 'wood'){ this.tone(190 * p * r, 120 * p, .09, 'triangle', .32); return this.noise(.05, 900 * p, .18); }
@@ -301,6 +302,12 @@ export class Sound {
       case 'no':     return this.tone(200, 150, .12, 'square', .12);
       case 'tick':   return this.tone(900, 1050, .035, 'sine', .07);   /* the fishing aim ring steps one water cell */
       case 'pop':    if (this.one('ui-pop', 1)) return; return this.tone(500, 900, .1, 'sine', .2);
+      case 'find':   /* a first find (crop harvest 2026-12-16): three short rising notes as the crop goes up overhead */
+        [[523, 600], [659, 760], [784, 1050]].forEach(([a, z], i) => this.tone(a, z, .12, 'triangle', .22, i * .12)); return;
+      /* the giant pull bar (crop harvest Task 3): an "oomph" on every press, a deep "pop" when it comes out, a rubber-band "boing" on a miss */
+      case 'oomph':  if (at('hit-soft', .55, .9)) return; this.tone(150 * r, 70, .14, 'sine', .4); return this.noise(.08, 380, .2);
+      case 'giantpop': if (!at('crit-pop', .7, 1)) this.tone(240, 90, .16, 'sine', .45); this.tone(130, 40, .3, 'sine', .55, .03); return this.noise(.22, 420, .35);
+      case 'boing':  this.tone(170, 520, .09, 'sine', .32); this.tone(520, 210, .16, 'sine', .28, .09); return this.tone(300, 360, .1, 'triangle', .12, .22);
       case 'fill':   /* the can dipped in the sea/creek/pond (owner 2026-12-16): a splash, three rising glugs as it fills, a bright pop when full */
         this.noise(.12, 1600, .22); [[260, 420], [320, 520], [390, 640]].forEach(([a, z], i) => this.tone(a, z, .09, 'sine', .3, .1 + i * .14)); return this.tone(880, 1320, .07, 'triangle', .22, .55);
       case 'water':  if (this.one('water', .9)) return; for (let i = 0; i < 9; i++){ setTimeout(() => this.noise(.09, 2200 + Math.random() * 1800, .1), i * 80); this.tone(700 + Math.random() * 500, 1100 + Math.random() * 500, .05, 'sine', .07, i * .08 + .03); } return;   /* a trickle: soft hiss bursts with little drips */

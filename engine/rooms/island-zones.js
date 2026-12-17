@@ -11,6 +11,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { TUNING } from '../data/tuning.js';
 import { BLOCK } from '../world/voxel.js';
 import { LAYOUT, zoneCells, fieldRow, topAt, cellKind } from './island-layout.js';
+import { holdFence } from './fence-hold.js';
 
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
 // zone -> the critter that lives there and the ground it never leaves
@@ -54,6 +55,15 @@ export class Zones {
     for (let k = 0; k < 24 && pool.length; k++){ const c = pool[Math.random() * pool.length | 0]; if (W.top(c[0], c[1]) && far(...c) && free(...c)) return c; }
     return null;
   }
+  /* the corn field fence holds (owner 2026-12-18: everyone walked through it): the player and the critters stop at the rails and go in and out
+     by the two gates. The fence is a drawn mesh, so it is held here like the pier's rope rails; a body whose feet are 1.5 above the field
+     ground (on a hay bale, say) is over it, the same height the built fence pieces stop walking at. */
+  holdFieldFence(g, W){ const F = LAYOUT.field, top = (this.fenceY ??= topAt(F.rect[0], F.rect[2])) + 1.5, H = W.H0;
+    const hold = B => { if (!B) return; const o = B.fenceLast, x = B.x + H, z = B.z + H; B.fenceLast = [x, z];
+      if (!o || B.y >= top || Math.hypot(x - o[0], z - o[1]) > 1.5) return;   /* a warp, respawn or seat move is a jump, not a step through the rails */
+      const [nx, nz] = holdFence(o[0], o[1], x, z, F.rect, F.gates); if (nx === x && nz === z) return;
+      B.x = nx - H; B.z = nz - H; if (nx !== x) B.vx = 0; if (nz !== z) B.vz = 0; B.fenceLast = [nx, nz]; };
+    hold(g.player.body); for (const m of g.mobs ? g.mobs.list : []) if (m.body && !m.dead) hold(m.body); }
   // the host's reward for a beaten mini-boss: a handful of its kind's drop and some coins for whoever beat it
   down(m, local){ if (!m.boss) return; const T = TUNING.zone, g = this.g, p = m.body;
     if (m.K.drop) g.drops.spawn(m.K.drop, p.x, p.y + .5, p.z, { n: Math.max(0, T.bossDrops | 0) });
@@ -61,6 +71,7 @@ export class Zones {
     g.particles.burst(new THREE.Vector3(p.x, p.y + .6, p.z), { color: '#ffd21f', n: 18, shape: 'star', speed: 5 }); g.track('miniboss_defeat', { zone: m.zone, mob: m.kind }); }
   update(dt, t){
     const g = this.g, W = g.world, T = TUNING.zone, owner = !(g.net && g.net.guest);
+    this.holdFieldFence(g, W);
     // the corn field: plant it once (after the save's crops are back), then a picked plant grows back from stubble
     if (owner && !this.planted){ const F = g.farm, R = [64, 87, 40, 51];   /* a save from an older field layout (it covered all of R): put its soil back the way this layout wants it */
       for (const c of [...F.crops.values()]) if (c.type === 'corn' && inRect(R, c.x, c.z) && !fieldRow(c.x, c.z)){ F.remove(c); F.share(c.x, c.y, c.z, 'crop', { type: 'corn', stage: -1 }); }
