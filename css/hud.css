@@ -242,6 +242,7 @@ body.skin-c #bSit{background:radial-gradient(circle at 50% 30%,#bfe3f5,#6a9fbf 6
 .recipe .eq{font:700 22px Prompt,sans-serif;margin:0 4px}
 .recipe b.n{position:absolute;right:-6px;bottom:-7px;font-size:11px;line-height:16px;padding:0 4px;border-radius:8px;background:#fff3d6;border:2px solid #4a2a0e;color:#5a3414}
 .recipe .ing.miss b.n{background:#ffb4a0}
+.recipe .ing.have b.n{background:#bfe3b4;border-color:#2f6b25;color:#1f4a17}   /* enough: leaf-green badge with the amount used */
 @media (max-width:720px) and (orientation:portrait){#stam{width:190px;top:calc(108px + env(safe-area-inset-top))}#stam svg{width:14px;height:14px}}
 
 /* compact vitals: 5 hearts and a green stamina bar, both no wider than the name plate */
