@@ -130,7 +130,7 @@ export class Sound {
   /* a critter's own voice (owner pick 2026-12-16, engine/fx/mob-voices.js): slot = move | attack | ouch | die, dist = cells from the player.
      Full loudness within 2 cells, fading to silence at TUNING.mobSfx.range. Returns false when the kind has no voice, so the caller plays the shared sound. */
   mobCry(kind, slot, dist = 0){ if (!hasVoice(kind)) return false; if (!this.on || !this.ctx) return true; const T = TUNING.mobSfx, now = performance.now();
-    const near = Math.max(0, Math.min(1, 1 - Math.max(0, dist - 2) / Math.max(.1, T.range - 2))); if (near <= 0) return true;
+    const range = slot === 'moan' || slot === 'crumble' ? TUNING.night.moanRange : T.range, near = Math.max(0, Math.min(1, 1 - Math.max(0, dist - 2) / Math.max(.1, range - 2)));   /* a skeleton's moan carries further (night hunters) */ if (near <= 0) return true;
     if (slot === 'move'){ if (now < (this.mobMoveAt || 0)) return true; this.mobMoveAt = now + T.moveGapMs; }
     if (this.dungeon && (slot === 'ouch' || slot === 'die')){ const last = (this.dungeonMobAt ??= {}), key = slot === 'die' ? 'mob-die' : 'mob-hurt'; if (now < (last[key] ?? 0)) return true; last[key] = now + TUNING.dungeonFx.mobSoundGapMs; }
     mobVoice(this.ctx, this.master, this.mobSmp, kind, slot, (T[slot] ?? 1) * near); return true; }
