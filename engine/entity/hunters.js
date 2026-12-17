@@ -77,8 +77,9 @@ export const HunterMethods = {
       if (p && !m.riseT){ const dx = p.x - m.body.x, dz = p.z - m.body.z, d = Math.hypot(dx, dz);
         if (d > .7 && !m.body.kx){ vx = dx / d * m.stats.spd; vz = dz / d * m.stats.spd; } if (d > .01) m.g.rotation.y = Math.atan2(dx, dz); }
       m.body.vx = vx; m.body.vz = vz; moving = !!(vx || vz);
-      const r = m.body.step(g.world, dt); if (r.bumped && m.body.ground) m.body.vy = 6.5;   /* steps up a block like the player */
-      if (m.body.wet){ this.leave(m); return; } }
+      const ox = m.body.x, oy = m.body.y, oz = m.body.z, r = m.body.step(g.world, dt); if (r.bumped && m.body.ground) m.body.vy = 6.5;   /* steps up a block like the player */
+      if (m.body.wet && !m.wasWet){ m.body.x = ox; m.body.y = oy; m.body.z = oz; m.body.wet = false; m.body.vx = m.body.vz = 0; moving = false; }   /* skeletons never wade in: they wait at the water's edge, moaning */
+      m.wasWet = m.body.wet; if (m.body.wet){ this.leave(m); return; } }
     if (m.flash > 0) m.flash -= dt;
     /* a swing hits whoever is right next to it, on their own device (so a friend gets hurt in their own game) */
     m.biteT = Math.max(0, (m.biteT || 0) - dt);

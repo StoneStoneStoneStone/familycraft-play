@@ -7,8 +7,8 @@ const WORDS = {
   en: { load:'Shaping the island…', swap:'tap to switch', set:'Settings', langL:'Language', skinL:'Button style', skA:'Clay', skB:'Candy', skC:'Workshop',
         soundL:'Sound effects', wardrobe:'Dress-up shop', tool_broke:'Your tool broke. Make a new one with the craft button', on:'On', off:'Off', mission:'Go to the flood mission', goHome:'Home island', backFJ:'Back to Family Journey', goTower:'Tower challenge', parent:'Parents', close:'Back to play', rest:'Take a rest, then try again', saved:'Saved', bag:'Bag', tired:'Tired. Sit down for a rest', slept:'A good sleep. Full of energy', craft:'Craft', craftHint:'Tap a recipe when you have everything', music:'Music', bagHint:'Tap an item, then another slot to swap' }
 };
-Object.assign(WORDS.th, { bone_bud_bone: 'กระดูกโบนบัด', sword_bone: 'ดาบกระดูก' });
-Object.assign(WORDS.en, { bone_bud_bone: 'Bone Bud bone', sword_bone: 'Bone Sword' });
+Object.assign(WORDS.th, { bone: 'กระดูก', bone_meal: 'ผงกระดูก (โรยพืชให้โตเร็ว)', bone_bundle: 'มัดกระดูก', bone_bud_bone: 'กระดูกโบนบัด', sword_bone: 'ดาบกระดูก' });
+Object.assign(WORDS.en, { bone: 'Bone', bone_meal: 'Bone meal (sprinkle on a crop to grow it)', bone_bundle: 'Bone bundle', bone_bud_bone: 'Bone Bud bone', sword_bone: 'Bone Sword' });
 Object.assign(WORDS.th, { coin: 'เหรียญ' });
 Object.assign(WORDS.en, { coin: 'Coin' });
 Object.assign(WORDS.th, { apple: 'แอปเปิล', sword_stone: 'ดาบหิน' });

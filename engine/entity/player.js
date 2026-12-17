@@ -306,6 +306,7 @@ export class Player {
     const p = g.world.center(t.x, t.y, t.z).add(new THREE.Vector3(0, .5, 0)); let ok = false, what = it.farm;
     if (it.farm === 'till'){ if (this.action && this.action.type !== 'charge') return; this.beginSwing({ type: 'till', kind: 'tap', effect: 'till', target: t }); this.swing = .3; return; }   /* the soil turns when the hoe touches it (tillStrike at contact) */
     if (it.farm === 'plant'){ ok = F.plant(t.x, t.y, t.z, it.crop); if (ok){ g.inv.takeSel(); g.sound.play('plant'); } }
+    if (it.farm === 'grow'){ const c = F.at(t.x, t.y, t.z); if (c && !F.ripe(c)){ F.set(t.x, t.y, t.z, c.type, c.stage + 1); ok = true; what = 'plant'; g.inv.takeSel(); g.sound.play('plant'); g.particles.burst(p, { color: '#F2E6CF', n: 10, speed: 2, up: 2 }); } }   /* bone meal: the crop grows one stage at once (night hunters, owner 2026-12-16) */
     if (!ok) return this.nope(); this.swing = .3;
     F.share(t.x, t.y, t.z, what === 'plant' ? 'crop' : what, what === 'plant' ? F.at(t.x, t.y, t.z) : null);
     g.track('farm', { action: what, crop: it.crop || '' }); g.saveSoon();

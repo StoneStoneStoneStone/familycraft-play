@@ -82,6 +82,11 @@ export const SWORDS = [   // [material, item id, damage, uses, recipe]
 for (const m of ['iron', 'copper', 'silver', 'diamond']) ITEMS[m] = { icon: 'ore', mat: m, stack: 64, rare: true, look: BLOCK[m + '_ore'] };   // dug from ore blocks; shown as a small ore block
 SWORDS.forEach(([mat, id, dmg, dur, need], i) => { ITEMS[id] = { icon: id, kind: 'sword', line: 'sword', mat, melee: { dmg, reach: 1.5 }, stack: 1, dur }; RECIPES.splice(4 + i, 0, { out: id, n: 1, need }); });
 ITEMS.bone_bud_bone = { icon: 'bone_bud_bone', kind: 'mat', stack: 64 };
+/* night hunters (owner 2026-12-16): skeletons drop bones; bone meal makes a crop grow one stage; a bone bundle unties into 3 bones */
+ITEMS.bone = { icon: 'bone', kind: 'mat', stack: 64 };
+ITEMS.bone_meal = { icon: 'bone_meal', stack: 64, farm: 'grow' };
+ITEMS.bone_bundle = { icon: 'bone_bundle', kind: 'mat', stack: 64, rare: true };
+RECIPES.push({ out: 'bone_meal', n: 2, need: { bone: 1 } }, { out: 'bone', n: 3, need: { bone_bundle: 1 } });
 ITEMS.sword_bone = { icon: 'sword_bone', kind: 'sword', mat: 'bone', melee: { dmg: gearWeaponDefaults('sword_bone'), reach: 1.5 }, stack: 1, dur: 140, get backBonus(){ return TUNING.items.swordBoneBackBonus; } };
 const boneSwordRecipe = { out: 'sword_bone', n: 1, need: { bone_bud_bone: 6, planks: 1 }, needsCard: 'bonebud' };
 RECIPES.push(boneSwordRecipe);

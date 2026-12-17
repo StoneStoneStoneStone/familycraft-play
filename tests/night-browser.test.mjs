@@ -5,8 +5,13 @@ const URL = process.env.URL || 'http://127.0.0.1:8761/game.html?debug&fresh&skin
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] });
 const errs = []; const p = await b.newPage(); await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 1 });
 p.on('pageerror', e => errs.push(String(e)));
-await p.goto(URL, { waitUntil: 'networkidle0', timeout: 90000 }); await p.waitForFunction(() => window.__g?.player?.model, { timeout: 60000 }); await new Promise(r => setTimeout(r, 1500));
+await p.goto(URL, { waitUntil: 'domcontentloaded', timeout: 0 }); await p.waitForFunction(() => window.__g?.player?.model, { timeout: 60000 }); await new Promise(r => setTimeout(r, 1500));
 const C = {};
+// stand on dry grass in the middle of the island (a fresh game starts on the pier, by the sea)
+await p.evaluate(async () => { const g = window.__g, W = g.world, V = await import('./engine/world/voxel.js'), c0 = W.N >> 1;
+  for (let r = 0; r < 25; r++) for (let dx = -r; dx <= r; dx++) for (const dz of [-r, r]){ const x = c0 + dx, z = c0 + dz; let y = -1; for (let k = 40; k > 0; k--) if (W.get(x, k, z)){ y = k; break; }
+    if (y > 0 && W.get(x, y, z) === V.BLOCK.grass){ const B = g.player.body; B.x = W.wx(x); B.z = W.wx(z); B.y = W.top(x, z) + .05; B.vx = B.vy = B.vz = 0; return; } } });
+await new Promise(r => setTimeout(r, 800));
 const run = async code => p.evaluate(new Function('return (async()=>{const g=window.__g, P=g.player, B=P.body, W=g.world; const wait=ms=>new Promise(r=>setTimeout(r,ms)); const TUNING=(await import("./engine/data/tuning.js")).TUNING; const H=await import("./engine/entity/hunters.js"); ' + code + '})()')).catch(e => 'ERR ' + String(e).slice(0, 300));
 const live = 'g.mobs.list.filter(m => m.hunter && !m.dead)';
 
@@ -24,10 +29,10 @@ C.bites = await run(`const m = ${live}[0]; P.safe = 0; P.shieldT = 0; const hp0 
 C.loot = await run(`const m = ${live}[0], n0 = g.drops.list.length, R = Math.random; Math.random = () => 0; g.mobs.dropLoot(m, { x: m.body.x, y: m.body.y + .5, z: m.body.z }); Math.random = R;
   const ids = g.drops.list.slice(n0).map(d => d.id); return ids.includes('bone') && ids.includes('coin') ? true : ids.join(',')`);
 // 5. dawn: it crumbles (plays the death clip), sinks, and is gone after dawnSec, with no drops
-C.dawn = await run(`const n0 = g.drops.list.length; g.day.set(5); await wait(300); const m = g.mobs.list.find(o => o.hunter && !o.dead); if (!m || !m.leaving) return 'not leaving';
-  await wait(TUNING.night.dawnSec * 1000 + 600); return m.dead && g.drops.list.length <= n0 ? true : 'dead ' + m.dead`);
+C.dawn = await run(`const n0 = g.drops.list.length; const m = g.mobs.list.find(o => o.hunter && !o.dead); if (!m) return 'no hunter'; g.day.set(5); for (let i = 0; i < 30 && !m.leaving; i++) await wait(100); if (!m.leaving) return 'not leaving';
+  for (let i = 0; i < 60 && !m.dead; i++) await wait(100); return m.dead && g.drops.list.length <= n0 ? true : 'dead ' + m.dead`);
 // 6. Off: none rise at night
-C.offNone = await run(`H.setNightMode('off'); g.day.set(23); g.mobs.huntT = 0; await wait(800); const n = ${live}.length; H.setNightMode('normal'); return n === 0`);
+C.offNone = await run(`H.setNightMode('off'); g.day.set(23); g.mobs.huntT = 0; await wait(2500); const n = ${live}.length; H.setNightMode('normal'); return n === 0`);
 // 7. Hard stays hidden (falls back to Normal) until doors exist
 C.hardHidden = await run(`H.setNightMode('hard'); const n = H.nightNow().name; H.setNightMode('normal'); return n === 'normal'`);
 // 8. co-op: an ordinary critter at night goes for the nearest player, a friend who stands next to it
@@ -35,6 +40,13 @@ C.coopNearest = await run(`const ps = g.mobs.players.bind(g.mobs); g.mobs.player
   const m = g.mobs.list.find(o => !o.hunter && !o.dead && !o.K.dummy && o.kind !== 'bonelet'); if (!m){ g.mobs.players = ps; return 'no critter'; }
   const fake = g.mobs.players().at(-1); fake.x = m.body.x + 3; fake.y = m.body.y; fake.z = m.body.z; g.mobs.players = () => [...ps(), fake]; B.x = m.body.x + 30;
   const d0 = Math.hypot(m.body.x - fake.x, m.body.z - fake.z); await wait(1500); const d1 = Math.hypot(m.body.x - fake.x, m.body.z - fake.z); g.mobs.players = ps; return d1 < d0 ? true : d0.toFixed(1) + ' -> ' + d1.toFixed(1)`);
+// 9. bone items: recipes, and bone meal grows a crop one stage
+C.boneRecipes = await run(`const M = await import('./engine/items/items.js'); return !!M.ITEMS.bone && M.RECIPES.some(r => r.out === 'bone_meal' && r.n === 2 && r.need.bone === 1) && M.RECIPES.some(r => r.out === 'bone' && r.n === 3 && r.need.bone_bundle === 1)`);
+C.boneMeal = await run(`const M = await import('./engine/items/items.js'), F = g.farm; g.day.set(12);
+  const V = await import('./engine/world/voxel.js'), c0 = W.N >> 1;
+  for (let r = 0; r < 20; r++) for (let dx = -r; dx <= r; dx++) for (const dz of [-r, r]){ const x = c0 + dx, z = c0 + dz; let y = -1; for (let k = 40; k > 0; k--) if (W.get(x, k, z)){ y = k; break; }
+    if (y < 0 || W.get(x, y, z) !== V.BLOCK.grass || (W.lock && W.lock(x, z))) continue; g.deco.clear(x, z); if (!F.till(x, y, z) || !F.plant(x, y, z, 'carrot')) continue; const c = F.at(x, y, z), s0 = c.stage, take = g.inv.takeSel; g.inv.takeSel = () => {};
+    P.farmUse(M.ITEMS.bone_meal, { x, y, z }); g.inv.takeSel = take; return F.at(x, y, z).stage === s0 + 1 ? true : 'stage ' + s0 + ' -> ' + F.at(x, y, z).stage; } return 'no farm spot'`);
 C.noErrors = errs.length === 0 || errs.slice(0, 3).join(' | ');
 console.log(JSON.stringify(C, null, 1)); await b.close();
 process.exit(Object.values(C).every(v => v === true) ? 0 : 1);
