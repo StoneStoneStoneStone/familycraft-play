@@ -328,7 +328,10 @@ export class Player {
     if (!a || !a.kind) return false;
     if (a.kind === 'need_sickle'){ this.needSickle(); return true; }
     if (a.kind === 'giant'){ g.pulls?.request(...a.cells[0]); return true; }   /* a giant opens the pull bar (crop harvest Task 3): the host runs the session */
-    if (a.kind === 'shake'){ g.reap({ kind: a.kind, cells: a.cells, tree: a.tree, by: g.net.id }); return true; }
+    if (a.kind === 'shake'){ if (!now && this.action && this.action.type !== 'charge') return true;   /* the shake (Task 4): he turns to the trunk and plays the pick (FC_Pick) at it; the contact asks game.reap */
+      const c = g.world.center(...a.tree), yaw = Math.atan2(c.x - this.body.x, c.z - this.body.z);
+      if (now){ g.reap({ kind: 'shake', tree: a.tree, by: g.net.id }); return true; }
+      this.action = null; const sw = this.beginSwing({ type: 'pick', effect: 'shake' }); sw.shake = a.tree; sw.step = { yaw, ux: 0, uz: 0, d: 0, s: 0 }; sw.face = yaw; return true; }
     const c0 = a.cells[0], busy = !now && this.action && this.action.type !== 'charge', st = now || busy ? null : this.stepPlan(c0, a.kind);
     const reap = { kind: a.kind, cells: a.kind === 'sickle' ? sickleRow(g, { x: c0[0], y: c0[1], z: c0[2] }, this.face, sickleCells(g.inv.item)) : a.cells };
     if (now){ this.reapStrike({ reap }); return true; }
@@ -453,7 +456,8 @@ export class Player {
   strike(a){
     const g = this.g;
     if (a.effect === 'till'){ this.tillStrike(a); return; }
-    if (a.effect === 'reap'){ this.reapStrike(a); return; }   /* crop harvest: the hand or blade reaches the crop */
+    if (a.effect === 'reap'){ this.reapStrike(a); return; }
+    if (a.effect === 'shake'){ this.g.reap({ kind: 'shake', tree: a.shake, by: this.g.net.id }); return; }   /* the hands reach the trunk: the host shakes it (fruit-trees.js) */   /* crop harvest: the hand or blade reaches the crop */
     if (a.prop != null){
       const prop = a.prop;
       a.prop = null;
@@ -587,7 +591,7 @@ export class Player {
 /* bigger puffs on loose ground (owner fix7, 2026-12-10): sand and dirt use their own cube count and size (TUNING.runDust nSand/sizeSand, nDirt/sizeDirt); grass, stone, wood keep n/size */
 const DUST_SAND = new Set(['sand', 'chalk_sand', 'ripple_sand']), DUST_DIRT = new Set(['soil', 'farmland', 'farmwet', 'packed_trail', 'ochre_clay']);
 export function dustFor(id, D){ const k = DUST_SAND.has(id) ? 'Sand' : DUST_DIRT.has(id) ? 'Dirt' : ''; return k ? { ...D, n: D['n' + k] ?? D.n, size: D['size' + k] ?? D.size, light: D['light' + k] ?? D.light } : D; }
-function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34', packed_trail: '#c9563f', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e', coal_ore: '#2e2a27', lava: '#f47b32' }[id] || '#fff3df'; }
+function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', fruit_leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34', packed_trail: '#c9563f', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e', coal_ore: '#2e2a27', lava: '#f47b32' }[id] || '#fff3df'; }
 // glow colour of the cracks just before a block breaks: ores glow in their own colour, everything else warm cream
 const GLOW = { iron_ore: '#ffc58a', copper_ore: '#ff9b5c', silver_ore: '#e4f6ff', diamond_ore: '#7ff3ff', gold: '#ffd84a' };
 function cracks(glow){   /* finer cracks (owner 2026-12-05): one branching crack drawn at 128 px that grows with each stage; each line is a thin dark groove with a pale lip under it, thinner towards its tips. glow: the main lines get a lit core in the glow colour */

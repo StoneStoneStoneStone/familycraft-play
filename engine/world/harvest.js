@@ -28,7 +28,8 @@ export function keepCell(g, x, y, z){ const c = g.farm.at(x, y, z); return !!c &
 /* the host resolves one reap request: each cell once, only ripe crops of the matching cut, never a giant; `by` gets the produce */
 /* a guest's request (Task 1 review): the guest must be known, stand within reach of every cell it asks for (the row length + 2 cells)
    and, for a row cut, hold a sickle in its last state message; it gets at most its sickle's row length (1 for a hand pull) */
-export function resolveReap(g, { kind, cells, by }){
+export function resolveReap(g, { kind, cells, tree, by }){
+  if (kind === 'shake') return resolveShake(g, tree, by);
   if ((kind !== 'hand' && kind !== 'sickle') || !Array.isArray(cells)) return 0;
   let max = 32, near = null;
   if (by && by !== g.net.id){ const r = g.net.remotes.get(by), held = ITEMS[r?.s?.h]; if (!r?.pos) return 0;
@@ -44,6 +45,16 @@ export function resolveReap(g, { kind, cells, by }){
     g.player.harvest(c, by); n++;
   }
   return n;
+}
+
+/* the host resolves a shake (Task 4): `tree` is the trunk cell [x, y, z] that was tapped; it must be a fruit-tree trunk (integer cell, checked by
+   FruitTrees.idAt), and a guest must stand within 3 cells of it. The tree gives its apples once (fruit-trees.js shake), addressed to `by`. */
+export function resolveShake(g, tree, by){
+  const F = g.room?.fruitTrees; if (!F || !Array.isArray(tree) || tree.length !== 3 || !tree.every(Number.isInteger)) return 0;
+  const [x, y, z] = tree, id = F.idAt(x, y, z); if (id < 0) return 0;
+  if (by && by !== g.net.id){ const r = g.net.remotes.get(by); if (!r?.pos) return 0; const c = g.world.center(x, y, z);
+    if (Math.hypot(c.x - r.pos.x, c.z - r.pos.z) > 3 || Math.abs(c.y - r.pos.y) > 4) return 0; }
+  return F.shake(id, by || g.net.id);
 }
 
 /* the row one sickle swing cuts: from the aimed cell straight ahead along the facing axis, nearest first; other crops in the row

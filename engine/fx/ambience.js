@@ -25,7 +25,7 @@ export class Ambience {
     const cell = (r, a) => [cx + Math.round(Math.cos(a) * r), cz + Math.round(Math.sin(a) * r)], inside = (x, z) => x >= 0 && z >= 0 && x < W.N && z < W.N;
     let near = 99; for (let r = 1; r <= A.seaRange && near > 98; r++) for (let k = 0; k < 12; k++){ const [x, z] = cell(r, k * Math.PI / 6); if (!inside(x, z) || W.top(x, z) < 1){ near = r; break; } }
     this.want.sea = near > 98 ? 0 : clamp(1 - (near - 1) / Math.max(1, A.seaRange));
-    let trees = 0; for (let r = 1; r <= A.forestRange; r++) for (let k = 0; k < 8; k++){ const [x, z] = cell(r, k * Math.PI / 4 + r); if (!inside(x, z)) continue; const tb = W.topBlock(x, z); if (tb && (tb.b === BLOCK.leaves || tb.b === BLOCK.log)) trees += 1 - (r - 1) / A.forestRange; }
+    let trees = 0; for (let r = 1; r <= A.forestRange; r++) for (let k = 0; k < 8; k++){ const [x, z] = cell(r, k * Math.PI / 4 + r); if (!inside(x, z)) continue; const tb = W.topBlock(x, z); if (tb && (tb.b === BLOCK.leaves || tb.b === BLOCK.fruit_leaves || tb.b === BLOCK.log)) trees += 1 - (r - 1) / A.forestRange; }
     this.want.forest = clamp(trees / 4); }
   update(dt){ const c = this.s.ctx; if (!c) return; this.build(); const A = TUNING.ambience, g = this.g, on = this.s.on && !document.hidden && A.volume > 0;
     this.out.gain.setTargetAtTime(on ? A.volume * .5 * this.s.volume() : 0, c.currentTime, .25); if (!on) return;

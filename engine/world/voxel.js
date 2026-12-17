@@ -42,9 +42,14 @@ export const BLOCKS = [
   { id: 'coal_ore', solid: true, tool: 'pickaxe', hard: 5, drop: 'coal_ore', needs: 'pickaxe', tex: 'coal_ore', terrain: true },
   { id: 'lava',     solid: true, tool: 'none',    hard: Infinity, drop: null, terrain: true },
   // a hay bale (owner 2026-12-09): crafted from the straw the scarecrow sheds; a block to build with, sit on (tap it), or two side by side make a bed
-  { id: 'hay',      solid: true, tool: 'any',     hard: .6, drop: 'hay', tex: ['hay_side', 'hay_side', 'hay_top', 'hay_top', 'hay_side', 'hay_side'] }   /* no picture: an unseen floor you stand on; the flowing liquid on it is drawn by engine/world/lava.js */
+  { id: 'hay',      solid: true, tool: 'any',     hard: .6, drop: 'hay', tex: ['hay_side', 'hay_side', 'hay_top', 'hay_top', 'hay_side', 'hay_side'] },   /* no picture: an unseen floor you stand on; the flowing liquid on it is drawn by engine/world/lava.js */
+  // an apple tree's crown (crop harvest Task 4, 2026-12-17): leaves with a chunky red apple cube; digs and drops like leaves; shaking the trunk turns it back to leaves (engine/world/fruit-trees.js)
+  { id: 'fruit_leaves', solid: true, tool: 'any', hard: .3, drop: null, tex: 'fruit_leaves' }
 ];
 export const BLOCK = Object.fromEntries(BLOCKS.map((b, i) => [b.id, i]));
+BLOCKS[BLOCK.fruit_leaves].drop = BLOCKS[BLOCK.leaves].drop;   /* the very same drop as leaves (20% apple) */
+const LEAFY = new Set([BLOCK.leaves, BLOCK.fruit_leaves]);
+export const isLeafy = b => LEAFY.has(b);   /* leaves or fruit_leaves: drawn square and open like leaves */
 
 // ---- 16x16 pixel tiles, drawn once ----
 function tile(draw){ const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); draw(g);
@@ -67,6 +72,14 @@ const T = {
   log_top:    tile(g => { g.fillStyle = '#8a5530'; g.fillRect(0, 0, 16, 16); g.fillStyle = '#d9a86a'; g.fillRect(1, 1, 14, 14); g.strokeStyle = '#b8844a'; g.lineWidth = 1; g.strokeRect(3.5, 3.5, 9, 9); g.strokeRect(6.5, 6.5, 3, 3); }),
   planks: tile(g => { const r = rnd(17); g.fillStyle = '#D9A066'; g.fillRect(0, 0, 16, 16); clumps(g, r, 5, ['#E4B27A', '#C98E55']); g.fillStyle = '#9A6436'; [3, 7, 11, 15].forEach(y => g.fillRect(0, y, 16, 1)); [[5, 0], [12, 4], [3, 8], [10, 12]].forEach(([x, y]) => g.fillRect(x, y, 1, 3)); }),
   leaves: V(s => tile(g => { const r = rnd(s * 5 + 19); g.fillStyle = '#4FAD47'; g.fillRect(0, 0, 16, 16); clumps(g, r, 6, ['#63C056', '#439A3E']); })),
+  /* the leaves tile with one chunky apple cube (7 x 7: red body, light top-left, darker bottom-right, brown stem, one leaf), placed per variant */
+  fruit_leaves: V(s => tile(g => { const r = rnd(s * 5 + 19); g.fillStyle = '#4FAD47'; g.fillRect(0, 0, 16, 16); clumps(g, r, 6, ['#63C056', '#439A3E']);
+    const [x, y] = [[4, 5], [6, 4], [3, 6], [6, 6]][(s - 1) % 4];
+    g.fillStyle = 'rgba(30,60,20,.35)'; g.fillRect(x + 1, y + 7, 7, 1); g.fillRect(x + 7, y + 1, 1, 7);
+    g.fillStyle = '#D93A30'; g.fillRect(x, y + 1, 7, 5); g.fillRect(x + 1, y, 5, 7);
+    g.fillStyle = '#B02A24'; g.fillRect(x + 4, y + 4, 2, 2); g.fillRect(x + 1, y + 6, 5, 1); g.fillRect(x + 6, y + 2, 1, 4);
+    g.fillStyle = '#F2675A'; g.fillRect(x + 1, y + 1, 3, 2); g.fillRect(x + 1, y + 3, 1, 1); g.fillStyle = '#FFE1D6'; g.fillRect(x + 2, y + 1, 1, 1);
+    g.fillStyle = '#7A4A26'; g.fillRect(x + 3, y - 2, 1, 2); g.fillStyle = '#7CD05E'; g.fillRect(x + 4, y - 2, 2, 1); g.fillRect(x + 4, y - 1, 1, 1); })),
   sand: V(s => tile(g => { const r = rnd(s * 11 + 23); g.fillStyle = '#F5D67F'; g.fillRect(0, 0, 16, 16); for (let i = 0; i < 4; i++){ const y = r() * 14 | 0, x = r() * 8 | 0; g.fillStyle = i % 2 ? '#E2C276' : '#F8E3A8'; g.fillRect(x, y, 5 + (r() * 5 | 0), 1); g.fillRect(x + 3, y + 1, 4, 1); } })),
   // island v5 terrain tiles, same clump look as soil/sand
   packed_trail: V(s => tile(g => { const r = rnd(s * 11 + 31); g.fillStyle = '#D9A466'; g.fillRect(0, 0, 16, 16); clumps(g, r, [3, 6, 2, 5][s % 4], ['#E4B67C', '#C99256', '#D09C5E'], 1, 4); g.fillStyle = '#B9803E'; for (let i = 0; i < 3; i++) g.fillRect(r() * 14 | 0, 2 + i * 5, 2, 1); })),
@@ -118,7 +131,7 @@ const faces = b => Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex);
 export const blockMaterials = BLOCKS.map(b => { if (!b.tex) return null; const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k), roughness: .92, metalness: 0 }))); });
 // world materials: vertex colours carry the top-to-bottom shading of look E; leaves stay matte
 const variantsOf = b => faces(b).some(k => Array.isArray(T[k])) ? VARIANTS : 1;
-const worldMaterials = (b, v) => { const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k, v), vertexColors: true, roughness: b.id === 'leaves' ? 1 : .88, metalness: 0,
+const worldMaterials = (b, v) => { const cache = {}; return faces(b).map(k => cache[k] || (cache[k] = new THREE.MeshStandardMaterial({ map: tex(k, v), vertexColors: true, roughness: b.id === 'leaves' || b.id === 'fruit_leaves' ? 1 : .88, metalness: 0,
   }))); };
 export function blockIcon(id){ const b = BLOCKS[BLOCK[id]]; if (!b || !b.tex) return ''; const f = Array.isArray(b.tex) ? b.tex : Array(6).fill(b.tex); return [tex(f[2]), tex(f[0])].map(t => t.image && t.image.toDataURL ? t.image.toDataURL() : t.userData && t.userData.url || ''); }   // KayKit-look tiles are pictures: hand back their URL
 
@@ -149,7 +162,7 @@ export class VoxelWorld {
     this.nv = {}; this.geos = { round, square }; this.hiddenIdx = -1; this.proxyMats = {};
     this.core = new THREE.InstancedMesh(new THREE.BoxGeometry(.97, .97, .97), new THREE.MeshStandardMaterial({ color: KAYLOOK ? '#5f6b3a' : '#3B2A1E', roughness: 1 }), size * size * 3); this.core.count = 0; this.core.frustumCulled = false; this.core.receiveShadow = true; scene.add(this.core);
     BLOCKS.forEach((b, i) => { if (!b.tex) return; const nv = this.nv[i] = variantsOf(b), big = b.terrain || i === BLOCK.soil || i === BLOCK.stone || i === BLOCK.grass || i === BLOCK.sand;   // terrain kinds can fill whole islands, so they get the full-size cap (rebuild skips anything over its cap)
-      for (let v = 0; v < nv; v++){ const im = new THREE.InstancedMesh(i === BLOCK.leaves ? square : round, worldMaterials(b, v), big ? size * size * 2 : 6000);   // leaves stay square so a crown reads as one painted shape
+      for (let v = 0; v < nv; v++){ const im = new THREE.InstancedMesh(isLeafy(i) ? square : round, worldMaterials(b, v), big ? size * size * 2 : 6000);   // leaves stay square so a crown reads as one painted shape
         im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.setColorAt(0, FREE); im.count = 0; scene.add(im); this.meshes[i + '_' + v] = im; } });
   }
   idx(x, y, z){ return (y * this.N + z) * this.N + x; }
@@ -177,7 +190,7 @@ export class VoxelWorld {
   proxy(x, y, z){ const b = this.get(x, y, z); if (!b || !this.nv[b] || BLOCKS[b].short) return null;
     const key = b + '_' + (this.nv[b] > 1 ? hash(x, y, z) & 3 : 0), src = this.meshes[key]; if (!src) return null;
     const mats = this.proxyMats[key] || (this.proxyMats[key] = src.material.map(m => { const c = m.clone(); c.emissive = new THREE.Color('#fff2d6'); c.emissiveIntensity = 0; return c; }));
-    const m = new THREE.Mesh(b === BLOCK.leaves ? this.geos.square : this.geos.round, mats); m.castShadow = m.receiveShadow = true; m.position.copy(this.center(x, y, z)); return m; }
+    const m = new THREE.Mesh(isLeafy(b) ? this.geos.square : this.geos.round, mats); m.castShadow = m.receiveShadow = true; m.position.copy(this.center(x, y, z)); return m; }
   solid(x, y, z){ return !!(BLOCKS[this.get(x, y, z)] || {}).solid; }
   cellOf(px, py, pz){ return [Math.round(px + this.H0), Math.floor(py), Math.round(pz + this.H0)]; }
   wx(i){ return i - this.H0; }
@@ -215,7 +228,7 @@ export class VoxelWorld {
     for (const k in meshes) meshes[k].count = 0; core.count = 0; coreKeys.length = 0;
     const x0 = id % this.chunkSide * CH, z0 = Math.floor(id / this.chunkSide) * CH, x1 = Math.min(x0 + CH, N), z1 = Math.min(z0 + CH, N);
     const renderBlock = this.renderBlock || ((x, y, z) => this.get(x, y, z));   /* a room can draw its cells differently (the dungeon's stone style) */
-    const leafy = b2 => !b2 || b2 === BLOCK.leaves || b2 === BLOCK.lava;   // lava is drawn as a liquid, so the rock round it must show
+    const leafy = b2 => !b2 || isLeafy(b2) || b2 === BLOCK.lava;   // lava is drawn as a liquid, so the rock round it must show
     for (let y = 0; y < H; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++){
       const i = this.idx(x, y, z), b = this.renderBlock ? renderBlock(x, y, z) : this.cells[i]; if (!b || !this.nv[b] || i === this.hiddenIdx) continue;
       const open = leafy(renderBlock(x + 1, y, z)) || leafy(renderBlock(x - 1, y, z)) || leafy(renderBlock(x, y + 1, z)) || leafy(renderBlock(x, y, z + 1)) || leafy(renderBlock(x, y, z - 1)) || (y > 0 && leafy(renderBlock(x, y - 1, z)));
@@ -225,10 +238,10 @@ export class VoxelWorld {
       if (list.count >= this.meshes[key].instanceMatrix.count) continue;
       // per-block tint: a small random lightness so no two blocks match, a darker warm tone on protected ground, bands on tree crowns
       let k = 1 + ((h >>> 8 & 255) / 255 - .5) * .035;
-      if (b === BLOCK.leaves){ let up = 0; while (up < 3 && this.get(x, y + up + 1, z) === BLOCK.leaves) up++; k *= LEAF_BAND[up]; }
+      if (isLeafy(b)){ let up = 0; while (up < 3 && isLeafy(this.get(x, y + up + 1, z))) up++; k *= LEAF_BAND[up]; }
       TINT.copy(this.renderTint ? this.renderTint(x, y, z, b) : this.lock && this.px !== undefined && Math.abs(x - this.px) <= 2 && Math.abs(z - this.pz) <= 2 && this.lock(x, z) ? LOCKED : FREE).multiplyScalar(k);
       if (BLOCKS[b].short){ M.makeScale(1, .56, 1); M.setPosition(this.wx(x), y + .28, this.wx(z)); }
-      else { M.makeTranslation(this.wx(x), y + .5, this.wx(z)); if (b !== BLOCK.leaves){ coreKeys.push(key); appendInstance(core, M); } }
+      else { M.makeTranslation(this.wx(x), y + .5, this.wx(z)); if (!isLeafy(b)){ coreKeys.push(key); appendInstance(core, M); } }
       appendInstance(list, M, TINT);
     }
   }

@@ -40,7 +40,7 @@ try {
     P.target = null; const kNone = harvestAction(P).kind;
     checks.resolver = kHand === 'hand' && kSickle.kind === 'sickle' && cellsOk && kNeed === 'need_sickle' && kGiant === 'giant' && kNone === null;
     checks.resolverDetail = [kHand, kSickle.kind, cellsOk, kNeed, kGiant, kNone].join(',');
-    checks.noShakeWithoutTrees = !g.room.fruitTrees && ['hand', 'sickle', 'need_sickle', 'giant', null].includes(harvestAction(P).kind);
+    checks.noShakeWithoutTrees = /* Task 4 added the apple trees: away from a fruit trunk it is never a shake */ ['hand', 'sickle', 'need_sickle', 'giant', null].includes(harvestAction(P).kind);
 
     // all paths: a pickaxe on ripe corn never harvests it (dig, use, charged area dig)
     hold('pickaxe'); aimAt(corn); P.action = null;

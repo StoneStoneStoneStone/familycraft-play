@@ -6,16 +6,16 @@ import { receiveReward } from '../ui/reward.js';
 //
 // Messages (all small JSON, `f` = sender id):
 //   hello {name, av}            a device arrived (host answers with snap)
-//   snap  {world, farm, stars, drops, room, saveVer, N, hr, dy, boat}   the host's island (checked by the guest before use), hour of day, island day (dy) and whether its family boat is built, for a newcomer
+//   snap  {world, farm, stars, drops, room, saveVer, N, hr, dy, boat, fruit}   the host's island (checked by the guest before use), hour of day, island day (dy) and whether its family boat is built, for a newcomer
 //   st    {x,y,z,fa,sp,ph,g,vy,a,at,chair,h,av,nm,hr}  player state, 10 per second (hr: host's hour of day)
 //   blk   {x,y,z,b}             a block changed (b = 0 dug)
 //   drop  {id,i,x,y,z,to}       an item fell (to: the only player who may take it, it flies to them) | took {id}  someone picked it up
-//   reap  {kind,cells,tree}     a guest asks the host to harvest (crop harvest 2026-12-16); the host resolves each cell once
+//   reap  {kind,cells,tree}     a guest asks the host to harvest (crop harvest 2026-12-16); the host resolves each cell once; kind 'shake' + tree = a fruit trunk cell
 //   fert  {x,y,z}               a guest asks the host to fertilise a plot (crop harvest Task 3); the host's farm 'fert' answer (by = the guest) uses up the sack
 //   farm  {x,y,z,w,ty,st,rg,gi,fr,by}  a farm change; gi = a giant crop, w 'fert' with fr = fertiliser rounds left (both only believed from the host)
 //   pullOpen {id,x,y,z,by} | pullHit {id,at} | pullLeave {id}   the giant pull bar, asked of the host; pull {...} the host's session (engine/world/harvest.js Pulls)
 //   star  {n}                   star number n was collected
-//   tree  {x,z}                 a tree was hit (shake)
+//   fruit {id,r,n,by,left}      an apple tree (crop harvest Task 4) is ripe (r 1) or bare (r 0), from the host; a shake adds n apples, by = who shook, left = nights to wait
 //   mobs  {l:[[x,y,z,ry,dead]]} critter positions from the host | hit {i,dmg,x,z}  a guest hit a critter
 //   bye   {}                    leaving
 //   go    {room}                host saves and leads the party to another room
@@ -223,6 +223,7 @@ export class Net {
       case 'pullHit': if (this.host && typeof m.id === 'string' && g.pulls && Object.hasOwn(g.pulls.sessions, m.id)) g.pulls.hostHit(m.f, m.id, num(m.at)); break;
       case 'pullLeave': if (this.host && typeof m.id === 'string' && g.pulls && Object.hasOwn(g.pulls.sessions, m.id)) g.pulls.drop(m.f, m.id); break;
       case 'pull': if (!this.host && m.f === this.hostId && g.pulls){ const p = cleanPull(m); if (p) g.pulls.apply(p); } break;
+      case 'fruit': if (!this.host && m.f === this.hostId && g.room.fruitTrees){ const id = int(m.id); if (id >= 0 && id < g.room.fruitTrees.trees.length) g.room.fruitTrees.heard({ id, r: m.r === 1 ? 1 : 0, ...(typeof m.by === 'string' && { by: m.by.slice(0, 16), n: Math.max(0, Math.min(64, int(m.n))), left: Math.max(1, Math.min(99, int(m.left))) }) }); } break;   /* only the host's word counts */
       case 'took': g.drops.remove(String(m.uid)); break;
       case 'farm': { const x = int(m.x), y = int(m.y), z = int(m.z); if (!W.inside(x, y, z)) break;
         if (m.w === 'till') g.farm.till(x, y, z); else if (m.w === 'water') g.farm.water(x, y, z); else if (m.w === 'dry'){ if (W.get(x, y, z) === BLOCKS.findIndex(b => b.id === 'farmwet')) W.set(x, y, z, BLOCKS.findIndex(b => b.id === 'farmland')); }
@@ -349,7 +350,7 @@ export class Net {
     if (Number.isInteger(mv) && mv >= 0) d.hostMv = snap || !Number.isInteger(d.hostMv) ? mv : Math.max(d.hostMv, mv);   /* mv: the host's Fishy Cat move (2 x day + half), one-way: a late or old message never sends him back (final review 2, I2) */
     d.sync(((h % 24) + 24) % 24); }   /* dy: the host's island day (the Fishy Cat's stall stop); older hosts send neither dy nor mv */
   hostMove(){ const k = this.g.room && this.g.room.kradok; return this.host && k ? k.sched().m : null; }   /* the move the host's own clock gives now (sent with every 'st' and the snapshot) */
-  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
+  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], fruit: g.room.fruitTrees ? g.room.fruitTrees.snapshot() : undefined, drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */

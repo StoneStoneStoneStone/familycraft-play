@@ -182,7 +182,7 @@ export class Sound {
     return this.noise(.06, 260 + r * 120, .14); }   // grass and soil: a soft low thump
   // digging (mining juice step 2): each strike sounds like the material, and climbs in pitch as the block gets closer to breaking
   // (k = 0..1 progress, rise = semitones at the last strike). Kinds: soft (soil, grass, sand), wood, stone (stone, brick, ores), leaves.
-  matOf(id){ return /log|planks|bed/.test(id) ? 'wood' : /stone|brick|gold|_ore/.test(id) ? 'stone' : id === 'leaves' ? 'leaves' : 'soft'; }
+  matOf(id){ return /log|planks|bed/.test(id) ? 'wood' : /stone|brick|gold|_ore/.test(id) ? 'stone' : id === 'leaves' || id === 'fruit_leaves' ? 'leaves' : 'soft'; }
   dig(id, k = 0, rise = 4){ if (!this.on || !this.ctx) return; const p = Math.pow(2, k * rise / 12), m = this.matOf(id), r = 1 + (Math.random() - .5) * .06;
     if (this.sample('dig-' + m, { rate: p * r, vol: { stone: .75, wood: .85, leaves: .7, soft: 1 }[m] })) return;   // recorded take; the generated sound below is the fallback
     if (m === 'wood'){ this.tone(190 * p * r, 120 * p, .09, 'triangle', .32); return this.noise(.05, 900 * p, .18); }
