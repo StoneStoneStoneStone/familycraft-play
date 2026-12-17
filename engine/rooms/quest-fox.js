@@ -64,7 +64,9 @@ export class FoxQuest {
   // kart looks: fitted parts solid, the next one glowing, later ones faint
   paint(){ PARTS.forEach((p, i) => this.kart.userData.parts[p.id].traverse(o => { if (!o.isMesh) return; const solid = i < this.s.stage; o.material = solid ? o.userData.solid : i === this.s.stage && this.s.accepted ? this.glow : this.ghost; o.castShadow = solid && o.userData.shadow; })); }
   goal(){ const s = this.s; if (this.batOn()) return this.batGoal(); if (s.stage >= 3 || !s.accepted) return '';   /* open world (owner 2026-12-03): the sign shows only a quest the player took, never 'go talk to...' */ const p = this.part(); return this.w('g_' + p.id, { a: Math.min(this.have(), p.n()), b: p.n() }); }
-  refresh(){ if (this.g.hud && !(performance.now() < (this.factUntil || 0))) this.g.hud.say(this.goal()); this.btnKey = ''; }   // a pickup never cuts the fun-fact sign short
+  // the one goal sign: this quest's goal first, else Beaver's (bug 2026-12-17: an empty fox goal wiped Beaver's sign on every pickup and reload)
+  line(){ const B = this.g.room && this.g.room.beaver; return this.goal() || (B && B.goal()) || ''; }
+  refresh(){ if (this.g.hud && !(performance.now() < (this.factUntil || 0))) this.g.hud.say(this.line()); this.btnKey = ''; }   // a pickup never cuts the fun-fact sign short
   card(id, extra){ return Object.assign({ face: FACE[id], text: this.w(id), voice: 'quest/' + id }, extra); }   // voice: <npc voice>/quest/<id>-<th|en>.mp3 (ElevenLabs, 2026-12-05; battery lines B*/H*/J1 2026-12-17, voice 'FamilyCraft - จิ้งจอกซิ่ง')
   // what is still missing decides the hint: no logs and no planks -> chop; logs in the bag -> craft; stone -> dig
   hint(){ const p = this.part(), inv = this.g.inv; if (p.item === 'stone') return 'T3'; return inv.count('log') > 0 ? 'T2' : 'T1'; }
@@ -120,7 +122,7 @@ export class FoxQuest {
     // the bouncing marker shows where to go next: the tree or rock to gather from, or the kart when the items are ready
     let at = null; if (bat && !g.talking) at = this.batMark(); else if (s.accepted && p && !g.talking){ const ready = this.have() >= p.n(), W = g.world;
       if (ready) at = [K.x, K.y + 1.5, K.z]; else { const c = p.item === 'stone' ? this.spots.rock : g.inv.count('log') ? null : this.spots.tree; if (c) at = [W.wx(c[0]), W.top(c[0], c[1]) + (p.item === 'stone' ? .6 : 1.2), W.wx(c[1])]; } }
-    if ((this.sayT = (this.sayT || 0) + dt) > 1){ this.sayT = 0; const h = document.getElementById('hint'); if (h && h.style.opacity === '0' && !g.talking) g.hud.say(this.goal()); }   // after a passing message fades, the goal comes back
+    if ((this.sayT = (this.sayT || 0) + dt) > 1){ this.sayT = 0; const h = document.getElementById('hint'); if (h && h.style.opacity === '0' && !g.talking) g.hud.say(this.line()); }   // after a passing message fades, the goal comes back
     this.mark.visible = !!at; if (at){ this.mark.position.set(at[0], at[1] + Math.sin(t * 4) * .14, at[2]); this.mark.rotation.y = t * 2; }
   }
   // ---- the battery step (owner 2026-12-16, S1): gather iron + copper, make a simple cell at the bench, fit it, complete the circuit, lamps on

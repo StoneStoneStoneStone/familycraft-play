@@ -49,6 +49,7 @@ export class BeaverQuest {
   goal(){ const s = this.s; if (s.stage >= 3 || !s.accepted) return '';   /* open world (owner 2026-12-03): no sign until the player takes the job */ const p = this.part(); return this.w('g_' + p.id, { a: Math.min(this.have(), p.n()), b: p.n() }); }
   // the fox quest owns the goal line until its kart is built; after that Beaver's goal shows when he has something to ask
   refresh(){ this.btnKey = ''; }
+  sign(){ const F = this.g.room && this.g.room.fox; this.g.hud.say(F ? F.line() : this.goal()); }   // one shared goal sign (fox first, then Beaver), so finishing here never blanks a fox job
   card(id, extra){ return Object.assign({ face: FACE[id], text: this.w(id), voice: 'quest/' + id }, extra); }   // voice: <npc voice>/quest/<id>-<th|en>.mp3 (ElevenLabs, 2026-12-05)
   hint(){ return { planks: 'T1', stone: 'T2', rope: 'T3' }[this.part().item]; }
   script(){
@@ -58,7 +59,7 @@ export class BeaverQuest {
     return this.have() >= this.part().n() ? [this.card('D0')] : [this.card('R1'), this.card(this.hint())];
   }
   accept(){ const s = this.s; s.accepted = true; s.t0 = Date.now(); if (this.hasPlan()){ this.g.inv.remove('plan_beaver', 1); this.g.bus.emit('inv', { gained: -1, slot: -1 }); } this.g.track('beaver_offer_answered', { answer: 'help' });
-    this.paint(); this.g.hud.say(this.goal()); this.g.saveSoon(); return [this.card('A1'), ...(this.have() >= this.part().n() ? [this.card('D0')] : [this.card(this.hint())])]; }
+    this.paint(); this.sign(); this.g.saveSoon(); return [this.card('A1'), ...(this.have() >= this.part().n() ? [this.card('D0')] : [this.card(this.hint())])]; }
   near(){ const P = this.g.player.body, K = this.shop.position; return Math.hypot(P.x - K.x, P.z - K.z) < TUNING.beaverQuest.deliveryRange; }
   fit(){
     const g = this.g, s = this.s, p = this.part(); if (!p || !s.accepted || g.talking || !this.near()) return; const need = p.n(), have = this.have();
@@ -67,7 +68,7 @@ export class BeaverQuest {
     g.particles.burst(this.shop.position.clone().add(new THREE.Vector3(0, .8, 0)), { color: '#ffc94d', shape: 'star', n: 14, speed: 3 });
     g.track('beaver_delivery', { slot: p.id }); const cards = [this.card(p.done)];
     if (s.stage >= 3){ cards.push(this.card('F1'), this.card('F2')); g.sound.play('star'); g.track('beaver_workshop_completed', { elapsed_since_accept_s: Math.round((Date.now() - s.t0) / 1000) }); }
-    g.hud.say(this.goal()); g.saveSoon(); g.save && g.save(); g.npcs.say(this.npc, cards);
+    this.sign(); g.saveSoon(); g.save && g.save(); g.npcs.say(this.npc, cards);
   }
   // wage from the bridge page: story jobs pay on their first pass only, the daily job once per calendar day (both bands share one daily flag)
   paid(r){
