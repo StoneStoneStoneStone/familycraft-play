@@ -28,10 +28,14 @@ try {
 
   // idsStable: every block that existed keeps its number; fruit_leaves is appended at the end
   const OLD = ['air', 'grass', 'soil', 'stone', 'log', 'planks', 'leaves', 'sand', 'brick', 'gold', 'bedrock', 'bed', 'farmland', 'farmwet', 'iron_ore', 'copper_ore', 'silver_ore', 'diamond_ore',
-    'packed_trail', 'ochre_clay', 'moss_turf', 'pebble_bed', 'basalt', 'shell_limestone', 'chalk_sand', 'ripple_sand', 'boat_deck', 'coal_ore', 'lava', 'hay'];
+    'packed_trail', 'ochre_clay', 'moss_turf', 'pebble_bed', 'basalt', 'shell_limestone', 'chalk_sand', 'ripple_sand', 'boat_deck', 'coal_ore', 'lava', 'hay',
+    'torch', 'lantern', 'campfire', 'candle', 'mine_rock', 'mine_floor', 'rubble',
+    'door_lc0', 'door_lc1', 'door_lc2', 'door_lc3', 'door_lo0', 'door_lo1', 'door_lo2', 'door_lo3',
+    'door_uc0', 'door_uc1', 'door_uc2', 'door_uc3', 'door_uo0', 'door_uo1', 'door_uo2', 'door_uo3',
+    'gate_c0', 'gate_c1', 'gate_c2', 'gate_c3', 'gate_o0', 'gate_o1', 'gate_o2', 'gate_o3', 'window_0', 'window_1', 'fence'];
   const ids = JSON.parse(await run(A, `return JSON.stringify(BLOCKS.map(b => b.id))`));
   D.ids = ids.slice(OLD.length).join(',');
-  C.idsStable = OLD.every((id, i) => ids[i] === id) && ids[OLD.length] === 'fruit_leaves'
+  C.idsStable = ids.length === OLD.length + 1 && OLD.every((id, i) => ids[i] === id) && ids.at(-1) === 'fruit_leaves'
     && await run(A, `const f = BLOCKS[BLOCK.fruit_leaves], l = BLOCKS[BLOCK.leaves]; return f.hard === l.hard && f.tool === l.tool && f.drop === l.drop && f.solid`);
 
   // migrate: a fresh island has 3 ripe apple trees; an old island (no flag) gets them once; reloading the saved island converts nothing again
@@ -55,7 +59,8 @@ try {
   const sh = JSON.parse(await run(A, `const { harvestAction } = await import(new URL('engine/world/harvest.js', location.href).href);
     const I = g.inv; I.slots[0] = { id: 'shovel', n: 1, u: 99 }; I.select(0); standBy(2); const [x, y, z] = trunk(2); P.target = { x, y, z, n: [1, 0, 0] };
     const kind = harvestAction(P).kind; g.hud.mainButton?.(); const face = document.getElementById('bMine')?.dataset.kind;
-    await wait(2500); spy(); const leaves0 = fruitIn(2), old = new Set(g.drops.list.map(d => d.uid)); const a0 = g.inv.count('apple'); P.action = null; P.use();
+    await wait(2500); for (const d of g.drops.list.filter(d => d.id === 'apple')) g.drops.remove(d.uid);   /* the migrate step's tree-0 apples can still be flying in on a slow game clock: only this shake's apples count */
+    spy(); const leaves0 = fruitIn(2), old = new Set(g.drops.list.map(d => d.uid)); const a0 = g.inv.count('apple'); P.action = null; P.use();
     /* the apples fall, bounce and roll in sight before they fly in: sample them every 50 ms */
     const t0 = performance.now(), seen = { firstSpawn: null, landed: 0, gone: null, minDrop: 9 }; let ys = {};
     while (performance.now() - t0 < 3500){ const ap = g.drops.list.filter(d => d.id === 'apple' && d.to === N.id && !old.has(d.uid)), ms = performance.now() - t0;
@@ -128,9 +133,15 @@ try {
   C.capCount = cap.n1 > 3 && cap.n1 <= 12 && cap.saved === cap.n1 && cap.same && cap.ripe0 === false && cap.fruit0 === 0 && cap.flag === 1;
   // heldFull: an addressed apple (wait 1.2) reaching an owner whose bag is full stays addressed for 3 s at the owner (hold timer is not the start delay)
   const hf = JSON.parse(await run(A, `const B = g.player.body, add = g.inv.add; g.inv.add = () => false;
-    const d = g.drops.spawn("apple", B.x + 1.5, B.y + 2, B.z, { n: 1, to: N.id, pop: false, wait: 1.2 }); const t0 = performance.now(); let at = null, lost = null;
-    while (performance.now() - t0 < 7000){ const dist = Math.hypot(B.x - d.body.x, B.z - d.body.z); if (at === null && dist < .55) at = performance.now() - t0;
-      if (d.to === null && lost === null){ lost = performance.now() - t0; break; } await new Promise(r => setTimeout(r, 50)); }
+    const d = g.drops.spawn("apple", B.x + 1.5, B.y + 2, B.z, { n: 1, to: N.id, pop: false, wait: 1.2 });
+    // Use the same clock as Drops.update, sampling each frame even with three game tabs open.
+    const start = g.roomTime, deadline = performance.now() + 30000; let at = null, lost = null;
+    while (g.roomTime - start < 7 && performance.now() < deadline){
+      const ms = (g.roomTime - start) * 1000;
+      if (at === null && Math.hypot(B.x - d.body.x, B.z - d.body.z) < .55) at = ms;
+      if (d.to === null){ lost = ms; break; }
+      await new Promise(requestAnimationFrame);
+    }
     g.inv.add = add; g.drops.remove(d.uid); return JSON.stringify({ at, lost })`));
   D.held = JSON.stringify(hf);
   C.heldFull = hf.at !== null && hf.lost !== null && hf.lost - hf.at >= 2900;

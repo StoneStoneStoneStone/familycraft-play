@@ -9,12 +9,15 @@ const browser = await puppeteer.launch({ executablePath: '/Applications/Google C
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 844, height: 390 });
-  const open = async () => {
-    await page.goto(url, { waitUntil: 'load', timeout: 90000 });
+  // Only the first visit may clear fc-save2-home. Later visits load the prepared save.
+  const resume = new URL(url);
+  resume.searchParams.delete('fresh');
+  const open = async (target = resume.href) => {
+    await page.goto(target, { waitUntil: 'load', timeout: 90000 });
     await page.waitForFunction(() => window.__g?.player?.model && window.__g?.roomTime > 0, { timeout: 90000 });
   };
   await page.evaluateOnNewDocument(() => { if (!sessionStorage.getItem('cardTestBooted')){ sessionStorage.setItem('cardTestBooted', '1'); localStorage.removeItem('fc-cards'); localStorage.removeItem('fc-save2-home'); } });
-  await open();
+  await open(url);
   const results = await page.evaluate(async () => {
     const { CROPS } = await import('./engine/world/farm.js');
     const { BLOCK } = await import('./engine/world/voxel.js');

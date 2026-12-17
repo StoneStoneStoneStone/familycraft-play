@@ -9,11 +9,15 @@ const browser = await puppeteer.launch({ executablePath: '/Applications/Google C
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 720 });
-  const open = async () => {
-    await page.goto(url, { waitUntil: 'networkidle0', timeout: 90000 });
+  // Only the first visit may clear fc-save2-home. Later visits load the prepared save.
+  const resume = new URL(url);
+  resume.searchParams.delete('fresh');
+  // A resumed save never reaches networkidle0 on main either (no request stays open), so later visits wait for load + the game clock.
+  const open = async (target = resume.href) => {
+    await page.goto(target, { waitUntil: target === url ? 'networkidle0' : 'load', timeout: 90000 });
     await page.waitForFunction(() => window.__g?.player?.model || window.__g?.roomTime > 0);
   };
-  await open();
+  await open(url);
   const results = await page.evaluate(async () => {
     const THREE = await import('three');
     const items = await import('./engine/items/items.js'), { ITEMS, RECIPES, TOOL_TIERS } = items;
@@ -21,7 +25,16 @@ try {
     const { BLOCK } = await import('./engine/world/voxel.js');
     const tuning = await import('./engine/data/tuning.js'), { TUNING } = tuning;
     const { heldMesh } = await import('./engine/entity/character.js');
-    const g = window.__g, P = g.player, F = g.farm, I = g.inv, W = g.world, wait = ms => new Promise(r => setTimeout(r, ms));
+    const g = window.__g, P = g.player, F = g.farm, I = g.inv, W = g.world;
+    // Swing contact, movement and drop timers use the capped game clock. A slow frame
+    // can consume much more wall time than the 50 ms that the game advances.
+    const wait = async ms => {
+      const end = g.roomTime + ms / 1000, deadline = performance.now() + 15000;
+      while (g.roomTime < end){
+        if (performance.now() > deadline) throw new Error('Game clock stalled during harvest');
+        await new Promise(requestAnimationFrame);
+      }
+    };
     { const { cards } = await import('./engine/data/cards.js'); for (const id of ['carrot', 'corn', 'tomato', 'waterspinach']) for (const k of ['', '_giant']) cards.own('crop_' + id + k); }   /* cards already owned: no first-find lift or card interrupts these harvest checks (harvest-card covers that) */
     const checks = {}, detail = {};
     const MATS = ['wood', 'stone', 'iron', 'copper', 'silver', 'gold', 'diamond'], ids = MATS.map(m => m === 'wood' ? 'sickle' : 'sickle_' + m);
@@ -204,7 +217,8 @@ try {
     detail.guestFeedback = [asked?.kind, rustleEarly, unchanged, rustleLate].join(',');
     // fix round: a guest's pull answered 400 ms later (ping): the produce goes from his hands into the bag, never pops from the plot
     clearDrops(); clearBag(); hold(null); const lc = crop(20, 52, 'carrot'); stand(19, 52); aimAt(lc); await wait(200); sent.length = 0; P.action = null; P.use();
-    await wait(400); const pulledGone = !P.action || P.action.type !== 'pick';
+    for (let i = 0; i < 40 && P.action?.type === 'pick'; i++) await wait(50);   /* the answer lands just after the pull ends (game clock), inside the ~1 s wall-clock hand window */
+    const pulledGone = !P.action || P.action.type !== 'pick';
     g.net.recv({ k: 'farm', f: 'hostH', x: 20, y: Y, z: 52, w: 'crop', ty: 'carrot', st: -1 });
     const lp = W.center(20, Y + 1, 52); g.net.recv({ k: 'drop', f: 'hostH', uid: 'hLag1', id: 'carrot', n: 2, x: lp.x, y: lp.y, z: lp.z, to: g.net.id });
     const ld = g.drops.list.find(d => d.uid === 'hLag1'), heldAtSpawn = !!ld && ld.holdT > 0 && !ld.m.visible;
