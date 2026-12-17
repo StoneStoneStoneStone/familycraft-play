@@ -10,7 +10,9 @@ const ready = async () => { await p.waitForFunction(() => window.__g && window._
 const roomIs = async id => { try { await p.waitForFunction(id => window.__g && window.__g.room && window.__g.room.id === id && window.__g.player.model, { timeout: 30000 }, id); await W(2000); return true; } catch { return false; } };
 const put = (id, n) => p.evaluate((id, n) => { const I = window.__g.inv, have = I.count(id); if (have > n) I.remove(id, have - n); else if (have < n) I.add(id, n - have, true); }, id, n);
 try {
-  await p.goto('http://localhost:8787/game.html?debug&fresh', { waitUntil: 'networkidle0', timeout: 90000 }); await ready();
+  const fresh = new URL(process.env.URL || 'http://127.0.0.1:8901/game.html?debug&fresh'), reload = new URL(fresh);
+  reload.searchParams.delete('fresh');
+  await p.goto(fresh.href, { waitUntil: 'networkidle0', timeout: 90000 }); await ready();
   C.noCaveRing = await p.evaluate(() => window.__g.room.caveRing === undefined);
   C.notBuiltAtStart = await p.evaluate(() => window.__g.room.boatBuilt === false);
   await put('planks', 11); await put('rope', 3);
@@ -19,7 +21,7 @@ try {
   C.builds = await p.evaluate(async () => { const g = window.__g; g.room.tryBuildBoat(g); return g.room.boatBuilt === true && g.inv.count('planks') === 0 && g.inv.count('rope') === 0; });
   C.boatAtDock = await p.evaluate(() => { const g = window.__g, W = g.world, R = g.room, m = R.boat; return !!m && Math.abs(m.position.x - W.wx(90)) < .6 && Math.abs(m.position.z - (W.wx(82) + .5)) < .6 && !!R.boatRing; });
   if (process.argv[2]){ await p.evaluate(() => { const g = window.__g, W = g.world, B = g.player.body; B.x = W.wx(83); B.z = W.wx(82) + .5; B.y = W.top(83, 82) + .01; g.cam.yaw = -Math.PI / 2 - .5; g.player.face = Math.PI / 2; }); await W(1200); await p.screenshot({ path: process.argv[2], type: 'jpeg', quality: 85 }); }
-  await p.evaluate(() => window.__g.save()); await p.goto('http://localhost:8787/game.html?debug', { waitUntil: 'networkidle0' }); await ready();
+  await p.evaluate(() => window.__g.save()); await p.goto(reload.href, { waitUntil: 'networkidle0' }); await ready();
   C.keptAfterReload = await p.evaluate(() => window.__g.room.boatBuilt === true && !!window.__g.room.boat);
   /* step onto the deck: the boat sails east-southeast, then the skull island loads */
   const x0 = await p.evaluate(() => { const g = window.__g, R = g.room.boatRing, B = g.player.body; B.x = R.x; B.z = R.z; B.y = R.y + .01; B.vy = 0; return g.room.boat.position.x; });
