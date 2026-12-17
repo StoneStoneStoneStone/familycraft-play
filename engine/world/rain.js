@@ -101,7 +101,7 @@ export class Rain {
   // today's weather from the island day (same on every device); a short sign at the start of a rainy day, then a fun fact
   today(){ const d = this.g.day; return !!(d && d.on && rainy(d.d, R())); }
   tell(dt){ const g = this.g, d = g.day; if (!g.hud || !d) return;
-    if (this.want && this.toldD !== d.d){ this.toldD = d.d; this.factT = 6; g.hud.say(i18n.t('rain_day'), 5000); }
+    if (this.want && this.w > .6 && this.toldD !== d.d){   /* only once the rain is visible */ this.toldD = d.d; this.factT = 6; g.hud.say(i18n.t('rain_day'), 5000); }
     if (this.factT > 0 && (this.factT -= dt) <= 0) g.hud.say(i18n.t('rain_fact'), 6500, { icon: 'img/ui/fact-bulb.png', fact: true }); }
   // rain waters every planted cell and keeps it wet while it rains; growth runs on the room owner's device, so only it waters and shares
   soak(dt){ const g = this.g, F = g.farm, W = g.world; if (!F || !W || this.w < .5 || (g.net && g.net.guest) || (this.soakT = (this.soakT || 0) - dt) > 0) return; this.soakT = 1;

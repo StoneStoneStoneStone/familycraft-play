@@ -231,7 +231,7 @@ export class Hud {
       $('hint').dataset.vaultGoal = 'true';
     } else { clearInterval(this.pageT); $('hint').style.opacity = 0; }
   }
-  say(text, ms = 0, { icon, title, plain, fact } = {}){ if (!text) return this.hideHint();   /* empty = no sign, never a bare plank */
+  say(text, ms = 0, { icon, title, plain, fact } = {}){ if (!text){ if (performance.now() < (this.holdUntil || 0)) return; return this.hideHint(); }   /* empty = no sign, never a bare plank; but a goal refresh with no goal never cuts a timed message (rain sign, fun fact) short: it ends by itself */
     const h = $('hint'), parts = [];
     delete h.dataset.vaultGoal;
     if (document.body.classList.contains('vault-ui')){
@@ -248,9 +248,10 @@ export class Hud {
     clearTimeout(this.sayT); clearInterval(this.pageT); this.fitSign();
     const per = ms ? Math.max(3200, ms / pages.length) : 4500; let i = 0;
     if (pages.length > 1) this.pageT = setInterval(() => { i = (i + 1) % pages.length; if (ms && i === 0) return clearInterval(this.pageT); tx.textContent = pages[i]; this.fitSign(); }, per);
+    this.holdUntil = ms ? performance.now() + Math.max(ms, per * pages.length) : 0;
     if (ms) this.sayT = setTimeout(() => { clearInterval(this.pageT); this.restoreDungeonGoal(); }, ms > per * pages.length ? ms : per * pages.length);
     this.watchSign(); }
-  hideHint(ms = 0){ clearTimeout(this.sayT); this.sayT = setTimeout(() => { clearInterval(this.pageT); this.restoreDungeonGoal(); }, ms); }
+  hideHint(ms = 0){ this.holdUntil = 0; clearTimeout(this.sayT); this.sayT = setTimeout(() => { clearInterval(this.pageT); this.restoreDungeonGoal(); }, ms); }
   // keep the sign in the free gap between the left HUD (player card) and the right HUD (coins, clock, map), and below them when the gap is too small
   fitSign(){ const h = $('hint'); if (!h) return; this.fitKey = innerWidth + 'x' + innerHeight + document.body.classList.contains('talking'); if (document.body.classList.contains('talking')) return;   /* the HUD is hidden while talking: measure after, watchSign refits */ for (const k of ['max-width', 'left', 'top']) h.style.removeProperty(k);
     const vw = innerWidth, M = 10, obs = ['pcard', 'coins', 'stars', 'clock', 'set', 'gear', 'togChip'].map(id => $(id)).concat([...document.querySelectorAll('.mm-mini,.mm-tucked')])
