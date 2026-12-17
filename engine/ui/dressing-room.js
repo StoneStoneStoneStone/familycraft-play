@@ -12,6 +12,8 @@ import { profiles, ROLES, NAME_MAX, cleanName } from '../data/profiles.js';
 import { TUNING } from '../data/tuning.js';
 import { i18n } from '../core/i18n.js';
 
+import { SCHOOL_YEARS } from '../core/school-year.js';
+
 const W = {
   th: { who: 'ใครเล่นอยู่?', whoSub: 'แตะรูปของคุณเพื่อเริ่ม', kid: 'ลูก', addKid: 'เพิ่มลูก', pickKid: 'ลูกชายหรือลูกสาว?', back: 'กลับ', done: 'เสร็จแล้ว',
         catBody: 'ตัวละคร', catName: 'ชื่อ', catHat: 'หมวก', catGear: 'อุปกรณ์', catFash: 'แฟชั่น', all: 'ทั้งหมด', fTop: 'เสื้อ', fShoes: 'รองเท้า', gearInfo: 'ได้จากการชนะบอสและช่วย NPC มีพลังจริง', fashInfo: 'ซื้อด้วยเหรียญ ใส่สวย ไม่เพิ่มพลัง', soonItem: 'เร็ว ๆ นี้', from: 'ได้จาก', price: 'ราคา', coinsW: 'เหรียญ', buyNote: 'ซื้อได้ที่ร้านแต่งตัว', emptyChip: 'ของหมวดนี้กำลังมา เร็ว ๆ นี้', ok: 'ตกลง', catVoice: 'เสียง', drag: 'ลากเพื่อหมุน', tap: 'แตะเพื่อลอง', bare: 'ไม่ใส่หมวก', locked: 'ได้จากภารกิจ', isNew: 'ใหม่',
@@ -178,6 +180,69 @@ function shell(){
 }
 function modal(html){ const m = ROOT.querySelector('.dr-modal'), c = m.querySelector('.dr-card'); c.innerHTML = html; m.hidden = false; return { m, c, close: () => { m.hidden = true; c.innerHTML = ''; } }; }
 
+const YEAR_WORDS = {
+  th: ['เลือกชั้นเรียนของลูก', 'ให้ผู้ปกครองเลือก · ปรับได้ทุกเมื่อ', 'โปรไฟล์หลังบันทึก', 'ชั้นเรียนในอังกฤษ', 'อายุ', 'บันทึก', 'เกมจะปรับคำถามบอสและปริศนาตามชั้นเรียน', 'ชั้นเรียน'],
+  en: ['Choose your child’s school year', 'For parents · Change anytime', 'Profile preview', 'School year in England', 'Ages', 'Save', 'Boss quizzes and puzzles match their school year.', 'School year']
+};
+const yearLabel = year => year === 'R' ? 'Reception' : year ? 'Year ' + year.slice(1) : YEAR_WORDS[i18n.lang][7];
+
+function pickSchoolYear(profile, canBack = true){
+  return new Promise(resolve => {
+    let year = profile.year;
+    const M = modal('');
+    M.c.classList.add('school-year-card');
+    M.c.setAttribute('role', 'dialog');
+    M.c.setAttribute('aria-modal', 'true');
+    M.c.setAttribute('aria-labelledby', 'school-year-heading');
+    const finish = value => {
+      ROOT.removeEventListener('relang', draw);
+      M.c.classList.remove('school-year-card');
+      for (const attr of ['role', 'aria-modal', 'aria-labelledby']) M.c.removeAttribute(attr);
+      M.close();
+      resolve(value);
+    };
+    const draw = () => {
+      const [heading, guide, preview, curriculum, age, save, effect] = YEAR_WORDS[i18n.lang];
+      M.c.innerHTML = `<aside><b>${preview}</b><img src="${ROLES[profile.role].pic}" alt=""><strong>${yearLabel(year)}</strong>
+        <b>${esc(profiles.label(profile, i18n.lang))}</b><span>${curriculum}</span></aside>
+        <section><h2 id="school-year-heading">${heading}</h2><p>${guide}</p>
+        <div class="school-year-tiles">${SCHOOL_YEARS.map((value, i) => `<button type="button" data-year="${value}" aria-pressed="${year === value}" aria-label="${yearLabel(value)}, ${age} ${i + 4}–${i + 5}"><b>${value}</b><span>${age} ${i + 4}–${i + 5}</span></button>`).join('')}</div>
+        <footer><span>${effect}</span>${canBack ? `<button type="button" data-year-back>${t('back')}</button>` : ''}<button type="button" data-year-save ${year ? '' : 'disabled'}>${save}</button></footer></section>`;
+      for (const button of M.c.querySelectorAll('[data-year]')) button.onclick = () => {
+        year = button.dataset.year;
+        draw();
+        M.c.querySelector('[aria-pressed="true"]').focus();
+      };
+      const back = M.c.querySelector('[data-year-back]');
+      if (back) back.onclick = () => finish(null);
+      M.c.querySelector('[data-year-save]').onclick = () => finish(year);
+    };
+    ROOT.addEventListener('relang', draw);
+    draw();
+    M.c.querySelector('[aria-pressed="true"], [data-year]').focus();
+  });
+}
+
+export function mountSchoolYear(game){
+  game.profile = profiles.active();
+  game.ensureSchoolYear = () => {
+    const profile = game.profile;
+    if (!profile || !KIDS.includes(profile.role) || profile.year) return;
+    if (game.schoolYearPending) return game.schoolYearPending;
+    const R = shell(), hidden = R.hidden, dressing = game.dressing;
+    R.hidden = false;
+    game.dressing = true;
+    game.schoolYearPending = pickSchoolYear(profile, false).then(year => {
+      game.profile = { ...profile, year };
+      game.profile = profiles.put(game.profile, false) || game.profile;
+      R.hidden = hidden;
+      game.dressing = dressing;
+      game.schoolYearPending = null;
+    });
+    return game.schoolYearPending;
+  };
+}
+
 // ---------------------------------------------------------------- picker
 function frame({ pic, pics, label, cls = '', id, badge }){
   const img = pics ? `<span class="dr-duo">${pics.map(p => `<img src="${p}" alt="" draggable="false">`).join('')}</span>` : pic ? `<img src="${pic}" alt="" draggable="false">` : `<span class="dr-plus">${PLUS}</span>`;
@@ -201,6 +266,20 @@ export function choosePlayer(){
       if (!kids.length) out.push(frame({ pics: [ROLES.son.pic, ROLES.daughter.pic], label: t('kid'), id: 'new:kid', cls: 'invite' }));
       out.push(frame({ label: t('addKid'), id: 'new:kid', cls: 'add' }));
       const row = P.querySelector('.dr-row'); row.innerHTML = out.join('');
+      for (const p of kids){
+        const portrait = Array.from(row.querySelectorAll('.dr-pf')).find(button => button.dataset.id === p.id);
+        const group = el('<div class="school-year-profile"></div>');
+        portrait.before(group);
+        group.append(portrait);
+        const badge = el('<button type="button" class="school-year-badge"></button>');
+        badge.textContent = yearLabel(p.year);
+        badge.onclick = async () => {
+          const year = await pickSchoolYear(p);
+          if (year) profiles.put({ ...p, year }, false);
+          draw();
+        };
+        group.append(badge);
+      }
       row.querySelectorAll('.dr-pf').forEach(b => b.onclick = () => go(b.dataset.id));
       void has;
     };
@@ -209,6 +288,10 @@ export function choosePlayer(){
       if (id.startsWith('new:')){ let role = id.slice(4); if (role === 'kid') role = await pickKid(); if (!role) return; p = profiles.make(role); isNew = true; }
       else p = profiles.get(id);
       if (!p) return;
+      if (isNew && KIDS.includes(p.role)){
+        p.year = await pickSchoolYear(p);
+        if (!p.year) return;
+      }
       P.hidden = true; R.removeEventListener('relang', draw);
       const saved = await openRoom(p, { isNew, from: 'start' });
       if (saved){ R.hidden = true; done(saved); }
@@ -315,6 +398,7 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
 // while the start screen or the room is open (game.dressing), and the chosen look is put on the player once both are ready.
 export async function applyToGame(game, p){
   if (!game.player || !p) return;
+  game.profile = p;
   const base = ROLES[p.role].base(), i = CHARACTERS.findIndex(c => c.id === base);
   if (i >= 0 && (!game.player.avatar || game.player.avatar.id !== base)) await game.setAvatar(i, false);
   else if (game.player.model) wear(game.player.model, game.player.model.userData.bones, p.wear.hat || null);
@@ -322,7 +406,7 @@ export async function applyToGame(game, p){
 }
 export function mountStart(game, ready){
   SND = game.sound || null; game.dressing = true;
-  choosePlayer().then(async p => { game.track && game.track('profile_play', { role: p.role }); await ready; game.dressing = false; await applyToGame(game, p); });
+  choosePlayer().then(async p => { game.track && game.track('profile_play', { role: p.role }); await ready; await applyToGame(game, p); game.dressing = false; if (game.room.id === 'dungeon') await game.ensureSchoolYear(); });
   game.openDress = async () => {
     if (game.dressing) return; let p = profiles.active();
     if (!p){ const av = game.player.avatar && game.player.avatar.id, role = Object.keys(ROLES).find(r => ROLES[r].base() === av) || 'son'; p = profiles.make(role); }

@@ -147,4 +147,277 @@ body .npc-dlg.picking .line{font-size:26px}
 /* the talk card sits a little above the bottom edge (owner 2026-12-09: it touched the screen edge) */
 body .npc-dlg{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 
+/* pick rows breathing room (owner 2026-12-10: "Zoomy Fox's pick screen looks cramped"): the row label had a fixed width, so "Subject" touched the first chip;
+   rows and chips sat 4-6px apart. Label sizes to its word, chips get 12px between them, rows 10px, and the title and Next button get room. */
+body .npc-dlg .opts{gap:12px;flex-wrap:nowrap}
+body .npc-dlg .opts small{width:auto;min-width:3.6em;flex:none;margin-right:4px;white-space:nowrap}
+body .npc-dlg .opt{max-width:260px}
+body .npc-dlg .pick{gap:10px;margin-top:12px}
+body .npc-dlg.picking .row{margin-top:14px}
+@media (max-height:500px){
+  body .npc-dlg .opts{gap:10px} body .npc-dlg .pick{gap:9px;margin-top:9px} body .npc-dlg.picking .row{margin-top:10px}
+}
+@media (max-width:720px) and (orientation:portrait){ body .npc-dlg .opts{flex-wrap:wrap;gap:6px} body .npc-dlg .opts small{width:100%;margin:0} }
+
+/* Bone Bud · Dungeon lectern */
+body:has(> .bonebud-dialogue) :is(.hud,#joy,#act,#bossbar,.explore-hud,.explore-target,.mm-root,#swap,#cross,.floaters){visibility:hidden!important;pointer-events:none}
+.bonebud-dialogue,.bonebud-short {
+
+    --sun: #FFC94D;
+    --oak: #B57A4E;
+    --cream: #F5E6D3;
+    --ink: #3A1F08;
+    --berry: #E5484D;
+    --leaf: #6BAF5D;
+    --teal: #2FB39E;
+    --sky: #A7D8FF;
+    --brass: #A96D32;
+    --oak-deep: #573014;
+    --oak-mid: #774623;
+    --line: clamp(22px, 2.585vw, 30.8px);
+    --question: clamp(24.2px, 2.915vw, 35.2px);
+    --choice: clamp(22px, 2.31vw, 28.6px);
+    --name: clamp(22px, 2.2vw, 26.4px);
+    --title: clamp(28.6px, 3.3vw, 39.6px);
+    --pad: clamp(15.4px, 1.98vw, 24.2px);
+    --gap: clamp(11px, 1.54vw, 18.7px);
+    --rim: 3px;
+    --icon: clamp(70.4px, 16.5vh, 101.2px);
+    --icon-well: calc(var(--icon) + 12px);
+    --tap: clamp(61.6px, 11vh, 70.4px);
+    --number: clamp(33px, 3.74vw, 46.2px);
+    --grain: repeating-linear-gradient(176deg, transparent 0 7px, #3A1F0814 8px 9px, transparent 10px 16px);
+    --wood: var(--grain), linear-gradient(167deg, var(--oak), var(--brass) 54%, var(--oak-mid));
+    font: 500 16px/1.35 Fredoka, Mitr, sans-serif;
+    color: var(--ink);
+
+  box-sizing:border-box;
+  position:fixed;
+  z-index:38;
+}
+.bonebud-dialogue {
+  inset:0; display:grid; place-items:center;
+  background:radial-gradient(ellipse at 48% 43%, #3A1F0819, #3A1F08B8);
+  backdrop-filter:blur(7px);
+}
+.bonebud-dialogue *,.bonebud-dialogue *::before,.bonebud-short * {box-sizing:border-box}
+.bonebud-dialogue :is(h1,p),.bonebud-short p {margin:0}
+.bonebud-dialogue button,.bonebud-short button {font:inherit;color:inherit;cursor:pointer}
+.bonebud-dialogue button:disabled {cursor:default;opacity:1}
+.bonebud-dialogue button:focus-visible,.bonebud-short button:focus-visible {outline:3px solid var(--teal);outline-offset:2px}
+.bonebud-dialogue .scene {
+    position: relative;
+    margin-inline: auto;
+    width: min(98vw, 1045px);
+  }
+.bonebud-dialogue .frame, .bonebud-dialogue .plank, .bonebud-dialogue .nameplate {
+    border: var(--rim) solid var(--ink);
+    background: var(--wood);
+    box-shadow: inset 0 2px #F5E6D37A, inset 0 -4px var(--oak-deep), 0 7px 0 #3A1F087A, 0 14px 28px #3A1F085C;
+  }
+.bonebud-dialogue .frame { border-radius: 24px; padding: var(--pad); position: relative; }
+.bonebud-dialogue .fasteners {
+    position: absolute; inset: 8px; pointer-events: none;
+    background:
+      radial-gradient(circle at 4px 3px, var(--cream) 1px, var(--sun) 2px, var(--brass) 4px, transparent 4.5px) top left,
+      radial-gradient(circle at 4px 3px, var(--cream) 1px, var(--sun) 2px, var(--brass) 4px, transparent 4.5px) top right,
+      radial-gradient(circle at 4px 3px, var(--cream) 1px, var(--sun) 2px, var(--brass) 4px, transparent 4.5px) bottom left,
+      radial-gradient(circle at 4px 3px, var(--cream) 1px, var(--sun) 2px, var(--brass) 4px, transparent 4.5px) bottom right;
+    background-size: 9px 9px;
+    background-repeat: no-repeat;
+  }
+.bonebud-dialogue .plank {
+    z-index: 1;
+    width: max-content;
+    padding: 4px clamp(24px, 4vw, 46px) 6px;
+    color: var(--cream);
+    background: var(--grain), linear-gradient(var(--oak-mid), var(--oak-deep));
+    font-size: var(--title);
+    font-weight: 600;
+    line-height: 1.25;
+    text-shadow: 0 2px var(--ink);
+    border-radius: 17px 17px 13px 13px;
+  }
+.bonebud-dialogue .paper {
+    background: var(--cream);
+    border: 2px solid var(--oak-deep);
+    border-radius: 15px;
+    box-shadow: inset 0 3px #B57A4E40, inset 0 -2px #B57A4E40;
+  }
+.bonebud-dialogue .portrait { display: grid; justify-items: center; align-content: end; min-width: 0; }
+.bonebud-dialogue .bust {
+    width: auto;
+    height: var(--bust);
+    aspect-ratio: 422 / 642;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 7px 7px #3A1F08A6);
+  }
+.bonebud-dialogue .nameplate {
+    position: relative;
+    width: max-content;
+    font-size: var(--name);
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.3;
+    padding: 5px 18px 7px;
+    background: linear-gradient(var(--sun), var(--oak));
+    border-radius: 11px;
+  }
+.bonebud-dialogue .action, .bonebud-dialogue .listen, .bonebud-short .listen {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: var(--tap);
+    border: var(--rim) solid var(--ink);
+    border-radius: 15px;
+    box-shadow: inset 0 2px #F5E6D3A0, inset 0 -4px #3A1F0845, 0 3px var(--oak-deep);
+  }
+.bonebud-dialogue .action { justify-self: end; padding: 0 20px; background: var(--sun); font-size: var(--choice); }
+.bonebud-dialogue .action svg, .bonebud-dialogue .listen svg, .bonebud-short .listen svg { width: 27px; height: 27px; flex: none; }
+.bonebud-dialogue .action:active, .bonebud-dialogue .listen:active, .bonebud-short .listen:active { transform: translateY(2px); }
+.bonebud-dialogue .question-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--gap);
+    padding: 7px 10px 7px var(--pad);
+    min-height: calc(var(--tap) + 18px);
+  }
+.bonebud-dialogue .listen, .bonebud-short .listen { width: var(--tap); padding: 0; background: var(--teal); }
+.bonebud-dialogue .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); margin-top: var(--gap); }
+.bonebud-dialogue .tile {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-width: 0;
+    min-height: var(--tap);
+    padding: 8px;
+    gap: 5px;
+    border: var(--rim) solid var(--ink);
+    border-radius: 17px;
+    background: linear-gradient(var(--oak-deep), var(--oak-mid));
+    box-shadow: inset 0 4px #3A1F08A0, inset 0 -2px var(--brass);
+  }
+.bonebud-dialogue .well {
+    display: grid;
+    place-items: center;
+    width: min(100%, calc(var(--icon-well) + 44px));
+    height: var(--icon-well);
+    border-radius: 12px;
+    background: radial-gradient(ellipse, var(--oak-mid), var(--oak-deep));
+    box-shadow: inset 0 3px 6px #3A1F08A0;
+  }
+.bonebud-dialogue .well img { width: calc(var(--icon) + 10px); height: calc(var(--icon) + 10px); object-fit: contain; filter: drop-shadow(0 4px 4px #3A1F0899); }
+.bonebud-dialogue .tile-label {
+    width: 100%;
+    padding: 2px 4px 4px;
+    font-size: var(--choice);
+    line-height: 1.25;
+    border: 2px solid var(--ink);
+    border-radius: 9px;
+    background: var(--cream);
+    box-shadow: inset 0 -3px #B57A4E55;
+  }
+.bonebud-dialogue .numbers .tile { min-height: clamp(92px, 22vh, 136px); }
+.bonebud-dialogue .numbers .tile-label {
+    display: grid;
+    place-items: center;
+    padding: 4px;
+    min-height: 56px;
+    font: 600 var(--number)/1.1 Fredoka, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+.bonebud-dialogue .tile[data-result="right"], .bonebud-dialogue .tile[data-result="wrong"] {
+    border-color: var(--result);
+    box-shadow: inset 0 0 0 2px var(--ink), inset 0 4px #3A1F08A0, 0 0 0 2px var(--ink);
+  }
+.bonebud-dialogue .tile[data-result="right"] { --result: var(--leaf); }
+.bonebud-dialogue .tile[data-result="wrong"] { --result: var(--berry); }
+.bonebud-dialogue .tile[data-result] .tile-label { background: color-mix(in srgb, var(--result) 42%, var(--cream)); }
+.bonebud-dialogue .mark {
+    position: absolute; top: 5px; right: 5px;
+    width: var(--badge); height: var(--badge);
+    display: grid; place-items: center;
+    color: var(--ink); background: var(--result);
+    border: 2px solid var(--ink); border-radius: 50%;
+  }
+.bonebud-dialogue .mark svg { width: 75%; height: 75%; }
+.bonebud-dialogue .scene {
+    --bust: clamp(202px, 61.6vh, 378px);
+    --rail: clamp(160px, 22vw, 243px);
+    display: grid;
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--gap);
+  }
+.bonebud-dialogue .portrait { position: relative; isolation: isolate; align-self: center; padding-bottom: 4px; }
+.bonebud-dialogue .portrait::before {
+    content: ''; position: absolute; z-index: -1;
+    width: 97%; height: 66%; bottom: 17px;
+    border-radius: 50% 50% 16px 16px;
+    border: 3px solid var(--ink);
+    background: radial-gradient(ellipse at 50% 35%, var(--oak-mid), var(--oak-deep) 76%);
+    box-shadow: inset 0 0 0 6px var(--brass), inset 0 0 0 8px var(--ink), 0 6px #3A1F087A;
+  }
+.bonebud-dialogue .bust { max-width: 100%; }
+.bonebud-dialogue .nameplate { margin-top: 0; }
+.bonebud-dialogue .frame {
+    border-radius: 17px;
+    background: var(--grain), linear-gradient(155deg, var(--oak-mid), var(--oak-deep) 65%);
+    box-shadow: inset 0 0 0 5px var(--brass), inset 0 7px #F5E6D37A, 0 7px #3A1F087A, 0 14px 28px #3A1F085C;
+  }
+.bonebud-dialogue .plank {
+    position: relative;
+    margin: 0 0 -8px var(--pad);
+    background: var(--wood);
+    color: var(--ink);
+    text-shadow: 0 1px #F5E6D37A;
+    border-radius: 12px 12px 7px 7px;
+  }
+.bonebud-dialogue .quiz-frame { padding-top: calc(var(--pad) + 8px); }
+.bonebud-dialogue .question-row { border-radius: 11px; }
+.bonebud-dialogue .tile { border-radius: 12px; background: var(--wood); }
+.bonebud-dialogue .well { width: 100%; background: radial-gradient(ellipse at 50% 45%, var(--oak-mid), var(--ink)); }
+.bonebud-dialogue .tile-label { border-radius: 7px; }
+.bonebud-dialogue .action { background: var(--leaf); }
+.bonebud-dialogue {--badge:clamp(44px,8vh,60px)}
+.bonebud-dialogue .heading {display:flex;align-items:center;justify-content:space-between}
+.bonebud-dialogue .heading .next {margin:0 var(--pad) 4px 0}
+.bonebud-dialogue .line {font:500 var(--line)/1.45 Fredoka,Mitr,sans-serif;text-wrap:pretty}
+.bonebud-dialogue.npc-answers .line {font-size:var(--question);font-weight:600;line-height:1.32}
+.bonebud-dialogue:not(.npc-answers) .frame {display:grid;gap:var(--gap)}
+.bonebud-dialogue:not(.npc-answers) .question-row {padding-block:var(--pad)}
+.bonebud-dialogue .note {display:none}
+.bonebud-dialogue .tile {overflow-wrap:anywhere;white-space:normal}
+.bonebud-dialogue .tile:not(:has(img)) {min-height:clamp(92px,22vh,136px)}
+.bonebud-dialogue .tile[data-result]:not(:has(img)) {padding-top:calc(var(--badge) + 8px)}
+.bonebud-dialogue .tile[data-result] img {translate:min(0px,calc((100cqw - var(--badge) * 2 - var(--icon) - 10px)/2)) 0}
+.bonebud-dialogue .well {container-type:inline-size}
+.bonebud-dialogue .mark {animation:bonebud-pop var(--pop-time) ease-out}
+@keyframes bonebud-pop {from{transform:scale(.65)} 70%{transform:scale(1.06)} to{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.bonebud-dialogue .mark{animation:none}}
+.bonebud-short {
+  left:50%;transform:translateX(-50%);top:calc(var(--bar-end) + 7px);
+  width:min(62vw,627px);min-height:56px;display:grid;align-items:center;
+  grid-template-columns:44px minmax(0,1fr) auto;gap:10px;
+  padding:5px 9px 6px 6px;pointer-events:none;
+  font-size:var(--line);line-height:1.35;background:var(--cream);
+  border:3px solid var(--ink);border-radius:12px;
+  box-shadow:inset 0 0 0 2px var(--brass),inset 0 -4px #B57A4E70,0 3px #3A1F08A0;
+}
+.bonebud-short img {width:44px;height:44px;object-fit:cover;object-position:top;background:var(--oak);border:2px solid var(--ink);border-radius:8px}
+.bonebud-short .listen {pointer-events:auto;--tap:56px}
+@media(max-height:440px){
+  .bonebud-dialogue {--gap:10px;--pad:15px;--tap:56px}
+  .bonebud-dialogue .quiz-frame {padding-block:16px}
+  .bonebud-dialogue .question-row {padding-block:4px;min-height:68px}
+  .bonebud-dialogue .tile {padding:5px;gap:3px}
+  .bonebud-dialogue .tile-label {line-height:1.18}
+  .bonebud-dialogue .heading .next {min-height:56px;margin-bottom:0;z-index:1}
+  .bonebud-dialogue .heading {margin-bottom:-4px}
+  .bonebud-dialogue .plank {margin-bottom:0}
+}
 .npc-tag.under-hud{visibility:hidden!important}   /* over the player card / coins / clock / map: hidden, the HUD stays readable (bug 2026-12-17) */

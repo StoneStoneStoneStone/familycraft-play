@@ -48,7 +48,7 @@ export class Game {
     const sun = this.sun = new THREE.DirectionalLight('#ffe2b8', 3.4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
     Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); this.scene.add(sun, sun.target);
     const water = this.water = new THREE.Mesh(new THREE.CircleGeometry(90, 48), new THREE.MeshStandardMaterial({ color: '#0fb0dd', roughness: .25, transparent: true, opacity: .86 })); water.rotation.x = -Math.PI / 2; water.position.y = SEA; water.receiveShadow = true; this.scene.add(water);
-    const bed = new THREE.Mesh(new THREE.CircleGeometry(90, 48), clay('#ffd98a')); bed.rotation.x = -Math.PI / 2; bed.position.y = -.02; this.scene.add(bed);
+    const bed = this.seabed = new THREE.Mesh(new THREE.CircleGeometry(90, 48), clay('#ffd98a')); bed.rotation.x = -Math.PI / 2; bed.position.y = -.02; this.scene.add(bed);
     this.sound = new Sound(); this.music = new Music(this.sound); this.ambience = new Ambience(this); this.particles = new Particles(this.scene); this.floaters = new Floaters(this.camera); this.npcs = new Npcs(this); this.anim = new Animator(this.scene); this.swordFx = new SwordFx(this); this.readouts = new Readouts(this); this.nightCue = new NightCue(this);
     const $ = id => document.getElementById(id);
     { const J = TUNING.joy || {}, st = document.documentElement.style; st.setProperty('--joy-idle', J.idleOpacity ?? .4); st.setProperty('--joy-fade', (J.fadeMs ?? 180) + 'ms'); }   /* walk stick look from tuning */
@@ -57,7 +57,7 @@ export class Game {
     this.clock = new THREE.Clock(); this.saveT = 0;
     this.avatarIdx = Math.max(0, CHARACTERS.findIndex(c => { const a = store.get('fc-avatar', 'boy'); return c.id === (OLD_AVATAR[a] || a); }));
   }
-  fit(){ const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 56 : 42; this.camera.updateProjectionMatrix(); if (this.look) this.look.resize(); }
+  fit(){ const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.fov = w < h ? 56 : 42; this.camera.updateProjectionMatrix(); if (this.look) this.look.resize(); this.room?.onViewportFit?.(); }
   track(type, data){ this.telemetry.track(type, data); }
 
   async enter(room){
@@ -98,7 +98,7 @@ export class Game {
     addEventListener('pagehide', () => this.save());
     await this.setAvatar(this.avatarIdx, false);
     this.track('room_enter', { room: room.id, mode: 'solo' }); this.roomTime = 0; i18n.apply();
-    this.loop(); boot.play();
+    this.frame = this.loop.bind(this); this.frame(); boot.play();
   }
   async setAvatar(i, track = true){
     this.avatarIdx = (i + CHARACTERS.length) % CHARACTERS.length; const def = CHARACTERS[this.avatarIdx];
@@ -153,11 +153,15 @@ export class Game {
     this.player.update(dt, t, impactPaused);   /* a swing that has landed holds its contact pose through the freeze frame */ this.net.update(dt, t); this.drops.update(dt, t); this.mobs.update(dt); this.farm.update(dt, t);
     this.room.update && this.room.update(this, dt, t); this.npcs.update(dt, t);
     this.world.rebuild(); this.particles.update(dt); this.swordFx.update(dt); this.floaters.update(dt); this.readouts.update(dt); this.nightCue.update(); this.minimap && this.minimap.update(dt);
-    this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;
+    this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.hud.headTag(); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;
     this.room.boss?.camera?.(this.camera, t);
     this.room.positionChests?.();
     this.day.update(dt); this.rain.update(dt); this.ambience.update(dt); const p = this.player.body, D = this.day.dir; this.day.follow(this.camera, p); this.sun.position.set(p.x + D.x * 27, D.y * 27, p.z + D.z * 27); this.sun.target.position.set(p.x, 0, p.z);
     this.telemetry.tick(dt); if (this.saveT > 0 && (this.saveT -= dt) <= 0) this.save();
-    if (this.look.on) this.look.render(t); else this.renderer.render(this.scene, this.camera); this.swordFx.render(this.renderer); this.cam.renderHand(this.renderer); requestAnimationFrame(() => this.loop());
+    if (!this.room.shouldRender || this.room.shouldRender()){
+      if (this.look.on) this.look.render(t); else this.renderer.render(this.scene, this.camera); this.swordFx.render(this.renderer);
+      this.cam.renderHand(this.renderer);
+    }
+    requestAnimationFrame(this.frame);
   }
 }

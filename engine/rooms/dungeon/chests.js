@@ -73,6 +73,11 @@ export function showBossChest(room, first){
   const front = { x: p.x + Math.sin(face) * reach, z: p.z + Math.cos(face) * reach };
   const at = p.hits(g.world, front.x, p.y, front.z) ? p : front;
   const items = bossLoot(first).filter(item => item.n > 0);
+  if (room.quizCoins > 0){
+    const coins = items.find(item => item.id === 'coins');
+    if (coins) coins.n += room.quizCoins;
+    else items.push({ id: 'coins', n: room.quizCoins });
+  }
   if (newCard && !first) items.push({ id: 'card_bonebud', n: 1 });
   room.rewardClosed = false;
   room.rewardChest = chest(room, { x: at.x, z: at.z }, 'เปิดหีบรางวัล / Open reward chest', () => {

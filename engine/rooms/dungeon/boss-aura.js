@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BossAuraParticles } from './boss-aura-logic.js';
+import { BossAuraParticles, smokeRearShift } from './boss-aura-logic.js';
 
 function auraTexture(ember){
   const canvas = document.createElement('canvas');
@@ -20,6 +20,7 @@ function auraTexture(ember){
 
 export class BossAura {
   constructor(parent, tuning){
+    this.cameraSide = new THREE.Vector3();
     this.particles = new BossAuraParticles(tuning);
     this.smokeColor = new THREE.Color(tuning.auraSmokeColor);
     this.root = new THREE.Group();
@@ -49,24 +50,35 @@ export class BossAura {
     });
   }
 
-  drawPool(pool, sprites){
+  drawPool(pool, sprites, clearance){
     for (let i = 0; i < pool.length; i++){
       const p = pool[i], sprite = sprites[i];
       sprite.visible = p.opacity > 0;
       if (!sprite.visible) continue;
       sprite.position.set(p.x, p.y, p.z);
+      if (clearance !== undefined){
+        const { x, z } = this.cameraSide;
+        sprite.position.addScaledVector(this.cameraSide, -smokeRearShift(p, x, z, clearance));
+      }
       sprite.scale.setScalar(p.size);
       sprite.material.opacity = p.opacity;
     }
   }
 
   update(dt, model, height, visible, attack){
-    this.particles.step(dt, visible, attack);
+    this.particles.step(dt, visible, attack, height, this.bodyHalfWidth);
     this.root.visible = this.particles.active;
     if (!this.root.visible) return;
     this.root.position.copy(model.position);
     this.root.scale.setScalar(height);
-    this.drawPool(this.particles.smoke, this.smoke);
+    // Keep the whole smoke quad on the far side of the boss footprint.
+    this.camera.getWorldPosition(this.cameraSide);
+    this.root.parent.worldToLocal(this.cameraSide).sub(model.position);
+    this.cameraSide.y = 0;
+    if (this.cameraSide.lengthSq() === 0) this.cameraSide.z = 1;
+    this.cameraSide.normalize();
+    const clearance = (this.bodyHalfWidth + this.particles.tuning.auraBodyGap) / height;
+    this.drawPool(this.particles.smoke, this.smoke, clearance);
     this.drawPool(this.particles.embers, this.embers);
   }
 

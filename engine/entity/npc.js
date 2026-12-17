@@ -8,6 +8,7 @@ import { clay } from '../fx/materials.js';
 import { i18n } from '../core/i18n.js';
 import { TUNING } from '../data/tuning.js';
 import { TALK_SONGS } from '../fx/songs.js';
+import { attachHostResults } from '../ui/host-results.js';
 import { boot } from '../core/boot.js';
 
 // Where the mini-games live. In dev serve.mjs mounts ../familycraft-home at /home/; in production deploy it at the same path.
@@ -61,6 +62,22 @@ export const NPCS = {
     },
     words: { th: { talk: 'คุยกับ', pick: 'เลือกระดับงาน', subject: 'ระดับ', level: '', next: 'ต่อไป', go: 'ไปสร้างสะพาน!', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้ลุงบีเวอร์อีกนิด', wage: 'ลุงบีเวอร์จ่ายค่าแรง {n} เหรียญ', broken: 'เพิงช่างยังพังอยู่' },
              en: { talk: 'Talk to', pick: 'Pick a level', subject: 'Level', level: '', next: 'Next', go: "Let's build!", later: 'Not now', close: 'Close', closer: 'Walk a little closer to Uncle Beaver', wage: 'Uncle Beaver paid you {n} coins', broken: 'The workshop is still broken' } }
+  },
+  // Robobit + TurBot (spec docs/superpowers/specs/2026-12-02-coding-robots-design.md §4; lines design/npc-coder/robots-script.md, owner-tuned 2026-12-10).
+  // Their unlock quest (rooms/quest-robots.js) gives every card; finished, the cards end in their code room (game.html?room=code).
+  // ownAnim: the quest plays the GLB's own clips (idle, sleep, hop, win); bust + card face = img/npc/robots/robobit-<pose>.webp. No voice yet (owner's order).
+  robobit: {
+    id: 'robobit', color: '#2F5DC0', file: 'models/robobit-anim.glb', get size(){ return TUNING.robots.rabbitSize; }, th: 'โรโบบิท', en: 'Robobit', bust: 'img/npc/robots/robobit-', ext: '.webp', mapFace: 'img/npc/robots/robobit-face-greet.webp', still: true, ownAnim: true,
+    near: { th: ['หวัดดี! ดูตรงนี้ ๆ กองที่กะพริบตาได้นี่ไง!'], en: ['Hi! Over here, look! I’m the pile that blinks!'] },
+    subjects: [], levels: [], lines: { th: () => [], en: () => [] },
+    words: { th: { talk: 'คุยกับ', next: 'ต่อไป', close: 'ปิด', later: 'ไว้ก่อน', closer: 'เดินเข้าไปใกล้โรโบบิทอีกนิด' },
+             en: { talk: 'Talk to', next: 'Next', close: 'Close', later: 'Not now', closer: 'Walk a little closer to Robobit' } }
+  },
+  turbot: {
+    id: 'turbot', color: '#5E9A34', file: 'models/turbot-anim.glb', get size(){ return TUNING.robots.turtleSize; }, th: 'เทอร์บอท', en: 'TurBot', bust: 'img/npc/robots/turbot-', ext: '.webp', mapFace: 'img/npc/robots/turbot-face-greet.webp', still: true, ownAnim: true,
+    near: null, subjects: [], levels: [], lines: { th: () => [], en: () => [] },
+    words: { th: { talk: 'คุยกับ', next: 'ต่อไป', close: 'ปิด', later: 'ไว้ก่อน', closer: 'เดินเข้าไปใกล้เทอร์บอทอีกนิด' },
+             en: { talk: 'Talk to', next: 'Next', close: 'Close', later: 'Not now', closer: 'Walk a little closer to TurBot' } }
   }
 };
 
@@ -144,7 +161,7 @@ export class Npcs {
     // a tap or click on an islander's body talks to them; it is checked before the world gets the press
     game.canvas.addEventListener('pointerdown', e => { const n = this.hit(e.clientX, e.clientY); if (!n || this.talking) return; e.stopImmediatePropagation(); e.preventDefault(); this.tryTalk(n); }, true);
     addEventListener('resize', () => this.fitBust());   /* a turned phone or a resized window: the bust is fitted again */
-    addEventListener('keydown', e => { if (e.code === 'KeyE' && this.near && !this.talking && !this.g.talking && !(e.target.closest && e.target.closest('input,textarea'))) this.talk(this.near); if (e.code === 'Escape' && this.talking && !this.frameEl) this.end(); });
+    addEventListener('keydown', e => { if (e.code === 'KeyE' && this.near && !this.talking && !this.g.talking && !(e.target.closest && e.target.closest('input,textarea'))) this.talk(this.near); if (e.code === 'Escape' && this.talking && !this.frameEl && !this.talking.fixedDialogue) this.end(); });
     addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return; if (e.data.type === 'fc-race-result') this.result = e.data; if (e.data.type === 'fc-game-back') this.closeGame();
       if (e.data.type === 'fc-bridge-result' && this.onBridge) this.onBridge(e.data);   // paid by the island's beaver quest, never from msg.coins, and kept apart from the fox's race result
       if (e.data.type === 'fc-track' && typeof e.data.e === 'string') this.g.track(e.data.e, e.data.d || {}); });
@@ -188,7 +205,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
       n.t += dt; const wave = d < TUNING.npc.noticeRange && !this.talking && !n.travel && !n.def.still;
       this.greet(n, d);
       if (n.m.userData.standIn){ const b = n.m.children[0]; if (b) b.position.y = n.walking ? Math.abs(Math.sin(n.t * 9)) * .05 : Math.sin(n.t * 2) * .012; }   /* the stand-in has no bones: a hop while walking, a breath while standing */
-      else if (!n.m.userData.flat) n.anim.update(dt, { model: n.m, speed: n.walking ? (n.speed || 1.1) : 0, phase: n.t * 6, ground: true, vy: 0, action: wave ? { type: 'wave', t: n.t, dur: 99 } : null, hold: null, plainHands: true, face: n.face, t });
+      else if (!n.m.userData.flat && !n.def.ownAnim) n.anim.update(dt, { model: n.m, speed: n.walking ? (n.speed || 1.1) : 0, phase: n.t * 6, ground: true, vy: 0, action: wave ? { type: 'wave', t: n.t, dur: 99 } : null, hold: null, plainHands: true, face: n.face, t });
       if (n.def.still){ const N = TUNING.npc, r = Math.PI / 180, w = 2 * Math.PI * n.t / (N.swaySec || 3.2), seen = d < N.noticeRange && !this.talking ? 1 : 0;   /* whole-body idle: a slow side sway, and a little nod hello while someone is near */
         n.nod = (n.nod || 0) + (seen - (n.nod || 0)) * Math.min(1, dt * 3); n.m.rotation.order = 'YXZ'; n.m.rotation.z = Math.sin(w) * (N.swayDeg || 0) * r; n.m.rotation.x = n.nod * Math.max(0, Math.sin(w * 2)) * (N.nodDeg || 0) * r; }
       if (close && (!near || d < near.d)) near = { n, d };
@@ -202,6 +219,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   // called after the follow camera has moved: while talking, lift the camera to a side view that holds both faces
   frame(dt){
     const n = this.talking; if (!n) return; const g = this.g, P = g.player.body, cam = g.camera;
+    if (n.fixedDialogue) return;
     const mid = new THREE.Vector3((P.x + n.p.x) / 2, (P.y + n.p.y) / 2 + 1.15, (P.z + n.p.z) / 2), dx = n.p.x - P.x, dz = n.p.z - P.z, d = Math.hypot(dx, dz) || 1;
     const side = new THREE.Vector3(-dz / d, 0, dx / d); if (!this.side){ const a = mid.clone().addScaledVector(side, 4), b = mid.clone().addScaledVector(side, -4), ha = g.world.lineHit(mid, a), hb = g.world.lineHit(mid, b);
       this.side = (ha === null) !== (hb === null) ? (ha === null ? 1 : -1) : a.distanceToSquared(this.cam0) < b.distanceToSquared(this.cam0) ? 1 : -1; }   // the side with a clear view, else the nearer one
@@ -218,6 +236,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     this.cam0 = g.camera.position.clone(); this.camP = g.camera.position.clone(); this.camAt = new THREE.Vector3(g.player.body.x, g.player.body.y + 1, g.player.body.z);
     this.pick = { s: 0, l: 0 }; document.body.classList.add('talking'); g.music && g.music.theme && g.music.theme(TALK_SONGS[n.def.id]);   // the islander's own song while you talk g.player.mineUp && g.player.mineUp(); g.sound.play('pop'); g.track('npc_talk', { npc: n.def.id });
     const d = this.dlg = el('div', 'npc-dlg', `<img class="bust" alt=""><div class="card"><b class="who"></b><p class="line"></p><small class="note"></small><div class="pick"></div><div class="row"><button class="later"></button><button class="next"></button></div></div>`);
+    if (n.showCard) d.className = 'bonebud-dialogue';
     const bust = d.querySelector('.bust'); bust.onerror = () => { bust.style.visibility = 'hidden'; }; bust.onload = () => { bust.style.visibility = ''; };   /* a missing face picture is hidden, never a broken image */
     d.querySelector('.who').textContent = n.def[i18n.lang]; d.querySelector('.later').textContent = this.w(n, 'later'); d.querySelector('.later').onclick = () => { const c = this.cards && this.cards[this.ci]; this.end(); c && c.onLater && c.onLater(); };
     d.querySelector('.next').onclick = () => this.next(); document.body.appendChild(d); this.show();
@@ -235,13 +254,37 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     this.voice(line[1]); const txt = line[2]; let k = 0; this.fitLine(p, txt); this.fitBust(); this.full = txt; this.blips(n, txt, 28, !!line[1]);
     this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; } }, 28);
   }
+  typeCard(p, c, rec){   /* types the line; the note keeps its room while the line types, so the card (and the bust on it) never jumps */
+    clearInterval(this.tw); const n = this.talking, txt = this.full = c.text; let k = 0; const nt = this.dlg.querySelector('.note'); this.note = nt.textContent = c.note || ''; nt.style.visibility = 'hidden'; this.fitLine(p, txt); this.fitBust(); if (n && n.def) this.blips(n, txt, 24, rec);
+    this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; nt.style.visibility = ''; } }, 24);
+  }
   showCard(){
     const n = this.talking, d = this.dlg, c = this.cards[this.ci], last = this.ci === this.cards.length - 1, p = d.querySelector('.line');
-    const src = !n.def.bust ? '' : n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png'), bi = d.querySelector('.bust');
-    if (!src){ bi.removeAttribute('src'); bi.style.visibility = 'hidden'; } else if (bi.getAttribute('src') !== src) bi.src = src; d.classList.remove('picking'); d.querySelector('.pick').innerHTML = ''; d.querySelector('.note').textContent = '';
+    if (n.showCard) return n.showCard(this, c, last);
+    const src = c.bust || (!n.def.bust ? '' : n.def.bust + ({ grin: 'smug', wow: 'shock', clap: 'laugh' }[c.face] || c.face || 'smug') + (n.def.ext || '.png')), bi = d.querySelector('.bust');   /* c.who / c.bust: another speaker on this card (the robots answer each other) */
+    if (!src){ bi.removeAttribute('src'); bi.style.visibility = 'hidden'; } else if (bi.getAttribute('src') !== src) bi.src = src; d.querySelector('.who').textContent = c.who || n.def[i18n.lang]; d.classList.remove('picking'); d.querySelector('.pick').innerHTML = ''; d.querySelector('.note').textContent = '';
     d.querySelector('.next').textContent = last ? (c.ok || this.w(n, 'close')) : this.w(n, 'next'); const lt = d.querySelector('.later'); lt.style.visibility = last && c.later ? '' : 'hidden'; if (c.later) lt.textContent = c.later;
-    clearInterval(this.tw); const rec = !!(c.voice && voiced(n.def)); this.voice(rec ? c.voice + '-' + i18n.lang : null); n.quest && n.quest.onCard && n.quest.onCard(this.ci); const txt = this.full = c.text; let k = 0; const nt = d.querySelector('.note'); this.note = nt.textContent = c.note || ''; nt.style.visibility = 'hidden'; this.fitLine(p, txt); this.fitBust();   /* the note keeps its room while the line types: the card (and the bust on it) never jumps */ this.blips(n, txt, 24, rec);
-    this.tw = setInterval(() => { k++; p.textContent = txt.slice(0, k); if (k >= txt.length){ clearInterval(this.tw); this.tw = null; nt.style.visibility = ''; } }, 24);
+    const rec = !!(c.voice && voiced(n.def)); this.voice(rec ? c.voice + '-' + i18n.lang : null); n.quest && n.quest.onCard && n.quest.onCard(this.ci);
+    this.typeCard(p, c, rec);
+    const required = c.choices?.some(choice => choice.choose) || false;
+    d.classList.toggle('npc-answers', !!c.choices);
+    d.classList.toggle('npc-answer-required', required);
+    if (!c.choices) return;
+    const pick = d.querySelector('.pick'), opts = el('div', 'opts');
+    for (const choice of c.choices){
+      const item = el(choice.choose ? 'button' : 'div', 'opt' + (choice.correct ? ' on' : ''));
+      if (choice.icon) item.innerHTML = choice.icon;
+      const label = document.createElement('span');
+      label.textContent = choice.label;
+      item.append(label);
+      if (choice.choose){
+        item.type = 'button';
+        item.onclick = () => choice.choose();
+      }
+      opts.append(item);
+    }
+    pick.append(opts);
+
   }
   // the panel is sized to the whole line before the typewriter starts: no empty band, and no jump while the words appear
   fitLine(p, txt){ p.style.minHeight = '0'; p.textContent = txt; p.style.minHeight = p.offsetHeight + 'px'; p.textContent = ''; }
@@ -257,6 +300,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   blips(n, txt, charMs, recorded){ const s = this.g.sound; s.npcLine && s.npcLine(n.def.id, txt, { charMs, recorded: !!(recorded && n.def.voice) }); }
   voice(clip){ if (this.audio){ this.audio.pause(); this.audio = null; } npcSay(null, null, null); if (!clip || !this.g.sound.on) return; const a = this.audio = new Audio(this.talking.def.voice + clip + '.mp3'); a.volume = .95; a.play().catch(() => {}); }
   next(){
+    if (this.dlg?.classList.contains('npc-answer-required')) return;
     if (this.tw){ clearInterval(this.tw); this.tw = null; this.g.sound.npcStop && this.g.sound.npcStop(); this.dlg.querySelector('.line').textContent = this.full; if (this.cards) this.dlg.querySelector('.note').style.visibility = ''; return; }   // first tap finishes the line
     if (this.cards){ this.g.sound.play('pop'); const c = this.cards[this.ci]; if (this.ci < this.cards.length - 1){ this.ci++; return this.showCard(); }
       const more = c.onOk && c.onOk(); if (more && more.length){ this.cards = more; this.ci = 0; return this.showCard(); } return this.end(); }
@@ -267,6 +311,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   openGame(n, theme, lv){
     this.voice(null); this.g.sound.npcStop && this.g.sound.npcStop(); this.dlg.remove(); this.dlg = null; this.result = null; this.g.music && this.g.music.stop();
     const back = new URL('back.html', location.href).href, f = this.frameEl = el('iframe', 'npc-game'); f.allow = 'autoplay; fullscreen';
+    if (n.def.id === 'sing' || n.def.id === 'beaver') attachHostResults(f, n.def.id, i18n.lang, () => this.g.sound.play('star'));
     f.src = n.def.url ? n.def.url(n, theme) : n.def.game + '?auto=1&theme=' + theme + '&lv=' + lv + '&back=' + encodeURIComponent(back); document.body.appendChild(f); f.focus();
     // a close button on the overlay itself, outside the frame: the child can always leave, even if the game page never loads
     const x = this.closeEl = el('button', 'npc-game-x', '<svg viewBox="0 0 32 32"><path d="M9 9l14 14M23 9 9 23" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'); x.setAttribute('aria-label', this.w(n, 'close')); x.onclick = () => this.closeGame(); document.body.appendChild(x);
@@ -277,5 +322,5 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     g.hud.say(this.w(n, won ? 'won' : 'lost') + ' · ' + this.w(n, 'right', { a: r.right, b: r.total }), 5000); g.sound.play(won ? 'star' : 'pop');
     if (won) g.particles.burst(new THREE.Vector3(n.p.x, n.p.y + 1.6, n.p.z), { color: '#ffc94d', shape: 'star', n: 16, speed: 3 });
   }
-  end(){ this.voice(null); this.g.sound.npcStop && this.g.sound.npcStop(); clearInterval(this.tw); if (this.dlg){ this.dlg.remove(); this.dlg = null; } this.talking = null; this.g.talking = false; document.body.classList.remove('talking'); this.g.music && this.g.music.theme && this.g.music.theme(null); this.g.cam.inited = false; }
+  end(){ this.stopSpeaker?.(); this.stopSpeaker = null; if (this.talking?.fixedDialogue && typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); this.voice(null); this.g.sound.npcStop && this.g.sound.npcStop(); clearInterval(this.tw); if (this.dlg){ this.dlg.remove(); this.dlg = null; } this.talking = null; this.g.talking = false; document.body.classList.remove('talking'); this.g.music && this.g.music.theme && this.g.music.theme(null); this.g.cam.inited = false; }
 }

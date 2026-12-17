@@ -178,6 +178,12 @@ export class Hud {
   hearts(hp, max){ const was = this.hpWas; this.hpWas = hp; const k = Math.max(0, Math.min(1, hp / (max || 1))), w = (k * 100).toFixed(1) + '%', el = this.heartsEl;
     el.firstChild.style.width = el.lastChild.style.width = w;   /* the pale <u> trail drains a moment later (css/wood.css), like stamina */
     el.classList.toggle('low', k <= .25); if (was !== undefined && was !== hp){ const c = hp < was ? 'lost' : 'gain'; el.classList.remove('lost', 'gain'); void el.offsetWidth; el.classList.add(c); clearTimeout(this.hpFx); this.hpFx = setTimeout(() => el.classList.remove(c), 700); } }
+  /* the player's own name floats above the head (owner 2026-12-15: name only, no bars); a switch in settings turns it off */
+  headTag(){ const g = this.g, e = this.headEl || (this.headEl = Object.assign(document.createElement('div'), { className: 'headtag' })); if (!e.isConnected) document.body.appendChild(e);
+    const P = g.player && g.player.body, show = P && store.get('fc-head-name', true) && !g.talking && !g.dressing && !g.fp; if (!show){ e.style.display = 'none'; return; }
+    const v = new THREE.Vector3(P.x, P.y + (P.h || 1.6) + .12, P.z).project(g.camera); if (v.z > 1){ e.style.display = 'none'; return; }
+    const nm = $('whoName').textContent; if (e.textContent !== nm) e.textContent = nm; e.style.display = '';
+    e.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; }
   // a picked-up item flies from where it was in the world to its hotbar slot, then the slot bumps
   fly(id, pos, slot){ const c = this.bar.children[slot]; if (!c || slot < 0 || slot >= HOTBAR) return; const v = pos.clone().project(this.g.camera), r = c.getBoundingClientRect(), e = document.createElement('div');
     e.className = 'flyitem'; e.innerHTML = iconOf(id); const x0 = (v.x * .5 + .5) * innerWidth, y0 = (-v.y * .5 + .5) * innerHeight; e.style.transform = `translate(${x0}px,${y0}px) translate(-50%,-50%) scale(1.2)`; document.body.appendChild(e);

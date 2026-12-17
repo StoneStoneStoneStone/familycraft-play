@@ -139,7 +139,7 @@ export class DungeonAudio {
     smooth(cave.gain, T.caveVolume);
     const crackle = Math.random() ** 4;
     smooth(fire.gain, T.fireVolume * Math.max(0, 1 - distance / T.fireLightRange) * (.2 + crackle));
-    smooth(wind.gain, room.boss?.inRoom(at) ? T.windVolume : 0);
+    smooth(wind.gain, room.boss?.inRoom?.(at) ? T.windVolume : 0);
     if (sound.on && (this.drip -= dt) <= 0){
       this.water();
       this.drip = this.nextDrip();

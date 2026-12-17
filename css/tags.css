@@ -1,6 +1,6 @@
 /* Name tags and the HP bar (owner picks 2026-12-15, design/npc-tags/mock2.html v1 + mock3-player.html).
    Islanders: torn paper in the host's own main colour (--c, set in engine/entity/npc.js), white text, a cream paper chat bubble.
-   Players: the name only, outlined text, no plate. The top-left panel: hearts became one plain red bar. */
+   Players: the name only, outlined text, no plate. (The red HP strip in the top-left panel now comes from main: css/readouts.css .hpStrip.) */
 :root{--fc-grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E")}
 
 /* islander tag: the button only places it; the paper and bubble inside sway */
@@ -23,19 +23,7 @@ button.npc-tag.near i.chat{animation:tagFlap 1.1s ease-in-out infinite;box-shado
   font:700 14px/1 'Mitr',var(--fc-font-head);color:#fff;-webkit-text-stroke:3px var(--fc-ink);paint-order:stroke fill;text-shadow:0 2px 0 var(--fc-ink);white-space:nowrap}
 body.talking .headtag{display:none!important}
 
-/* top-left panel: one red HP bar in the place of the hearts, matching the stamina bar under it */
-#pcard #hearts.hpbar{display:block!important;position:relative!important;flex:1 1 auto;width:100%!important;min-width:136px;height:14px;padding:0!important;gap:0!important;
-  border-radius:9px;background:#3a2010!important;border:2px solid #4a2a0e;box-shadow:inset 0 2px 4px rgba(0,0,0,.5),0 2px 0 rgba(255,225,170,.25);overflow:hidden}
-#hearts.hpbar i{position:relative;z-index:1;display:block;height:100%;width:100%;border-radius:6px;background:linear-gradient(#ff8a8f,#e5484d 55%,#b42a30);
-  box-shadow:inset 0 2px 0 rgba(255,255,255,.45);transition:width .18s ease-out}
-#hearts.hpbar u{position:absolute;left:0;top:0;height:100%;border-radius:6px;background:#ffd0c8;transition:width .5s ease-in .35s;text-decoration:none}
-#hearts.hpbar.low i{animation:hpLow 1s ease-in-out infinite}
-#hearts.hpbar.gain i{filter:brightness(1.35)}
-@keyframes hpLow{50%{filter:brightness(1.4)}}
-@media (max-height:500px){#pcard #hearts.hpbar{min-width:74px;height:10px}}
-@media (max-width:720px) and (orientation:portrait){#pcard #hearts.hpbar{min-width:80px;height:11px}}
-@media (prefers-reduced-motion:reduce){button.npc-tag.warp-tag>span,button.npc-tag .nm,button.npc-tag.near i.chat,#hearts.hpbar.low i{animation:none}}
-.heartRow{width:100%}
+@media (prefers-reduced-motion:reduce){button.npc-tag.warp-tag>span,button.npc-tag .nm,button.npc-tag.near i.chat{animation:none}}
 
 /* the warp cube's tag (engine/rooms/home.js on main: button.npc-tag.warp-tag, crest <i> + <span>) gets the same torn paper in the cube's teal */
 button.npc-tag.warp-tag{--c:#1E9FB5}

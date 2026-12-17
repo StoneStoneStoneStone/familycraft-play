@@ -110,9 +110,9 @@ export class Sound {
     return this.sfxLoading = Promise.all([...names.map(n => [n, n === 'pickup-cloth' ? 4 : 5]), ...made.map(n => [n, 3]), ['slice', 2], ['steel', 3], ['chop', 2], ['clang', 5], ['knock', 3], ['thud', 5], ['splash', 5], ['splash-big', 5], ['slosh', 5], ['plop', 3]].flatMap(([n, k]) => Array.from({ length: k }, (_, i) => i).map(i => fetch(new URL(`${n}-${i}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
       .then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))).then(buf => { (this.sfx[n] = this.sfx[n] || [])[i] = buf; }).catch(() => {})))); }
   has(n){ return !!(this.sfx && this.sfx[n] && this.sfx[n].filter(Boolean).length); }
-  sample(n, { rate = 1, vol = 1, delay = 0 } = {}){ if (!this.on || !this.ctx || !this.has(n)) return false; const takes = this.sfx[n].map((b, i) => b && i).filter(i => i !== false && i !== this.sfxLast[n]);
+  sample(n, { rate = 1, vol = 1, delay = 0, duration } = {}){ if (!this.on || !this.ctx || !this.has(n)) return false; const takes = this.sfx[n].map((b, i) => b && i).filter(i => i !== false && i !== this.sfxLast[n]);
     const i = takes[Math.random() * takes.length | 0] ?? 0; this.sfxLast[n] = i; const c = this.ctx, src = c.createBufferSource(), g = c.createGain();
-    src.buffer = this.sfx[n][i]; src.playbackRate.value = rate; g.gain.value = vol; src.connect(g); g.connect(this.master); src.start(c.currentTime + delay); return true; }
+    src.buffer = this.sfx[n][i]; src.playbackRate.value = rate; g.gain.value = vol; src.connect(g); g.connect(this.master); src.start(c.currentTime + delay); if (duration) src.stop(c.currentTime + delay + duration); return true; }
   /* one recorded take with a little random pitch (about 6% either way) so repeats never sound the same; false when the sound is not loaded, so the caller can fall back */
   one(n, vol = 1, rate = 1, delay = 0){ return this.sample(n, { rate: rate * (1 + (Math.random() - .5) * .12), vol, delay }); }
   /* charge swing: a bright ting at each level reached, three semitones higher each time */
