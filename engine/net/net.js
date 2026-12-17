@@ -27,7 +27,8 @@ import { receiveReward } from '../ui/reward.js';
 //   reward {id,items}          items received by a family member
 //   dexit {}                    guest asked the host to lead the party out of the dungeon (to the skull island)
 //   fish  {e,id,x,z,fi,d}       fishing: e = cast|bite|catch|miss|reel, x/z the bobber (world), fi the animal id on a catch (f is the sender), d its difficulty; shown only
-//   boat  {}                    the host built the family boat (guests show it too)
+//   bbuild {q,planks,rope}       guest reserved a kit | bbok {to,q,ok} host receipt
+//   boat  {builder,q}           the family boat and the one bag that paid for it
 //   sail  {}                    the host's boat set sail (guests on the deck ride along)
 import * as THREE from 'three';
 import { leadTravel, travel } from '../rooms/dungeon/travel.js';
@@ -134,6 +135,7 @@ export class Net {
   make(){ return this.start(rid(4), true); }
   join(code){ return this.start(code.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4), false); }
   leave(){ if (!this.tx) return; removeEventListener('pagehide', this.byeFn); this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear(); this.g.room.fishing?.clearRemotes();
+    if (this.g.room.id === 'home'){ const R = this.g.room; R.boatPending = R.boatRefund = R.boatWinner = null; R.boatDecisions?.clear(); }
     clearTimeout(this.joinTimer);
     if (this.started) this.g.track('together_end', { sec: Math.round((Date.now() - this.started) / 1000) }); this.started = 0; this.setStatus('off');
     if (this.shared){ const url = new URL(location.href); if (url.searchParams.has('join')){ url.searchParams.delete('join'); location.replace(url.href); } else location.reload(); }   // keep guest saving blocked through pagehide
@@ -161,6 +163,7 @@ export class Net {
         // Fall through to the existing greeting handler.
       case 'hello': if (this.host) this.send(this.snapshot()); this.peer(m.f); this.sendT = 0; break;
       case 'snap':
+        if (g.room.id === 'home' && this.shared && m.f !== this.hostId) break;   /* only the original host can settle a reserved kit */
         if (!this.host){
           if (g.room.id === 'dungeon' && m.room === 'dungeon'){
             if (this.dungeonSnapshotHost === m.f) break;
@@ -228,8 +231,10 @@ export class Net {
       case 'trade': if (!this.host && m.f === this.hostId) g.room.shop?.onTrade(m); break;
       case 'tdel': g.room.shop?.onDeliver(m); break;
       case 'tdok': if (m.f === this.hostId) g.room.shop?.onTook(m); break;
+      case 'bbuild': if (this.host) g.room.onBoatBuild?.(g, m); break;
+      case 'bbok':
       case 'boat':
-        if (!this.host && m.f === this.hostId) g.room.showBoat?.(g);
+        if (this.guest && m.f === this.hostId) g.room.settleBoatBuild?.(g, m);
         break;
       case 'sail':
         if (!this.host && m.f === this.hostId) g.room.setSail?.(g, false);
@@ -328,7 +333,7 @@ export class Net {
     if (Number.isInteger(mv) && mv >= 0) d.hostMv = snap || !Number.isInteger(d.hostMv) ? mv : Math.max(d.hostMv, mv);   /* mv: the host's Fishy Cat move (2 x day + half), one-way: a late or old message never sends him back (final review 2, I2) */
     d.sync(((h % 24) + 24) % 24); }   /* dy: the host's island day (the Fishy Cat's stall stop); older hosts send neither dy nor mv */
   hostMove(){ const k = this.g.room && this.g.room.kradok; return this.host && k ? k.sched().m : null; }   /* the move the host's own clock gives now (sent with every 'st' and the snapshot) */
-  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
+  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, ...g.room.boatWinner, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2)]) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */

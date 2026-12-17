@@ -241,14 +241,51 @@ export default {
     /* no recipe sign any more (owner 2026-12-18: it looked bad); Captain Walrus tells the counts and the Build button still shows beside the frame */ void lines;
   },
   tryBuildBoat(game){
-    if (this.boatBuilt) return false; const T = TUNING.boat, I = game.inv, P = game.player.body;
+    const N = game.net, T = TUNING.boat, I = game.inv;
+    if (this.boatBuilt || this.boatPending || this.boatRefund || (N.guest && !N.shared)) return false;
     const miss = [['planks', T.planks, 'ไม้แผ่น', 'planks'], ['rope', T.rope, 'เชือก', 'rope']].filter(([id, n]) => I.count(id) < n).map(([id, n, th, en]) => ({ n: n - I.count(id), th, en }));
     if (miss.length){ game.hud.say('ยังขาด ' + miss.map(m => m.th + ' ' + m.n).join(', ') + ' / Still need ' + miss.map(m => m.n + ' ' + m.en).join(', '), 2800); game.sound.play('no'); return false; }
     I.remove('planks', T.planks); I.remove('rope', T.rope); game.bus.emit('inv', { gained: -1, slot: -1 });
-    this.boatBuilt = true; this.placeBoat(game); const f = this.yard.getObjectByName('boat frame'); if (f) f.visible = false; this.drawBoard(game);
+    const q = this.boatSeq = (this.boatSeq || 0) + 1;
+    if (!N.guest) return this.commitBoat(game, N.id, q);
+    /* The child's own bag holds the cost until the island tells us who paid. Retry only the message. */
+    const request = { k: 'bbuild', q, planks: T.planks, rope: T.rope };
+    this.boatPending = { request, retry: T.buildRetrySec }; this.buildBtn.disabled = true; N.send({ ...request }); return true;
+  },
+  commitBoat(game, builder, q){
+    if (this.boatBuilt || game.net.guest) return false;
+    this.boatWinner = { builder, q }; this.showBoat(game); game.save();
+    if (game.net.on) game.net.send({ k: 'boat', builder, q });
     game.particles.burst(this.boat.position.clone().add(new THREE.Vector3(0, 1, 0)), { color: '#fff6c8', shape: 'star', n: 18, speed: 3 }); game.sound.play('star');
-    if (game.net.on && game.net.host) game.net.send({ k: 'boat' });
-    game.hud.say('ต่อเรือเสร็จแล้ว! ยืนบนเรือเพื่อออกเดินทาง / The boat is ready! Stand on it to sail', 3500); game.track('boat_build', {}); game.saveSoon(); return true;
+    game.hud.say('ต่อเรือเสร็จแล้ว! ยืนบนเรือเพื่อออกเดินทาง / The boat is ready! Stand on it to sail', 3500); game.track('boat_build', {}); return true;
+  },
+  onBoatBuild(game, m){
+    const N = game.net, T = TUNING.boat, { f, q } = m;
+    if (!N.host || this.id !== 'home' || !N.remotes.has(f) || !Number.isSafeInteger(q) || q <= 0) return;
+    const decisions = this.boatDecisions ??= new Map(), key = f + ':' + q;
+    if (!decisions.has(key)) decisions.set(key, m.planks === T.planks && m.rope === T.rope && this.commitBoat(game, f, q));
+    N.send({ k: 'bbok', to: f, q, ok: decisions.get(key) });
+  },
+  settleBoatBuild(game, m){
+    const N = game.net, request = this.boatPending?.request;
+    if (!N.guest || m.f !== N.hostId) return;
+    const receipt = m.k === 'bbok';
+    if (receipt && (!request || m.to !== N.id || m.q !== request.q || typeof m.ok !== 'boolean')) return;
+    if (!receipt || m.ok) this.showBoat(game);
+    if (!request) return;
+    /* A broadcast or a later snapshot can beat the receipt, including when two children press together. */
+    const won = receipt ? m.ok : m.builder === N.id && m.q === request.q;
+    this.boatPending = null;
+    if (!won){ this.boatRefund = { planks: request.planks, rope: request.rope }; this.refundBoat(game); }
+    this.buildBtn.disabled = !!this.boatRefund;
+  },
+  refundBoat(game){
+    const left = this.boatRefund;
+    for (const id of ['planks', 'rope']) if (left[id]){
+      const n = game.inv.add(id, left[id], true); left[id] -= n;
+      if (n) game.bus.emit('inv', { id, gained: n, slot: -1 });
+    }
+    if (!left.planks && !left.rope) this.boatRefund = null;
   },
   showBoat(game){ if (this.boatBuilt && this.boatRing) return; this.boatBuilt = true; if (this.boat) this.boat.visible = true; this.placeBoat(game); const f = this.yard.getObjectByName('boat frame'); if (f) f.visible = false; this.drawBoard(game); },
   placeBoat(game){
@@ -312,7 +349,11 @@ export default {
     this.updateRegrow(game, dt); this.zones && this.zones.update(dt, t);
     this.mineRing && this.mineRing.update(dt);
     if (this.boatRing && !this.sail) this.boatRing.update(dt); this.updateSail(game, dt); this.trade && this.trade.update(dt);
-    if (this.buildBtn){ const Q = game.player.body, near = !this.boatBuilt && !game.net.guest && Math.hypot(Q.x - this.boardAt.x, Q.z - this.boardAt.z) < 2.6 && Math.abs(Q.y - this.boardAt.y) < 1.5; this.buildBtn.hidden = !near; if (near) this.drawBoard(game); }
+    const pending = this.boatPending;
+    if (pending && (pending.retry -= dt) <= 0){ pending.retry = TUNING.boat.buildRetrySec; game.net.send({ ...pending.request }); }
+    if (this.boatRefund) this.refundBoat(game);
+    if (this.buildBtn){ this.buildBtn.disabled = !!(this.boatPending || this.boatRefund);
+      const Q = game.player.body, near = !this.boatBuilt && (!game.net.guest || game.net.shared) && Math.hypot(Q.x - this.boardAt.x, Q.z - this.boardAt.z) < 2.6 && Math.abs(Q.y - this.boardAt.y) < 1.5; this.buildBtn.hidden = !near; if (near) this.drawBoard(game); }
     const P = game.player.body; this.fox && this.fox.update(dt, t); this.beaver && this.beaver.update(dt, t); this.fishing && this.fishing.update(dt, t); this.kradok && this.kradok.update(dt); this.robots && this.robots.update(dt, t); if (this.robotYard){ this.robotYard.update(dt, t); const B = game.player.body, Y = this.robotYard.center; this.yardSound.update(dt, Math.hypot(B.x - Y.x, B.z - Y.z)); }
     if (this.walrus){ this.walrus.update(dt, t); this.walrus.updateNudge(t); }
     // the pier's rope rails hold: on the deck you cannot step off the sides (the open south end, the boardwalk and the trading boat's gangplank stay free)
@@ -342,7 +383,7 @@ export default {
     for (const c of [...game.farm.crops.values()]) game.farm.remove(c); game.farm.wet.clear(); game.farm.load(m.farm);
     /* a guest sees the host's boat, built or not (the deck blocks came with the host's world) */
     if (this.trade) this.trade.deck = null; if (m.trade && this.shop) this.shop.onTrade(m.trade);   /* the host's world came with its own deck blocks: lay ours again from the clock */
-    if (m.boat) this.showBoat(game);
+    if (m.boat) this.settleBoatBuild(game, m);
     else if (!m.boat && this.boatBuilt){ this.boatBuilt = false; if (this.boat) this.boat.visible = false; if (this.boatRing){ this.boatRing.dispose(); this.boatRing = null; } const f = this.yard.getObjectByName('boat frame'); if (f) f.visible = true; this.drawBoard(game); }
   },
   jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 4), z: W.wx(ez) + .5 }; },   /* the yard shore beside the boat */

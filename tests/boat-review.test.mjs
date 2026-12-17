@@ -1,10 +1,11 @@
-// Review fixes for the family boat (2026-12-05 final review). Needs: node serve.mjs (port 8787). Run: node tests/boat-review.test.mjs
+// Review fixes for the family boat (2026-12-05 final review). Needs: node serve.mjs (port 8901). Run: node tests/boat-review.test.mjs
 import assert from 'node:assert/strict';
 import puppeteer from '/Users/familyjourney/.claude/skills/style-atlas/scripts/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
 const launch = () => puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new',
   args: ['--mute-audio', '--use-angle=metal', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
 const B = [await launch(), await launch()], C = {}, errs = [], W = ms => new Promise(r => setTimeout(r, ms));
-const base = 'http://localhost:8787/game.html?debug';
+const url = new URL(process.env.URL || 'http://127.0.0.1:8901/game.html?debug&fresh');
+url.searchParams.delete('fresh'); const base = url.href;
 const wait = async (page, fn, ms = 30000, ...a) => { const end = Date.now() + ms; while (Date.now() < end){ try { if (await page.evaluate(fn, ...a)) return true; } catch {} await W(200); } return false; };
 async function open(i, q){ const p = await B[i].newPage(); await p.setViewport({ width: 1180, height: 560 }); p.on('pageerror', e => errs.push(String(e)));
   await p.goto(base + q, { timeout: 90000 }); await wait(p, async () => { const g = window.__g; if (!g?.player?.model || document.querySelector('#load')) return false; await g.room.ready; return true; }, 90000); await W(1500); return p; }
