@@ -59,6 +59,8 @@ import { kayLibrary, KayRetarget } from './kayanim.js';
 import { rodModel } from '../rooms/fishing-look.js';
 import { chopPose } from './chop.js';
 import { swingSampleTime } from './charge.js';
+import { SlashTrail } from '../fx/slash-trail.js';
+import { activeStroke, weaponSwing } from '../fx/slash-logic.js';
 let KAYLIB = null; kayLibrary().then(lib => { KAYLIB = lib; });   // KayKit skeleton + clips, loaded once at start
 const handle = (len = .5) => { const h = new THREE.Mesh(new THREE.CylinderGeometry(.03, .035, len, 8), clay('#a8693c')); h.position.y = len / 2 - .08; return h; };
 // only weapons and tools are carried in the hand; blocks, food and seeds stay in the bag (user's call, 2026-11-22)
@@ -645,6 +647,14 @@ const UPPER = ['hips', 'chest', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL
 const _cv = [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()), _cq = [0, 1, 2].map(() => new THREE.Quaternion());
 export class Animator {
   constructor(scene){ this.held = {}; this.scene = scene; this.cur = null; this.w = 0; this.sitT = -1; this.standT = -1; this.landT = 9; this.airT = 0; this.mineT = 0; this.wasGround = true; this.blink = 3; this.swordPitch = .9; }
+  updateSlash(dt, a, id){
+    const cfg = TUNING.slashTrail;
+    const blade = cfg.on && weaponSwing(a, ITEMS[id]) && activeStroke(a, cfg) && this.swingGeometry(id);
+    if (blade && !this.trail) this.trail = new SlashTrail(this.scene, cfg);
+    if (blade) this.trail.model = this.slashModel;
+    this.trail?.update(dt, a, blade);
+  }
+  disposeSlash(){ this.trail?.dispose(); this.trail = null; }
   /* where the held tool works, in the world (swing checks, tests/swing.test.mjs): the shovel's blade lip from its mesh; the pick point,
      axe edge, hoe blade and sword tip as the part of the mesh farthest from the fist (found once per item) */
   swingGeometry(id){ const m = this.held[id]; if (!m || !m.visible || !m.parent) return null; m.updateWorldMatrix(true, true); const fist = m.parent.getWorldPosition(new THREE.Vector3());
@@ -793,6 +803,7 @@ export class Animator {
           if (B.head){ const hb = B.head.b, hq = hb.getWorldQuaternion(_cq[1]), hp = hb.parent.getWorldQuaternion(_cq[2]).invert(); hb.quaternion.copy(hp.multiply(_cq[0].setFromAxisAngle(up, -this.ctrY * (TUNING.swing?.centerHead ?? .8)).multiply(hq))); hb.updateWorldMatrix(false, true); } }
         if (!ctr) this.ctrA = 0; }
     }
+    this.updateSlash(dt, A, s.hold);
   }
   // The player's root is on the slat surface; align the posed pelvis for each avatar size (owner 2026-12-09).
   fitChair(m, B, U){ const hip = (B.legL || B.hips).b.getWorldPosition(_cv[0]);
@@ -801,6 +812,7 @@ export class Animator {
   update(dt, s){
     const m = s.model; for (const k in this.held) this.held[k].visible = false; if (!m) return;
     const B = m.userData.bones, A = s.action, U = m.userData, t = s.t || 0, tool = inHand(s.hold);
+    this.slashModel = m;
     if (U.legH === undefined){ m.updateWorldMatrix(true, true); const v = new THREE.Vector3(), box = new THREE.Box3().setFromObject(m), H = box.max.y - box.min.y; (B.legL || B.hips).b.getWorldPosition(v);
       U.legH = Math.min(H * .5, Math.max(0, v.y - box.min.y - H * .06)); U.baseX = m.position.x; U.baseY = m.position.y; U.baseZ = m.position.z; U.H = H; U.s0 = m.scale.x; }
     if (B.slotR){ this.kayUpdate(dt, s, m, B, U, A, tool); return; }   // rebuilt family models (longer arms, fists, item slots) play KayKit animations
@@ -865,5 +877,6 @@ export class Animator {
     if (fist && fist.visible !== holding){ fist.visible = holding; fist.userData.hb.scale.setScalar(holding ? .3 : 1); }
     if (fist && it && !s.hideHeld){ if (it.parent !== fist){ fist.add(it); if (ITEMS[s.hold] && ITEMS[s.hold].food) cupHold(it, fist); else { it.quaternion.copy(fist.userData.grip); it.position.copy(fist.userData.gripDir).multiplyScalar(-(it.userData.g || .1) * fist.userData.k); it.scale.setScalar(fist.userData.k); } }
       it.visible = true; fist.rotation.set(0, 0, 0); fist.rotateOnAxis(fist.userData.side, (this.swordPitch - .9) * .35); }
+    this.updateSlash(dt, A, s.hold);
   }
 }

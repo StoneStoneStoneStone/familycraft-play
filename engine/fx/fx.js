@@ -99,12 +99,21 @@ export class Floaters {      // "+1" style labels that rise and fade over a 3D p
 export const HIT_BY_KIND = { bonelet: 'hit-bone', nightbone: 'hit-bone', boss: 'hit-bone', jelly: 'hit-squish', frost: 'hit-ice', beetle: 'hit-shell', spiky: 'hit-leaf', moss: 'hit-moss', coalbat: 'hit-moss', dummy: 'hit-leaf' };
 
 export class Sound {
+  // Scripted cues use a specific recorded take, without random pitch or rotation.
+  take(name, index = 0){
+    const buffer = this.sfx?.[name]?.[index];
+    if (!this.on || !this.ctx || !buffer) return;
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.master);
+    source.start();
+  }
   constructor(){ this.on = store.get('fc-sound', true); this.ctx = null; const unlock = () => { this.ensure(); removeEventListener('pointerdown', unlock); }; addEventListener('pointerdown', unlock); }
-  ensure(){ if (!this.ctx){ try{ this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = TUNING.audio.sfxBoost * this.volume(); const lim = this.ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 8; lim.attack.value = .003; lim.release.value = .12; this.master.connect(lim); lim.connect(this.ctx.destination); this.loadSfx(); }catch(e){} } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+  ensure(){ if (!this.ctx){ try{ this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.master = this.ctx.createGain(); this.master.gain.value = TUNING.audio.sfxBoost * this.volume(); const lim = this.ctx.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 8; lim.attack.value = .003; lim.release.value = .12; this.master.connect(lim); lim.connect(this.ctx.destination); this.limiter = lim; this.loadSfx(); }catch(e){} } if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
   // recorded sound effects (Kenney Impact Sounds, CC0; audio/sfx/LICENSE-kenney-impact-sounds-CC0.txt), 5 takes each so repeats never sound identical
   loadSfx(){ if (this.sfxLoading || !this.ctx) return this.sfxLoading; const base = new URL('../../audio/sfx/', import.meta.url), names = ['dig-stone', 'dig-wood', 'dig-soft', 'dig-leaves', 'break-wood', 'break-soft', 'rare', 'pickup-stone', 'pickup-wood', 'pickup-metal', 'pickup-cloth', 'step-grass', 'step-wood', 'step-stone', 'step-sand', 'place', 'land'];
     /* made to order with ElevenLabs sound effects (owner's plan, 2026-12-04), 3 takes each; see audio/CREDITS.md */
-    const made = ['swing', 'hit-soft', 'hit-bone', 'mob-hurt', 'mob-die', 'hurt', 'till', 'water', 'plant', 'harvest', 'jump', 'eat', 'ting', 'slam', 'levelup', 'ui-pop', 'spin', 'jelly-pop', 'crit-pop'];
+    const made = ['swing', 'hit-soft', 'hit-bone', 'mob-hurt', 'mob-die', 'hurt', 'till', 'water', 'plant', 'harvest', 'jump', 'eat', 'ting', 'slam', 'levelup', 'ui-pop', 'spin', 'jelly-pop', 'crit-pop', 'boss-hit', 'boss-crit', 'boss-stomp', 'boss-wind', 'player-hurt'];
     this.sfx = {}; this.sfxLast = {};
     this.mobSmp = {}; MOB_SAMPLES.forEach(n => fetch(new URL(`mob/${n}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status)).then(b => new Promise((ok, no) => this.ctx.decodeAudioData(b, ok, no))).then(buf => { this.mobSmp[n] = buf; }).catch(() => {}));   /* critter voices (mob-voices.js) */
     return this.sfxLoading = Promise.all([...names.map(n => [n, n === 'pickup-cloth' ? 4 : 5]), ...made.map(n => [n, 3]), ['slice', 2], ['steel', 3], ['chop', 2], ['clang', 5], ['knock', 3], ['thud', 5], ['splash', 5], ['splash-big', 5], ['slosh', 5], ['plop', 3]].flatMap(([n, k]) => Array.from({ length: k }, (_, i) => i).map(i => fetch(new URL(`${n}-${i}.wav`, base)).then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
@@ -234,6 +243,7 @@ export class Sound {
     if (rare) [1320, 1660, 1980, 2640].forEach((f, i) => this.tone(f, f, .1, 'triangle', .16, .08 + i * .06)); }
   play(name, o = {}){
     if (!this.on || !this.ctx) return; const H = TUNING.hitSfx, r = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * H.pitchVar), at = (n, rate, vol, delay = 0) => this.sample(n, { rate: rate * r, vol, delay });   /* r: the hit pitch with a little random wobble so repeated hits never sound the same */
+    if (this.dungeon && name === 'hurt' && this.one('hurt', TUNING.bossPunch.hurtTakeVol)) return;
     if (this.dungeon && (name === 'mob-hurt' || name === 'mob-die')){
       const now = performance.now();
       const last = (this.dungeonMobAt ??= {});
@@ -254,6 +264,7 @@ export class Sound {
       case 'step':   if (this.one('step-stone', .7)) return; return this.noise(.05, 500 + Math.random() * 300, .12);
       case 'jump':   if (this.one('jump', .6)) return; return this.tone(320, 640, .16, 'triangle', .3);
       case 'land':   if (this.one('land', .8)) return; return this.noise(.08, 300, .25);
+      case 'breakWood': return this.sample('break-wood');
       case 'place':  if (this.one('place', .8)) return; this.tone(220, 160, .08, 'square', .12); return this.noise(.06, 700, .25);
       case 'plant':  if (this.one('plant', 2)) return; return this.play('place');
       case 'dig':    if (this.one('till', 1.5)) return; return this.noise(.14, 380, .4);

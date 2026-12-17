@@ -9,11 +9,13 @@ export const BREAKABLES = {
 
 export function rollLoot(tuning, random = Math.random){
   const draw = random();
-  const appleStart = tuning.emptyChance + tuning.coinChance;
-  if (draw < tuning.emptyChance) return null;
+  const empty = Math.min(tuning.emptyChance, tuning.emptyCap);
+  const appleStart = empty + tuning.coinChance;
+  if (draw < empty) return null;
   if (draw < appleStart){
     return ['coin', tuning.coinMin + Math.floor(random() * (tuning.coinMax - tuning.coinMin + 1))];
   }
   if (draw < appleStart + tuning.appleChance) return ['apple', 1];
+  if (draw < appleStart + tuning.appleChance + tuning.ropeChance) return ['rope', 1];
   return [random() < tuning.gelShare ? 'gel' : 'seeds', 1];
 }

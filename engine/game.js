@@ -98,6 +98,18 @@ export class Game {
     const shareBlock = e => { if (!e.remote && this.net.on) this.net.send({ k: 'blk', x: e.x, y: e.y, z: e.z, b: e.b && this.world.get(e.x, e.y, e.z) ? e.b : 0, ...(e.n && { n: e.n }) }); };   /* n: the side a placed light sits on */
     this.bus.on('block_place', shareBlock); this.bus.on('block_break', e => shareBlock({ ...e, b: 0 }));
     addEventListener('pagehide', () => this.save());
+    document.addEventListener('combat-back-hit', ({ detail:{ attacker, local } }) => {
+      const peer = local ? this.player : this.net.remotes.get(attacker);
+      const anim = local ? (this.cam.mode === 'first' ? this.handAnim : this.anim) : peer?.anim;
+      const action = local ? peer.action : peer?.act;
+      if (action && action !== anim?.trail?.action) return;
+      anim?.trail?.impact(true, anim === this.handAnim ? this.cam.vmCam : this.camera);
+    });
+    addEventListener('pagehide', () => {
+      this.anim.disposeSlash();
+      this.handAnim?.disposeSlash();
+      for (const r of this.net.remotes.values()) r.anim.disposeSlash();
+    });
     await this.setAvatar(this.avatarIdx, false);
     this.track('room_enter', { room: room.id, mode: 'solo' }); this.roomTime = 0; i18n.apply();
     this.frame = this.loop.bind(this); this.frame(); boot.play();
@@ -156,10 +168,19 @@ export class Game {
     this.room.update && this.room.update(this, dt, t); this.lights.update(dt); this.npcs.update(dt, t);
     this.world.rebuild(); this.pieces.update(dt); this.particles.update(dt); this.swordFx.update(dt); this.floaters.update(dt); this.readouts.update(dt); this.nightCue.update(); this.minimap && this.minimap.update(dt);
     this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.hud.headTag(); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;
+    if (this.cam.mode === 'first' && this.cam.vmItem){
+      const hand = this.handAnim ??= new Animator(this.cam.vmScene);
+      hand.held[this.cam.vmId] = this.cam.vmItem;
+      hand.updateSlash(dt, this.player.action, this.cam.vmId);
+    } else this.handAnim?.updateSlash(dt, null, null);
     this.room.boss?.camera?.(this.camera, t);
     this.room.positionChests?.();
     this.day.update(dt); this.rain.update(dt); this.ambience.update(dt); const p = this.player.body, D = this.day.dir; this.day.follow(this.camera, p); this.sun.position.set(p.x + D.x * 27, D.y * 27, p.z + D.z * 27); this.sun.target.position.set(p.x, 0, p.z);
     this.telemetry.tick(dt); if (this.saveT > 0 && (this.saveT -= dt) <= 0) this.save();
+    if (this.anim.trail?.arc.visible){
+      this.camera.updateMatrixWorld();
+      this.anim.trail.present(this.camera);
+    }
     if (!this.room.shouldRender || this.room.shouldRender()){
       if (this.look.on) this.look.render(t); else this.renderer.render(this.scene, this.camera); this.swordFx.render(this.renderer);
       this.cam.renderHand(this.renderer);

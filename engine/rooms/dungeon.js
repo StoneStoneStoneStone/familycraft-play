@@ -1,9 +1,10 @@
 import { clayKey, DungeonKeyView } from './dungeon/key.js';
 import { DungeonKeySpot } from './dungeon/key-spot.js';
 import { cue, DungeonAudio } from './dungeon/audio.js';
+import { near, leverAngle } from './dungeon/lever.js';
 import { DungeonExplore } from './dungeon/explore.js';
 import { mountVault } from './dungeon/vault-ui.js';
-import { mountSecretChest, positionChests } from './dungeon/chests.js';
+import { mountSecretChest } from './dungeon/chests.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BLOCK } from '../world/voxel.js';
@@ -21,7 +22,7 @@ import { DungeonWaves } from './dungeon/waves.js';
 import { loadDecor } from './dungeon/decor.js';
 import { DungeonBreakables } from './dungeon/breakables.js';
 import { mountVoxelStyle } from './dungeon/voxel-style.js';
-import { dungeonStyle, SIZE, HEIGHT, FLOOR, ROOF, SPAWN, BOSS, LEVER, KEY, ROOMS, DOORS, contains, doorFootprint, footprint } from './dungeon/layout.js';
+import { dungeonStyle, SIZE, HEIGHT, FLOOR, ROOF, SPAWN, BOSS, LEVER, KEY, KEY_PLATE, ROOMS, DOORS, contains, doorFootprint, footprint } from './dungeon/layout.js';
 
 const ASSETS = new URL('../../assets/free/dungeon/', import.meta.url);
 const mood = dungeonPalette(globalThis.location?.search);
@@ -191,18 +192,19 @@ function arena(group, x, z){
       blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
     x, (ROOF + FLOOR) / 2, z);
   glow.name = 'Bone Bud light shaft';
+  // the flat additive cone read as a grey triangle of fog (owner 2026-12-16): hidden unless TUNING.bossFx.lightShaft
+  glow.visible = !!TUNING.bossFx.lightShaft;
   return [ink];
 }
 
 const point = (world, [x, z]) => ({ x: world.wx(x), z: world.wx(z) });
-const near = (p, q, radius) => Math.abs(p.y - FLOOR) < 1.5 && Math.hypot(p.x - q.x, p.z - q.z) < radius;
 
 export default {
   id: 'dungeon', persist: false, size: SIZE, height: HEIGHT,
   rules: { build: false, harvest: false, damage: true, balloon: true },
   words: {
-    th: { ...balloonWords.th, bossSubtitle: 'เจ้ากระดูกขี้โม้', dunGoal: 'ปราบมอนสเตอร์เพื่อเปิดประตู', dunFight: 'ปราบมอนสเตอร์ก่อน', dunLever: 'ดึงคันโยก', dunKey: 'ได้กุญแจแล้ว', dunLocked: 'ประตูล็อกอยู่' },
-    en: { ...balloonWords.en, bossSubtitle: 'the bragging bone', dunGoal: 'Defeat monsters to open the door', dunFight: 'Defeat the monsters first', dunLever: 'Pull the lever', dunKey: 'Key acquired', dunLocked: 'Door is locked' }
+    th: { ...balloonWords.th, bossSubtitle: 'เจ้ากระดูกขี้โม้', dunGoal: 'ปราบมอนสเตอร์เพื่อเปิดประตู', dunFight: 'ปราบมอนสเตอร์ก่อน', dunLever: 'ดึงคันโยก', dunPlate: 'เหยียบแผ่นหินเพื่อปลุกกุญแจ', dunGrab: 'เดินไปเก็บกุญแจ', dunKey: 'ได้กุญแจแล้ว', dunLocked: 'ประตูล็อกอยู่' },
+    en: { ...balloonWords.en, bossSubtitle: 'the bragging bone', dunGoal: 'Defeat monsters to open the door', dunFight: 'Defeat the monsters first', dunLever: 'Pull the lever', dunPlate: 'Step on the stone plate to wake the key', dunGrab: 'Walk over to grab the key', dunKey: 'Key acquired', dunLocked: 'Door is locked' }
   },
   get start(){
     const savedItems = store.get(HOME_SAVE)?.inv;
@@ -234,7 +236,7 @@ export default {
     this.heroFill.name = 'Dungeon hero fill';
     this.group.add(this.heroFill);
     this.exitPoint = at([SPAWN[0], ROOMS[0].box[1] + 1]);
-    this.toast = mountVault();
+    mountVault();
     this.arrival = spawn; this.currentRoom = 'mouth'; this.prompt = '';
     this.mapFloor = footprint();
     const style = dungeonStyle(globalThis.location?.search);
@@ -272,7 +274,7 @@ export default {
     this.arrows = [[19, 10, at([20, 13])], [20, 18, this.doors.m1], [17, 18, this.doors.m1],
       [12, 18, at([6, 18])], [6, 18, at([6, 25])], [6, 23, at([6, 25])],
       [6, 28, this.doors.m2], [10, 28, this.doors.m2], [14, 28, this.lever],
-      [20, 28, this.lever], [23, 29, this.doors.key], [20, 31, this.doors.bigDoor]].map(([x, z, to]) =>
+      [20, 28, this.lever], [23, 29, at(KEY_PLATE)], [20, 31, this.doors.bigDoor]].map(([x, z, to]) =>
       arrow(this.group, W.wx(x), W.wx(z), to));
     [this.leverArrow, this.keyArrow, this.bossArrow] = this.arrows.slice(-3);
     this.keyArrow.visible = this.bossArrow.visible = false;
@@ -285,7 +287,7 @@ export default {
     const base = new THREE.MeshStandardMaterial({ color: '#B57A4E', roughness: .65 });
     mesh(this.group, new THREE.BoxGeometry(.72, .46, .64), base, this.lever.x, FLOOR + .23, this.lever.z);
     this.handle = new THREE.Group(); this.handle.position.set(this.lever.x, FLOOR + .4, this.lever.z);
-    this.handle.rotation.z = .55; this.group.add(this.handle);
+    this.handle.rotation.z = leverAngle(0, TUNING.dungeonKeySpot.leverSwingSec); this.group.add(this.handle);
     mesh(this.handle, new THREE.CylinderGeometry(.04, .055, .55, 8), stone, 0, .22, 0);
     mesh(this.handle, new THREE.SphereGeometry(.11, 10, 8), gold, 0, .51, 0);
     this.makeLeverGuides();
@@ -298,7 +300,7 @@ export default {
     this.fightingSign.visible = false;
     this.group.add(this.fightingSign);
     this.exit = document.createElement('button');
-    this.exit.className = 'hud clay wide';
+    this.exit.className = 'hud boss-exit';   /* was .wide (width:100%): the fixed button filled the screen (owner 2026-12-17); now the dlg-kit pill, css/npc.css */
     this.exit.type = 'button';
     this.exit.hidden = true;
     this.exit.textContent = 'กลับเกาะกระดูก / Back to Skull Island';
@@ -312,6 +314,8 @@ export default {
     this.explore = new DungeonExplore(this);
     this.netState = {};
     this.boss = new DungeonBoss(this, arena(this.group, W.wx(BOSS[0]), W.wx(BOSS[1])));
+    if (window.__g === game && new URLSearchParams(location.search).has("bossTest"))
+      import("../../tests/boss-counter-debug.js").then(module => module.installCounterDebug(game));
     this.ready = Promise.all([loadPieces(style), this.boss.ready]).then(([pieces]) => {
       this.ambience = buildAmbience(this, pieces.torch, braziers, mood);
       decorate(this, pieces, surfaces, style);
@@ -332,29 +336,18 @@ export default {
     };
     symbol(this.lever.x, this.lever.z - .33, FLOOR + .25, Math.PI);
     symbol(this.doors.key.x - .52, this.doors.key.z, FLOOR + 1.55, -Math.PI / 2);
-    const geometry = new THREE.CircleGeometry(.11, 12);
-    this.keyLights = [[22.5, 28], [23, 28.25], [23.5, 28.55], [24, 28.8],
-      [24.5, 29], [25, 29], [25.5, 29], [26, 29], [26.5, 29]]
-      .map(([x, z]) => {
-        const light = mesh(this.group, geometry, arrowGold, this.game.world.wx(x), FLOOR + .065, this.game.world.wx(z));
-        light.rotation.x = -Math.PI / 2;
-        light.visible = false;
-        return light;
-      });
   },
-  positionChests(){ positionChests(this); this.explore.position(); },
+  positionChests(){ this.game.camera.updateMatrixWorld(); this.explore.position(); },
   canExit(p){
     return !!p && (this.fight === 'won' ? this.rewardClosed : near(p, this.exitPoint, TUNING.dungeonRoom.reach));
   },
-  receiveBalloon(remote, on, x, z){ Balloons.receive(remote, on, x, z, this.game); },
+  receiveBalloon(remote, on, x, z, closed){ Balloons.receive(remote, on, x, z, this.game, closed); },
   resetBalloon(x, z){ Balloons.resetLocal(this.game, x === undefined ? undefined : { x, z }); },
   receiveKey(carrier, x, z, revealElapsed){
     const previous = this.key.carrier;
     const wasReady = this.keySpot.state.ready;
     this.keySpot.receive(revealElapsed);
     if (!wasReady && this.keySpot.state.ready) this.keyView.update(0, this.keyView.time);
-    if ((carrier === this.game.net.id || (!this.game.net.on && carrier === 'me')) && carrier !== previous)
-      this.toast('dunKey', this.game.t('dunKey'));
     if (carrier !== null && carrier !== previous) cue(this.game, 'key');
     Object.assign(this.key, { carrier, x, z });
     this.keyView.change(previous);
@@ -371,8 +364,7 @@ export default {
     if (this.lever.on) return;
     cue(this.game, 'lever');
     this.lever.on = true;
-    this.leverTrailTime = 0;
-    this.handle.rotation.z *= -1;
+    this.lever.elapsed = 0;
     this.leverArrow.visible = false;
     this.keyArrow.visible = this.key.carrier === null;
     this.roomById('lever').cleared = true;
@@ -398,9 +390,11 @@ export default {
     const changed = peers !== last.peers;
     last.peers = peers;
     const on = !!player.balloon;
-    if (on !== last.balloon || changed){
+    const closed = !!player.rescueClosed;
+    if (on !== last.balloon || closed !== last.rescueClosed || changed){
+      last.rescueClosed = closed;
       last.balloon = on;
-      net.send({ k: 'ball', id: net.id, on, x: player.body.x, z: player.body.z });
+      net.send({ k: 'ball', id: net.id, on, closed, x: player.body.x, z: player.body.z });
     }
     if (!net.host) return;
     if (changed) this.explore.publish();
@@ -466,14 +460,12 @@ export default {
     let prompt = '';
     const fightRoom = this.waves.rooms[this.currentRoom];
     const fighting = fightRoom && !this.roomById(this.currentRoom).cleared;
-    game.hud.setDungeonGoal(fighting ? game.t('dunGoal') : '');
-    if (fighting && fightRoom.rest <= 0) prompt = 'dunFight';
+    this.journal.update(fighting);
     const reach = TUNING.dungeonRoom.reach;
-    if (!this.lever.on && near(p, this.lever, reach * 2)) prompt = 'dunLever';
+    if (this.explore.allowedLever(p)) prompt = 'dunLever';
     if (this.fight === 'wait' && !this.bigDoor.open && near(p, this.doors.bigDoor, reach))
       prompt = 'dunLocked';
     if (prompt === 'dunLocked' && prompt !== this.prompt) cue(game, 'locked');
-    if (prompt && prompt !== this.prompt) this.toast(prompt, game.t(prompt));
     this.prompt = prompt;
   },
   balloon: Balloons.down,
@@ -481,6 +473,10 @@ export default {
   update(game, dt, t){
     this.breakables.update(game.player.body, dt);
     this.ambience?.update(dt, t);
+    if (this.lever.on){
+      this.lever.elapsed += dt;
+      this.handle.rotation.z = leverAngle(this.lever.elapsed, TUNING.dungeonKeySpot.leverSwingSec);
+    }
     this.keySpot.update(dt);
     this.keyView.update(dt, t);
     this.waves.showCues();
@@ -488,7 +484,7 @@ export default {
     this.boss?.update?.(dt, t);
     this.audio.update(dt);
     if (this.fight !== this.bossFightSound){
-      const id = { ring: 'ring', intro: 'intro', won: 'defeat' }[this.fight];
+      const id = { ring: 'ring', intro: 'intro' }[this.fight];
       if (id) cue(game, id);
       if (this.fight === 'wait') this.runeParty.clear();
       this.bossFightSound = this.fight;
@@ -505,13 +501,10 @@ export default {
     game.hemi.intensity = (TUNING.dungeonRoom.fillLight + (inArena ? TUNING.bossFx.arenaFill : 0)) * light.hemiScale;
     const p = game.player.body;
     this.heroFillPoint(this.heroFill.position);   // a little toward the camera, so it lights the face side and not the top of the hair
-    if (this.lever.on){
-      this.leverTrailTime += dt;
-      this.keyLights.forEach((light, i) => {
-        light.visible = this.key.carrier === null && this.leverTrailTime >= i * TUNING.dungeonWaves.lightStepSec;
-      });
-    }
     this.exit.hidden = game.player.balloon || !this.canExit(p);
+    /* the gold rune ring only marks "stand here to start"; during the fight it just sat there (owner 2026-12-17): hidden unless TUNING.bossFx.runeInFight. fight is synced, so host and guests agree */
+    const runeShown = !['intro', 'on'].includes(this.fight) || !!TUNING.bossFx.runeInFight;
+    for (const material of this.boss?.runeMaterials ?? []) material.visible = runeShown;
     this.fightingSign.visible = game.net.guest && this.fight === 'on' && !this.bigDoor.open && !inArena;
     this.explore.update();
     this.syncParty(game, dt);

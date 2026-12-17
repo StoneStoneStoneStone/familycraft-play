@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BossAuraParticles, smokeRearShift } from './boss-aura-logic.js';
+import { TUNING } from '../../data/tuning.js';
 
 function auraTexture(ember){
   const canvas = document.createElement('canvas');
@@ -78,7 +79,9 @@ export class BossAura {
     if (this.cameraSide.lengthSq() === 0) this.cameraSide.z = 1;
     this.cameraSide.normalize();
     const clearance = (this.bodyHalfWidth + this.particles.tuning.auraBodyGap) / height;
-    this.drawPool(this.particles.smoke, this.smoke, clearance);
+    // dark smoke puffs read as muddy dots over the boss (owner 2026-12-16): off unless TUNING.bossAura.smokeOn
+    if (TUNING.bossAura.smokeOn) this.drawPool(this.particles.smoke, this.smoke, clearance);
+    else this.smoke.forEach(s => { s.visible = false; });
     this.drawPool(this.particles.embers, this.embers);
   }
 
