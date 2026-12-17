@@ -9,6 +9,8 @@ const WORDS = {
 };
 Object.assign(WORDS.th, { bone: 'กระดูก', bone_meal: 'ผงกระดูก (โรยพืชให้โตเร็ว)', bone_bundle: 'มัดกระดูก', bone_bud_bone: 'กระดูกโบนบัด', sword_bone: 'ดาบกระดูก' });
 Object.assign(WORDS.en, { bone: 'Bone', bone_meal: 'Bone meal (sprinkle on a crop to grow it)', bone_bundle: 'Bone bundle', bone_bud_bone: 'Bone Bud bone', sword_bone: 'Bone Sword' });
+Object.assign(WORDS.th, { door: 'ประตู (แตะเพื่อเปิด/ปิด)', window: 'หน้าต่าง', fence: 'รั้ว', gate: 'ประตูรั้ว (แตะเพื่อเปิด/ปิด)', noDoorRoom: 'ประตูต้องมีที่ว่างสูง 2 ช่อง' });
+Object.assign(WORDS.en, { door: 'Door (tap to open/shut)', window: 'Window', fence: 'Fence', gate: 'Gate (tap to open/shut)', noDoorRoom: 'A door needs a gap 2 blocks tall' });
 Object.assign(WORDS.th, { coin: 'เหรียญ' });
 Object.assign(WORDS.en, { coin: 'Coin' });
 Object.assign(WORDS.th, { rain_day: 'วันนี้ฝนตก! ไม่ต้องรดน้ำ', rain_fact: 'แดดทำให้น้ำทะเลลอยขึ้นเป็นเมฆ แล้วตกลงมาเป็นฝน' });

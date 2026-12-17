@@ -31,6 +31,10 @@ test('robots stand in their plot, TurBot parts lie on dry land off the islanders
   // owner 2026-12-17: the rock stays clear of the code yard, and the four feet lie apart round the island
   const C = [(P[0] + P[1]) / 2, (P[2] + P[3]) / 2], d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   assert.ok(d(s.head, C) >= 15, 'rock too close to the yard ' + s.head);
+  // owner 2026-12-18 (option A): the rock sits at the east woods' edge beside the boatyard trail, out of the big open meadow
+  const L = LAYOUT.rabbitTurtle.ledge, M = LAYOUT.meadow;
+  assert.deepEqual(L, [73, 75, 76, 78]);
+  assert.ok(L[0] > M[1] || L[1] < M[0] || L[2] > M[3] || L[3] < M[2], 'rock still inside the open meadow ' + L);
   const parts = TPARTS.map(k => s[k]);
   for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) assert.ok(d(parts[i], parts[j]) >= 8, TPARTS[i] + ' and ' + TPARTS[j] + ' too close');
 });

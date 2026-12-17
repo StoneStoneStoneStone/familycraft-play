@@ -11,6 +11,11 @@
 #fishBookP .fbX{flex:none;border:2px solid var(--fc-ink);border-radius:14px;background:linear-gradient(#fff3d6,#edd3a0);color:var(--fc-bark);font:700 15px var(--fc-font-head);padding:4px 16px;min-height:32px;box-shadow:0 3px 0 var(--fc-ink);cursor:pointer}
 #fishBookP .fbX:active{transform:translateY(2px);box-shadow:0 1px 0 var(--fc-ink)}
 #fishBookP .fbGrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:6px}
+#fishBookP .fbGrid[data-fp="1"]{grid-template-rows:repeat(2,minmax(0,1fr))}   /* the 8 new neighbours: two rows, same tiles */
+#fishBookP .fbPager{display:flex;align-items:center;gap:6px;margin-right:8px}#fishBookP .card[data-page="odd"] .fbPager{visibility:hidden}
+#fishBookP .fbArrow{width:32px;height:32px;padding:0;border:2px solid #8A5632;border-radius:12px;background:linear-gradient(180deg,#FFFFFF,#F7EAD6 55%,#E6CDAA);box-shadow:0 3px 0 #8A5632;cursor:pointer}
+#fishBookP .fbArrow:disabled{opacity:.4;box-shadow:none}#fishBookP .fbArrow img{width:20px;height:20px}#fishBookP .fbPrev img{transform:scaleX(-1)}
+#fishBookP .fbPg{font:700 14px Prompt,sans-serif;color:#5A3414;min-width:34px;text-align:center}
 #fishBookP .fbT{box-sizing:border-box;position:relative;min-width:0;min-height:0;display:flex;align-items:center;gap:6px;padding:2px 4px;border-radius:12px;font:inherit;color:inherit;text-align:left;overflow:hidden;cursor:pointer}
 #fishBookP .fbT.caught{border:9px solid transparent;border-image:url(../img/fishing/fishing_item_card_9s.png) 24 fill / 9px stretch;background:none;border-radius:0;filter:drop-shadow(0 2px 0 rgba(122,74,34,.35))}
 #fishBookP .fbT.caught.on{outline:3px solid var(--fc-leaf);outline-offset:-4px;border-radius:12px;filter:drop-shadow(0 0 4px rgba(107,175,93,.65)) drop-shadow(0 2px 0 rgba(122,74,34,.35))}   /* one clear selection: a Leaf ring */
@@ -21,7 +26,9 @@
 #fishBookP .fbTx i{font-style:normal;font-weight:700;font-size:clamp(11px,2vh,14px);color:var(--fc-teal-dark,#1E7F70)}
 #fishBookP .fbT.blank .fbTx{align-items:flex-start;opacity:.85}
 #fishBookP .fbT.blank .fbTx b{font-size:clamp(12px,2.3vh,15px)}
-#fishBookP .fbT .fbIc{flex:none;height:clamp(16px,3.6vh,24px);width:auto}
+#fishBookP .fbT .fbIc{flex:none;display:inline-flex;gap:1px;height:clamp(16px,3.6vh,24px);width:auto}
+#fishBookP .fbT .fbIc img.mo{height:82%;align-self:center}
+#fishBookP .fbT .fbIc img{height:100%;width:auto;filter:drop-shadow(0 1px 0 rgba(58,31,8,.35))}
 #fishBookP .fbT.caught .fbIc{position:absolute;right:1px;top:0;height:clamp(13px,2.8vh,18px)}
 #fishBookP .fbT.blank .fbIc{height:clamp(22px,5.4vh,34px);margin-left:2px;opacity:.85}
 #fishBookP .fbDetail{flex:none;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:0 8px;border:10px solid transparent;border-image:url(../img/fishing/fishing_cream_panel_9s.png) 24 fill / 10px stretch;min-height:clamp(44px,12vh,68px);overflow-wrap:anywhere}

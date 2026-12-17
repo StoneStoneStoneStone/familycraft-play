@@ -164,7 +164,7 @@ function airMesh(n, mode, box, size, cols){
 export class SoftLook {
   constructor(game){
     this.g = game; this.on = false; this.low = false; this.patched = []; this.seen = new WeakSet(); this.ghosts = new WeakMap(); this.depths = new WeakMap(); this.arrays = new WeakMap();
-    this.chars = []; this.world = []; this.hide = []; this.size = new THREE.Vector2(); this.v3 = new THREE.Vector3(); this.cc = new THREE.Color(); this.bgc = new THREE.Color(); this.sv = { hs: new THREE.Color(), hg: new THREE.Color(), sun: new THREE.Color() };
+    this.chars = []; this.world = []; this.hide = []; this.waters = []; this.size = new THREE.Vector2(); this.v3 = new THREE.Vector3(); this.cc = new THREE.Color(); this.bgc = new THREE.Color(); this.sv = { hs: new THREE.Color(), hg: new THREE.Color(), sun: new THREE.Color() };
     this.pr0 = game.renderer.getPixelRatio(); this.sh0 = game.sun.shadow.mapSize.x;
     const q = new URLSearchParams(location.search), pick = (v, list, def) => list.includes(v) ? v : def;   /* ?gfx=soft&gq=low tries a look without saving it */
     this.style = pick(q.get('gfx') || store.get('fc-gfx-style', 'soft'), STYLES, 'soft'); this.q = pick(q.get('gq') || store.get('fc-gfx-q', 'auto'), QUALITIES, 'auto');
@@ -209,6 +209,7 @@ export class SoftLook {
   }
   /* characters = the player, other players, islanders and critters (and anything a room marks with userData.softChar) */
   roots(){ const g = this.g, mark = o => { if (o) o.userData.softChar = true; };
+    if (g.water) g.water.userData.softWater = true;   /* the sea plane; the creek and pond mark themselves (home-island.js buildWater) */
     if (g.player) mark(g.player.root); if (g.npcs) for (const n of g.npcs.list) mark(n.m); if (g.mobs) for (const m of g.mobs.list) mark(m.g); if (g.net && g.net.remotes) g.net.remotes.forEach(r => mark(r.root)); }
   collect(o, isChar){
     if (!o.visible) return; isChar = isChar || o.userData.softChar === true;
@@ -216,17 +217,25 @@ export class SoftLook {
       const m = o.material;
       if (m){ if (Array.isArray(m)){ for (const x of m) this.touch(x); } else this.touch(m); }
       if (isChar) this.chars.push(o);
+      else if (o.userData.softWater && o.isMesh) this.waters.push(o);   /* water is drawn over the world as usual, then once more over the characters (pass 2) */
       else if (o.isMesh && !o.userData.softAir && (Array.isArray(m) || (m.depthWrite && m.depthTest && m.visible))) this.world.push(o);
       else this.hide.push(o);
     }
     const c = o.children; for (let i = 0; i < c.length; i++) this.collect(c[i], isChar);
   }
   touch(m){ if (!this.seen.has(m)){ this.seen.add(m); if (!m.isShaderMaterial) patch(m, this.patched, !!m.isMeshStandardMaterial); } }
+  /* is any character's foot below the water surface where it stands? (the room's water height per cell, else the sea plane) */
+  wetChars(){ const g = this.g, R = g.room, W = g.world, h = W ? W.N / 2 : 0, v = this.v3, sea = g.water ? g.water.position.y : -1e9;
+    const under = (x, y, z) => { const w = R && R.waterHeight ? R.waterHeight(Math.floor(x + h), Math.floor(z + h)) : sea; return w != null && y < w; };
+    const obj = o => { if (!o) return false; o.getWorldPosition(v); return under(v.x, v.y, v.z); };
+    const P = g.player && g.player.body; if (P && under(P.x, P.y, P.z)) return true;
+    if (g.npcs && g.npcs.list.some(n => obj(n.m))) return true; if (g.mobs && g.mobs.list.some(m => obj(m.g))) return true;
+    let r = false; if (g.net && g.net.remotes) g.net.remotes.forEach(x => { r = r || obj(x.root); }); return r; }
   depthOf(o){ const m = o.material; if (!Array.isArray(m)) return plain(this.depths, m, true);
     let a = this.arrays.get(o); if (!a || a.src !== m || a.n !== m.length){ a = { src: m, n: m.length, dep: m.map(x => plain(this.depths, x, true)) }; this.arrays.set(o, a); } return a.dep; }
   render(t){
     const g = this.g, R = g.renderer, scene = g.scene, cam = g.camera, S = TUNING.soft, low = this.low, night = g.day ? g.day.night || 0 : 0, sv = this.sv, chars = this.chars, world = this.world, hide = this.hide;
-    chars.length = world.length = hide.length = 0; this.roots(); this.collect(scene, false);
+    chars.length = world.length = hide.length = this.waters.length = 0; this.roots(); this.collect(scene, false);
     /* light: warm sun, lilac ground and pale teal sky by day (the clock's own colours come back right after the frame) */
     const k = S.toon * (1 - night), hemi = g.hemi, sun = g.sun; sv.hs.copy(hemi.color); sv.hg.copy(hemi.groundColor); sv.sun.copy(sun.color); const hi = hemi.intensity, si = sun.intensity;
     hemi.color.lerp(this.cc.set('#C6E4FF'), k); hemi.groundColor.lerp(this.cc.set('#A493CF'), k); sun.color.lerp(this.cc.set('#FFD6A0'), k); hemi.intensity = hi * (1 + S.hemiBoost * k); sun.intensity = si * (1 + S.sunBoost * k);
@@ -252,12 +261,20 @@ export class SoftLook {
     for (i = 0; i < world.length; i++){ o = world[i]; o.userData.softM = o.material; o.material = this.depthOf(o); }
     for (i = 0; i < hide.length; i++) hide[i].visible = false;
     for (i = 0; i < chars.length; i++) chars[i].renderOrder += 1000;   /* characters are drawn after the world's depth, or a tree drawn later could not hide them */
+    /* clear water (owner 2026-12-16): water used to fill the depth here like the ground, so a wading player was cut off at the surface.
+       Now it is drawn last over the characters' layer and only thins it out by the water's own opacity (colour and alpha alike, so the
+       character keeps its colour): the composite then lays the character over the painted water at that strength. Legs under clear
+       shallow water show through, in deep water they fade away, and where there is no character nothing changes. */
+    const waters = this.waters, wet = waters.length && this.wetChars();   /* nobody in the water (most frames): skip the extra water draw, it only costs on phones */
+    for (i = 0; i < waters.length; i++){ o = waters[i]; if (!wet){ o.visible = false; continue; } const m = o.material; o.userData.softW = [m.blending, m.blendSrc, m.blendDst, m.blendSrcAlpha, m.blendDstAlpha, m.blendEquationAlpha, m.depthWrite];
+      m.blending = THREE.CustomBlending; m.blendEquation = m.blendEquationAlpha = THREE.AddEquation; m.blendSrc = m.blendSrcAlpha = THREE.ZeroFactor; m.blendDst = m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor; m.depthWrite = false; o.renderOrder += 2000; }
     const ca = R.getClearAlpha(), au = R.shadowMap.autoUpdate; R.getClearColor(this.cc); scene.background = null; R.setClearColor(0x000000, 0); R.shadowMap.autoUpdate = false; U.uSoftCloud.value = 0;
     R.setRenderTarget(this.rtC); R.render(scene, cam);
     scene.background = bg; R.setClearColor(this.cc, ca); R.shadowMap.autoUpdate = au;
     for (i = 0; i < world.length; i++){ o = world[i]; o.material = o.userData.softM; o.userData.softM = null; }
     for (i = 0; i < hide.length; i++) hide[i].visible = true;
     for (i = 0; i < chars.length; i++) chars[i].renderOrder -= 1000;
+    for (i = 0; i < waters.length; i++){ o = waters[i]; if (!wet){ o.visible = true; continue; } const m = o.material, v = o.userData.softW; [m.blending, m.blendSrc, m.blendDst, m.blendSrcAlpha, m.blendDstAlpha, m.blendEquationAlpha, m.depthWrite] = v; o.renderOrder -= 2000; }
     U.uSoftEnc.value = 0; hemi.color.copy(sv.hs); hemi.groundColor.copy(sv.hg); sun.color.copy(sv.sun); hemi.intensity = hi; sun.intensity = si;
     /* 3. quarter-size glow, then the painterly pass and the characters on top, straight to the screen */
     const glow = S.glow * 1.3, pu = this.post.u;

@@ -40,16 +40,21 @@ test('night', () => {
 });
 
 test('pick', () => {
-  assert.equal(pickAnimal('sea', 22, 'glow', () => .79).id, 'squid');
+  { const q = [.79, 0]; assert.equal(pickAnimal('sea', 22, 'glow', () => q.shift()).id, 'squid'); }   /* .79 < glow .80: the hard pool; then the first of it */
+  /* owner pick A (2026-12-16): two per pool; the fish landed last here is repeatWeight (.25) as likely */
+  { const q = [.99, .5]; assert.equal(pickAnimal('sea', 12, 'none', () => q.shift()).id, 'mackerel'); }
+  { const q = [.99, .5]; assert.equal(pickAnimal('sea', 12, 'none', () => q.shift(), 'mackerel').id, 'anchovy'); }   /* .5 of 1.25: past the anchovy's 1, so without the penalty it would be mackerel */
+  { const q = [.99, .5]; assert.equal(pickAnimal('sea', 12, 'none', () => q.shift(), 'anchovy').id, 'mackerel'); }
   assert.equal(pickAnimal('sea', 22, 'glow', () => .81).id, 'mackerel');
   assert.equal(pickAnimal('sea', 10, 'none', () => .05).id, 'puffer');
   assert.equal(pickAnimal('mouth', 2, 'worm', () => .29).id, 'mudcrab');
 });
 
 test('table', () => {
-  assert.equal(FISH.length, 12);
+  assert.equal(FISH.length, 20);   /* 12 + two new neighbours at each of the 4 waters (owner pick A, 2026-12-16) */
   for (const h of ['sea', 'creek', 'pond', 'mouth']) for (const t of ['both', 'day', 'night'])
-    assert.equal(FISH.filter(f => f.habitat === h && f.time === t).length, 1);
+    assert.equal(FISH.filter(f => f.habitat === h && f.time === t).length, t === 'both' ? 3 : 1);   /* any time: the old fish, the new easy fish, the challenger */
+  for (const h of ['sea', 'creek', 'pond', 'mouth']) assert.deepEqual(['C', 'U', 'R', 'N'].map(p => FISH.filter(f => f.habitat === h && f.pool === p).length), [2, 1, 1, 1]);
   assert.deepEqual(FISH.find(f => f.id === 'squid').sell, 10);
   for (const f of FISH) for (const k of ['th', 'en', 'factTh', 'factEn']) assert.ok(f[k], f.id + ' ' + k);
   /* fix4: ONE simple sentence a 6-year-old understands: TH <= ~40 chars, EN <= 14 words, one full stop */
@@ -259,7 +264,7 @@ test('the cat is called เหมียวฟิชชี่ / Fishy Cat everywh
 /* ---- fish shadows (owner 2026-12-10): one fish shape, 3 sizes, every catch has a size class ---- */
 test('shadow size class per catch: every animal is S, M or L as in motion.md, crab/squid/eel are big fish shapes', () => {
   for (const f of FISH) assert.ok(['S', 'M', 'L'].includes(shadowSize(f)), f.id);
-  assert.equal(Object.keys(SHADOW_SIZE).length, 12);
+  assert.equal(Object.keys(SHADOW_SIZE).length, 20);
   assert.deepEqual(['mackerel', 'barb', 'mudskipper'].map(id => shadowSize({ id })), ['S', 'S', 'S']);
   assert.deepEqual(['puffer', 'perch', 'tilapia', 'mullet'].map(id => shadowSize({ id })), ['M', 'M', 'M', 'M']);
   assert.deepEqual(['squid', 'catfish', 'snakehead', 'eel', 'mudcrab'].map(id => shadowSize({ id })), ['L', 'L', 'L', 'L', 'L']);

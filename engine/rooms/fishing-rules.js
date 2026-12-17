@@ -32,10 +32,29 @@ const ROWS = [
     'ปลาตีนเดินบนโคลนและหายใจทางผิวหนังได้', 'Mudskippers walk on mud and can breathe through their skin.'],
   ['mudcrab', 'ปูทะเล', 'Mud Crab', 'mouth', 'night', 5, 'sellMudcrab',
     'ปูทะเลเดินข้างและซ่อนในโคลนป่าชายเลน', 'Mud crabs walk sideways and hide in mangrove mud.'],
+  /* two new neighbours at every water (owner pick A, 2026-12-16, design/fishing/redesign-2026-12-16): one more easy fish, one any-time challenger */
+  ['anchovy', 'ปลากะตัก', 'Anchovy', 'sea', 'both', 1, 'sellAnchovy',
+    'ปลากะตักว่ายรวมกันเป็นฝูงใหญ่ใกล้ฝั่ง', 'Anchovies swim together in big schools near the shore.'],
+  ['sardine', 'ปลาหลังเขียว', 'Sardine', 'sea', 'both', 3, 'sellSardine',
+    'ปลาหลังเขียวกินแพลงก์ตอนตัวจิ๋วในทะเล', 'Sardines eat tiny plankton in the sea.'],
+  ['rasbora', 'ปลาซิว', 'Rasbora', 'creek', 'both', 1, 'sellRasbora',
+    'ปลาซิวว่ายเป็นฝูงเล็ก ๆ ในน้ำใส', 'Rasboras swim in small groups in clear water.'],
+  ['gourami', 'ปลากระดี่', 'Gourami', 'creek', 'both', 3, 'sellGourami',
+    'พ่อปลากระดี่สร้างรังฟองอากาศให้ไข่', 'Gourami dads build bubble nests for their eggs.'],
+  ['goldfish', 'ปลาทอง', 'Goldfish', 'pond', 'both', 1, 'sellGoldfish',
+    'ปลาทองมีฟันอยู่ในคอ', 'Goldfish have teeth in their throats.'],
+  ['carp', 'ปลาไน', 'Common Carp', 'pond', 'both', 3, 'sellCarp',
+    'ปลาไนมีหนวดสองคู่ข้างปาก', 'Common carp have two pairs of whiskers beside their mouths.'],
+  ['archerfish', 'ปลาเสือพ่นน้ำ', 'Archerfish', 'mouth', 'both', 2, 'sellArcherfish',
+    'ปลาเสือพ่นน้ำยิงน้ำใส่แมลงให้ตกลงน้ำ', 'Archerfish spit jets of water to knock insects into the water.'],
+  ['barramundi', 'ปลากะพงขาว', 'Barramundi', 'mouth', 'both', 3, 'sellBarramundi',
+    'ปลากะพงขาวอยู่ได้ทั้งน้ำจืดและน้ำเค็ม', 'Barramundi can live in fresh water and salt water.'],
 ];
+/* the any-time challengers: they join the harder pool (the bait's chance), not the easy one */
+const CHALLENGER = new Set(['sardine', 'gourami', 'carp', 'barramundi']);
 
 export const FISH = ROWS.map(([id, th, en, habitat, time, diff, sellKey, factTh, factEn]) => ({
-  id, th, en, habitat, time, diff, factTh, factEn,
+  id, th, en, habitat, time, diff, factTh, factEn, pool: CHALLENGER.has(id) ? 'U' : time === 'both' ? 'C' : time === 'day' ? 'R' : 'N',
   get sell() { return Math.max(0, Math.round(T()[sellKey])); },   /* whole coins: the admin steps .01 (final review I8) */
 }));
 
@@ -64,12 +83,20 @@ export function tapWindow(power, diff, easy = false){
 
 // which animal bites: the harder one of this habitat (night animal at night, else day animal) when rnd() < the bait's chance,
 // otherwise the habitat's easy 'both' animal
-export function pickAnimal(habitat, hour, bait, rnd){
-  const spot = FISH.filter(f => f.habitat === habitat);
-  const hard = spot.find(f => f.time === (isNight(hour) ? 'night' : 'day'));
-  const easy = spot.find(f => f.time === 'both');
-  return rnd() < T()[BAIT[bait].chanceKey] ? hard : easy;
+/* (owner pick A, 2026-12-16) each pool now holds two: easy = the new easy fish and the old any-time fish; hard = the day or night animal and
+   the new any-time challenger. The animal landed last at this water (last) is repeatWeight as likely, so the same fish doesn't keep coming */
+export function pickAnimal(habitat, hour, bait, rnd, last = null){
+  const spot = FISH.filter(f => f.habitat === habitat), t = T();
+  const hard = [spot.find(f => f.time === (isNight(hour) ? 'night' : 'day')), ...spot.filter(f => f.pool === 'U')].filter(Boolean);
+  const easy = [...spot.filter(f => f.pool === 'C' && f.time === 'both')].reverse();   /* the new easy fish first, the old one last */
+  const pool = rnd() < t[BAIT[bait].chanceKey] ? hard : easy; if (pool.length < 2) return pool[0];
+  const w = pool.map(f => f.id === last ? (t.repeatWeight ?? .25) : 1), sum = w.reduce((a, b) => a + b, 0); let r = rnd() * sum;
+  for (let i = 0; i < pool.length; i++){ r -= w[i]; if (r < 0) return pool[i]; } return pool[pool.length - 1];
 }
+/* the size of a landed animal: S, M or L, bigger more often from a far cast (far 0 near .. 1 far); TUNING.fishing.sizeNear*, sizeFar* */
+export function rollSize(far, r){ const t = T(), k = Math.max(0, Math.min(1, far || 0)), m = (a, b) => a + (b - a) * k;
+  const s = m(t.sizeNearS ?? .55, t.sizeFarS ?? .2), md = m(t.sizeNearM ?? .35, t.sizeFarM ?? .45), l = m(t.sizeNearL ?? .1, t.sizeFarL ?? .35), x = r * (s + md + l);
+  return x < s ? 'S' : x < s + md ? 'M' : 'L'; }
 
 // how long to wait for the bite and how many false nibbles come first
 export function rollWait(rnd){
@@ -79,7 +106,7 @@ export function rollWait(rnd){
 
 /* ---- fish shadows (design/fishing/shadows/motion.md; owner 2026-12-10: ONE fish shape in 3 sizes for every catch, so children guess) ----
    the size class of each animal's shadow (the crab, squid and eel use the fish shape of their size: a big shadow might be anything) */
-export const SHADOW_SIZE = { mackerel: 'S', puffer: 'M', squid: 'L', barb: 'S', perch: 'M', catfish: 'L', tilapia: 'M', snakehead: 'L', eel: 'L', mullet: 'M', mudskipper: 'S', mudcrab: 'L' };
+export const SHADOW_SIZE = { anchovy: 'S', sardine: 'S', rasbora: 'S', gourami: 'S', goldfish: 'S', carp: 'L', archerfish: 'M', barramundi: 'L', mackerel: 'S', puffer: 'M', squid: 'L', barb: 'S', perch: 'M', catfish: 'L', tilapia: 'M', snakehead: 'L', eel: 'L', mullet: 'M', mudskipper: 'S', mudcrab: 'L' };
 /* the size class of a catch (an animal row, or anything with a .size), 'M' when unknown */
 export function shadowSize(c){ return (c && (c.size || SHADOW_SIZE[c.id])) || 'M'; }
 /* the shadow's length in cells for a size class (TUNING.fishing.shadowSizeSmall / Medium / Large) */
@@ -130,10 +157,10 @@ export function junkEligible(st, bait = 'none'){
 /* the odd finds of one water, chosen equally (same list day and night) */
 export function junkOf(habitat){ return JUNK.filter(j => j.waters.includes(habitat)); }
 /* the catch of a real bite: an odd find first when eligible (jr() < the bait's junk chance), else the usual animal roll (rnd) */
-export function pickCatch(habitat, hour, bait, rnd, st, jr = rnd){
+export function pickCatch(habitat, hour, bait, rnd, st, jr = rnd, last = null){
   const list = junkOf(habitat);
   if (list.length && junkEligible(st, bait) && jr() < junkChance(bait)) return list[Math.min(list.length - 1, Math.floor(jr() * list.length))];
-  return pickAnimal(habitat, hour, bait, rnd);
+  return pickAnimal(habitat, hour, bait, rnd, last);
 }
 /* the tap window for an odd find: the rod's normal difficulty-1 timing, never below junkWindowMin */
 export function junkWindow(power){ return Math.max(tapWindow(power, 1), T().junkWindowMin); }

@@ -206,6 +206,7 @@ html body #act #bUse>svg,html body #act #bUse>img{width:52%!important;height:52%
 /* ---------- painted buttons, final set (2026-11-26): one shared ring, painted icons, in img/ui/b/. The main button's picture follows what is held. ---------- */
 html body #act #bMine[data-kind]{background-image:url(../img/ui/b/hand.png)!important}
 html body #act #bMine[data-kind=hammer]{background-image:url(../img/ui/b/hammer.png)!important}
+html body #act #bMine[data-kind=sickle]{background-image:url(../img/ui/b/sickle.png)!important}   /* the GPT-painted sickle face (crop harvest 2026-12-16) */
 html body #act #bMine[data-kind=sword]{background-image:url(../img/ui/b/sword.png)!important}
 html body #act #bMine[data-kind=water]{background-image:url(../img/ui/b/water.png)!important}
 html body #act #bMine[data-kind=box]{background-image:url(../img/ui/b/box.png)!important}
@@ -285,6 +286,7 @@ body.skin-c #coins,body.skin-c #stars{background:linear-gradient(#e2a660,#c2783a
 #clock img{position:absolute;display:block;-webkit-user-drag:none;user-select:none}
 #clock .disc{left:22%;top:22%;width:56%;height:56%}
 #clock .ring{inset:0;width:100%;height:100%;filter:drop-shadow(0 3px 0 rgba(58,31,8,.5));transition:filter .6s}
+#clock .tok.moon{left:37%;top:37%;width:26%;height:26%}   /* owner 2026-12-17: the moon a little smaller than the sun */
 #clock .tok{left:35%;top:35%;width:30%;height:30%;transform:rotate(calc(-1 * var(--a, 180deg))) translateX(calc(var(--s) * .385)) rotate(var(--a, 180deg));filter:drop-shadow(0 1px 0 rgba(58,31,8,.7))}
 #clock.dusk .ring{filter:drop-shadow(0 0 4px rgba(255,160,30,1)) drop-shadow(0 3px 0 rgba(58,31,8,.5))}
 #clock.night .ring{filter:drop-shadow(0 0 4px rgba(47,179,168,1)) drop-shadow(0 3px 0 rgba(58,31,8,.5))}

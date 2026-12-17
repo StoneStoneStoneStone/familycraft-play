@@ -11,7 +11,8 @@ import { FollowCamera } from './camera/follow.js';
 import { Particles, Floaters, Sound } from './fx/fx.js';
 import { Npcs } from './entity/npc.js';
 import { TUNING } from './data/tuning.js';
-import { setCardTracker } from './data/cards.js';
+import { setCardTracker, cards } from './data/cards.js';
+import { CardPopup } from './ui/card-popup.js';
 import { Music } from './fx/music.js';
 import { Ambience } from './fx/ambience.js';
 import { clay } from './fx/materials.js';
@@ -22,18 +23,22 @@ import { CHARACTERS, OLD_AVATAR, loadCharacter, Animator } from './entity/charac
 import { SwordFx } from './fx/sword-fx.js';
 import { Player } from './entity/player.js';
 import { Drops, Mobs, Deco } from './entity/things.js';
-import { Farm } from './world/farm.js';
+import { Farm, CROPS } from './world/farm.js';
 import { Hud } from './ui/hud.js';
 import { Minimap } from './ui/minimap.js';
 import { Readouts } from './ui/readouts.js';
 import { NightCue } from './ui/night-cue.js';
 import { Telemetry } from './telemetry/telemetry.js';
 import { Net } from './net/net.js';
+import { resolveReap, Pulls } from './world/harvest.js';
+import { PullBar } from './ui/pull-bar.js';
+import { Pieces } from './world/pieces.js';
 
 import { Coins } from './core/coins.js';
 import { Clock } from './world/clock.js';
 import { Rain } from './world/rain.js';
 import { boot } from './core/boot.js';
+import { Lights } from './world/lights.js';
 const SAVE = 'fc-save2-';
 i18n.add({ th: { together_bad_snapshot: 'เข้าเกาะของเพื่อนไม่ได้ ตอนนี้ยังเล่นบนเกาะของตัวเองได้' },
   en: { together_bad_snapshot: 'Couldn’t join your friend’s island. You can keep playing on your own island.' } });
@@ -49,7 +54,7 @@ export class Game {
     Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 60 }); this.scene.add(sun, sun.target);
     const water = this.water = new THREE.Mesh(new THREE.CircleGeometry(90, 48), new THREE.MeshStandardMaterial({ color: '#0fb0dd', roughness: .25, transparent: true, opacity: .86 })); water.rotation.x = -Math.PI / 2; water.position.y = SEA; water.receiveShadow = true; this.scene.add(water);
     const bed = this.seabed = new THREE.Mesh(new THREE.CircleGeometry(90, 48), clay('#ffd98a')); bed.rotation.x = -Math.PI / 2; bed.position.y = -.02; this.scene.add(bed);
-    this.sound = new Sound(); this.music = new Music(this.sound); this.ambience = new Ambience(this); this.particles = new Particles(this.scene); this.floaters = new Floaters(this.camera); this.npcs = new Npcs(this); this.anim = new Animator(this.scene); this.swordFx = new SwordFx(this); this.readouts = new Readouts(this); this.nightCue = new NightCue(this);
+    this.sound = new Sound(); this.sound.game = this; this.music = new Music(this.sound); this.ambience = new Ambience(this); this.particles = new Particles(this.scene); this.floaters = new Floaters(this.camera); this.npcs = new Npcs(this); this.anim = new Animator(this.scene); this.swordFx = new SwordFx(this); this.readouts = new Readouts(this); this.nightCue = new NightCue(this);
     const $ = id => document.getElementById(id);
     { const J = TUNING.joy || {}, st = document.documentElement.style; st.setProperty('--joy-idle', J.idleOpacity ?? .4); st.setProperty('--joy-fade', (J.fadeMs ?? 180) + 'ms'); }   /* walk stick look from tuning */
     this.input = new Input({ joy: $('joy'), knob: $('knob'), canvas, buttons: { jump: $('bJump'), bag: $('bUse'), sit: $('bSit') }, holds: { main: $('bMine') }, onAny: () => this.telemetry && this.telemetry.input() });
@@ -63,10 +68,11 @@ export class Game {
   async enter(room){
     this.room = room; i18n.add(room.words || {}); this.rules = Object.assign({ build: true, harvest: true, damage: true }, room.rules);
     this.world = new VoxelWorld(this.scene, { size: room.size, height: room.height });
-    this.mobs = new Mobs(this); this.drops = new Drops(this); this.deco = new Deco(this); this.softGrass = new SoftGrass(this); this.farm = new Farm(this);
+    this.pieces = this.pieces || new Pieces(this); this.mobs = new Mobs(this); this.drops = new Drops(this); this.deco = new Deco(this); this.softGrass = new SoftGrass(this); this.farm = new Farm(this);
     this.cam = new FollowCamera(this.camera, this.world, this.scene);
     let saved = room.persist ? store.get(SAVE + room.id) : null;
     this.learnedCrops = new Set(saved?.learnedCrops || []);
+    const cardsMigrated = !saved || !!saved.cardsMigrated;   /* the legacy card step runs once per save (crop harvest 2026-12-16): a find still waiting for its card is never owned quietly on a reload */
     // A dungeon visit can record progress before the home world has ever been created.
     if (room.id === 'home' && saved && !saved.world && !saved.rv) saved = null;
     if (saved && room.migrate){ const m = room.migrate(saved); if (m !== saved){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); saved = m; } }   /* a room that can carry an old save forward (home v5 -> v6 keeps what the family built) */
@@ -76,7 +82,7 @@ export class Game {
     this.inv.collectCoins = n => { this.coins.add(n, 'dungeon_loot'); return n; };
     this.telemetry = new Telemetry({ profile: store.get('fc-profile', 'child'), room: room.id });
     setCardTracker((type, data) => this.track(type, data));
-    boot.progress(.5, 'island'); room.build(this, saved); if (saved) this.farm.load(saved.farm); this.world.rebuild(); this.minimap = new Minimap(this); boot.progress(.62, 'hero');
+    boot.progress(.5, 'island'); room.build(this, saved); if (saved) this.farm.load(saved.farm); this.lights?.dispose(); this.lights = new Lights(this, saved?.lights || room.lightFaces || {}); this.world.rebuild(); this.minimap = new Minimap(this); boot.progress(.62, 'hero');
     if (saved && saved.player){ this.player.spawn(saved.player.x, saved.player.z); this.player.hp = saved.player.hp; this.player.sp = Math.min(this.player.maxSp, saved.player.sp ?? this.player.maxSp); this.player.face = saved.player.face || 0; }
     else { this.player.spawn(...room.spawn); if (room.spawnFace !== undefined) this.player.face = room.spawnFace; }
     if (room.id === 'home' && saved && !saved.cropSeedsGift){
@@ -87,13 +93,21 @@ export class Game {
       }
       this.saveSoon();
     }
+    if (room.id === 'home' && saved && !saved.gotSickle){   /* crop harvest (2026-12-16): every save gets one wood sickle, once; a full bag drops it beside the player */
+      const { x, y, z } = this.player.body;
+      if (!this.inv.add('sickle', 1, true)) this.drops.spawn('sickle', x, y + .3, z, { n: 1, pop: false });   /* at his feet, not beside: on the narrow pier a side offset rolls it into the sea */
+      this.saveSoon();
+    }
+    this.cardPopup = this.cardPopup || new CardPopup(this);   /* the first-find lift + teaching card (crop harvest 2026-12-16) */
+    this.pulls = new Pulls(this); this.pullBar = this.pullBar || new PullBar(this); this.pullBar.close();   /* the giant pull: host-run sessions + this device's bar (crop harvest Task 3) */
+    if (!cardsMigrated){ for (const id of this.learnedCrops) if (CROPS[id] && !cards.has('crop_' + id)) cards.own('crop_' + id); this.saveSoon(); }   /* crops learned before the cards existed are owned quietly, no popup; once (the save then carries cardsMigrated) */
     this.hud.hearts(this.player.hp, this.player.maxHp);
     const inp = this.input;
-    inp.on('jump', () => this.talking || this.held() || this.player.jump()); inp.on('use', () => this.talking || this.player.use()); inp.on('mineDown', () => this.talking || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
-    inp.on('mainDown', () => { if (this.talking) return; this.hud.mainUses ? this.player.use() : this.player.mineDown(); }); inp.on('mainUp', () => this.player.mineUp());   // the on-screen main button: use what is held, or dig / hit
-    inp.on('tap', p => this.player.tap(p.x, p.y)); inp.on('slot', i => this.inv.select(i)); inp.on('view', () => this.toggleView()); inp.on('sit', () => this.player.sit()); inp.on('craft', () => this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); inp.on('bag', () => this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
+    inp.on('jump', () => this.talking || this.held() || this.player.jump()); inp.on('use', () => this.talking || this.cardHeld() || this.pullBar.press() || this.player.use()); inp.on('mineDown', () => this.talking || this.cardHeld() || this.pullBar.press() || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
+    inp.on('mainDown', () => { if (this.talking || this.cardHeld() || this.pullBar.press()) return; this.hud.mainUses ? this.player.use() : this.player.mineDown(); }); inp.on('mainUp', () => this.player.mineUp());   // the on-screen main button: use what is held, or dig / hit
+    inp.on('tap', p => this.cardHeld() || this.player.tap(p.x, p.y)); inp.on('slot', i => this.inv.select(i)); inp.on('view', () => this.cardHeld() || this.toggleView()); inp.on('sit', () => this.cardHeld() || this.player.sit()); inp.on('craft', () => this.cardHeld() || this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); inp.on('bag', () => this.cardHeld() || this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
     this.bus.on('block_place', () => this.saveSoon()); this.bus.on('block_break', () => this.saveSoon()); this.bus.on('inv', () => this.saveSoon());
-    const shareBlock = e => { if (!e.remote && this.net.on) this.net.send({ k: 'blk', x: e.x, y: e.y, z: e.z, b: e.b && this.world.get(e.x, e.y, e.z) ? e.b : 0 }); };
+    const shareBlock = e => { if (!e.remote && this.net.on) this.net.send({ k: 'blk', x: e.x, y: e.y, z: e.z, b: e.b && this.world.get(e.x, e.y, e.z) ? e.b : 0, ...(e.n && { n: e.n }) }); };   /* n: the side a placed light sits on */
     this.bus.on('block_place', shareBlock); this.bus.on('block_break', e => shareBlock({ ...e, b: 0 }));
     addEventListener('pagehide', () => this.save());
     await this.setAvatar(this.avatarIdx, false);
@@ -102,7 +116,7 @@ export class Game {
   }
   async setAvatar(i, track = true){
     this.avatarIdx = (i + CHARACTERS.length) % CHARACTERS.length; const def = CHARACTERS[this.avatarIdx];
-    const m = await loadCharacter(def); if (!m) return this.setAvatar(i + 1, track);
+    const m = await loadCharacter(def, store.get('fc-top', null)); if (!m) return this.setAvatar(i + 1, track);   /* fc-top: the outfit worn (leaf set), set by the dressing room */
     this.player.setModel(m, def); this.cam && this.cam.sleeve(def.sleeve); if (m) wear(m, m.userData.bones, store.get('fc-wear', null)); this.hud.who(); store.set('fc-avatar', def.id); if (track) this.track('avatar_change', { avatar: def.id });
   }
   nextAvatar(){ return this.setAvatar(this.avatarIdx + 1); }
@@ -116,7 +130,11 @@ export class Game {
   toggleView(){ return;   // first-person view is off for now (owner, 2026-11-26)
     const m = this.cam.toggle(); if (m === 'first') this.cam.yaw = this.player.face; this.hud.view(m); this.track('setting_change', { key: 'view', value: m }); }
   saveSoon(){ this.saveT = 1.5; }
-  held(){ const R = this.room && this.room.fishing && this.room.fishing.reveal; return !!(R && R.active); }   /* the catch reveal is on screen: no walking, turning or jumping behind it (final review 2, M4) */
+  held(){ const R = this.room && this.room.fishing && this.room.fishing.reveal; return !!(R && R.active) || this.cardHeld(); }   /* the catch reveal (final review 2, M4) or the first-find card is on screen: no walking, turning or jumping behind it */
+  cardHeld(){ return !!this.cardPopup?.holding(); }   /* the first-find lift or card is up: no walking, swinging or using underneath (crop harvest 2026-12-16) */
+  discover(id, opts){ this.cardPopup?.discover(id, opts); }   /* a first find on this device: queue the lift + card (engine/ui/card-popup.js) */
+  // crop harvest (2026-12-16): the host resolves every reap (each cell once, produce addressed to `by`); a guest only asks and waits for the host's farm/drop messages
+  reap(req){ const n = this.net; if (n.guest){ n.send({ k: 'reap', kind: req.kind, cells: req.cells, ...(req.tree && { tree: req.tree }) }); return 0; } return resolveReap(this, { ...req, by: req.by || n.id }); }
   holding(){ const s = this.inv.slots[this.inv.sel]; return s ? s.id : 'hand'; }
   applySnapshot(m){
     const W = this.world, rle = m.world, size = W.N * W.N * W.H;
@@ -136,22 +154,23 @@ export class Game {
       if (learnedCrops.length){
         const local = store.get(key) || {};
         const learned = new Set([...(local.learnedCrops || []), ...learnedCrops]);
-        if (learned.size !== local.learnedCrops?.length) store.set(key, { ...local, learnedCrops: [...learned] });
+        if (learned.size !== local.learnedCrops?.length || !local.cardsMigrated) store.set(key, { ...local, learnedCrops: [...learned], cardsMigrated: true });
       }
       return;
     }
     const P = this.player;
     store.set(key, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(),
       player: { x: P.seatSpot?.standX ?? P.body.x, z: P.body.z, hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: P.face },
-      farm: this.farm.save(), learnedCrops, ...(this.room.id === 'home' && { cropSeedsGift: true }), ...this.room.save(this) });
+      farm: this.farm.save(), lights: this.lights.save(), learnedCrops, cardsMigrated: true, ...(this.room.id === 'home' && { cropSeedsGift: true, gotSickle: true }), ...this.room.save(this) });
   }
   loop(){
     if (this.dressing){ this.clock.getDelta(); requestAnimationFrame(() => this.loop()); return; }   /* start screen or dressing room is up: the island holds still and is not drawn */
     let dt = Math.min(this.clock.getDelta(), .05); const t = this.clock.elapsedTime, impactPaused = this.stopT > 0; if (this.stopT > 0){ this.stopT -= dt; dt *= .03; } this.roomTime += dt;   // stopT: a freeze frame when a hit lands (hitStop)
     this.input.update(); const look = this.input.takeLook(); if (this.talking || this.held()){ this.input.move.x = this.input.move.y = 0; look.dx = look.dy = look.zoom = 0; }
+    const FA = this.room && this.room.fishing; if (FA){ FA.stick = FA.state === 'aim' ? { x: this.input.move.x, y: this.input.move.y } : null; if (FA.stick) this.input.move.x = this.input.move.y = 0; }   /* aiming a cast: the stick turns the child, the feet stay put */
     this.player.update(dt, t, impactPaused);   /* a swing that has landed holds its contact pose through the freeze frame */ this.net.update(dt, t); this.drops.update(dt, t); this.mobs.update(dt); this.farm.update(dt, t);
-    this.room.update && this.room.update(this, dt, t); this.npcs.update(dt, t);
-    this.world.rebuild(); this.particles.update(dt); this.swordFx.update(dt); this.floaters.update(dt); this.readouts.update(dt); this.nightCue.update(); this.minimap && this.minimap.update(dt);
+    this.room.update && this.room.update(this, dt, t); this.lights.update(dt); this.npcs.update(dt, t); this.cardPopup?.update(dt); this.pulls?.update(); this.pullBar?.update();
+    this.world.rebuild(); this.pieces.update(dt); this.particles.update(dt); this.swordFx.update(dt); this.floaters.update(dt); this.readouts.update(dt); this.nightCue.update(); this.minimap && this.minimap.update(dt);
     this.cam.update(dt, this.player.body, this.player.body.h, look); this.npcs.frame(dt); this.hud.headTag(); this.cam.viewModel(this.holding(), Math.max(this.player.swing || 0, this.player.action && ['mine', 'punch', 'slash'].includes(this.player.action.type) ? (Math.sin(t * 14) + 1) / 2 * .5 : 0), t, this.player.speed > 0); this.water.position.y = SEA + Math.sin(t * .9) * .03;
     this.room.boss?.camera?.(this.camera, t);
     this.room.positionChests?.();

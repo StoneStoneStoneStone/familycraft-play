@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8">
+<title>ตกปลาใหม่ · Fishing redesign 2026-12-16</title>
+<link rel="stylesheet" href="../../../css/brand.css">
+<style>
+  body{margin:0;background:#F9FAFB;font-family:var(--fc-font-body);color:var(--fc-ink);width:1600px}
+  .wrap{padding:36px 48px 48px}
+  h1{font-family:var(--fc-font-head);font-size:44px;margin:0 0 4px;font-weight:600}
+  h1 small{font-size:24px;color:var(--fc-oak-dark);font-weight:500;margin-left:14px}
+  .lead{font-size:20px;line-height:1.6;margin:0 0 6px;max-width:1480px}
+  .lead.en{color:#6b5440;font-size:17px}
+  .plate{display:inline-flex;align-items:center;gap:14px;border:18px solid transparent;border-image:url(../../../img/ui/dlg/name-plate.svg) 18 fill stretch;
+    padding:0 16px 2px;font-family:var(--fc-font-head);font-size:28px;font-weight:600;margin:34px 0 14px}
+  .plate .n{background:var(--fc-oak-dark);color:var(--fc-paper);border-radius:50%;width:38px;height:38px;display:grid;place-items:center;font-size:22px}
+  .plate .en{font-size:20px;color:var(--fc-oak-dark);font-weight:500}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+  .card{background:var(--fc-paper);border:var(--fc-edge);border-radius:22px;box-shadow:0 5px 0 var(--fc-ink),0 12px 18px rgba(40,20,5,.2);padding:18px 20px 20px;position:relative}
+  .card.pick{border-color:var(--fc-leaf-dark);box-shadow:0 5px 0 var(--fc-leaf-dark),0 0 0 6px var(--fc-leaf-light),0 14px 20px rgba(40,20,5,.22)}
+  .tag{position:absolute;top:-24px;right:22px;height:20px;border:16px solid transparent;border-width:16px 26px;border-image:url(../../../img/ui/dlg/btn-primary.svg) 16 26 fill stretch;white-space:nowrap;
+    display:grid;place-items:center;font-family:var(--fc-font-head);font-weight:600;font-size:21px;color:var(--fc-ink);padding-bottom:4px}
+  .opt{font-family:var(--fc-font-head);font-size:26px;font-weight:600;margin:0 0 10px}
+  .opt b{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--fc-oak);color:var(--fc-paper);margin-right:10px;border:3px solid var(--fc-ink)}
+  .card.pick .opt b{background:var(--fc-leaf)}
+  img.shot{width:100%;border-radius:12px;border:3px solid var(--fc-bark);display:block}
+  .th{font-size:18px;line-height:1.6;margin:12px 0 4px}
+  .en{font-size:15.5px;line-height:1.5;color:#6b5440;margin:0 0 8px}
+  table{border-collapse:collapse;width:100%;font-size:15px;margin-top:8px}
+  td,th{border-bottom:2px dashed #e5d3bb;padding:5px 6px;text-align:left;vertical-align:top}
+  th{font-family:var(--fc-font-head);font-weight:600;color:var(--fc-oak-dark);font-size:15px}
+  code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:#F5E6D3;border-radius:6px;padding:1px 5px}
+  .why{margin-top:18px;background:#fff;border:3px solid var(--fc-leaf-dark);border-radius:18px;padding:14px 20px;font-size:18px;line-height:1.6}
+  .why .en{margin:4px 0 0}
+  .why strong{color:var(--fc-leaf-dark)}
+  .fix{margin-top:10px;background:#FFF3D6;border:3px solid var(--fc-sun);border-radius:18px;padding:12px 20px;font-size:17px;line-height:1.6}
+  .fish{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:6px}
+  .water{background:#fff;border:3px solid var(--fc-bark);border-radius:16px;padding:10px 12px}
+  .water h4{margin:0 0 6px;font-family:var(--fc-font-head);font-size:20px;font-weight:600}
+  .water div{font-size:15px;line-height:1.55}
+  .r{display:inline-block;min-width:24px;text-align:center;border-radius:7px;font-weight:600;font-size:13px;padding:0 5px;margin-right:6px;color:var(--fc-paper)}
+  .rC{background:var(--fc-leaf-dark)}.rU{background:var(--fc-sky-dark)}.rR{background:var(--fc-oak-dark)}.rN{background:var(--fc-ink)}
+  .new{color:var(--fc-berry);font-weight:600}
+  .swap{color:var(--fc-oak-dark);font-size:13px}
+</style></head><body><div class="wrap">
+
+<h1>ออกแบบการตกปลาใหม่ <small>Fishing redesign · 16 Dec 2026</small></h1>
+<p class="lead">ปัญหาที่เจ้าของเจอ: ตกตรงไหนทุ่นก็ไปตกจุดเดิม · ได้ปลาตัวเดิมบ่อย · ยังไม่มีเกจตกปลาที่ต้องกะจังหวะ. หน้านี้เทียบ A กับ B ทีละเรื่อง ช่องที่มีกรอบเขียว = ที่ผมเลือก. ตัวเลขทุกตัวเข้า <code>TUNING.fishing</code> และ admin.html (มีป้ายไทย).</p>
+<p class="lead en">Owner's problems: the float always lands on the same cell, the same fish keeps coming, and there is no timing gauge yet. Each decision shows A vs B; the green frame is my pick. Every number goes into <code>TUNING.fishing</code> + admin.html with a Thai label. Kept as approved: rods 1–7, bait odds, real animals + facts, shadows, nibbles, odd finds, bite cue C, timing skill (no luck).</p>
+
+<!-- 1. AIM -->
+<div class="plate"><span class="n">1</span>เล็งตอนโยน <span class="en">Cast aiming</span></div>
+<div class="row">
+  <div class="card pick"><div class="tag">ผมเลือก · Pick</div>
+    <p class="opt"><b>A</b>หันไปทางน้ำ กดค้าง แล้วปล่อย</p>
+    <img class="shot" src="aim-A.png" alt="Aim A">
+    <p class="th">หันตัวด้วยจอย กดปุ่มเบ็ดค้าง วงทองเลื่อนออกไกลทีละช่องแล้ววนกลับ ปล่อยนิ้วตอนวงอยู่ตรงเงาปลา ทุ่นตกตรงนั้นพอดี (ไม่มีสุ่มเพี้ยน). เด็ก 4 ขวบแตะทีเดียว = ตกช่องน้ำใกล้สุด. เด็ก 12 ขวบเล็งเฉียงและรอวงไกล (ระลอกคู่ = ไกล ได้ปลาตัวใหญ่ขึ้น).</p>
+    <p class="en">Face the water, hold the rod button: a gold ring slides out cell by cell and back; let go and the float lands exactly there. Tap = nearest water. Only legal water cells of that stop, never land or deck.</p>
+    <table><tr><th>TUNING key</th><th>ค่า</th><th>ป้ายไทย</th></tr>
+      <tr><td><code>aimReach</code> / <code>aimClearance</code></td><td>6 / .18</td><td>ระยะสายจากขอบน้ำ (ช่อง) / รัศมีทุ่น</td></tr>
+      <tr><td><code>aimFar</code></td><td>.67</td><td>สัดส่วนระยะถึงเขตไกล</td></tr>
+      <tr><td><code>aimFanDeg</code></td><td>65</td><td>มุมเล็งแต่ละข้าง (องศา)</td></tr>
+      <tr><td><code>aimTapSec</code> / <code>aimSweepSec</code> / <code>aimEndSec</code></td><td>.24 / 1.35 / .32</td><td>สะกิดใกล้ / ชาร์จหนึ่งเที่ยว / ค้างปลาย (วิ)</td></tr>
+      <tr><td><code>aimDead</code></td><td>.22</td><td>ระยะฟรีของจอย</td></tr></table>
+  </div>
+  <div class="card">
+    <p class="opt"><b>B</b>วางเป้าบนน้ำ แล้วกดโยน</p>
+    <img class="shot" src="aim-B.png" alt="Aim B">
+    <p class="th">แตะปุ่มเบ็ดหนึ่งที เท้าล็อก วงทองขึ้นบนน้ำ ดันจอยเลื่อนวงไปทีละช่อง (มีวงจาง ๆ บอกช่องที่ไปได้) แตะอีกทีเพื่อโยน. ช้ากว่าแต่แม่นมาก เหมาะกับเด็กที่ยังกะจังหวะไม่ได้.</p>
+    <p class="en">Tap once: feet lock, a gold ring parks on the water. Push the stick to step it cell by cell, tap again to cast. Slower, very precise; risk: kids think the stick is broken while the feet are locked.</p>
+    <table><tr><th>TUNING key</th><th>ค่า</th><th>ป้ายไทย</th></tr>
+      <tr><td><code>aimReach</code> / <code>aimClearance</code> / <code>aimFar</code></td><td>6 / .18 / .67</td><td>(เหมือน A)</td></tr>
+      <tr><td><code>aimStepDelay</code> / <code>aimStepRepeat</code></td><td>.38 / .20</td><td>เวลาก่อนเลื่อนซ้ำ / เวลาต่อช่อง (วิ)</td></tr>
+      <tr><td><code>aimNeighbourRings</code></td><td>8</td><td>จำนวนวงข้างเคียงสูงสุด</td></tr></table>
+  </div>
+</div>
+<div class="why"><strong>ทำไม A:</strong> เป็นท่าเดียวกับการเหวี่ยงเบ็ดจริง ปล่อยแล้วเห็นผลทันที เด็กเล็กแตะเดียวก็เล่นได้ พี่บอกน้องได้ว่า "ค้างอีกนิด". B เก็บไว้เป็นทางสำรอง ถ้าทดสอบแล้วเด็กปล่อยเลยบ่อย.
+  <p class="en">A feels like a real flick, one release with a visible result, a tap still works for the youngest, and siblings can coach it. B is the fallback if kids keep overshooting.</p></div>
+
+<!-- 2. VARIETY -->
+<div class="plate"><span class="n">2</span>ปลาหลากหลายขึ้น <span class="en">Fish variety</span></div>
+<div class="row">
+  <div class="card pick"><div class="tag">ผมเลือก · Pick</div>
+    <p class="opt"><b>A</b>เพิ่ม 2 ตัวต่อแหล่งน้ำ (12 → 20 หน้า)</p>
+    <p class="th">ทุกแหล่งน้ำมีสัตว์ให้ลุ้น 4 ตัวในเวลาเดียวกัน: กลุ่มง่าย 2 ตัว + กลุ่มท้าทาย 2 ตัว (เหยื่อยังเลือกกลุ่มเหมือนเดิม). ตัวที่เพิ่งได้ไป โอกาสเหลือ ¼ ไม่ได้ตัวเดิมติด ๆ. มีขนาด S/M/L เป็นกรัม: โยนไกลได้ตัวใหญ่ขึ้น. สมุดปลาเก็บสถิติตัวหนักสุด "สถิติใหม่!".</p>
+    <p class="en">4 possible animals per water at any moment (2 easy + 2 challenge; bait still picks the pool). The last species caught drops to ¼ weight. S/M/L sizes in grams, a far cast makes big ones likelier; the book keeps your heaviest.</p>
+    <table><tr><th>TUNING key</th><th>ค่า</th><th>ป้ายไทย</th></tr>
+      <tr><td><code>poolWeight</code> / <code>repeatWeight</code></td><td>1 / .25</td><td>น้ำหนักปกติ / ตัวคูณตัวล่าสุด</td></tr>
+      <tr><td><code>sizeNearS/M/L</code></td><td>.55 / .35 / .10</td><td>สัดส่วนขนาด ตอนโยนใกล้</td></tr>
+      <tr><td><code>sizeFarS/M/L</code></td><td>.20 / .45 / .35</td><td>สัดส่วนขนาด ตอนโยนไกล</td></tr>
+      <tr><td><code>weightSpread</code></td><td>.12</td><td>สุ่มรอบน้ำหนักกลาง</td></tr>
+      <tr><td><code>diff‹Id›</code> <code>sell‹Id›</code> <code>grams‹Id›S/M/L</code></td><td>ตามตาราง</td><td>ความยาก / ราคา / น้ำหนัก (กรัม) ต่อตัว</td></tr></table>
+  </div>
+  <div class="card">
+    <p class="opt"><b>B</b>เพิ่มแค่ 1 ตัวต่อแหล่ง (16 หน้า) + เน้นสถิติน้ำหนัก</p>
+    <p class="th">กลุ่มง่ายมี 2 ตัว กลุ่มท้าทายเหลือตัวเดียวตามกลางวัน/กลางคืน. ถ้าได้ตัวท้าทายซ้ำ จะไม่ได้ขนาดเดิมติดกัน. โยนไกลมีผลกับขนาดแรงกว่า A (ไกล = L 50%). ใต้รูปในสมุดมีช่อง S/M/L ให้เติม.</p>
+    <p class="en">One new easy animal per water; the timed hard animal stays alone. A repeat of it can't repeat its last size. Stronger far-cast size effect; S/M/L slots under each book portrait. Fewer models to make, but glow bait still brings the same squid again and again: it fixes less of the owner's "same fish" complaint.</p>
+    <table><tr><th>TUNING key</th><th>ค่า</th><th>ป้ายไทย</th></tr>
+      <tr><td><code>poolWeight</code> / <code>repeatWeight</code></td><td>1 / .25</td><td>(เหมือน A)</td></tr>
+      <tr><td><code>sizeNearS/M/L</code></td><td>.65 / .30 / .05</td><td>สัดส่วนขนาด ตอนโยนใกล้</td></tr>
+      <tr><td><code>sizeFarS/M/L</code></td><td>.10 / .40 / .50</td><td>สัดส่วนขนาด ตอนโยนไกล</td></tr>
+      <tr><td><code>weightSpread</code> + <code>grams‹Id›S/M/L</code></td><td>.12</td><td>(เหมือน A)</td></tr></table>
+  </div>
+</div>
+<p class="th" style="margin-top:20px"><strong>ตารางสัตว์ (A)</strong> · <span class="r rC">C</span>ง่าย ทุกเวลา <span class="r rU">U</span>ท้าทาย ทุกเวลา <span class="r rR">R</span>ท้าทาย กลางวัน <span class="r rN">★</span>ท้าทาย กลางคืน · <span class="new">ตัวแดง = ใหม่</span> · ตัวเลข = ความยาก/ราคา · S/M/L กรัม</p>
+<div class="fish">
+  <div class="water"><h4>ทะเล · Sea</h4><div>
+    <span class="r rC">C</span>ปลาทู 1/1 · 60/140/240<br>
+    <span class="r rC">C</span><span class="new">ปลากะตัก</span> 1/1 · 6/14/24<br>
+    <span class="r rU">U</span><span class="new">ปลาหลังเขียว</span> 3/4 · 40/85/150<br>
+    <span class="r rR">R</span>ปลาปักเป้า 4/6 · 70/180/360<br>
+    <span class="r rN">★</span>หมึกกล้วย 5/10 · 80/220/450<br>
+    <span class="swap">Codex เสนอ anchovy / sardine แปซิฟิก → ผมเปลี่ยนเป็นชนิดในทะเลไทย</span></div></div>
+  <div class="water"><h4>ลำธาร · Creek</h4><div>
+    <span class="r rC">C</span>ปลาตะเพียน 1/1 · 80/240/600<br>
+    <span class="r rC">C</span><span class="new">ปลาซิว</span> 1/1 · 2/4/6<br>
+    <span class="r rU">U</span><span class="new">ปลากระดี่</span> 3/4 · 10/30/60<br>
+    <span class="r rR">R</span>ปลาหมอ 3/4 · 35/85/160<br>
+    <span class="r rN">★</span>ปลาดุก 4/6 · 120/350/800<br>
+    <span class="swap">Codex เสนอ guppy / zebrafish (ปลาตู้) → เปลี่ยนเป็นปลาไทยตามธรรมชาติ</span></div></div>
+  <div class="water"><h4>บ่อ · Pond</h4><div>
+    <span class="r rC">C</span>ปลานิล 2/2 · 150/450/900<br>
+    <span class="r rC">C</span><span class="new">ปลาทอง</span> 1/1 · 12/45/130<br>
+    <span class="r rU">U</span><span class="new">ปลาไน</span> 3/4 · 400/1200/3200<br>
+    <span class="r rR">R</span>ปลาช่อน 3/4 · 250/750/1600<br>
+    <span class="r rN">★</span>ปลาไหลนา 4/6 · 80/240/500</div></div>
+  <div class="water"><h4>ปากแม่น้ำ · River mouth</h4><div>
+    <span class="r rC">C</span>ปลากระบอก 2/2 · 100/300/700<br>
+    <span class="r rC">C</span><span class="new">ปลาเสือพ่นน้ำ</span> 2/2 · 20/65/140<br>
+    <span class="r rU">U</span><span class="new">ปลากะพงขาว</span> 3/4 · 350/1100/3000<br>
+    <span class="r rR">R</span>ปลาตีน 3/4 · 5/18/40<br>
+    <span class="r rN">★</span>ปูทะเล 5/10 · 180/450/950</div></div>
+</div>
+<div class="fix"><strong>ข้อเท็จจริงของตัวใหม่ (TH ≤ 40 ตัว / EN ≤ 14 คำ):</strong>
+  ปลากะตัก "ว่ายรวมกันเป็นฝูงใหญ่ใกล้ฝั่ง" · ปลาหลังเขียว "ว่ายเป็นฝูงใกล้ผิวน้ำ กินแพลงก์ตอน" · ปลาซิว "ว่ายเป็นฝูงเล็ก ๆ ในน้ำใส" · ปลากระดี่ "พ่อปลาสร้างรังฟองอากาศให้ไข่" · ปลาทอง "มีฟันอยู่ในคอ" · ปลาไน "มีหนวดสองคู่ข้างปาก" · ปลาเสือพ่นน้ำ "ยิงน้ำใส่แมลงให้ตกลงน้ำ" · ปลากะพงขาว "อยู่ได้ทั้งน้ำจืดและน้ำเค็ม".
+  <p class="en">Anchovies school near the shore · Sardinella school near the surface eating plankton · Rasboras swim in small schools in clear water · Gourami dads build bubble nests for eggs · Goldfish have teeth in their throats · Carp have two pairs of whiskers · Archerfish spit water to knock insects down · Barramundi live in fresh and salt water. Each needs a clay model + catch card (fish-style.md route).</p></div>
+<div class="why"><strong>ทำไม A:</strong> ตรงกับที่เจ้าของบ่นที่สุด แม้ใช้เหยื่อเรืองแสงก็ยังมีตัวท้าทายให้ลุ้น 2 ตัว + ตัวล่าสุดออกยาก + ขนาด/สถิติใหม่ = มีเหตุผลให้ตกต่อ และได้เรียนสัตว์ใหม่ 8 ตัว.
+  <p class="en">A answers the "same fish" complaint best: two challengers even with glow bait, a repeat penalty, sizes and records, and 8 new animals to learn. Cost: 8 new clay models + cards.</p></div>
+
+<!-- 3. REEL -->
+<div class="plate"><span class="n">3</span>เกจตกปลา <span class="en">Reel / timing bar</span></div>
+<div class="row">
+  <div class="card pick"><div class="tag">ผมเลือก · Pick</div>
+    <p class="opt"><b>A</b>แตะตอนหมุดผ่านช่องเขียว</p>
+    <img class="shot" src="frame-A.png" alt="Reel A">
+    <p class="th">ปลากินเบ็ด (เสียง C) → รางไม้ขึ้นมา ช่องเขียวอยู่ที่ใหม่ทุกครั้ง (สุ่มตำแหน่ง ต้องดู ไม่ใช่จำ). หมุดขาววิ่งไปกลับ แตะปุ่มเบ็ดตอนหมุดอยู่ในช่องเขียว. ตรงดาวกลาง = เพอร์เฟกต์ ดาวติดกัน 2 ครั้ง = ตราทองบนการ์ด. ปลายาก (ความยาก ≥ 4) หรือตัว L = 2 จังหวะ. พลาด = สายขาด น้ำกระจาย ปลาโบกมือลา เหยื่อหาย (ตามที่อนุมัติ).</p>
+    <p class="en">Bite → a carved rail; the green gate lands in a new random place each round. A white peg sweeps back and forth: tap the rod button inside the gate. Star = perfect. Hard (D ≥ 4) or L fish = 2 rounds. Fish makes it narrower/faster, rod makes it wider; bait only changes which fish bites. First catch: wide slow tutorial gate.</p>
+    <table><tr><th>TUNING key</th><th>ค่า</th><th>ป้ายไทย</th></tr>
+      <tr><td><code>tapWidth</code> / <code>tapLoss</code> / <code>tapRod</code> / <code>tapCap</code></td><td>.46 / .055 / .025 / .56</td><td>ช่องตั้งต้น / ลดต่อความยาก / เพิ่มต่อพลังคัน / กว้างสุด</td></tr>
+      <tr><td><code>tapSpeed</code> / <code>tapAccel</code> / <code>tapFirstSpeed</code></td><td>.44 / .05 / .36</td><td>ความเร็วหมุด / เพิ่มต่อความยาก / ครั้งแรก</td></tr>
+      <tr><td><code>reelEasySteps</code> / <code>reelBigSteps</code> / <code>reelBigDiff</code></td><td>1 / 2 / 4</td><td>จังหวะง่าย / จังหวะยาก / ความยากที่เป็น 2 จังหวะ</td></tr>
+      <tr><td><code>reelIntroSec</code> / <code>reelRoundSec</code> / <code>reelResetSec</code></td><td>.55 / 2.5 / .25</td><td>เวลาดูก่อน / ต่อจังหวะ / ตั้งใหม่ (วิ)</td></tr>
+      <tr><td><code>reelFirstWidth</code> / <code>reelJunkWidth</code> / <code>reelPerfect</code></td><td>.60 / .48 / .09</td><td>ช่องครั้งแรก / ของแปลก / ความกว้างดาว</td></tr></table>
+    <p class="en">Green time per pass: wood + mackerel ≈ 1.05 s · wood + squid .38 s · diamond + squid .61 s. Longest catch 5.8 s. Replaces <code>windowBase/PerPower/PerDiff/Min/EasyMin</code>.</p>
+  </div>
+  <div class="card">
+    <p class="opt"><b>B</b>กดค้างให้น้ำเติม แล้วปล่อยในช่องเขียว</p>
+    <img class="shot" src="frame-B.png" alt="Reel B">
+    <p class="th">กดปุ่มเบ็ดค้าง น้ำสีฟ้าเติมจากซ้ายไปหาช่องเขียว ปล่อยนิ้วตอนขอบน้ำอยู่ในช่อง. เลยช่อง = พลาดทันที. ท่าเดียวกับการโยน (ค้างแล้วปล่อย) แต่เด็กเล็กเผลอปล่อยนิ้วง่าย และเริ่มกดช้าก็เสียเวลาไป.</p>
+    <p class="en">Hold the rod button: blue water fills toward the gate; let go inside it. Past the gate = lost. Same hold-release gesture as casting A, but a tired small thumb releases by accident and a late start eats the window.</p>
+    <table><tr><th>TUNING key</th><th>ค่า</th><th>ป้ายไทย</th></tr>
+      <tr><td><code>holdWidth</code> / <code>holdLoss</code> / <code>holdRod</code> / <code>holdCap</code></td><td>.42 / .045 / .02 / .54</td><td>ช่องปล่อยตั้งต้น / ลดต่อความยาก / เพิ่มต่อพลังคัน / กว้างสุด</td></tr>
+      <tr><td><code>holdSpeed</code> / <code>holdAccel</code> / <code>holdFirstPause</code></td><td>.46 / .045 / .55</td><td>ความเร็วเติม / เพิ่มต่อความยาก / หยุดสอน (วิ)</td></tr>
+      <tr><td><code>reel*</code> (จังหวะ เวลา ดาว)</td><td>เหมือน A</td><td>(เหมือน A)</td></tr></table>
+    <p class="en">Green time: wood + mackerel .91 s · wood + squid .38 s · diamond + squid .56 s.</p>
+  </div>
+</div>
+<div class="why"><strong>ทำไม A:</strong> เป็นเกจกะจังหวะที่เจ้าของพูดถึงตรงที่สุด: แตะครั้งเดียวชัด ๆ, ช่องเขียวสุ่มที่ทุกรอบ, คันดีช่องกว้างเห็นชัด, ปลายากแคบและเร็ว. เด็กเล็กมีหมุดช้าช่องกว้างครั้งแรก เด็กโตไล่ดาวคู่. เพื่อนข้าง ๆ เห็นรางและเชียร์ได้ แต่กดแทนไม่ได้.
+  <p class="en">A is closest to the gauge the owner described: one clear tap, a random gate each round, a better rod = visibly wider gate, harder fish = narrower and faster. Friends see the rail and cheer; only the angler taps.</p></div>
+
+<div class="fix"><strong>ตรวจแบบ AD (ซูมดูแล้ว):</strong> ภาพทั้ง 4 ใช้ HUD จริงจากเกม + name-plate ของชุด UI จริง ตัวอักษรไทยไม่ตกขอบ สัดส่วน 16:9. ต้องแก้ตอนทำจริง: (1) ลูกศร 4 ทางใน aim-B เป็นเส้นบาง ผิดกฎ "ไม่ใช้ไอคอนเส้น" ถ้าเลือก B ต้องทำใหม่เป็นชิ้นนูน; (2) ป้าย "แตะ/ปล่อย" ใต้ปุ่มเบ็ดเป็นแผ่นเรียบ ให้ใช้ name-plate.svg จริง; (3) รางยังเป็นภาพร่าง ทำจริงให้หนา มีลายไม้และหมุดแบบ HUD.
+  <p class="en">AD check: real HUD and real name-plate, no clipped Thai, 16:9. To fix in build: aim-B's thin-line arrows break the no-line-icon rule; the button caption should use the real name-plate.svg; the rail needs the HUD's wood grain and nails.</p></div>
+</div></body></html>

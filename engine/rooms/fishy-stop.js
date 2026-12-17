@@ -70,7 +70,7 @@ export function findRoute(a, b, env, N = 96){
   while (heap.length){ const [d, i] = pop(); if (d > dist[i]) continue; if (i === t) break; const x = i % N, z = (i / N) | 0;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= N || nz >= N) continue; const j = key(nx, nz);
       if (j !== t && !env.walk(nx, nz)) continue; if (Math.abs(env.top(nx, nz) - env.top(x, z)) > 1.01) continue;
-      const c = d + (env.path(nx, nz) ? 1 : 2.5); if (c < dist[j]){ dist[j] = c; from[j] = i; push(c, j); } } }
+      const c = d + (env.path(nx, nz) ? 1 : (env.offPath ?? 2.5));   /* off the brick paths costs more: env.offPath (the Fishy Cat keeps to the paths, owner 2026-12-16) */ if (c < dist[j]){ dist[j] = c; from[j] = i; push(c, j); } } }
   if (!isFinite(dist[t])) return null; const out = []; for (let i = t; i >= 0; i = from[i]) out.unshift([i % N, (i / N) | 0]); return out;
 }
 /* the walk's timing: length L cells at speed v, capped at cap seconds. A long walk shows its first and last `ends` seconds at walking pace;

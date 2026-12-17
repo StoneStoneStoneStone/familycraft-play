@@ -81,7 +81,7 @@ export const LAYOUT = {
     beaver: { plot: [30, 35, 63, 67], at: [33, 65], face: Math.PI / 2, floor: [33, 35, 65, 67], deck: [32, 35, 63, 65], deckTop: 4, hut: [34.25, 64.5] }
   },
   sites: { mole: [32, 35, 40, 43], pangolin: [74, 77, 60, 63], frog: [72, 75, 52, 55] },
-  rabbitTurtle: { plot: [23, 29, 44, 49], arch: [26, 50], ledge: [52, 54, 72, 74] },   // ledge: the rock in the open meadow that TurBot's head landed on (owner 2026-12-16: one part up high, built up to; 2026-12-17: away from the code yard)
+  rabbitTurtle: { plot: [23, 29, 44, 49], arch: [26, 50], ledge: [73, 75, 76, 78], oldLedge: [52, 54, 72, 74] },   // ledge: the rock TurBot's head landed on (owner 2026-12-16: one part up high, built up to; 2026-12-17: away from the code yard; 2026-12-18 option A: out of the open meadow to the east woods' edge beside the boatyard trail, a mossy stepped outcrop, design notes side-session rock-spot). oldLedge: where it stood on 17 Dec, cleared from saved islands
   yard: { slip: [75, 87, 81, 85], frame: [78, 82], dockEnd: [86, 82] },
   catPads: [[72, 102], [38, 58], [62, 54], [34, 82], [85, 78]],   // each is the centre of a protected 3 x 3 (stop 1 moved off the arrival pier onto the beach jetty, owner 2026-12-10); v6 cells (v5 z + 8)
   /* fishing stop 1 (owner 2026-12-10, option B, design/fishing/deck/deck.md): a timber jetty flush with the sand (deck top y 1), entered from the beach plaza
@@ -113,6 +113,8 @@ export const LAYOUT = {
   // The volcano: a cone north of the lookout, a crater of lava on top and a lava stream down its south-east flank into a little pool; coal on the flanks.
   volcano: { peak: [32, 14], crater: 1.6, rim: 3, stream: [[33, 16], [33, 18], [36, 18], [36, 21], [38, 21], [38, 23]], pool: [38, 39, 23, 24],
              coal: [[26, 16], [27, 20], [39, 11], [41, 16]], lair: [28, 31, 17, 20] },
+  // the mine portal (owner pick D7A 2026-12-10, design/mine): a flat grass pad beside Uncle Buffy's lot (x40-45 z27-30) with the timber arch, and a short trail down to the Long Way at z34
+  mine: { pad: [46, 49, 28, 31], trail: [46, 49, 32, 33], clear: [42, 53, 25, 36], rock: [41, 54, 18, 28],   /* rock: the mountain round the gate cannot be dug or built on (owner 2026-12-16) */ arch: [47.5, 28], ring: [47.5, 29.2] },   /* owner 2026-12-16: a clear, wide way in: the trail is as wide as the pad, and no tree trunk stands in `clear` (canopies reach 2 cells) */   /* pad clear of the beach row z27; the arch stands on the level row z28 (top 4), its ring on the level row z29 (top 5) */
   // the corn field (owner 2026-12-09, kept simple): a fence round it with a gate north and south, the scarecrow training dummy in a clearing
   // in the middle (it stands where four cells meet: scarecrow is the cell north-west of that point), and north-south rows of corn all
   // round it, one row every 3 cells (two-cell aisles to walk and fight in). Free corn for anyone; the corn critters live in the aisles.
@@ -205,6 +207,7 @@ export const PROTECTED = [
   ...archFeet(LAYOUT.rabbitTurtle.arch).map(([x, z]) => [x, x, z, z]),
   LAYOUT.bridge.span, ...LAYOUT.bridge.approaches,
   ...wetRects, LAYOUT.yard.slip, ...LAYOUT.catPads.map(padRect),
+  LAYOUT.mine.pad, LAYOUT.mine.trail, LAYOUT.mine.rock,
   ...DECKS   // the fishing jetty and platforms: walkable, never dug or built over (like the pier deck)
 ];
 /* the upper creek widens one cell each side, but never next to a fishing deck: the platform keeps a dry bank to walk onto it */
@@ -392,9 +395,30 @@ const KIND = new Array(N);
     for (let z = pz - 6; z <= pz + 14; z++) for (let x = px - 6; x <= px + 12; x++) { const i = idx(x, z); if (!LAVA[i]) continue;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = idx(x + dx, z + dz); if (!LAVA[j] && TOP[j] < TOP[i]) TOP[j] = TOP[i]; } }
     for (const [x, z] of V.coal) COAL[idx(x, z)] = 1; }
+  // the mine portal: the pad keeps the hill's gentle natural slope (the coast rule wants 1-block steps this close to the beach); its trail is path
+  { const r = LAYOUT.mine.trail; for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) PATH[idx(x, z)] = 1; }
+  // ...but never a 2-block step on the pad or trail (the new south-coast rule of 2026-12-16 made one at x48 z30-31): lower any cell more than 1 above a neighbour
+  { const [p0, p1, q0] = LAYOUT.mine.pad, q1 = LAYOUT.mine.trail[3], inR = (x, z) => x >= p0 && x <= p1 && z >= q0 && z <= q1;
+    for (let pass = 0; pass < 6; pass++) for (let z = q0; z <= q1; z++) for (let x = p0; x <= p1; x++){ const i = idx(x, z);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inR(x + dx, z + dz)) TOP[i] = Math.min(TOP[i], TOP[idx(x + dx, z + dz)] + 1); } }
   // the upper creek is knee deep (bed 4, water 4.6) and steps down 3, 2 to the old bed just above Beaver's bridge
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) { if (KIND[idx(x, z)] !== 'creek') continue; const s0 = LAYOUT.bridge.span[2];
     TOP[idx(x, z)] = z < s0 - 4 ? LAYOUT.shallow.bed : z < s0 - 3 ? 3 : z < s0 - 2 ? 2 : 1; }
+  /* banks hold the water in (owner 2026-12-16: "water with no block round it is not real", the cat's creek platform sat under the water):
+     a dry cell beside creek or pond water stands at least one block above that bed, so its top is over the water surface. Banks are not dug (bankLocked).
+     The shore where the creek meets the sea keeps its low sand (the coast stays at most 1 over the sea). */
+  { const was = TOP.slice(), wetK = k => k === 'sea' || k === 'creek' || k === 'pond';
+    for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) { const i = idx(x, z), k = KIND[i]; if (wetK(k) || touches(x, z, kk => kk === 'sea')) continue;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, nz = z + dz; if (!inB(nx, nz)) continue; const j = idx(nx, nz);
+        if (KIND[j] === 'creek' || KIND[j] === 'pond') TOP[i] = Math.max(TOP[i], TOP[j] + 1); } }
+    // a cat stop's 3 x 3 of stones that a bank raised rises whole (no dip in the middle of the stones)
+    for (const r of LAYOUT.catPads.map(padRect)) { let hi = 0, hit = false; const each = f => { for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) if (!wetK(KIND[idx(x, z)])) f(idx(x, z)); };
+      each(i => { hi = Math.max(hi, TOP[i]); if (TOP[i] !== was[i]) hit = true; }); if (hit) each(i => { TOP[i] = hi; }); }
+    // no new pits: a dry cell that the raised banks left lower than three of its four dry neighbours comes up to the lowest of them
+    for (let pass = 0; pass < 2; pass++) for (let z = 1; z < SIZE - 1; z++) for (let x = 1; x < SIZE - 1; x++) { const i = idx(x, z); if (wetK(KIND[i])) continue;
+      let up = 0, up0 = 0, lo = 99; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = idx(x + dx, z + dz); if (wetK(KIND[j])) continue;
+        if (TOP[j] > TOP[i]) { up++; lo = Math.min(lo, TOP[j]); } if (was[j] > was[i]) up0++; }
+      if (up >= 3 && up0 < 3) TOP[i] = lo; } }
 
   // ripple sand: map tiles 4, and beach within 6 cells of the creek mouth (a creek cell that touches the sea)
   const mouth = [];
@@ -407,6 +431,16 @@ const KIND = new Array(N);
 
 LAVA_BUILT = true;
 export const topAt = (x, z) => (inB(x, z) ? TOP[idx(x, z)] : 0);
+/* a bank: a dry cell beside creek or pond water (8 around). Its ground blocks are never dug or swapped (owner 2026-12-16: "blocks beside the water can't be hit,
+   so they are the bank"), so the water always has a block beside it and never hangs in the air. Above the ground it is free: trees there are cut, blocks built. */
+let BANK = null;
+export function bankAt(x, z){ if (!inB(x, z)) return false;
+  if (!BANK){ BANK = new Uint8Array(N); const wet = (x, z) => inB(x, z) && (KIND[idx(x, z)] === 'creek' || KIND[idx(x, z)] === 'pond');
+    for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++){ const k = KIND[idx(x, z)]; if (k === 'sea' || k === 'creek' || k === 'pond') continue;
+      for (let dz = -1; dz <= 1 && !BANK[idx(x, z)]; dz++) for (let dx = -1; dx <= 1; dx++) if (wet(x + dx, z + dz)){ BANK[idx(x, z)] = 1; break; } } }
+  return BANK[idx(x, z)] === 1; }
+/* y given: only the bank's own ground (below its laid top) is locked; no y: the whole column (tilling, watering) */
+export const bankLocked = (x, z, y) => bankAt(x, z) && (y == null || y < topAt(x, z));
 export const isPath = (x, z) => inB(x, z) && PATH[idx(x, z)] === 1;
 export const lavaAt = (x, z) => inB(x, z) && LAVA[idx(x, z)] === 1;
 export const coalAt = (x, z) => inB(x, z) && COAL[idx(x, z)] === 1;
@@ -505,7 +539,7 @@ export function treeCells(seed = 7) {
 
 // the trees of the island: the layout's scatter minus any whose canopy (radius 2) would swallow the Trail Arch
 // (and the construction sites, whose fences and boards would otherwise sit under leaves). Moved here from home-island.js (fix6) so it stays pure.
-const CLEAR = [(([x, z]) => [x - 4, x + 4, z - 4, z + 5])(LAYOUT.rabbitTurtle.arch), ...Object.values(LAYOUT.sites).map(([x0, x1, z0, z1]) => [x0 - 3, x1 + 3, z0 - 3, z1 + 3])];
+const CLEAR = [(([x, z]) => [x - 4, x + 4, z - 4, z + 5])(LAYOUT.rabbitTurtle.arch), ...Object.values(LAYOUT.sites).map(([x0, x1, z0, z1]) => [x0 - 3, x1 + 3, z0 - 3, z1 + 3]), LAYOUT.mine.clear];   /* and the mine's way in (owner 2026-12-16: nothing in front of the gate) */
 export const islandTrees = () => treeCells(7).filter(([x, z]) => !CLEAR.some(r => inRect(r, x, z)));
 // ---- Robobit and TurBot (unlock quest, spec 2026-12-02-coding-robots-design §4) ----
 // Every place is found from the layout's own anchors (arch, Beaver's bridge, the lookout trail, the mole site), so the spots follow a
