@@ -21,6 +21,12 @@ C.noneBefore21 = await run(`H.setNightMode('normal'); g.day.set(20); g.mobs.hunt
 C.rises = await run(`g.day.set(22); g.mobs.huntT = 0; await wait(800); const h = ${live}; if (h.length !== 1) return 'count ' + h.length;
   const m = h[0], d = Math.hypot(m.body.x - B.x, m.body.z - B.z); return d > 6 && d < TUNING.night.far + 2 && (m.maxHp === TUNING.night.normalHp || m.maxHp === Math.round(TUNING.night.normalHp * TUNING.night.bigHp)) ? true : 'd ' + d.toFixed(1) + ' hp ' + m.maxHp`);
 C.modelLoaded = await run(`for (let i = 0; i < 40; i++){ const m = ${live}[0]; if (m && m.g.userData.ready) return true; await wait(250); } return false`);
+// 2b. it climbs fully out of the ground before it walks: never walking with its hips below the ground (owner 2026-12-17 "ไม่ควรจมเข้าไปในดิน")
+C.noSinkWalk = await run(`const me = g.net && g.net.on ? g.net.id : 'me', THREE = await import('three'), v = new THREE.Vector3(); const m = g.mobs.makeHunter(Math.round(B.x + W.H0) + 9, Math.round(B.z + W.H0), { target: me });
+  for (let i = 0; i < 20 && !m.g.userData.ready; i++) await wait(100); let bad = 0, moved = 0, x0 = m.body.x, z0 = m.body.z, ex = '';
+  for (let i = 0; i < 60; i++){ await wait(80); const hip = m.g.getObjectByName('hips'); if (!hip) continue; m.g.updateMatrixWorld(true); hip.getWorldPosition(v);
+    const low = v.y - m.body.y < .15, moving = Math.hypot(m.body.x - x0, m.body.z - z0) > .05; if (low && moving){ bad++; ex = ex || (v.y - m.body.y).toFixed(2) + '@' + i; } x0 = m.body.x; z0 = m.body.z; }
+  g.mobs.kill(m); return bad === 0 ? true : 'walked sunk ' + bad + ' frames, first ' + ex`);
 C.walksToMe = await run(`const m = ${live}[0], d0 = Math.hypot(m.body.x - B.x, m.body.z - B.z); await wait(3500); const d1 = Math.hypot(m.body.x - B.x, m.body.z - B.z); return d1 < d0 - 2 ? true : d0.toFixed(1) + ' -> ' + d1.toFixed(1)`);
 // 3. right next to me it swings and I lose hearts (after the respawn shield)
 C.bites = await run(`const m = ${live}[0]; P.safe = 0; P.shieldT = 0; const hp0 = P.hp; m.body.x = B.x + .5; m.body.z = B.z; m.body.y = B.y; m.riseT = 0; m.biteT = 0;

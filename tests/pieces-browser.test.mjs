@@ -49,11 +49,27 @@ C.breakDoor = await run(`const n0 = g.drops.list.length; W.set(h.X - 3, h.Y + 1,
   return W.get(h.X - 3, h.Y + 1, h.Z + 3) === 0 && W.get(h.X - 3, h.Y + 2, h.Z + 3) === 0 && ids.join() === 'door' ? true : ids.join() + ' ' + W.get(h.X - 3, h.Y + 1, h.Z + 3)`);
 // 8. night: me inside with the door shut; a skeleton outside can't reach me, prowls to the door and knocks (door wobbles), never changes a block round the house (the trade boat far off moves on its own); I keep my hearts
 C.knocks = await run(`B.x = W.wx(h.X); B.z = W.wx(h.Z - 3); B.y = h.Y + 1.05; P.safe = 0; P.shieldT = 0; const hp0 = P.hp; H.setNightMode('normal'); g.day.set(22); g.mobs.huntT = 1e9;
-  const before = W.cells.slice(); const kn = []; const k0 = g.mobs.knock.bind(g.mobs); g.mobs.knock = (m, c, r) => { kn.push(c); return k0(m, c, r); };
+  const before = W.cells.slice(); const kn = []; const k0 = g.mobs.knock.bind(g.mobs); g.mobs.knock = (m, c, r) => { kn.push(c); const out = k0(m, c, r), e = g.pieces.map.get(W.idx(h.X, h.Y + 1, h.Z - 1)); if (e && e.wob > 0) wob++; return out; };   /* the door rocks at the moment of each knock */
   const m = g.mobs.makeHunter(h.X + 5, h.Z - 3, { target: g.net && g.net.on ? g.net.id : 'me' }); m.riseT = 0; let wob = 0;
-  for (let i = 0; i < 70 && kn.length < 2; i++){ await wait(500); const e = g.pieces.map.get(W.idx(h.X, h.Y + 1, h.Z - 1)); if (e && e.wob > 0) wob++; }
+  for (let i = 0; i < 70 && kn.length < 2; i++)await wait(500);
   g.mobs.knock = k0; g.mobs.kill(m); const diff = []; for (let i = 0; i < before.length; i++) if (before[i] !== W.cells[i] && Math.abs(i % W.N - h.X) <= 8 && Math.abs(Math.floor(i / W.N) % W.N - h.Z) <= 8) diff.push([i % W.N - h.X, Math.floor(i / (W.N * W.N)) - h.Y, Math.floor(i / W.N) % W.N - h.Z, V.BLOCKS[before[i]]?.id, V.BLOCKS[W.cells[i]]?.id]); const same = diff.length === 0;
   return kn.length >= 2 && kn[0].x === h.X && kn[0].z === h.Z - 1 && wob > 0 && same && P.hp === hp0 ? true : JSON.stringify({ kn: kn.length, wob, diff: diff.slice(0, 6), hp: P.hp, hp0 })`);
+// 8b. no way in: after knocking it walks, hits the wall, walks, hits again somewhere else (owner 2026-12-17 "เดิน ตี เดิน ตี"), no block changes
+C.siege = await run(`B.x = W.wx(h.X); B.z = W.wx(h.Z - 3); B.y = h.Y + 1.05; P.safe = 0; P.shieldT = 0; const hp0 = P.hp; H.setNightMode('normal'); g.day.set(22); g.mobs.huntT = 1e9;
+  for (const o of g.mobs.list.filter(o => o.hunter)) g.mobs.kill(o);
+  const before = W.cells.slice(), hits = [], b0 = g.mobs.bash.bind(g.mobs); g.mobs.bash = (m, c, r, f) => { hits.push(c.x + ',' + c.y + ',' + c.z); return b0(m, c, r, f); };
+  const m = g.mobs.makeHunter(h.X - 5, h.Z + 4, { target: g.net && g.net.on ? g.net.id : 'me' }); m.riseT = 0;
+  for (let i = 0; i < 90 && new Set(hits).size < 2; i++) await wait(500);
+  g.mobs.bash = b0; g.mobs.kill(m); let changed = 0; for (let i = 0; i < before.length; i++) if (before[i] !== W.cells[i] && Math.abs(i % W.N - h.X) <= 8 && Math.abs(Math.floor(i / W.N) % W.N - h.Z) <= 8) changed++;
+  return new Set(hits).size >= 2 && !changed && P.hp === hp0 ? true : JSON.stringify({ hits, changed, hp: P.hp })`);
+// 8c. a way in (the door left open): a skeleton round the back finds it and walks in to me
+C.wayIn = await run(`B.x = W.wx(h.X); B.z = W.wx(h.Z - 3); B.y = h.Y + 1.05; P.safe = 0; P.shieldT = 0; H.setNightMode('normal'); g.day.set(22); g.mobs.huntT = 1e9;
+  for (const o of g.mobs.list.filter(o => o.hunter)) g.mobs.kill(o);
+  W.set(h.X, h.Y + 1, h.Z - 1, K.door_lo0); W.set(h.X, h.Y + 2, h.Z - 1, K.door_uo0);
+  const m = g.mobs.makeHunter(h.X + 4, h.Z - 6, { target: g.net && g.net.on ? g.net.id : 'me' }); m.riseT = 0; let best = 99, t = 0;
+  for (let i = 0; i < 60 && best > 1.6; i++){ await wait(500); t += .5; P.hp = P.maxHp || P.hp; best = Math.min(best, Math.hypot(m.body.x - B.x, m.body.z - B.z)); }
+  g.mobs.kill(m); W.set(h.X, h.Y + 1, h.Z - 1, K.door_lc0); W.set(h.X, h.Y + 2, h.Z - 1, K.door_uc0);
+  return best <= 1.6 ? true : 'closest ' + best.toFixed(2) + ' after ' + t + ' s'`);
 // 9. co-op: a friend's 'blk' of an open door shows it open here; a 'knock' rocks the door
 C.coop = await run(`const n = g.net; const msg = { k: 'blk', f: 'friend', x: h.X, y: h.Y + 1, z: h.Z - 1, b: K.door_lo0 };
   const W0 = W.get(h.X, h.Y + 1, h.Z - 1); W.set(h.X, h.Y + 1, h.Z - 1, K.door_lo0); W.set(h.X, h.Y + 2, h.Z - 1, K.door_uo0); await wait(100);
