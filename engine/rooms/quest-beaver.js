@@ -73,9 +73,9 @@ export class BeaverQuest {
   paid(r){
     if (!r || r.passed !== true || typeof r.job !== 'string') return; const s = this.s, g = this.g, wage = TUNING.coins.bridgeJob; let pay = false;
     if (r.job.startsWith('daily-')){ const d = today(); if (s.bridgeDailyDay !== d){ s.bridgeDailyDay = d; pay = true; } }
-    else if (/^[ab][1-8]$/.test(r.job) && !s.bridgePaid.includes(r.job)){ s.bridgePaid.push(r.job); pay = true; }
+    else if (/^[abc][1-8]$/.test(r.job) && !s.bridgePaid.includes(r.job)){ s.bridgePaid.push(r.job); pay = true; }
     if (pay && wage > 0){ g.coins.add(wage, 'bridge_job'); g.hud.say(g.npcs.w(this.npc, 'wage', { n: wage }), 4000); }
-    if ((r.job === 'a1' || r.job === 'b1') && !s.bridgeBuilt){ s.bridgeBuilt = true; this.buildBridge(true); }
+    if (['a1', 'b1', 'c1'].includes(r.job) && !s.bridgeBuilt){ s.bridgeBuilt = true; this.buildBridge(true); }
     g.saveSoon(); g.save && g.save();
   }
   // a real wooden bridge on the island (decoration you can walk on: plank blocks across the gap, rope rails as models)
