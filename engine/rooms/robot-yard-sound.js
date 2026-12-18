@@ -4,7 +4,7 @@
 import { TUNING } from '../data/tuning.js';
 
 export function createYardSound(sound){
-  let hum = null, nextBeep = 0, nextTick = 0, near = 0;
+  let hum = null, nextBeep = 0, nextTick = 0, nextWhirr = 0, nextHiss = 0, tock = false, near = 0;
   const cfg = () => TUNING.robotYard;
   function startHum(c){
     const g = c.createGain(); g.gain.value = 0; g.connect(sound.master);
@@ -27,8 +27,12 @@ export function createYardSound(sound){
       const t = c.currentTime;
       if (t > nextBeep){ nextBeep = t + .6 + Math.random() * 1.8;   // computer chirps: 1-3 short square blips
         const n = 1 + Math.floor(Math.random() * 3); for (let i = 0; i < n; i++){ const f = [880, 1175, 1320, 1568, 1760][Math.floor(Math.random() * 5)]; sound.tone(f, f, .05, 'square', cfg().beepVolume * near, i * .08); } }
-      if (t > nextTick){ nextTick = t + cfg().tickGap;   // gear ratchet: a soft metallic click
-        sound.noiseAt?.(t, .012, 2600, cfg().tickVolume * near); sound.tone(1900, 1500, .02, 'triangle', cfg().tickVolume * .25 * near); }
+      if (t > nextTick){ nextTick = t + cfg().tickGap; tock = !tock;   // the big gears: a clockwork "tick-tock", each tooth a metallic click over a low wooden knock (owner 2026-12-17: the gear mood was too quiet)
+        const v = cfg().tickVolume * near; sound.noiseAt?.(t, .014, tock ? 2300 : 3100, v); sound.tone(tock ? 1500 : 1900, tock ? 1150 : 1500, .025, 'triangle', v * .35); sound.tone(tock ? 140 : 180, 90, .05, 'sine', v * .5); }
+      if (t > nextWhirr){ nextWhirr = t + cfg().whirrGap * (.7 + Math.random() * .6);   // now and then a small gear spins up: a quick rising ratchet run
+        const v = cfg().whirrVolume * near, n = 7 + Math.floor(Math.random() * 5); for (let i = 0; i < n; i++){ const k = i / n; sound.noiseAt?.(t + i * (.05 - k * .025), .008, 2800 + k * 1600, v * (.6 + k * .4)); } }
+      if (t > nextHiss){ nextHiss = t + cfg().hissGap * (.8 + Math.random() * .5);   // a puff of steam from the machine: soft hiss
+        for (let i = 0; i < 6; i++) sound.noiseAt?.(t + i * .06, .09, 5200 - i * 300, cfg().hissVolume * near * (1 - i * .14)); }
     },
     // the ram hits the die: a heavy thunk and a crackle of sparks
     press(){

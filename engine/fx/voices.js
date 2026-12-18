@@ -76,6 +76,17 @@ export const VOICES = {
       const gt = gainAt(c, out, t, vol * .9, .004, .09), o = osc(c, 'sine', 75 * p.m, t, .09); o.frequency.exponentialRampToValueAtTime(52, t + .09); o.connect(gt); },
     /* C: the grunt, and on the first blip of a line a small anvil "tink" (he is at his anvil) */
     C(c, out, t, vol, p){ grunt(c, out, t, vol, p); if (p.first) bell(c, out, t + .015, vol * .16, 1318, .3); }
+  },
+  /* Robobit, the robot rabbit (owner 2026-12-17: the robots had no voice): quick, high "bip-bip" chirps, two square beeps that jump up, with a tiny servo buzz */
+  robobit: {
+    A(c, out, t, vol, p){ const f = 980 * p.m; [0, .045].forEach((dd, i) => { const s = t + dd, g = gainAt(c, out, s, vol * .32, .002, .04), lp = filt(c, 'lowpass', 3800), o = osc(c, 'square', f * (i ? 1.33 : 1), s, .04); o.connect(lp); lp.connect(g); });
+      const gs = gainAt(c, out, t, vol * .12, .004, .09), bp = filt(c, 'bandpass', 2200, 4); noise(c, t, .09).connect(bp); bp.connect(gs); }
+  },
+  /* TurBot, the robot turtle: slow, low "bwoop" with a ring-modulated, metal-box tone and a soft clunk on the first blip */
+  turbot: {
+    A(c, out, t, vol, p){ const f = 190 * p.m, d = .17, g = gainAt(c, out, t, vol * .55, .015, d), o = osc(c, 'triangle', f, t, d), m = osc(c, 'sine', 55, t, d), mg = c.createGain(), lp = filt(c, 'lowpass', 900, 2);
+      o.frequency.exponentialRampToValueAtTime(f * .82, t + d); mg.gain.value = 0; m.connect(mg.gain); o.connect(mg); const k = c.createGain(); k.gain.value = .7; o.connect(k); k.connect(lp); mg.connect(lp); lp.connect(g);
+      if (p.first){ const gc = gainAt(c, out, t, vol * .5, .002, .07), oc = osc(c, 'sine', 120, t, .07); oc.frequency.exponentialRampToValueAtTime(60, t + .07); oc.connect(gc); } }
   }
 };
 function grunt(c, out, t, vol, p){ const f = 88 * p.m, d = .13, g = gainAt(c, out, t, vol * .5, .012, d), lp = filt(c, 'lowpass', 540, 1.5), a = osc(c, 'sawtooth', f, t, d), b = osc(c, 'sawtooth', f * 1.03, t, d);
@@ -83,7 +94,7 @@ function grunt(c, out, t, vol, p){ const f = 88 * p.m, d = .13, g = gainAt(c, ou
   const gn = gainAt(c, out, t, vol * .3, .01, d * .8), bp = filt(c, 'bandpass', 320, 2); noise(c, t, d).connect(bp); bp.connect(gn); }
 
 /* how much each voice's pitch moves between blips (semitones) and its few notes, so a line has a little tune; a question ends higher */
-const RANGE = { beaver: [0, 2, 3, 5, 2], sing: [0, 3, 5, 7, 10], otter: [0, 2, 4, 7, 4], buffy: [0, 1, 3, 1, 0] };
+const RANGE = { beaver: [0, 2, 3, 5, 2], sing: [0, 3, 5, 7, 10], otter: [0, 2, 4, 7, 4], buffy: [0, 1, 3, 1, 0], robobit: [0, 4, 7, 12, 7], turbot: [0, -2, 0, 3, 0] };
 
 /* when the blips of one line fall: one as the line starts, then one every `every` letters as the typewriter shows them (charMs each), never more than `max`.
    Spaces and punctuation get no blip. Pure, so the node tests check it. Returns [{ at (s from start), m (pitch multiplier), first, last }] */

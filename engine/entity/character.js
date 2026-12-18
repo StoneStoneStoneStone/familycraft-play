@@ -55,13 +55,20 @@ function dressWear(o){ const m = o.material; if (!m || Array.isArray(m)) return;
     o.geometry = boxUV(o.geometry, 40); o.material = new THREE.MeshStandardMaterial({ map: n === 'rstraw_d' ? WEAVE[1] : WEAVE[0], roughness: .85 });
   } else if (WEAR_FLAT[n] !== undefined) o.material = new THREE.MeshStandardMaterial({ color: WEAR_FLAT[n], roughness: .7 });
 }
+/* an unseen rounded shape a little inside the head that casts the head's shadow (on the ground, and the head's own dark side) in place of the
+   head mesh, whose hair would shade the face in blotches; a child of the head, so it turns, hides and swaps with it (the straw hat's head) */
+const CASTER_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+function headCaster(head){ const gb = head.geometry; if (!gb) return; if (!gb.boundingBox) gb.computeBoundingBox(); const bb = gb.boundingBox, sz = bb.getSize(new THREE.Vector3());
+  const c = new THREE.Mesh(new THREE.SphereGeometry(.5, 20, 14), CASTER_MAT); bb.getCenter(c.position); c.scale.copy(sz).multiplyScalar(.9);
+  c.castShadow = true; c.receiveShadow = false; c.raycast = () => {}; c.name = 'headCaster'; head.add(c); }
 export async function loadCharacter(def, outfit = null){
   const src = await template(def, outfit); if (!src) return null;
   const m = cloneSkinned(src), w = new THREE.Group(); w.add(m); w.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3());
   m.position.set(-c.x, -box.min.y, -c.z); w.scale.setScalar(def.size / (box.max.y - box.min.y));
-  m.traverse(o => { if (o.isMesh){ dressWear(o); o.castShadow = true; o.receiveShadow = true; if (/Head/.test(o.name + ' ' + (o.parent ? o.parent.name : ''))) o.receiveShadow = false; /* the hair's own shadow smeared dark blotches over the face (owner 2026-12-05) */ o.material = o.material.clone(); o.material.roughness = .8; o.material.metalness = 0; if (o.isSkinnedMesh) o.frustumCulled = false;
-    if (/^FC_(Eye|Mouth)/.test(o.material.name)){ /* flat painted eye and mouth patches (mouth: tools/face_clean.py) (tools/fc_build.py _eye_make): glossy, drawn just above the face, no shadow of their own; depth push kept small (factor 0) or the far eye showed through the cheek from the side, owner 2026-12-05 */ o.castShadow = false; o.receiveShadow = false; o.material.roughness = .5; o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = 0; o.material.polygonOffsetUnits = -1; o.renderOrder = 2; o.userData.fcEyes = true; } } });
+  m.traverse(o => { if (o.isMesh){ dressWear(o); o.castShadow = true; o.receiveShadow = true; if (/Head/.test(o.name + ' ' + (o.parent ? o.parent.name : ''))){ o.castShadow = false; o.userData.fcHead = true; }   /* the head takes the world's shade (trees, roofs; owner 2026-12-18) but casts none itself: its hair is in the same mesh and smeared dark blotches over the face (owner 2026-12-05); headCaster stands in for its shadow */ /* the hair's own shadow smeared dark blotches over the face (owner 2026-12-05) */ o.material = o.material.clone(); o.material.roughness = .8; o.material.metalness = 0; if (o.isSkinnedMesh) o.frustumCulled = false;
+    if (/^FC_(Eye|Mouth)/.test(o.material.name)){ /* flat painted eye and mouth patches (mouth: tools/face_clean.py) (tools/fc_build.py _eye_make): glossy, drawn just above the face, no shadow of their own; depth push kept small (factor 0) or the far eye showed through the cheek from the side, owner 2026-12-05 */ o.castShadow = false; o.receiveShadow = true; o.material.roughness = .5; o.material.transparent = true; o.material.depthWrite = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = 0; o.material.polygonOffsetUnits = -1; o.renderOrder = 2; o.userData.fcEyes = true; } } });
+  m.traverse(o => { if (o.userData.fcHead) headCaster(o); });
   strawHat(m, false); m.userData.outfit = outfit || null;   /* the straw hat and its hat-on head ride in the model, hidden until worn */
   let rig = null; m.traverse(o => { if (o.userData && o.userData.fc_down !== undefined) rig = o.userData; });
   m.updateMatrixWorld(true); const bones = {};

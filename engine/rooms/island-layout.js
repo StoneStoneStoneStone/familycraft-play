@@ -81,7 +81,7 @@ export const LAYOUT = {
     beaver: { plot: [30, 35, 63, 67], at: [33, 65], face: Math.PI / 2, floor: [33, 35, 65, 67], deck: [32, 35, 63, 65], deckTop: 4, hut: [34.25, 64.5] }
   },
   sites: { mole: [32, 35, 40, 43], pangolin: [74, 77, 60, 63], frog: [72, 75, 52, 55] },
-  rabbitTurtle: { plot: [23, 29, 44, 49], arch: [26, 50], ledge: [52, 54, 72, 74] },   // ledge: the rock in the open meadow that TurBot's head landed on (owner 2026-12-16: one part up high, built up to; 2026-12-17: away from the code yard)
+  rabbitTurtle: { plot: [23, 29, 44, 49], arch: [26, 50], ledge: [73, 75, 76, 78], oldLedge: [52, 54, 72, 74] },   // ledge: the rock TurBot's head landed on (owner 2026-12-16: one part up high, built up to; 2026-12-17: away from the code yard; 2026-12-18 option A: out of the open meadow to the east woods' edge beside the boatyard trail, a mossy stepped outcrop, design notes side-session rock-spot). oldLedge: where it stood on 17 Dec, cleared from saved islands
   yard: { slip: [75, 87, 81, 85], frame: [78, 82], dockEnd: [86, 82] },
   warpCube: { at: [54, 59], plot: [52, 56, 57, 61], spawn: [54, 62.5], face: Math.PI },   /* the save/warp cube (owner 2026-12-10): on the grass beside the centre crossroads, north of the meadow; spawn = on the path looking north at it (new players start here). v6: 8 rows south like everything else */
   catPads: [[72, 102], [38, 58], [62, 54], [34, 82], [85, 78]],   // each is the centre of a protected 3 x 3 (stop 1 moved off the arrival pier onto the beach jetty, owner 2026-12-10); v6 cells (v5 z + 8)

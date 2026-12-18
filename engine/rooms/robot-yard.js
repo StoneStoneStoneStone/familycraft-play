@@ -228,11 +228,20 @@ export function buildRobotYard(game){
       for (let y = W.top(x, z); y < top; y++){ W.cells[W.idx(x, y, z)] = BLOCK.boat_deck; cube(x, y, z); } }
     if (!any) break;
     const m = glow(C.cyan, .5); box(g, cols - .1, .03, .05, m, (left + right) / 2, top + .01, W.wx(z) + .47).castShadow = false; anim.roofStrips.push(m); }
-  // the rock in front of the yard where TurBot's head landed (island-layout LAYOUT.rabbitTurtle.ledge, protected so nobody digs it):
-  // TUNING.robots.ledgeUp stone blocks above its ground, too high to jump, so children stack blocks beside it to climb up
-  { const L = LAYOUT.rabbitTurtle.ledge; let base = Infinity; for (let x = L[0]; x <= L[1]; x++) for (let z = L[2]; z <= L[3]; z++) base = Math.min(base, W.top(x, z));
-    const top = Math.min(W.H - 2, base + TUNING.robots.ledgeUp);
-    for (let x = L[0]; x <= L[1]; x++) for (let z = L[2]; z <= L[3]; z++) for (let y = W.top(x, z); y < top; y++) W.cells[W.idx(x, y, z)] = BLOCK.stone; }
+  // the rock where TurBot's head landed (island-layout LAYOUT.rabbitTurtle.ledge, protected so nobody digs it). Owner 2026-12-18 (option A):
+  // not a grey cube any more but a mossy stepped outcrop, as if the head fell from the sky: a 2 x 2 back that stands TUNING.robots.ledgeUp
+  // high (the head lies on the middle cell), low steps of 0-1 in front so it is still too high to jump and children stack blocks to climb,
+  // and a few loose stones round it. Ground = the middle ground height two cells out, so building it again never makes it taller.
+  { const L = LAYOUT.rabbitTurtle.ledge, x0 = L[0], z0 = L[2], up = TUNING.robots.ledgeUp;
+    const ground = R => { const t = []; for (let x = R[0] - 2; x <= R[1] + 2; x++) for (let z = R[2] - 2; z <= R[3] + 2; z++) if (x < R[0] - 1 || x > R[1] + 1 || z < R[2] - 1 || z > R[3] + 1) t.push(W.top(x, z)); t.sort((a, b) => a - b); return t[t.length >> 1]; };   /* the middle ground height round it: a trail, the beach or a tree two cells away does not move it */
+    const old = LAYOUT.rabbitTurtle.oldLedge;   /* islands saved on 17 Dec still have the stone cube in the meadow: clear it back to the grass */
+    if (old){ const g = ground(old); for (let x = old[0]; x <= old[1]; x++) for (let z = old[2]; z <= old[3]; z++) for (let y = g; y < W.H; y++) if (W.cells[W.idx(x, y, z)] === BLOCK.stone) W.cells[W.idx(x, y, z)] = 0; }
+    const g = ground(L), H = [[1, up, up], [0, up, up], [1, 0, 1]];   // rows north to south, columns west to east
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++){ const x = x0 + c, z = z0 + r;
+      for (let y = g; y < W.H; y++) W.cells[W.idx(x, y, z)] = 0;
+      for (let k = 0; k < H[r][c]; k++) W.cells[W.idx(x, g + k, z)] = k === H[r][c] - 1 ? BLOCK.moss_turf : BLOCK.stone; }
+    for (const [dx, dz, b] of [[-1, 1, BLOCK.stone], [3, 2, BLOCK.shell_limestone], [1, 3, BLOCK.stone], [-1, -1, BLOCK.moss_turf], [3, -1, BLOCK.stone]]){
+      const x = x0 + dx, z = z0 + dz; if (W.top(x, z) === g) W.cells[W.idx(x, g, z)] = b; } }   // loose stones only on open ground at the same level
   W.dirty = true;
 
   // ---- motion ----
