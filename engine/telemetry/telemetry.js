@@ -33,6 +33,7 @@ export const EVENTS = {
   kradok_buy:     'bought bait at Fishy Cat (เหมียวฟิชชี่) the fishing cat (d: bait, price, coins)',
   kradok_sell:    'sold fish to Fishy Cat (เหมียวฟิชชี่) (d: fish, n, coins)',
   kradok_free_rod:'Fishy Cat (เหมียวฟิชชี่) gave the free wood rod, once per player (d: none)',
+  card:           'first-find crop card popup (d: ev show|done, id crop_<id>[_giant]; done: ms open)',
   fish:           'fishing step (d: ev cast|bite|catch|miss|reveal|reveal_done|reveal_speak, id, rod, bait, window, spot; reveal: id, junk, first; reveal_done: ms open)',
   trade_open:     "opened Boss Otter's shop on the trading boat (d: day)",
   trade_sell:     'sold crops to Boss Otter (d: id, n, coins)',

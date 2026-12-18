@@ -17,7 +17,8 @@ import { HunterMethods, NIGHTBONE, nightNow } from './hunters.js';
 import { nearest } from './night.js';
 export class Drops {
   constructor(game){ this.g = game; this.list = []; }
-  spawn(id, x, y, z, { pop = true, n = 1, uid, remote = false, hop = 1 } = {}){   // hop: rare loot jumps higher (TUNING.juice.rareHop)
+  spawn(id, x, y, z, { pop = true, n = 1, uid, remote = false, hop = 1, to, wait = .35, roll = null } = {}){   // hop: rare loot jumps higher (TUNING.juice.rareHop); to: a player id, the only one who may take it;
+    // wait: seconds it lies free before any pull or magnet (default .35); roll: [kx, kz] = on first touching the ground it bounces once and rolls that way (shaken fruit)
     if (ALIAS[id]) id = ALIAS[id]; if (!ITEMS[id]) return null; const net = this.g.net; uid = uid || (net ? net.id : 'L') + (this.c = (this.c || 0) + 1);
     if (this.list.some(d => d.uid === uid)) return null;
     const m = heldMesh(id), it = ITEMS[id];
@@ -26,20 +27,34 @@ export class Drops {
       marker.position.y = .1; m.add(marker);
     }
     m.scale.setScalar(ITEMS[id].place !== undefined ? 1.1 : ITEMS[id].look !== undefined ? .8 : 1); m.position.set(x, y, z); this.g.scene.add(m);
-    const d = { uid, id, n, m, body: new Body({ x, y, z, r: .15, h: .3 }), age: 0, bob: Math.random() * 6 };
+    const d = { uid, id, n, m, body: new Body({ x, y, z, r: .15, h: .3 }), age: 0, bob: Math.random() * 6, to: typeof to === 'string' && to ? to : null, wait: Number.isFinite(wait) ? Math.max(0, Math.min(3, wait)) : .35 };
     if (pop && !remote){ d.body.vy = 4 * hop; d.body.kx = (Math.random() - .5) * 2; d.body.kz = (Math.random() - .5) * 2; }
-    this.list.push(d); if (!remote && net && net.on) net.send({ k: 'drop', uid, id, n, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2) }); return d;
+    if (roll) d.roll = roll;
+    const hold = d.to && d.to === net?.id && this.g.player?.pickHoldsAt?.(x, z); if (hold){ d.holdT = hold; m.visible = false; }   /* produce from my own hand pull: unseen while the plant is in his hands, then it goes in from there (player.pickHold) */
+    this.list.push(d); if (!remote && net && net.on) net.send({ k: 'drop', uid, id, n, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), ...(d.to && { to: d.to }), ...(d.wait !== .35 && { w: d.wait }), ...(roll && { kx: +roll[0].toFixed(2), kz: +roll[1].toFixed(2) }) }); return d;
   }
   remove(uid){ const k = this.list.findIndex(d => d.uid === uid); if (k >= 0){ this.g.scene.remove(this.list[k].m); this.list.splice(k, 1); } }
   clear(){ this.list.forEach(d => this.g.scene.remove(d.m)); this.list = []; }
+  // an addressed drop (crop harvest 2026-12-16: produce flies to whoever reaped it) is pulled to that player from any distance and only
+  // they take it; one addressed to a player who has left, or who cannot take it (a full bag), goes back to normal after 3 s. Unaddressed drops keep the magnet range.
   update(dt, t){
-    const P = this.g.player.body;
+    const P = this.g.player.body, net = this.g.net, me = net ? net.id : '';
     for (let k = this.list.length - 1; k >= 0; k--){
-      const d = this.list[k]; d.age += dt; d.body.step(this.g.world, dt, 14);
-      const dx = P.x - d.body.x, dz = P.z - d.body.z, dist = Math.hypot(dx, dz), dy = d.body.y - P.y;
-      if (d.age > .35 && dist < TUNING.pickup.magnet && dy > -1 && dy < 1.9){ d.pull = (d.pull || 0) + dt; const sp = 5 + d.pull * 22;
-        d.body.x += dx / dist * dt * sp; d.body.z += dz / dist * dt * sp; d.m.scale.setScalar((d.base = d.base || d.m.scale.x) * (d.pull < .09 ? 1 + d.pull / .09 * .45 : Math.max(.45, 1.45 - (d.pull - .09) * 3.2)));
-        if (dist < .55 && this.g.inv.add(d.id, d.n, true)){ this.g.scene.remove(d.m); this.list.splice(k, 1); this.g.pickup(d.id, d.n, d.m.position); if (this.g.net && this.g.net.on) this.g.net.send({ k: 'took', uid: d.uid }); continue; } }
+      const d = this.list[k];
+      if (d.holdT > 0){ d.holdT -= dt; const h = this.g.player.handsMid(new THREE.Vector3()); d.body.x = h.x; d.body.y = h.y - .2; d.body.z = h.z; d.body.vx = d.body.vy = d.body.vz = d.body.kx = d.body.kz = 0;
+        if (d.holdT > 0) continue; d.m.visible = true; d.age = Math.max(d.age, d.wait); }
+      d.age += dt; const vy0 = d.body.vy; d.body.step(this.g.world, dt, 14);
+      if (d.roll && d.body.ground && !d.pull){ d.body.vy = Math.max(1.5, -vy0 * .4); d.body.kx = d.roll[0]; d.body.kz = d.roll[1]; d.roll = null; d.landT = d.age; }   /* the first landing: one bounce, then it rolls */
+      const other = d.to && d.to !== me, far = other ? net?.remotes.get(d.to)?.pos : null; if (other && !far && d.age > 3) d.to = null;
+      const T = far || P, dx = T.x - d.body.x, dz = T.z - d.body.z, dist = Math.hypot(dx, dz) || 1e-6, dy = d.body.y - T.y, sent = !!d.to && (!other || !!far);
+      if (d.age > d.wait && (sent || (!d.to && dist < TUNING.pickup.magnet && dy > -1 && dy < 1.9))){ d.pull = (d.pull || 0) + dt; const sp = 5 + d.pull * 22;
+        const step = d.to ? Math.min(sp * dt, dist) : sp * dt;   /* an addressed one stops at its owner (another player's device takes it; mine waits there if my bag is full) */
+        d.body.x += dx / dist * step; d.body.z += dz / dist * step; d.m.scale.setScalar((d.base = d.base || d.m.scale.x) * (d.pull < .09 ? 1 + d.pull / .09 * .45 : Math.max(.45, 1.45 - (d.pull - .09) * 3.2)));
+        if (sent){ d.body.y += (T.y + .4 - d.body.y) * Math.min(1, dt * 6); d.body.vy = Math.max(d.body.vy, 0); }   /* addressed: rise to the player's height so walls and steps do not stop it */
+        if (!other && dist < .55 && Math.abs(dy) < 1.9){ const got = this.g.inv.add(d.id, d.n, true);
+          if (got === d.n){ this.g.scene.remove(d.m); this.list.splice(k, 1); this.g.pickup(d.id, got, d.m.position); if (net?.on) net.send({ k: 'took', uid: d.uid }); continue; }
+          if (got > 0){ d.n -= got; this.g.pickup(d.id, got, d.m.position); } }
+        if (d.to && dist < .55){ d.held = (d.held || 0) + dt; if (d.held > 3){ d.to = null; d.pull = 0; } } }   /* addressed but not taken at its owner (a full bag): after the same 3 s it becomes a normal drop (Task 1 review) */
       d.m.position.set(d.body.x, d.body.y + .12 + (d.body.ground ? Math.sin(t * 3 + d.bob) * .05 : 0), d.body.z); d.m.rotation.y += dt * 2.2;
     }
   }

@@ -1,5 +1,5 @@
 // Boss Otter (เถ้าแก่นาก) and his shop on the trading boat (spec docs/superpowers/specs/2026-12-08-trade-boat-daily-design.md, shop B):
-// sell crops for coins, buy one of today's three items, and fill the family order together.
+// sell crops for coins, buy one of today's three items or the special fertiliser (always on offer, crop harvest Task 3), and fill the family order together.
 // Talk: his first meeting (4 lines) once, then a short greeting, then a choice: Nothing (he says bye) or Buy & sell (the shop panel). Every shop action gets one of his lines.
 // Online: the host owns the order; a guest asks the host before taking crops out of its bag ('tdel' -> 'tdok'),
 // the host sends the whole order to everyone ('trade'), and each player takes the reward once in their own save.

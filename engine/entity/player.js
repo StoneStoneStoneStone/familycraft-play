@@ -5,16 +5,17 @@
 // the player tapped (phones), or else the block just in front of the feet. Reach is 4.5 blocks.
 import { vibrate } from '../rooms/dungeon/audio.js';
 import { mobColor } from './things.js';
-import { CROPS } from '../world/farm.js';
+import { CROPS, cropModel, liftCrop, placeLift } from '../world/farm.js';
 import { applyDef, critChance, currentWear, gearBonus, maxStamina, playerStats, rollDodge } from '../data/gear.js';
 import { TUNING } from '../data/tuning.js';
 import * as THREE from 'three';
 import { Body, SEA } from '../physics/body.js';
-import { ITEMS, toolTier } from '../items/items.js';
+import { ITEMS, toolTier, sickleCells } from '../items/items.js';
 import { BLOCKS, BLOCK } from '../world/voxel.js';
 import { angDiff } from '../core/core.js';
 import { levelAt, maxLevelFor, cellsFor, swingProfile } from './charge.js';
 import { BuildGuide } from './build-guide.js';
+import { harvestAction, keepCell, sickleRow } from '../world/harvest.js';
 import { pieceName, facingFor } from '../world/piece-ids.js';
 /* charge swing comes with the new family, which everyone plays since 2026-12-05; game.html?fam=old brings back the old models and hold-to-dig */
 /* how fast the held item digs a block: its own tool fast, any other tool slow, a sword very slow (owner 2026-12-10: the sword can cut blocks too, just not worth it) */
@@ -69,6 +70,7 @@ export class Player {
     if (inBody(x, y, z) && t.n[1] === 0 && !W.solid(t.x, t.y + 1, t.z) && !inBody(t.x, t.y + 1, t.z)){ x = t.x; y = t.y + 1; z = t.z; }
     if (!W.inside(x, y, z) || W.solid(x, y, z) || W.lit(x, y, z) || y < 1 || inBody(x, y, z)) return { x, y, z, ok: false };   /* a placed light is not solid but takes its cell */
     if (W.lock && W.lock(x, z, y)) return { x, y, z, ok: false, locked: true };
+    if (g.farm.guarded(x, y - 1, z)) return { x, y, z, ok: false };   /* no building on a giant crop */
     const bx = W.wx(x), bz = W.wx(z);
     for (const m of g.mobs.list) if (!m.dead && Math.abs(m.body.x - bx) < .5 + m.body.r && Math.abs(m.body.z - bz) < .5 + m.body.r && y < m.body.y + m.body.h && y + 1 > m.body.y) return { x, y, z, ok: false };
     return { x, y, z, ok: true }; }
@@ -191,7 +193,7 @@ export class Player {
   digStrike(a){ const g = this.g, W = g.world, t = a.target, lv = a.level || 0, face = a.face, C = TUNING.charge, J = TUNING.juice; if (!t || !g.rules.build) return;
     if (!this.inReach(t) || W.get(t.x, t.y, t.z) !== t.b) return;   /* the block it was swung at moved away or changed: a miss */
     if (W.lock && W.lock(t.x, t.z, t.y)){ this.bonk(t); this.lockedSay(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ this.cropHit(crop, t, true); return; }   /* this is a swing's contact already: a ripe crop is reaped now */
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (b && b.solid && b.hard === Infinity) return this.bonk(t, b); if (!b || !(b.solid || b.light)) return;   /* a placed light is picked up like a block */
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const it = g.inv.item, cyc = TUNING.dig.chopSec || .5, n = lv ? C.strikesL1 : 1, need = bb => bb.hard / digSpeed(it, bb) * (this.sp > 0 ? 1 : TUNING.dig.tiredSlow);
@@ -200,7 +202,7 @@ export class Player {
     g.sound.dig(b.id, this.crackK, J.pitchRise); if (it.kind === 'sword') g.sound.swordCut(toolTier(it));   /* a sword on a block uses the same blade cut as on a monster (owner 2026-12-15) */ if (lv >= 2) g.sound.play('slam'); g.cam.shake = Math.max(g.cam.shake, J.strikeShake * (1 + lv * .8)); g.hitStop(J.strikeStopMs * (1 + lv)); g.particles.chips(at, nv, tint(b.id), b.id); this.wobT = 0; this.wearTool();
     const st = Math.min(4, this.crackK * 5 | 0); this.crack.visible = true; this.crack.position.copy(W.center(t.x, t.y, t.z)); this.crack.material = this.crackMat; this.crackMat.map = this.crackTex[st];
     if (this.mineT >= time - 1e-6){ this.stopDig(); this.breakBlock(t, b, right || !b.needs); }
-    if (lv >= 2) for (const c of cellsFor(t, face, lv).slice(1)){ if (W.lock && W.lock(c.x, c.z, c.y)) continue; const bb = BLOCKS[W.get(c.x, c.y, c.z)]; if (!bb || !bb.solid || bb.hard === Infinity) continue;
+    if (lv >= 2) for (const c of cellsFor(t, face, lv).slice(1)){ if ((W.lock && W.lock(c.x, c.z, c.y)) || keepCell(g, c.x, c.y, c.z)) continue;   /* a ripe crop or a giant plot is never dug out by the swing's reach (crop harvest 2026-12-16) */ const bb = BLOCKS[W.get(c.x, c.y, c.z)]; if (!bb || !bb.solid || bb.hard === Infinity) continue;
       if (cyc * n >= need(bb) - 1e-6) this.breakBlock({ x: c.x, y: c.y, z: c.z, n: t.n }, bb, (it.tool && it.tool === bb.tool) || !bb.needs); } }
   // a charged hoe swing tills the aimed cell and, from level 2, the cells around it (same reach as digging)
   tillStrike(a){ const g = this.g, F = g.farm, W = g.world, t = a.target, lv = a.level || 0, J = TUNING.juice; if (!t || !g.rules.build || !this.inReach(t)) return this.nope(); let n = 0;
@@ -270,7 +272,7 @@ export class Player {
     if (W.lock && W.lock(t.x, t.z, t.y)){ this.bonk(t); this.lockedSay(); this.stopDig(); return; }
     /* swords dig too, very slowly (owner 2026-12-10; was fight-only from 2026-11-22); other weapons still only fight */
     const held = g.inv.item; if (held.melee && !held.tool && held.kind !== 'sword'){ if (!this.noDigT || performance.now() - this.noDigT > 900){ this.noDigT = performance.now(); g.sound.play('no'); } this.stopDig(); return; }
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ if (g.farm.ripe(crop)) this.harvest(crop); else if (g.farm.wild(crop)) this.nope(); else { const p = crop.m.position; g.farm.remove(crop); g.farm.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); } this.mining = false; return; }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ this.cropHit(crop, t); this.mining = false; return; }
     const b = BLOCKS[W.get(t.x, t.y, t.z)]; if (!b || !(b.solid || b.light) || b.hard === Infinity){ if (b && b.solid) this.bonk(t, b); this.stopDig(); return; }
     const key = t.x + ',' + t.y + ',' + t.z + ',' + b.id; if (key !== this.mineKey){ this.mineKey = key; this.mineT = 0; this.crackK = 0; this.glowing = false; this.digProxy(t); }
     const J = TUNING.juice;
@@ -295,6 +297,7 @@ export class Player {
   }
   breakBlock(t, b, drops){
     const g = this.g, W = g.world, p = W.center(t.x, t.y, t.z), J = TUNING.juice, rare = /_ore$|^gold$/.test(b.id);
+    if (g.farm.guarded(t.x, t.y, t.z)) return;   /* a giant plot stays whatever hits it (crop harvest spec 3) */
     if (this.proxy) this.dropProxy(); W.set(t.x, t.y, t.z, 0);
     if (b.piece && b.piece.kind === 'door'){ const oy = b.piece.upper ? t.y - 1 : t.y + 1; const was = W.get(t.x, oy, t.z); if (BLOCKS[was]?.piece?.kind === 'door'){ W.set(t.x, oy, t.z, 0); g.bus.emit('block_break', { x: t.x, y: oy, z: t.z, b: 0, was }); } } g.deco.clear(t.x, t.z); if (this.tapped && this.tapped.x === t.x && this.tapped.y === t.y && this.tapped.z === t.z) this.tapped = null;
     // the break (mining juice steps 4-5): a freeze frame, big chunks, a ring along the ground, a material crunch; rare blocks sparkle and throw their loot higher
@@ -304,7 +307,7 @@ export class Player {
     const item = drops ? (typeof b.drop === 'function' ? b.drop() : b.drop) : null; if (item) g.drops.spawn(item, p.x, p.y, p.z, { hop: rare ? J.rareHop : 1 });
     if (b.id === 'grass' && Math.random() < .3) g.drops.spawn('seeds', p.x, p.y, p.z);
     if (b.id === 'leaves' && drops && !item && Math.random() < (TUNING.leaves?.drop ?? .6)) g.drops.spawn('leaves', p.x, p.y, p.z);   /* leaves give leaves (unless an apple fell), so rope can be twisted as Uncle Beaver teaches (2026-12-17: they never did) */
-    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .5, p.z); g.farm.remove(crop); }
+    const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .5, p.z); g.farm.remove(crop); g.farm.clearFert(t.x, t.y, t.z); }
     g.track('block_break', { block: b.id, x: t.x, y: t.y, z: t.z, tool: g.inv.item.id, dropped: !!item }); g.bus.emit('block_break', { x: t.x, y: t.y, z: t.z, b: 0, was: BLOCK[b.id] });
   }
   // use button / right mouse: place the held block on the aimed face, or eat
@@ -314,7 +317,7 @@ export class Player {
     if (t0 && this.swingable(t0) && !it.piece) return this.toggle(t0);
     if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.bed) return this.sleep();
     if (t0 && g.world.get(t0.x, t0.y, t0.z) === BLOCK.hay && !(g.inv.item && g.inv.item.place != null) && !g.world.get(t0.x, t0.y + 1, t0.z)) return this.hayRest(t0);   /* tap a hay bale (not holding a block to build): two side by side are a bed, one is a seat */
-    if (t0){ const crop = g.farm.at(t0.x, t0.y, t0.z); if (crop && g.farm.ripe(crop)) return this.harvest(crop); }
+    if (this.reapWith(harvestAction(this, t0))) return;   /* a ripe crop (or a fruit trunk): the one harvest resolver decides (crop harvest 2026-12-16) */
     if (rod){ if (F && !F.panelOpen()) F.say('fish_far'); return this.nope(g.inv.sel); }   /* nothing to fish here: say where to go (not when a panel is what stopped it) */
     if (it.farm) return this.farmUse(it, t0);
     if (it.food){ if (this.action || (this.hp >= this.maxHp && !it.food.buff)) return this.nope(g.inv.sel); this.action = { type: 'eat', t: 0, dur: .9, at: .62, food: it }; g.sound.play('eat'); return; }
@@ -331,6 +334,7 @@ export class Player {
   }
   farmUse(it, t){
     if (it.farm === 'water') return this.waterStrike(0, t);
+    if (it.farm === 'fert') return this.fertUse(t);
     const g = this.g, F = g.farm;
     if (!t || !g.rules.build) return this.nope();
     if (g.world.lock && g.world.lock(t.x, t.z, t.y)){ this.lockedSay(); return this.nope(); }
@@ -342,10 +346,127 @@ export class Player {
     F.share(t.x, t.y, t.z, what === 'plant' ? 'crop' : what, what === 'plant' ? F.at(t.x, t.y, t.z) : null);
     g.track('farm', { action: what, crop: it.crop || '' }); g.saveSoon();
   }
-  harvest(c){
-    const g = this.g, F = g.farm, K = CROPS[c.type], H = TUNING.crops.harvest;
+  /* the dig paths meet a crop: a ripe one (or a giant plot) is the harvest resolver's; an unripe one is dug up for its seeds as before.
+     now: called at a swing's contact (digStrike), so a reap lands at once instead of starting its own swing */
+  cropHit(crop, t, now = false){ const g = this.g, F = g.farm;
+    if (F.ripe(crop) || crop.giant){ if (!this.reapWith(harvestAction(this, t), now)) this.nope(); return; }
+    if (F.wild(crop)) return this.nope();
+    const p = crop.m.position; F.remove(crop); F.clearFert(t.x, t.y, t.z); F.share(t.x, t.y, t.z, 'crop', { type: crop.type, stage: -1 }); g.drops.spawn((F.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .2, p.z); }
+  /* act on what harvestAction said: no sickle says so, a giant opens the pull bar (Task 3), a trunk shakes (Task 4). hand and sickle
+     (crop harvest Task 1) are swings: a hand pull (FC_Pick, about .3 s) or a sickle sweep (FC_Sickle) whose contact frame asks game.reap
+     (the host resolves it), so the produce appears when the hand or blade reaches the crop, not at the press. A sickle cuts the row
+     ahead (sickleRow, TUNING.harvest.sickleCells by tier). false = nothing to harvest here. */
+  reapWith(a, now = false){ const g = this.g;
+    if (!a || !a.kind) return false;
+    if (a.kind === 'need_sickle'){ this.needSickle(); return true; }
+    if (a.kind === 'giant'){ g.pulls?.request(...a.cells[0]); return true; }   /* a giant opens the pull bar (crop harvest Task 3): the host runs the session */
+    if (a.kind === 'shake'){ if (!now && this.action && this.action.type !== 'charge') return true;   /* the shake (Task 4): he turns to the trunk and plays the pick (FC_Pick) at it; the contact asks game.reap */
+      const c = g.world.center(...a.tree), yaw = Math.atan2(c.x - this.body.x, c.z - this.body.z);
+      if (now){ g.reap({ kind: 'shake', tree: a.tree, by: g.net.id }); return true; }
+      this.action = null; const sw = this.beginSwing({ type: 'pick', effect: 'shake' }); sw.shake = a.tree; sw.step = { yaw, ux: 0, uz: 0, d: 0, s: 0 }; sw.face = yaw; return true; }
+    const c0 = a.cells[0], busy = !now && this.action && this.action.type !== 'charge', st = now || busy ? null : this.stepPlan(c0, a.kind);
+    const reap = { kind: a.kind, cells: a.kind === 'sickle' ? sickleRow(g, { x: c0[0], y: c0[1], z: c0[2] }, this.face, sickleCells(g.inv.item)) : a.cells };
+    if (now){ this.reapStrike({ reap }); return true; }
+    if (busy) return true;   /* still busy (a swing, eating): this press is spent */
+    this.action = null; const sw = this.beginSwing({ type: a.kind === 'sickle' ? 'reap' : 'pick', effect: 'reap' }); sw.reap = reap;
+    if (st){ sw.step = st; sw.face = st.yaw; } return true; }
+  /* the step-in (owner 2026-12-17: the blade and the hands must reach the crop): he turns to the first cell and slides up to TUNING.harvest.stepMax
+     toward it over stepSec, so the blade at contact (reachReap) or the hands at the pull (reachPick) land on the cell centre. Only forward, only
+     onto a free spot with ground under it, not into water or onto another player; blocked = the clip plays where he stands (the turn still happens).
+     The slide is ordinary body movement (update), so the usual position message shows it to friends. */
+  stepPlan(cell, kind){ const g = this.g, W = g.world, B = this.body, H = TUNING.harvest, c = W.center(cell[0], cell[1], cell[2]);
+    const dx = c.x - B.x, dz = c.z - B.z, dist = Math.hypot(dx, dz); if (dist < .05) return null;
+    const yaw = Math.atan2(dx, dz), ux = dx / dist, uz = dz / dist, reach = kind === 'sickle' ? H.reachReap ?? .55 : H.reachPick ?? .2;
+    let d = Math.max(0, Math.min(H.stepMax ?? .5, dist - reach));
+    if (d > .02 && B.ground){ const x = B.x + ux * d, z = B.z + uz * d, [cx, , cz] = W.cellOf(x, 0, z);
+      const blocked = B.hits(W, x, B.y + .01, z) || !B.hits(W, x, B.y - .12, z)   /* a block in the way / no ground under the new spot */
+        || (g.room.isWater?.(cx, cz) && !g.room.wades?.(cx, cz))
+        || [...(g.net?.remotes?.values() || [])].some(r => r.pos && Math.hypot(r.pos.x - x, r.pos.z - z) < B.r * 2 && Math.abs(r.pos.y - B.y) < 1.5);
+      if (blocked) d = 0; } else d = 0;
+    return { yaw, ux, uz, d, s: 0 }; }
+  /* the contact of a reap or pick: the cells still ripe go to game.reap; one wear per accepted sickle swing (not per cell). A guest only
+     asks; it remembers the cells so the harvest rustle plays when the host's farm message for one of them comes back (reapHeard). */
+  reapStrike(a){ const g = this.g, F = g.farm, R = a.reap; if (!R) return;
+    const cells = R.cells.filter(([x, y, z]) => { const c = F.at(x, y, z); return c && F.ripe(c) && !c.giant; }); if (!cells.length) return;
+    if (R.kind === 'hand' && a.type === 'pick' && this.action === a) this.pickHold(a, F.at(...cells[0]));
+    if (R.kind === 'sickle') this.cutFx(cells.map(c => F.at(...c)));
+    if (g.net.guest){ const now = performance.now(); for (const [x, y, z] of cells) this.reapAsk.set(x + ',' + y + ',' + z, now); g.reap({ kind: R.kind, cells, by: g.net.id }); if (R.kind === 'sickle') this.wearTool(); return; }
+    if (g.reap({ kind: R.kind, cells, by: g.net.id }) && R.kind === 'sickle') this.wearTool(); }
+  /* the hand pull (owner 2026-12-17: the carrot comes out in his hands): from the pull to the end of FC_Pick a copy of the plant sits between
+     his hands (on the right hand slot, kept at the middle of both hands, pickFollow); the plot plant goes at the same moment (the host's harvest;
+     a guest hides it until the host's answer). The produce addressed to me is held back unseen until the pull ends (Drops.spawn asks
+     pickHoldsAt), then goes into the bag from his hands as the held copy goes. */
+  pickHold(a, c){ const slot = this.model?.userData.bones?.slotR?.b; if (!c || !slot) return;
+    const m = cropModel(c.type); m.scale.setScalar(.75); slot.add(m); a.held = { m, x: c.x, y: c.y, z: c.z }; this.pickOn = a;
+    const now = performance.now(); this.pulled = (this.pulled || []).filter(p => p.until > now).slice(-7); this.pulled.push({ x: c.x, y: c.y, z: c.z, until: now + (a.dur - a.t) * 1000 + 1000 });   /* a host answer arriving after the pull ended (ping): its produce still goes in from his hands, never from the plot */
+    if (this.g.net.guest && c.m){ c.m.visible = false; setTimeout(() => { if (this.g.farm.at(c.x, c.y, c.z) === c && c.m) c.m.visible = true; }, 2500); } }   /* the host said no (or never answered): the plant comes back */
+  pickFollow(){ const a = this.action, L = this.pickOn;
+    if (L && L !== a){ L.held.m.removeFromParent(); this.pickOn = null; return; }
+    if (!L) return; const B = this.model.userData.bones, m = L.held.m, slot = m.parent, v = this._pv || (this._pv = new THREE.Vector3());
+    this.handsMid(v); v.y -= .12; slot.updateWorldMatrix(true, false); slot.worldToLocal(v); m.position.copy(v); m.scale.setScalar(.75 / (slot.getWorldScale(new THREE.Vector3()).x || 1));   /* the plant's root end just under the fists, the same size in the world whatever the rig's scale */
+    m.quaternion.copy(slot.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(this.root.quaternion)); m.visible = !this.g.cam || this.g.cam.mode !== 'first'; }
+  handsMid(v){ const B = this.model?.userData.bones; if (!B?.slotR || !B?.slotL) return v.set(this.body.x, this.body.y + .4, this.body.z);
+    const l = B.slotL.b.getWorldPosition(new THREE.Vector3()); return B.slotR.b.getWorldPosition(v).add(l).multiplyScalar(.5); }
+  /* the sickle's cut (owner 2026-12-17: the blade must be seen going through the stalk): each cut plant stays as a copy for a moment after the
+     contact, tips over away from him and shrinks away, so the blade is seen in the stalk on the contact frame. A guest hides the real plant at once
+     (the host's answer removes it; no answer = it comes back). */
+  cutFx(list){ const g = this.g, fx = Math.sin(this.face), fz = Math.cos(this.face);
+    for (const c of list){ if (!c?.m) continue; const m = c.m.clone(true); m.position.copy(c.m.position); m.quaternion.copy(c.m.quaternion); m.scale.copy(c.m.scale); g.scene.add(m);
+      (this.cuts || (this.cuts = [])).push({ m, t: 0, ax: new THREE.Vector3(fz, 0, -fx), q0: m.quaternion.clone(), s0: m.scale.clone() });
+      if (g.net.guest){ c.m.visible = false; setTimeout(() => { if (g.farm.at(c.x, c.y, c.z) === c && c.m) c.m.visible = true; }, 2500); } } }
+  cutFollow(dt){ if (!this.cuts?.length) return; const q = this._cq || (this._cq = new THREE.Quaternion());
+    this.cuts = this.cuts.filter(k => { k.t += dt; const u = Math.min(1, k.t / .3), w = Math.max(0, 1 - Math.max(0, k.t - .08) / .3);
+      k.m.quaternion.copy(q.setFromAxisAngle(k.ax, 1.3 * u * u)).multiply(k.q0); k.m.scale.copy(k.s0).multiplyScalar(w);
+      if (w > 0) return true; k.m.removeFromParent(); return false; }); }
+  /* seconds left of a hand pull holding the plant of the cell at (x, z), or 0 */
+  pickHoldsAt(x, z){ const a = this.pickOn, W = this.g.world, near = p => { const c = W.center(p.x, p.y, p.z); return Math.hypot(c.x - x, c.z - z) < 1; };
+    if (a && a === this.action && near(a.held)) return Math.max(.01, a.dur - a.t);
+    const now = performance.now(); this.pulled = (this.pulled || []).filter(p => p.until > now);
+    return this.pulled.some(near) ? .01 : 0; }   /* pulled a moment ago (within ~1 s after the pull): straight from his hands into the bag */
+  get reapAsk(){ return this._reapAsk || (this._reapAsk = new Map()); }
+  /* a guest: the host's farm message for a cell this player asked to reap (within 5 s): now the plant rustles */
+  reapHeard(x, y, z, type){ const k = x + ',' + y + ',' + z, t = this._reapAsk?.get(k); if (t === undefined) return; this._reapAsk.delete(k); if (performance.now() - t > 5000) return;
+    const g = this.g; if (type) g.discover(type);   /* the guest's own first find is discovered here, on the guest's device (the host skips the card for a harvest by someone else) */ g.sound.play('harvest'); g.particles.burst(g.world.center(x, y, z).add(new THREE.Vector3(0, .8, 0)), { color: '#ff8a2a', n: 10, speed: 2 }); }
+  /* a critter (or the boss) within melee reach: combat keeps the main button even when a ripe crop is aimed at (same reach as strikeMob) */
+  mobInReach(){ const g = this.g, b = this.body, reach = this.activeMelee(g.inv.item).reach;
+    if (g.room.fight === 'on' && g.room.boss?.brain.hp > 0 && this.bossInReach(g.room.boss, reach)) return true;
+    return !!g.mobs?.list.some(c => !c.dead && Math.hypot(c.body.x - b.x, c.body.z - b.z) < reach && Math.abs(c.body.y - b.y) < (b.ground ? 1.3 : TUNING.crit.airReachY)); }
+  /* the first-find lift (crop harvest 2026-12-16/17): the keyed FC_Lift hop (character.js) with a big copy of the ripe plant above the head
+     for TUNING.harvest.liftSec and the 'find' cue; the held tool is hidden meanwhile (update). Returns the action, so the card popup knows when it ends.
+     The chibi arms cannot reach over the big head (Blender 2026-12-17), so the plant is not pinned to the hands: it pops in over the head at the
+     hold (.25 s), large enough to read from the camera behind him, and pops out at the end. */
+  lift(id, giant = false){ const g = this.g, L = liftCrop(id, giant, this.model, this.root.getWorldPosition(new THREE.Vector3()).y); g.scene.add(L.mesh);
+    this.action = { type: 'lift', t: 0, dur: TUNING.harvest.liftSec, at: 1e9, crop: id, giant, deg: 165, liftMesh: L.mesh, lift: L };
+    g.sound.play('find'); return this.action; }
+  /* the lifted plant: large above the head during the hold (farm.js placeLift); gone once the lift ends (or a hurt cuts it short) */
+  liftFollow(){ const a = this.action, L = this.liftOn;
+    if (L && L !== a){ L.liftMesh.removeFromParent(); this.liftOn = null; }
+    if (!a || a.type !== 'lift' || !a.liftMesh) return; this.liftOn = a; const v = this.root.getWorldPosition(this._lv || (this._lv = new THREE.Vector3()));
+    const dur = a.dur || TUNING.harvest.liftSec, t = a.t; placeLift(a.lift, v, t, dur, !this.g.cam || this.g.cam.mode !== 'first');
+    const turn = Math.min(1, t / Math.max(.01, dur * .3)), e = 1 - (1 - turn) ** 3, cam = this.g.cam;
+    if (cam && cam.mode !== 'first') this.root.rotation.y = this.face + angDiff(this.face, cam.yaw + Math.PI) * e; }   /* he turns to show it to the camera (the body only: his facing and aim stay, so a row cut right after still goes the way he faced) */
+  /* special fertiliser (crop harvest Task 3): one sack on one plot for one growing round. The host applies it (farm.fertilise) and the sack is used
+     only when that works; a guest asks (net 'fert') and its sack goes when the host's farm 'fert' answer for this plot comes back (fertHeard). */
+  fertUse(t){ const g = this.g, F = g.farm; if (!t || !g.rules.build) return this.nope();
+    if (g.world.lock && g.world.lock(t.x, t.z)){ this.lockedSay(); return this.nope(); }
+    const why = F.fertWhy(t.x, t.y, t.z); if (why !== 'ok'){ this.nope(); if (why !== 'no') g.hud.say(g.t(why === 'ripe' ? 'fert_ripe' : 'fert_already'), 2200); return; }
+    this.swing = .3;
+    if (g.net.guest){ this.fertAsk = { k: F.key(t.x, t.y, t.z), at: performance.now() }; g.net.send({ k: 'fert', x: t.x, y: t.y, z: t.z }); return; }
+    if (!F.fertilise(t.x, t.y, t.z)) return this.nope();
+    this.fertDone(t.x, t.y, t.z, true); }
+  fertDone(x, y, z, fromSel){ const g = this.g, I = g.inv;
+    if (fromSel && I.slots[I.sel]?.id === 'fertiliser') I.takeSel(); else I.remove('fertiliser', 1);
+    g.sound.play('plant'); g.particles.burst(g.world.center(x, y, z).add(new THREE.Vector3(0, .6, 0)), { color: '#e8c13a', n: 10, speed: 1.4, up: 1.6, size: .6 });
+    g.particles.burst(g.world.center(x, y, z).add(new THREE.Vector3(0, .6, 0)), { color: '#9ccc3c', n: 6, speed: 1.2, up: 1.4, size: .5 });
+    g.hud.say(g.t('fert_done'), 2200); g.track('farm', { action: 'fert', crop: g.farm.at(x, y, z)?.type || '' }); g.saveSoon(); }
+  fertHeard(x, y, z){ const a = this.fertAsk; if (!a || a.k !== x + ',' + y + ',' + z || performance.now() - a.at > 5000) return; this.fertAsk = null; this.fertDone(x, y, z, false); }
+  needSickle(){ this.nope(); const n = performance.now(); if (this.sickleT && n - this.sickleT < 2500) return; this.sickleT = n; this.g.hud.say(this.g.t('need_sickle'), 2500); }
+  /* the host's harvest of one ripe crop; `by` (a peer id, default me) gets the produce: it flies to them and only they can take it */
+  harvest(c, by = this.g.net.id){
+    const g = this.g, F = g.farm, K = CROPS[c.type], H = TUNING.crops.harvest, mine = by === g.net.id;
     if (F.at(c.x, c.y, c.z) !== c || !F.ripe(c)) return;
     const p = c.m.position.clone().add(new THREE.Vector3(0, c.type === 'corn' ? 1 : .3, 0)), wild = F.wild(c);
+    F.useFert(c.x, c.y, c.z);   /* the special fertiliser lasted this growing round (crop harvest Task 3) */
     if (wild){ c.stage = 1; c.t = 0; c.regrowing = false; F.draw(c); F.share(c.x, c.y, c.z, 'crop', c); }   // free field corn (island v6) is never pulled up: it goes back to a young plant
     else if (K.regrow){
       F.set(c.x, c.y, c.z, c.type, 2, true);
@@ -354,13 +475,11 @@ export class Player {
       F.remove(c); F.share(c.x, c.y, c.z, 'crop', { type: c.type, stage: -1 });
     }
     const n = Math.round(K.regrow ? H.regrowProduce : H.produce), seeds = Math.round(H.seed);
-    if (n) g.drops.spawn(K.give, p.x, p.y, p.z, { n });
-    if (!K.regrow && seeds) g.drops.spawn(K.seeds, p.x, p.y, p.z, { n: seeds });
-    if (!g.learnedCrops.has(c.type)){
-      g.learnedCrops.add(c.type); g.hud.cropCard(c.type, K);
-    }
-    g.particles.burst(p, { color: '#ff8a2a', n: 10, speed: 2 }); g.sound.play('harvest'); this.swing = .3;   // pulling the plant: a leafy rustle (the loot then sounds as it lands in the bag)
-    g.track('farm', { action: 'harvest', crop: c.type, n }); g.track('skill', { skill: 'growing', detail: c.type }); g.saveSoon();
+    if (n) g.drops.spawn(K.give, p.x, p.y, p.z, { n, to: by });
+    if (!K.regrow && seeds) g.drops.spawn(K.seeds, p.x, p.y, p.z, { n: seeds, to: by });
+    if (mine){ g.learnedCrops.add(c.type); g.discover(c.type); }   /* a first find on this device: the lift + teaching card (engine/ui/card-popup.js, deduped by card id) */
+    g.particles.burst(p, { color: '#ff8a2a', n: 10, speed: 2 }); g.sound.play('harvest'); if (mine) this.swing = .3;   // pulling the plant: a leafy rustle (the loot then sounds as it lands in the bag)
+    if (mine){ g.track('farm', { action: 'harvest', crop: c.type, n }); g.track('skill', { skill: 'growing', detail: c.type }); } g.saveSoon();
   }
   // holding the button with nothing to hit still swings (sword slashes the air, tools chop, hands punch)
   airSwing(){ if (this.action) return; const it = this.g.inv.item, sword = it.melee && !it.tool;
@@ -369,6 +488,8 @@ export class Player {
   strike(a){
     const g = this.g;
     if (a.effect === 'till'){ this.tillStrike(a); return; }
+    if (a.effect === 'reap'){ this.reapStrike(a); return; }
+    if (a.effect === 'shake'){ this.g.reap({ kind: 'shake', tree: a.shake, by: this.g.net.id }); return; }   /* the hands reach the trunk: the host shakes it (fruit-trees.js) */   /* crop harvest: the hand or blade reaches the crop */
     if (a.prop != null){
       const prop = a.prop;
       a.prop = null;
@@ -430,6 +551,7 @@ export class Player {
   update(dt, t, impactPaused = false){
     if (this.g.room.boss?.talk?.paused) return;
     const g = this.g, inp = g.input, b = this.body, first = g.cam.mode === 'first';
+    g.hud.mainButton();   /* the main button follows the aim too: a hand at a ripe carrot, a sickle at ripe corn (first, so a picture change never hides the Fill tag for a frame) */
     { const w = g.inv.water(); g.hud.fillChip(!!w && w.w < w.cap && this.nearWater()); }   /* facing water with a can that is not full: the main button says Fill */
     const stats = playerStats(), maxSp = maxStamina(TUNING.player.stamina, stats.sta) + (this.buff?.id === 'energy' ? TUNING.crops.buff.energyStamina : 0);
     if (maxSp !== this.maxSp){ this.maxSp = maxSp; this.sp = Math.min(this.sp, maxSp); g.hud.stamina(this.sp, maxSp); }
@@ -441,7 +563,12 @@ export class Player {
     else { b.vx = b.vz = 0; this.speed = 0; }
     if (first && !this.seatSpot) this.face = g.cam.yaw;
     const lim = g.world.H0 + 3; b.x = Math.max(-lim, Math.min(lim, b.x)); b.z = Math.max(-lim, Math.min(lim, b.z));
-    const wasGround = b.ground, vy0 = b.vy, r = this.seatSpot ? null : b.step(g.world, dt);   // Chair anchors support the body (owner 2026-12-09).
+    if (mag > .12 && this.action?.step) this.action.step = null;   /* the stick takes over: the step-in is called off for good (never resumed later from wherever he walked) */
+    const st = this.action && this.action.step, x0 = b.x, z0 = b.z;   /* reap / pick step-in (stepPlan): turn to the crop, slide toward it */
+    if (st){ if (!first) this.face += angDiff(this.face, st.yaw) * Math.min(1, dt * 30);
+      if (st.d > 0 && st.s < st.d){ const u = Math.min(1, (this.action.t + dt) / Math.max(.01, TUNING.harvest.stepSec ?? .12)), want = st.d * (u * u * (3 - 2 * u)) - st.s; b.vx = st.ux * want / dt; b.vz = st.uz * want / dt; } }
+    const wasGround = b.ground, vy0 = b.vy, r = this.seatSpot ? null : b.step(g.world, dt);
+    if (st && st.d > 0){ const moved = (b.x - x0) * st.ux + (b.z - z0) * st.uz; st.s += moved; if (r?.bumped) st.d = st.s; b.vx = b.vz = 0; }   // Chair anchors support the body (owner 2026-12-09).
     if (r?.landed > 3.4) this.hurt(Math.min(6, Math.floor(r.landed - 2.4)), 'fall');
     const wasWade = this.wading; this.waterCheck();
     /* into the water (owner 2026-12-16): a splash when the feet go through the surface from the air, sized by how fast they came down; landing in the water splashes, never thuds */
@@ -469,7 +596,7 @@ export class Player {
     /* swings: one clock (advanceSwing); while a hit's freeze frame holds, the swing and its pose hold too. Other actions keep their timers. */
     let sw = null, contact = false, done = false, hold = false;
     if (this.action && this.action.id){ sw = this.action;
-      if (!sw.hit && sw.itemId !== g.inv.item.id) { this.action = null; sw = null; }   /* changed item before the blow landed: the swing is called off */
+      if (!sw.hit && sw.itemId !== g.inv.item.id && sw.type !== 'pick') { this.action = null; sw = null; }   /* changed item before the blow landed: the swing is called off (not a hand pull: produce landing in an empty hand slot must not stop the next pick) */
       else if (impactPaused && sw.hit) hold = true;
       else ({ contact, finished: done } = this.advanceSwing(dt)); }
     else if (this.action){ const a = this.action; a.t += dt; if (!a.hit && a.t >= a.at){ a.hit = true; this.strike(a); } if (a.t >= a.dur) this.action = null; }
@@ -479,7 +606,8 @@ export class Player {
     const hop = 0;   // the walk bob now comes from the Animator
     if (!hold){ this.root.position.set(b.x, b.y + hop, b.z); this.root.rotation.y = this.face; }
     const [sx, , sz] = g.world.cellOf(b.x, 0, b.z); this.shadow.position.set(b.x, g.world.top(sx, sz) + .03, b.z); this.shadow.visible = false;
-    if (!hold) g.anim.update(dt, { model: this.model, speed: this.speed, phase: this.phase, ground: b.ground, vy: b.vy, action: this.seatSpot ? this.sitPose : this.action || this.sitPose, hold: sw ? sw.itemId : g.holding(), face: this.face, t, hideHeld: first });
+    if (!hold) g.anim.update(dt, { model: this.model, speed: this.speed, phase: this.phase, ground: b.ground, vy: b.vy, action: this.seatSpot ? this.sitPose : this.action || this.sitPose, hold: sw ? sw.itemId : g.holding(), face: this.face, t, hideHeld: first || this.action?.type === 'lift' });
+    this.liftFollow(); this.pickFollow(); this.cutFollow(dt);
     if (contact){ sw.hit = true; if (sw.effect !== 'none') this.strike(sw); }   /* the pose above is the contact pose: the hit lands now */
     if (done) this.finishSwing(sw);
     this.feet(dt);
@@ -509,7 +637,7 @@ export class Player {
 /* bigger puffs on loose ground (owner fix7, 2026-12-10): sand and dirt use their own cube count and size (TUNING.runDust nSand/sizeSand, nDirt/sizeDirt); grass, stone, wood keep n/size */
 const DUST_SAND = new Set(['sand', 'chalk_sand', 'ripple_sand']), DUST_DIRT = new Set(['soil', 'farmland', 'farmwet', 'packed_trail', 'ochre_clay']);
 export function dustFor(id, D){ const k = DUST_SAND.has(id) ? 'Sand' : DUST_DIRT.has(id) ? 'Dirt' : ''; return k ? { ...D, n: D['n' + k] ?? D.n, size: D['size' + k] ?? D.size, light: D['light' + k] ?? D.light } : D; }
-export function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34', packed_trail: '#c9563f', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e', coal_ore: '#2e2a27', lava: '#f47b32' }[id] || '#fff3df'; }
+export function tint(id){ return { grass: '#62c24a', soil: '#c98a52', stone: '#9aa3ad', log: '#8a5530', planks: '#d29a5c', leaves: '#3fae4a', fruit_leaves: '#3fae4a', sand: '#f2d68c', brick: '#d4553a', gold: '#ffd23f', iron_ore: '#9aa3ad', copper_ore: '#9aa3ad', silver_ore: '#9aa3ad', diamond_ore: '#9aa3ad', bed: '#d29a5c', farmland: '#b47a46', farmwet: '#8a5a34', packed_trail: '#c9563f', ochre_clay: '#d49a4a', moss_turf: '#4f9a3e', pebble_bed: '#8d9aa6', basalt: '#5e5650', shell_limestone: '#efe4cc', chalk_sand: '#f3e6c8', ripple_sand: '#e3c98e', coal_ore: '#2e2a27', lava: '#f47b32' }[id] || '#fff3df'; }
 // glow colour of the cracks just before a block breaks: ores glow in their own colour, everything else warm cream
 const GLOW = { iron_ore: '#ffc58a', copper_ore: '#ff9b5c', silver_ore: '#e4f6ff', diamond_ore: '#7ff3ff', gold: '#ffd84a' };
 function cracks(glow){   /* finer cracks (owner 2026-12-05): one branching crack drawn at 128 px that grows with each stage; each line is a thin dark groove with a pale lip under it, thinner towards its tips. glow: the main lines get a lit core in the glow colour */

@@ -19,22 +19,24 @@ const SWORD_CUTS = ['straight', 'horizontal', 'stab'];
 export const SWING_CLIPS = { straight: 'FC_TapSlash', horizontal: 'Melee_1H_Attack_Slice_Horizontal', stab: 'Melee_1H_Attack_Stab' };
 const pos = (v, d) => Number.isFinite(+v) && +v > 0 ? +v : d;
 const nonneg = (v, d) => Number.isFinite(+v) && +v >= 0 ? +v : d;
-// tool: pickaxe|axe|shovel|hoe|sword|hand; type: tap|strike|slash|punch|mine|till; kind: tap|strike|spin; cut: 0-2 sword tap turn; airborne: started in the air; whiff: an empty legacy chop
+// tool: pickaxe|axe|shovel|hoe|sickle|sword|hand; type: tap|strike|slash|punch|mine|till|reap|pick; kind: tap|strike|spin; cut: 0-2 sword tap turn; airborne: started in the air; whiff: an empty legacy chop
 export function swingProfile({ tool = 'hand', type = 'tap', kind = 'tap', cut = 0, airborne = false, whiff = false } = {}){
   const S = TUNING.swing || {}, P = S.profiles || {}, legacy = type === 'mine';
   let key, clip, pose, rec, base = null;
-  if (tool === 'sword'){ if (kind === 'spin'){ key = 'spin'; clip = 'FC_Spin'; pose = 'spin'; } else if (kind === 'strike'){ key = 'strike'; clip = 'FC_Strike'; pose = 'chop'; }
+  if (type === 'pick'){ key = 'pick'; clip = 'FC_Pick'; pose = 'tool'; tool = 'hand'; }   /* crop harvest (2026-12-16): the hand pull of a carrot or tomato, whatever is held */
+  else if (type === 'reap'){ key = 'reap'; clip = 'FC_Sickle'; pose = 'tool'; tool = 'sickle'; }   /* the low sickle sweep across the row */
+  else if (tool === 'sword'){ if (kind === 'spin'){ key = 'spin'; clip = 'FC_Spin'; pose = 'spin'; } else if (kind === 'strike'){ key = 'strike'; clip = 'FC_Strike'; pose = 'chop'; }
     else { key = SWORD_CUTS[cut % 3] || 'straight'; clip = SWING_CLIPS[key]; pose = key; } }
   else if (tool === 'hand' || type === 'punch'){ if (legacy){ key = 'legacy'; clip = 'Working_A'; pose = 'tool'; } else { key = 'punch'; clip = 'Melee_Unarmed_Attack_Punch_A'; pose = 'punch'; } tool = 'hand'; }
   else if (legacy){ key = 'legacy'; clip = tool === 'shovel' || tool === 'hoe' ? 'Digging' : 'Pickaxing'; pose = 'tool'; }
-  else { key = kind === 'tap' ? 'tap' : 'strike'; clip = tool === 'shovel' ? 'FC_Shovel' : tool === 'pickaxe' ? 'FC_Chop' : tool === 'hoe' ? 'FC_Hoe' : tool === 'axe' ? 'FC_ChopAxe' : kind === 'tap' ? 'FC_Tap' : 'FC_Strike';   /* pickaxe and axe: their own chop clip for tap and charged strike (the strike starts it from the lift, tuning sourceStartSec) */ pose = tool === 'shovel' ? 'fcshovel' : tool === 'pickaxe' || tool === 'axe' || tool === 'hoe' ? 'fcchop' : 'tool'; }   /* fcchop: the chop clips already land in front, so the chest is not turned to centre them */
+  else { key = kind === 'tap' ? 'tap' : 'strike'; clip = tool === 'shovel' ? 'FC_Shovel' : tool === 'pickaxe' ? 'FC_Chop' : tool === 'hoe' ? 'FC_Hoe' : tool === 'axe' ? 'FC_ChopAxe' : tool === 'sickle' ? 'FC_Sickle' : kind === 'tap' ? 'FC_Tap' : 'FC_Strike';   /* pickaxe and axe: their own chop clip for tap and charged strike (the strike starts it from the lift, tuning sourceStartSec) */ pose = tool === 'shovel' ? 'fcshovel' : tool === 'pickaxe' || tool === 'axe' || tool === 'hoe' ? 'fcchop' : 'tool'; }   /* fcchop: the chop clips already land in front, so the chest is not turned to centre them */
   rec = (P[tool] || {})[key] || {};
   const chop = TUNING.dig?.chopSec || .5;
   let dur, contactPhase;
   if (legacy){ dur = pos(whiff ? S.legacyWhiffSec : chop, .5); contactPhase = Math.min(.95, Math.max(.05, nonneg(rec.contactPhase, .54))); }
   else { dur = pos(rec.durationSec, .5); contactPhase = Math.min(.95, Math.max(.05, pos(rec.impactSec, dur * .5) / dur)); }
   let clipStart = nonneg(rec.sourceStartSec, 0), clipContact = nonneg(rec.sourceContactSec, 0), clipEnd = nonneg(rec.sourceEndSec, 0);
-  if (airborne && !(tool === 'sword' && key === 'straight')){ base = { tool, key }; const A = P.air || {}; clip = 'FC_TapSlash'; pose = 'straight'; clipStart = 0; clipContact = nonneg(A.sourceContactSec, .28); clipEnd = 0; }
+  if (airborne && !(tool === 'sword' && key === 'straight') && key !== 'pick' && key !== 'reap'){ base = { tool, key }; const A = P.air || {}; clip = 'FC_TapSlash'; pose = 'straight'; clipStart = 0; clipContact = nonneg(A.sourceContactSec, .28); clipEnd = 0; }
   return { clip, pose, key, tool, dur, contactPhase, clipStart, clipContact, clipEnd, from: base };
 }
 // 0..1 through a swing at swing-clock time `now`

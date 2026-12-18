@@ -1,3 +1,4 @@
+import { fallStyle, buildStyledFalls } from '../fx/creek-falls.js';
 import { TUNING } from '../data/tuning.js';
 // The home island, version 5 (96 x 96 cells, Layout A "Spoon-Tail Cove"). All numbers live in island-layout.js (pure data and terrain maths,
 // tested without a browser); this file lays them into the voxel world and builds the props. Cells are (x, z); north is -z.
@@ -129,7 +130,7 @@ export function buildWater(game){
   const m = new THREE.InstancedMesh(geo, clearWaterMaterial('#2ec4ec'), Math.max(1, cells.length));
   const M = new THREE.Matrix4(); cells.forEach(([x, z, y], i) => { M.makeTranslation(W.wx(x), y, W.wx(z)); m.setMatrixAt(i, M); });
   m.count = cells.length; m.frustumCulled = false; m.receiveShadow = true; m.name = 'water'; m.userData.softWater = true; game.scene.add(m);
-  const falls = buildFalls(W, cells); if (falls) m.add(falls); if (game.room) game.room.fallSpots = falls ? falls.userData.spots : []; return m;
+  const fs = fallStyle(), falls = fs === 'old' ? buildFalls(W, cells) : buildStyledFalls(W, cells, fs, { list: cells, top: new Map(cells.map(([x, z, y]) => [x + ',' + z, y])), creek: (x, z) => cellKind(x, z) !== 'pond' }); if (falls) m.add(falls); if (game.room) game.room.fallSpots = falls ? falls.userData.spots : []; return m;
 }
 
 /* where the creek steps down (4.6 -> 3.6 -> 2.6 -> 1.6) the flat water used to stop at a bare stone step (owner 2026-12-09: 'น้ำมันไม่ต่อเนื่อง').
@@ -663,16 +664,8 @@ export function buildCaptainCamp(game){
   game.scene.add(g); return g;
 }
 
-// five pale casting shelves (no cat yet): a thin cream tile on each cell of the pad, each at its own cell's top
-export function buildCatPads(game){
-  const W = game.world, g = new THREE.Group(), geo = new THREE.BoxGeometry(.94, .05, .94), m = clay('#F3E9D2'), edge = clay('#E4D3AE');
-  const decks = [LAYOUT.jetty.deck, ...LAYOUT.platforms.filter(Boolean).map(p => p.deck)];   /* the jetty and the platforms have their own boards */
-  for (const [cx, cz] of LAYOUT.catPads) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-    const x = cx + dx, z = cz + dz, y = W.top(x, z); if (!y || decks.some(r => inRect(r, x, z))) continue;
-    const t = new THREE.Mesh(geo, dx || dz ? m : edge); t.position.set(W.wx(x), y + .027, W.wx(z)); t.receiveShadow = true; g.add(t);
-  }
-  game.scene.add(g); return g;
-}
+// (the five fishing stops used to lay a 3 x 3 of pale cream tiles here; owner 2026-12-18: "พื้นขาวๆ ตัดออก ทำเป็นหญ้าแทน". The stops keep their
+// protected 3 x 3 (LAYOUT.catPads) and their fish boards; the ground is just the island's own grass or sand now.)
 
 // Ores (owner 2026-11-27): buried stone (stone with a block on top) sometimes turns into iron, copper, silver or diamond ore.
 // Silver and diamond only lie deep. Also run once on islands saved before ores existed (home.js). Chances live in TUNING.ore.
