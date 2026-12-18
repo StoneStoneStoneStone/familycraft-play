@@ -130,7 +130,7 @@ export function buildWater(game){
   const m = new THREE.InstancedMesh(geo, clearWaterMaterial('#2ec4ec'), Math.max(1, cells.length));
   const M = new THREE.Matrix4(); cells.forEach(([x, z, y], i) => { M.makeTranslation(W.wx(x), y, W.wx(z)); m.setMatrixAt(i, M); });
   m.count = cells.length; m.frustumCulled = false; m.receiveShadow = true; m.name = 'water'; m.userData.softWater = true; game.scene.add(m);
-  const fs = fallStyle(), falls = fs === 'old' ? buildFalls(W, cells) : buildStyledFalls(W, cells, fs, { list: cells, top: new Map(cells.map(([x, z, y]) => [x + ',' + z, y])), creek: (x, z) => cellKind(x, z) !== 'pond' }); if (falls) m.add(falls); if (game.room) game.room.fallSpots = falls ? falls.userData.spots : []; return m;
+  const fs = fallStyle(), falls = fs === 'old' ? buildFalls(W, cells) : buildStyledFalls(W, cells); if (falls) m.add(falls); if (game.room) game.room.fallSpots = falls ? falls.userData.spots : []; return m;
 }
 
 /* where the creek steps down (4.6 -> 3.6 -> 2.6 -> 1.6) the flat water used to stop at a bare stone step (owner 2026-12-09: 'น้ำมันไม่ต่อเนื่อง').

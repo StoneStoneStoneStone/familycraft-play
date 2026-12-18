@@ -4,7 +4,7 @@
 // Run: node --test tests/audio-wake.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { keepAwake, needsWake } from '../engine/fx/audio-wake.js';
+import { keepAwake, needsWake, playThroughSilentSwitch } from '../engine/fx/audio-wake.js';
 
 function fakeTarget(){ const on = {}; return { on, addEventListener(t, f){ (on[t] ??= []).push(f); }, removeEventListener(t, f){ on[t] = (on[t] || []).filter(x => x !== f); }, fire(t){ (on[t] || []).forEach(f => f()); } }; }
 function fakeCtx(state){ return { state, resumes: 0, resume(){ this.resumes++; this.state = 'running'; return Promise.resolve(); } }; }
@@ -34,4 +34,11 @@ test('nothing is resumed while the page is hidden, and a running context is left
   keepAwake(() => ctx, () => {}, win, doc);
   doc.fire('visibilitychange'); assert.equal(ctx.resumes, 0);
   doc.hidden = false; ctx.state = 'running'; win.fire('pointerdown'); assert.equal(ctx.resumes, 0);
+});
+
+test('on iPhone the page asks for playback audio so the silent switch does not mute the effects; other browsers are left alone', () => {
+  const nav = { audioSession: { type: 'auto' } }; assert.equal(playThroughSilentSwitch(nav), true); assert.equal(nav.audioSession.type, 'playback');
+  assert.equal(playThroughSilentSwitch({}), false);
+  const win = fakeTarget(); win.navigator = { audioSession: { type: 'auto' } }; keepAwake(() => null, () => {}, win, fakeTarget());
+  assert.equal(win.navigator.audioSession.type, 'playback', 'set as soon as the sound system starts');
 });
