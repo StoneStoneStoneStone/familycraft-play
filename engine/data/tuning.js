@@ -137,7 +137,26 @@ export const TUNING = {
   fishing: { aimReach: 6, aimFanDeg: 65, aimTapSec: .24, aimSweepSec: 1.35, aimEndSec: .32, aimFar: .67, tapWidth: .46, tapLoss: .055, tapRod: .025, tapCap: .56, tapSpeed: .44, tapAccel: .05, tapFirstSpeed: .36, tapTwoAt: 4, tapPreview: .35, tapTimeout: 5.8, repeatWeight: .25, sizeNearS: .55, sizeNearM: .35, sizeNearL: .1, sizeFarS: .2, sizeFarM: .45, sizeFarL: .35, castArc: .9, castTravel: .38, waitMin: 3, waitMax: 8, nibblesMax: 3, windowBase: .6, windowPerPower: .25, windowPerDiff: .2, windowMin: .35, windowEasyMin: .6, rodBites: 60, nightFrom: 19, nightTo: 5, baitChanceNone: .1, baitChanceWorm: .3, baitChanceShrimp: .55, baitChanceGlow: .8, baitPriceWorm: 1, baitPriceShrimp: 3, baitPriceGlow: 6, sellMackerel: 1, sellAnchovy: 1, sellSardine: 4, sellRasbora: 1, sellGourami: 4, sellGoldfish: 1, sellCarp: 4, sellArcherfish: 2, sellBarramundi: 4, sellPuffer: 6, sellSquid: 10, sellBarb: 1, sellPerch: 4, sellCatfish: 6, sellTilapia: 2, sellSnakehead: 4, sellEel: 6, sellMullet: 2, sellMudskipper: 4, sellMudcrab: 10, cheerRange: 12, castRange: 2.5, catMoveHour2: 13, catWalkSpeed: 1.6, shadowSizeSmall: .55, shadowSizeMedium: .8, shadowSizeLarge: 1, shadowIdleMin: 1, shadowIdleMax: 3, shadowIdleSpeed: .28, shadowApproachDistance: .9, shadowApproachTime: .9, shadowFadeIn: .2, shadowWiggleHz: 1.6, shadowWiggleDegrees: 8, shadowNibbleTime: .22, shadowNibbleDistance: .08, shadowBiteDimTime: .12, shadowEscapeSpeed: 2.8, shadowEscapeTime: .4, shadowEscapeFade: .2, shadowCatchFade: .24, shadowBankClearance: .12, shadowDayColor: '#21495C', shadowNightColor: '#173B4C', shadowDayIdleAlpha: .22, shadowDayActiveAlpha: .34, shadowNightIdleAlpha: .26, shadowNightActiveAlpha: .42, shadowEdgeSoftness: .08, junkChanceNone: .25, junkChanceWorm: .07, junkChanceShrimp: .04, junkChanceGlow: .02, junkFirstFishBites: 3, junkMinFishBitesBetween: 5, junkMinFishBitesBetweenNone: 1, junkWindowMin: .85, junkSellPrice: 1, meowVolume: .55, meowRange: 4, meowCooldown: 12, meowTalkVolume: .35, catOffPath: 6, catHop: .45, reelSound: 'A', reelVolume: .35, reelClickRate: 22, reelSpeedCatch: .85, reelSpeedEmpty: 1.3, reelSecCatch: .6, biteSound: 'C', biteVolume: .55 },   // fishing (owner 2026-12-09): cast arc height and travel seconds, seconds to wait for a bite and false nibbles before it, tap window = base + perPower x rod power - perDiff x difficulty (never below min; the easy any-time fish never below windowEasyMin), real bites one rod lasts (x tool tier uses), night hours (from-to), chance the harder animal bites per bait, bait prices in coins, coins each animal sells for, how far friends cheer a catch, how far a cast reaches in cells, the Fishy Cat's afternoon move hour (he also moves at dawn, the end of night nightTo, 05:00 by default, when the island day turns; an hour at night means no afternoon move) and his walking speed between stops in cells a second; fish shadows (design/fishing/shadows/motion.md, owner 2026-12-10: ONE fish shape in 3 sizes for every catch, no night rim): S/M/L length in cells, idle shadows per stop, idle swim speed, the approach to the bobber (distance, seconds, fade-in), tail wiggle, nibble nudge, bite dim, escape on a miss, fade on a catch, room kept from the bank, day/night colour and opacity, soft edge; odd finds (design/fishing/junk/junk.md, Option 1 'joke catch'): the chance a real bite is an odd find per bait (0.10 = 10%), the first real bites that are always animals, animal bites needed between two odd finds (with bait; without bait junkMinFishBitesBetweenNone, owner 2026-12-10: no bait = 25%, never two in a row), the shortest tap window for an odd find (s), coins one odd find sells for; Fishy Cat's meows (fix7, code-made in fx.js Sound.meow): loudness when a player walks up to him, how near in cells, seconds before he meows again at the same player, loudness of the soft meows with his talk lines; his walk (owner 2026-12-16): catOffPath = how much he dislikes leaving the brick paths (1 = no preference), catHop = how high he hops a one-block step (cells); fishing sounds (owner 2026-12-16, code-made in fx/voices.js, listen on sounds.html): which reel option (A metal ratchet, B wooden clicker, C fast spin) and its loudness, reel clicks a second at speed 1, reel speed with a fish on (heavier = slower; S fish x1.15, L x.85) and with an empty line, seconds the reel clicks on a catch; which bite cue (A plop + ding, B bloops + bell jingle, C plop + whistle) and its loudness
   npcVoice: { beaver: 'A', sing: 'A', otter: 'A', buffy: 'C', robobit: 'A', turbot: 'A', volume: .3, everyLetters: 4, maxPerLine: 8, recordedMax: 1 },   // islander voice blips as talk lines appear (owner 2026-12-16, fx/voices.js, listen on sounds.html): option per islander (beaver A hum / B bwom, sing = Zoomy Fox A chirp / B yip, otter A bossy blub / B bubbles, buffy A grunt / B hmph / C grunt + anvil tink), loudness, one blip every N letters, most blips per line, blips on a line that also has a recorded voice clip
   warpCube: { glowRadiusBlocks: 6, interactRadiusBlocks: 2.5, spinDegPerSec: 18, bobHeight: .08, bobPeriodSec: 3.8, lightMax: 1.7, startAtCube: 1, blurPx: 3, humVol: .11 },   /* save/warp cube (owner 2026-12-10): it starts to glow within glowRadiusBlocks and is fully bright and touchable within interactRadiusBlocks; turning speed (degrees per second, faster when near); float height and period; its light at full glow; startAtCube 1 = new players start and wake beside the cube (0 = the old pier start); blur behind its board (px); hum loudness at full glow */
-  boat: { planks: 12, rope: 3, speed: 5, offshore: 28, sail: 14, ring: 1.6, giveUp: 14 },   /* family boat (owner 2026-12-05): recipe, sailing speed in cells per second, how far out the skull island sits on the horizon, how many cells the boat sails before the skull island loads (less than offshore, so it never sails into the far silhouette), radius of the boarding ring on the deck, seconds before a trip that never started brings the boat back to the jetty */
+  leaves: { drop: .6 },   /* chance a broken leaf block gives a leaf (when no apple fell); 3 leaves twist into 2 rope */
+  boat: { planks: 12, rope: 3, buildRetrySec: 1, speed: 5, offshore: 28, sail: 14, ring: 1.6, giveUp: 14 },   /* family boat (owner 2026-12-05): recipe, sailing speed in cells per second, how far out the skull island sits on the horizon, how many cells the boat sails before the skull island loads (less than offshore, so it never sails into the far silhouette), radius of the boarding ring on the deck, seconds before a trip that never started brings the boat back to the jetty */
+  harbour: { captainDx: -4, captainDz: 2, captainSize: 1.6, captainYaw: -.64,   /* faces south-west, down the brick path kids walk up (x70) */
+    nudgeMs: 5000, pulseSec: 1.2, pulseGain: .18,
+    crateH: .5, crateW: .9, slat: .07, lampStem: .14, lampScale: 1.45,
+    lampLift: .15, lampRange: 3.9, lampRibSides: 3, tentW: 2.2, tentD: 1.8, tentH: 1.6, stripes: 5,
+    tieX: .54, tieY: .32, poleR: .055, knobR: .1, chestW: .87, chestH: .38,
+    lidR: .27, band: .085, barrelH: .8, cargoH: 1.05, boardsH: .42, coilH: .32,
+    wreck: [['kk-box', -1, -1, .7, .3], ['kk-pallet', 1, -1, .22, .6], ['kk-log', 2, -2, .36, 1.2], ['kk-plank', 3, -1, .12, -.5], ['kk-box', -2, -2, .55, -.4]],   /* KayKit storm junk north of the frame: [model, dx, dz, height, turn] */
+    tripodH: .92,
+    tripodR: .39, tubeL: 1.05, tubeR: .115, pitch: .18, lineH: 2.2,
+    lineSag: .22, lineR: .02, flags: 7, flagW: .59, flagH: .48, facets: 6,
+    ringSides: 8, legs: 3,
+    camp: {   /* cell offsets from the frame; the dais shares the captain's own offsets */
+      westLampDx: -6, westLampDz: 2, eastLampDx: -2, eastLampDz: 2, tentDx: -3, tentDz: 7,
+      chestDx: -5, chestDz: 5, cargoDx: -1, cargoDz: 8, barrelDx: -1, barrelDz: 6,
+      scopeDx: -1, scopeDz: 4, coilDx: -1, coilDz: 2, boardsDx: -1, boardsDz: 3,
+      westPoleDx: 0, westPoleDz: 4, eastPoleDx: 0, eastPoleDz: 9,
+    }
+  },
   dungeonRoom: { fillLight: 1.25, brazierLight: 24, reach: 1.35, loadingFogNear: 12, loadingFogFar: 30 },   // dungeon ambient light, brazier light and interaction radius
   dungeonExplore: { reach: 1.35, hintAfterTries: 2, assistAfterTries: 3 },
   dungeonKeySpot: { plateReach: .43, plateFootHeight: .24, plateDrop: .06, pressSec: .3, splitSec: .5, riseSec: .8, glideSec: 1.4,
@@ -317,6 +336,7 @@ export const FIELDS = {
   critter:['hp', 'speed', 'sight', 'respawn', 'roam'],
   tuning: Object.fromEntries(Object.entries(TUNING).map(([k, v]) => [k, Object.keys(v)]))
 };
+export const signedHarbour = key => key === 'captainYaw' || key === 'pitch' || /D[xz]$/.test(key);
 const num = v => typeof v === 'number' && isFinite(v) && v >= 0 && v < 1e5, HEX = /^#[0-9a-fA-F]{6}$/, OPT = /^[A-Z]$/;
 
 // the current values, as plain data (what the editor shows and what gets saved)
@@ -340,8 +360,16 @@ export function apply(d){
   if (Array.isArray(d.recipes) && d.recipes.length){ const ok = d.recipes.filter(r => r && ITEMS[r.out] && num(r.n) && r.n >= 1 && r.need && Object.keys(r.need).length && Object.entries(r.need).every(([i, n]) => ITEMS[i] && num(n) && n >= 1));
     if (ok.length) RECIPES.splice(0, RECIPES.length, ...ok.map(r => ({ out: r.out, n: Math.round(r.n), need: Object.fromEntries(Object.entries(r.need).map(([i, n]) => [i, Math.round(n)])) }))); }
   restoreBoneSwordRecipe(); restoreSickleRecipes();   /* an old recipes list keeps the bone sword and the sickles (crop harvest 2026-12-16) */
-  // numbers copy over at any depth (TUNING.bridge.cap.wood ...); only keys TUNING already has, only finite non-negative numbers
-  const deep = (dst, src) => { for (const k of Object.keys(dst)){ const v = src && src[k]; if (dst[k] && typeof dst[k] === 'object') deep(dst[k], v); else if (typeof dst[k] === 'string' ? (OPT.test(dst[k]) ? OPT.test(v) : HEX.test(v)) : num(v)) dst[k] = v; } };   /* colours (fish shadows) copy as #rrggbb only; sound options (fishing.reelSound, npcVoice.beaver...) as one capital letter */
+  // numbers copy over at any depth (TUNING.bridge.cap.wood ...); only keys TUNING already has, only harbour angles and cell offsets can go negative
+  const deep = (dst, src) => {
+    for (const k of Object.keys(dst)){
+      const v = src?.[k];
+      if (dst[k] && typeof dst[k] === 'object') deep(dst[k], v);
+      else if ((dst === TUNING.harbour || dst === TUNING.harbour.camp) && signedHarbour(k)){
+        if (typeof v === 'number' && num(Math.abs(v)) && (!/D[xz]$/.test(k) || Number.isInteger(v))) dst[k] = v;
+      } else if (typeof dst[k] === 'string' ? (OPT.test(dst[k]) ? OPT.test(v) : HEX.test(v)) : num(v)) dst[k] = v;
+    }
+  };
   if (d.tuning) deep(TUNING, d.tuning);
   if (KINDS.bonelet){ KINDS.bonelet.hp = TUNING.boss.minionHp; KINDS.bonelet.speed = TUNING.bossFx.minionSpeed; }
 }

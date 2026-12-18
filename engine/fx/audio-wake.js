@@ -4,7 +4,12 @@
 // Now every touch, key and return to the page wakes the context again. getCtx() -> the context or null; make() builds it on the first touch.
 export const needsWake = c => !!c && (c.state === 'suspended' || c.state === 'interrupted');
 
+/* iPhone silent switch (owner 2026-12-18: effects should sound too): Web Audio counts as "ambient" there and is muted by the switch while
+   the mp3 music plays on. Telling the page it is media playback (iOS 16.4+) lets the effects through; other browsers have no audioSession. */
+export function playThroughSilentSwitch(nav = globalThis.navigator){ try { if (nav && nav.audioSession){ nav.audioSession.type = 'playback'; return true; } } catch (e) {} return false; }
+
 export function keepAwake(getCtx, make, win = globalThis, doc = globalThis.document){
+  playThroughSilentSwitch(win.navigator);
   const wake = gesture => {
     if (doc && doc.hidden) return;
     if (!getCtx() && gesture) make();   /* a context is only built on a touch or key, never on focus (browsers refuse to start it then) */
