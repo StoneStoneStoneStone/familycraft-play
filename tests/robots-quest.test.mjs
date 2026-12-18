@@ -42,7 +42,7 @@ test('robots stand in their plot, TurBot parts lie on dry land off the islanders
 test('robots tuning numbers all have Thai admin labels', () => {
   const html = readFileSync(new URL('../admin.html', import.meta.url), 'utf8');
   for (const k of ['robots', ...Object.keys(ROBOTS)]) assert.match(html, new RegExp('[{ ,]' + k + ":'"), 'no label for ' + k);
-  assert.deepEqual([ROBOTS.headPlanks, ROBOTS.bodyStone, ROBOTS.legsRope], [2, 1, 1]);
+  assert.deepEqual([ROBOTS.headIron, ROBOTS.bodyIron, ROBOTS.legsCopper], [2, 3, 2]);
 });
 
 test('TurBot\'s feet split into four corners, one foot each', () => {

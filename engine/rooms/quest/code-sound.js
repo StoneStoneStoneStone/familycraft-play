@@ -1,4 +1,5 @@
 import { TUNING } from '../../data/tuning.js';
+import { lineClip } from './robot-voice.js';
 
 const contours = {
   greet:[0,.75], puzzled:[.15,.9,.25], stuck:[.65,.08], win:[.15,.55,1]
@@ -7,7 +8,7 @@ const tapNotes = {move:[700,940], turn:[590,750], control:[345,325], action:[280
 
 export function createCodeSound(sound){
   const config = TUNING.robotFeedback;
-  let bed, bedGain, pendingVoice, ticking = false, remaining = 0, lastVoice = -Infinity;
+  let talk = null, bed, bedGain, pendingVoice, ticking = false, remaining = 0, lastVoice = -Infinity;
   const tone = (a,b,d,type,volume,delay = 0) => {
     if (volume > 0) sound.tone(a,b,d,type,volume,delay);
   };
@@ -93,7 +94,9 @@ export function createCodeSound(sound){
       if (sound.on && sound.ctx?.state !== 'running') pendingVoice = [owner,emotion];
       else voice(owner,contours[emotion],config.voiceVolume);
     },
-    clearVoice(){ pendingVoice = null; },
+    clearVoice(){ pendingVoice = null; if (talk){ talk.pause(); talk = null; } },
+    // a recorded Thai line (robot-voice.js); true when one plays, so the panel skips the chirp and the typing blips
+    say(owner,th){ const url = lineClip(owner,th); if (!url || !sound.on) return false; const a = talk = new Audio(url); a.volume = config.talkVolume ?? .95; a.play().catch(() => {}); return true; },
     blip(owner,index){ voice(owner,[.25+(index%5)*.12],config.voiceVolume*.3); },
     beginTick(){ ticking = true; remaining = 5; },
     endTick(){ ticking = false; },

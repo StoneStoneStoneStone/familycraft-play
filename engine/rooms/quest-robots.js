@@ -17,23 +17,25 @@ import { iconOf } from '../ui/hud.js';
 import { partOf, PARTS, TPARTS, legCorner, BLINK_EYE } from './quest-robots-parts.js';
 import { clearedJobs, settle } from './quest/robots-close.js';
 import { DUO_LEVELS } from './quest/duo-levels.js';
+import { batteryNeed } from './battery-logic.js';
+import { openBench } from '../ui/battery-games.js';
 
 const ROBOBIT = [
-  { id: 'head', item: 'planks', n: () => TUNING.robots.headPlanks, th: 'หัว', en: 'Head', done: 'D1', pose: 3 },
-  { id: 'body', item: 'stone', n: () => TUNING.robots.bodyStone, th: 'ตัว', en: 'Body', done: 'D2', pose: 3 },
-  { id: 'legs', item: 'rope', n: () => TUNING.robots.legsRope, th: 'ขา', en: 'Legs', done: 'D3', pose: 7 }
+  { id: 'head', item: 'iron', n: () => TUNING.robots.headIron, th: 'หัว', en: 'Head', done: 'D1', pose: 3 },   /* all metal (owner 2026-12-17: planks looked wrong on a robot) */
+  { id: 'body', item: 'iron', n: () => TUNING.robots.bodyIron, th: 'ตัว', en: 'Body', done: 'D2', pose: 3 },
+  { id: 'legs', item: 'copper', n: () => TUNING.robots.legsCopper, th: 'ขา', en: 'Legs', done: 'D3', pose: 7 }
 ];
 const FOUND = { body: 'P1', head: 'P2' }, PART_TH = { body: 'กระดอง', head: 'หัว', leg1: 'ขา', leg2: 'ขา', leg3: 'ขา', leg4: 'ขา' }, PART_EN = { body: 'shell', head: 'head', leg1: 'foot', leg2: 'foot', leg3: 'foot', leg4: 'foot' };
 // each line: [speaker r = Robobit / t = TurBot, pose number of img/npc/robots/<robot>-<pose>.webp, Thai, English]
 const L = {
   G1: ['r', 2, 'หวัดดี! ดูตรงนี้ ๆ กองที่กะพริบตาได้นี่ไง! ช่วยฉันหน่อยได้ไหม?', 'Hi! Over here, look! I’m the pile that blinks! Can you help me?'],
-  G2: ['r', 3, 'ช่วยประกอบฉันทีนะ! หัวใช้ไม้แผ่น ตัวใช้หิน ขาใช้เชือก ไม่ยากเลย สัญญา!', 'Help build me? Planks for my head, stone for my body, rope for my legs. Easy, I promise!'],
+  G2: ['r', 3, 'ช่วยประกอบฉันทีนะ! หัวกับตัวใช้เหล็ก ขาใช้ทองแดง ไม่ยากเลย สัญญา!', 'Help build me? Iron for my head and body, copper for my legs. Easy, I promise!'],
   G3: ['r', 8, '(ตาเทอร์บอทกะพริบสองที) กะพริบสองทีแปลว่า "จริง" นะ ไม่ได้แปลว่า "ขี้โม้" สักหน่อย!', '(TurBot’s eye blinks twice) See? That means "true". It does NOT mean "show-off".'],
   A1: ['r', 2, 'เย่! เริ่มจากหัวก่อนเลยนะ', 'Yay! Let’s start with my head!'],
   R1: ['r', 4, 'ของยังไม่พอเลย ไปหามาเพิ่มอีกหน่อยนะ!', 'We’re a bit short. Let’s find some more!'],
-  T1: ['r', 7, 'ไม้แผ่นทำจากท่อนไม้ในเมนูประดิษฐ์นะ', 'Turn logs into planks in the crafting menu.'],
-  T2: ['r', 7, 'ใช้อีเต้อขุดหินมาได้เลย', 'Dig some stone with your pickaxe.'],
-  T3: ['r', 7, 'เชือกทำจากใบไม้ในเมนูประดิษฐ์นะ', 'Twist leaves into rope in the crafting menu.'],
+  T1: ['r', 7, 'เหล็กสีเทาซ่อนอยู่ใต้หิน ใช้อีเต้อขุดลงไปนะ!', 'Grey iron hides under the rock. Dig down with your pickaxe!'],
+  T2: ['r', 7, 'เหล็กยังไม่พอ ขุดหาก้อนสีเทาใต้หินเพิ่มอีกนะ!', 'Not enough iron yet. Dig for more grey ore under the rock!'],
+  T3: ['r', 7, 'ทองแดงสีส้มซ่อนอยู่ใต้หิน ขุดลงไปเลย!', 'Orange copper hides under the rock. Dig down!'],
   D0: ['r', 2, 'ของครบแล้ว! ยืนใกล้ ๆ ฉันแล้วกดปุ่ม "ใส่" ได้เลย', 'All there! Stand by me and press Fit.'],
   D1: ['r', 3, 'หัวมาแล้ว! โห เห็นเส้นชัยแต่ไกลเลย ฮิฮิ', 'Head’s on! I can see the finish from here. Hee-hee!'],
   D2: ['r', 3, 'ตัวแน่นปึ้กเลย! ทีนี้มีที่ห้อยเหรียญรางวัลแล้วนะ', 'Solid! Now I’ve got somewhere to hang my medal.'],
@@ -47,6 +49,13 @@ const L = {
   P2: ['r', 3, 'หัวไปติดอยู่บนก้อนหินนี่เอง! ต่อบล็อกปีนขึ้นไปได้ เก่งมาก!', 'His head was stuck up on the rock! Great block climbing!'],
   P3: ['r', 2, 'เจอขาเทอร์บอทแล้วหนึ่งข้าง! ยังมีขาอีกที่กระจายอยู่ทั่วเกาะนะ', 'One of TurBot’s feet! The others are scattered round the island.'],
   P4: ['r', 2, 'ขาครบสี่ข้างแล้ว! ทีนี้ได้แข่งกันจริง ๆ แล้ว', 'That’s all four feet! Now we can really race.'],
+  /* the battery ending (owner 2026-12-17: both robots end on a battery, made at the bench like Zoomy Fox's kart lamps) */
+  N1: ['r', 4, 'ตัวครบแล้ว แต่ขยับไม่ได้เลย… ไม่มีไฟฟ้า! ฉันต้องมีแบตเตอรี่', 'All built, but I can’t move… no electricity! I need a battery.'],
+  N2: ['r', 7, 'เทอร์บอทครบแล้ว แต่ยังไม่ตื่นเลย เขาก็ต้องมีแบตเตอรี่เหมือนกันนะ', 'TurBot’s all there, but he won’t wake up. He needs a battery too.'],
+  N3: ['r', 7, 'เคล็ดลับนะ: ทองแดงกับเหล็ก โลหะสองชนิดที่ต่างกัน มีครีมเคมีคั่นกลาง กลายเป็นแบตเตอรี่!', 'Secret trick: copper and iron, two different metals, with paste between. That makes a battery!'],
+  N4: ['r', 2, 'ของครบแล้ว! ยืนใกล้ ๆ แล้วกดปุ่ม "ทำแบตเตอรี่" ได้เลย', 'All there! Stand close and press Make battery.'],
+  N5: ['r', 3, 'แบตเสร็จแล้ว! กด "ใส่แบตเตอรี่" ได้เลย', 'Battery done! Press Fit battery.'],
+  N6: ['r', 8, 'ซี่… ไฟเข้าแล้ว! ตาสว่างแจ๋วเลย ขอบใจนะ!', 'Bzzt… power on! My eyes are so bright. Thank you!'],
   K1: ['t', 3, 'ขอบใจนะที่ช่วยหา … ว่าแต่โรโบบิท เธอทำกระดองฉันหล่นอีกแล้วใช่ไหม?', 'Thank you for finding me… And you, Robobit, did you drop my shell again?'],
   K2: ['r', 4, 'ไม่ใช่ฉันนะ! มันกลิ้งไปเองนิดเดียวเอง', 'Not me! It just… rolled away a tiny bit.'],
   E1: ['t', 3, 'กึก… กึก… ขาครบดีแล้ว ขอลืมตาให้ครบก่อนนะ', 'Clunk, clunk… All four feet. Give the eyes a second.'],
@@ -66,16 +75,17 @@ const L = {
   V2: ['t', 1, 'ลองเก็บดาวให้ครบทุกด่านดูสิ', 'Try to get every star on every level.']
 };
 const W = {
-  th: { help: 'ช่วยประกอบ!', later: 'ไว้ก่อน', go: 'ไปห้องเวิร์กช็อป', again: 'เล่นอีกครั้ง', climb: 'หัวเทอร์บอทอยู่บนก้อนหิน ต่อบล็อกปีนขึ้นไปหยิบสิ!', wage: 'ได้ค่าจ้างเวิร์กช็อปหุ่นยนต์ {n} เหรียญ!', paid: 'ได้ {n} เหรียญ', done: 'ห้องหุ่นยนต์: ผ่านครบทุกด่านแล้ว!', fit: 'ใส่', take: 'เก็บ', g_part: 'ประกอบ{p}โรโบบิท: {item} {a}/{b}', g_find: 'ตามหาชิ้นส่วนเทอร์บอท {n}/{m}', g_carry: 'ถือ{p}อยู่ เอาไปใส่ให้เทอร์บอท' },
-  en: { help: 'Help build!', later: 'Not now', go: 'To the workshop', again: 'Play again', climb: 'TurBot’s head is up on the rock. Stack blocks and climb up to grab it!', wage: 'Robot workshop pay: {n} coins!', paid: '+{n} coins', done: 'Robot workshop: all done!', fit: 'Fit ', take: 'Pick up ', g_part: 'Build Robobit’s {p}: {item} {a}/{b}', g_find: 'Find TurBot’s parts {n}/{m}', g_carry: 'Carrying the {p}: take it to TurBot' }
+  th: { help: 'ช่วยประกอบ!', later: 'ไว้ก่อน', go: 'ไปห้องเวิร์กช็อป', again: 'เล่นอีกครั้ง', make: 'ทำแบตเตอรี่', fitBat: 'ใส่แบตเตอรี่', bagFull: 'กระเป๋าเต็มแล้ว ทิ้งของบางชิ้นก่อนนะ', g_bat: 'ทำแบตเตอรี่: เหล็ก {a}/{b} · ทองแดง {c}/{d}', g_make: 'กดทำแบตเตอรี่', g_fit: 'ใส่แบตเตอรี่ให้{w}', climb: 'หัวเทอร์บอทอยู่บนก้อนหิน ต่อบล็อกปีนขึ้นไปหยิบสิ!', wage: 'ได้ค่าจ้างเวิร์กช็อปหุ่นยนต์ {n} เหรียญ!', paid: 'ได้ {n} เหรียญ', done: 'ห้องหุ่นยนต์: ผ่านครบทุกด่านแล้ว!', fit: 'ใส่', take: 'เก็บ', g_part: 'ประกอบ{p}โรโบบิท: {item} {a}/{b}', g_find: 'ตามหาชิ้นส่วนเทอร์บอท {n}/{m}', g_carry: 'ถือ{p}อยู่ เอาไปใส่ให้เทอร์บอท' },
+  en: { help: 'Help build!', later: 'Not now', go: 'To the workshop', again: 'Play again', make: 'Make battery', fitBat: 'Fit battery', bagFull: 'Your bag is full. Make some room first.', g_bat: 'Make a battery: iron {a}/{b} · copper {c}/{d}', g_make: 'Press Make battery', g_fit: 'Fit the battery in {w}', climb: 'TurBot’s head is up on the rock. Stack blocks and climb up to grab it!', wage: 'Robot workshop pay: {n} coins!', paid: '+{n} coins', done: 'Robot workshop: all done!', fit: 'Fit ', take: 'Pick up ', g_part: 'Build Robobit’s {p}: {item} {a}/{b}', g_find: 'Find TurBot’s parts {n}/{m}', g_carry: 'Carrying the {p}: take it to TurBot' }
 };
-const ITEM = { th: { planks: 'ไม้แผ่น', stone: 'หิน', rope: 'เชือก' }, en: { planks: 'planks', stone: 'stone', rope: 'rope' } };
+const ITEM = { th: { iron: 'เหล็ก', copper: 'ทองแดง' }, en: { iron: 'iron', copper: 'copper' } };
 
 export class RobotsQuest {
   // rabbit, turtle: from Npcs.add; spots: robotSpots() from island-layout (cells)
   constructor(game, rabbit, turtle, saved, spots){
     this.g = game; this.r = rabbit; this.t = turtle; this.spots = spots; rabbit.quest = this; turtle.quest = this;
-    this.s = Object.assign({ stage: 0, accepted: false, fitted: [], carry: '', t0: 0, done: false, paid: [], closed: [] }, saved || {});
+    this.s = Object.assign({ stage: 0, accepted: false, fitted: [], carry: '', t0: 0, done: false, paid: [], closed: [], rBat: false }, saved || {});
+    if (saved && saved.rBat === undefined && saved.stage >= 3) this.s.rBat = true;   // saves from before the battery ending: Robobit was already awake
     if (this.s.fitted.includes('legs')) this.s.fitted = [...this.s.fitted.filter(id => id !== 'legs'), 'leg1', 'leg2', 'leg3', 'leg4'];   // saves from when the feet were one part
     if (this.s.carry === 'legs') this.s.carry = '';
     this.ghost = new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: .3, depthWrite: false, roughness: 1 });
@@ -123,36 +133,46 @@ export class RobotsQuest {
     if (n.act && n.act !== a) n.act.fadeOut(.25); a.reset().fadeIn(.25); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = !!once; a.play(); n.act = a; n.once = once ? name : null;
   }
   // a robot that is still a pile sleeps (Robobit) or stands still (TurBot has no sleep clip); awake robots idle
-  pose(n){ const s = this.s, awake = n === this.r ? s.stage >= 3 : s.done; this.play(n, awake ? 'idle' : n === this.r ? 'sleep' : 'idle'); if (!awake && n === this.t && n.act) n.act.paused = true; }
+  pose(n){ const s = this.s, awake = n === this.r ? this.awakeR() : s.done; this.play(n, awake ? 'idle' : n === this.r ? 'sleep' : 'idle'); if (!awake && n === this.t && n.act) n.act.paused = true; }
   // ---- what is solid, ghost or glowing ----
   paint(){
     const s = this.s, P = this.parts;
     ROBOBIT.forEach((p, i) => P.rabbit[p.id].forEach(o => { o.material = i < s.stage ? o.userData.solid : i === s.stage && s.accepted ? this.glow : this.ghost; o.castShadow = i < s.stage; }));
-    for (const id of TPARTS){ const on = s.fitted.includes(id), next = s.stage >= 3 && !on && s.carry === id;
+    for (const id of TPARTS){ const on = s.fitted.includes(id), next = this.awakeR() && !on && s.carry === id;
       P.turtle[id].forEach(o => { o.material = on ? o.userData.solid : next ? this.glow : this.ghost; o.castShadow = on; });
-      const L2 = this.loose[id]; if (L2){ const lying = s.stage >= 3 && !on && s.carry !== id; L2.mark.visible = lying; L2.holder.visible = lying || s.carry === id; } }
+      const L2 = this.loose[id]; if (L2){ const lying = this.awakeR() && !on && s.carry !== id; L2.mark.visible = lying; L2.holder.visible = lying || s.carry === id; } }
     if (P.rabbit.eye && s.stage < 1) P.rabbit.eye.material = P.rabbit.eye.userData.solid;
     if (P.turtle.eye && !s.fitted.includes('head')) P.turtle.eye.material = P.turtle.eye.userData.solid;
-    this.r.def.near = s.stage >= 3 ? { th: [this.th('มาแข่งกับฉันไหม? ฉันชนะเทอร์บอทมาแล้ว… ศูนย์ครั้ง! เอ๊ะ เดี๋ยวนะ')], en: ['Wanna race? I’ve beaten TurBot… zero times! Wait.'] } : { th: [L.G1[2]], en: [L.G1[3]] };
+    this.r.def.near = this.awakeR() ? { th: [this.th('มาแข่งกับฉันไหม? ฉันชนะเทอร์บอทมาแล้ว… ศูนย์ครั้ง! เอ๊ะ เดี๋ยวนะ')], en: ['Wanna race? I’ve beaten TurBot… zero times! Wait.'] } : { th: [L.G1[2]], en: [L.G1[3]] };
     if (this.finished()) this.r.def.near = { th: [this.th('ครบทุกด่านแล้ว! อยากเล่นอีกรอบไหม?')], en: ['All levels done! Fancy another round?'] };
     this.t.def.near = this.finished() ? { th: [this.th('โรโบบิทเล่าเรื่องชนะให้ทุกคนฟังทั้งวันเลย')], en: ['Robobit has told everyone about winning. All day.'] } : s.done ? { th: [this.th('ถ้ามาเล่นด้วย ช่วยเตือนโรโบบิทให้ทายก่อนวิ่งทีนะ')], en: ['If you’re coming, please tell Robobit to guess before running.'] } : null;
   }
   // ---- cards ----
   card(id, extra){ const [who, pose, th, en] = L[id], n = who === 't' ? this.t : this.r;
-    return Object.assign({ who: n.def[i18n.lang], bust: n.def.bust + pose + n.def.ext, text: i18n.lang === 'th' ? this.th(th) : en }, extra); }
+    return Object.assign({ who: n.def[i18n.lang], bust: n.def.bust + pose + n.def.ext, text: i18n.lang === 'th' ? this.th(th) : en, voice: id }, extra); }   /* voice: music/voice/robots/<id>-th.mp3 */
   // Chrome breaks unknown Thai words anywhere; word joiners between the name's syllables keep โรโบบิท / เทอร์บอท whole on a line
   th(s){ return s.replace(/โรโบบิท/g, 'โร\u2060โบ\u2060บิท').replace(/เทอร์บอท/g, 'เท\u2060อร์\u2060บอท'); }
   w(k, v){ let s = W[i18n.lang][k] || k; for (const a in v || {}) s = s.replace('{' + a + '}', v[a]); return s; }
   part(){ return ROBOBIT[this.s.stage]; }
+  awakeR(){ return this.s.stage >= 3 && this.s.rBat; }
+  // who is waiting for a battery: Robobit once built, TurBot once all six parts are on; null when nobody
+  batFor(){ const s = this.s; if (!s.accepted || s.done) return null; if (s.stage >= 3 && !s.rBat) return this.r; if (s.fitted.length >= TPARTS.length) return this.t; return null; }
+  batHave(){ const inv = this.g.inv, n = batteryNeed(); return { cell: inv.count('battery_small'), iron: inv.count('iron'), copper: inv.count('copper'), n }; }
+  batReady(){ const h = this.batHave(); return h.iron >= h.n.iron && h.copper >= h.n.copper; }
+  batGoal(){ const h = this.batHave(), who = this.batFor().def[i18n.lang]; if (h.cell) return this.w('g_fit', { w: who }); if (this.batReady()) return this.w('g_make');
+    return this.w('g_bat', { a: Math.min(h.iron, h.n.iron), b: h.n.iron, c: Math.min(h.copper, h.n.copper), d: h.n.copper }); }
+  batCards(){ const h = this.batHave(); return h.cell ? [this.card('N5')] : this.batReady() ? [this.card('N4')] : [this.card('N3'), this.card(h.iron < h.n.iron ? 'T1' : 'T3')]; }
   have(){ const p = this.part(); return p ? this.g.inv.count(p.item) : 0; }
-  hint(){ return { planks: 'T1', stone: 'T2', rope: 'T3' }[this.part().item]; }
+  hint(){ return this.part().item === 'copper' ? 'T3' : this.s.stage ? 'T2' : 'T1'; }
   goal(){ const s = this.s; if (!s.accepted || s.done) return '';
     if (s.stage < 3){ const p = this.part(); return this.w('g_part', { p: p[i18n.lang], item: ITEM[i18n.lang][p.item], a: Math.min(this.have(), p.n()), b: p.n() }); }
+    if (this.batFor()) return this.batGoal();
     return s.carry ? this.w('g_carry', { p: (i18n.lang === 'th' ? PART_TH : PART_EN)[s.carry] }) : this.w('g_find', { n: s.fitted.length, m: TPARTS.length }); }
   script(){
     const s = this.s;
     if (!s.accepted) return [this.card('G1'), this.card('G2'), this.card('G3', { ok: this.w('help'), later: this.w('later'), onOk: () => this.accept() })];
     if (s.stage < 3) return this.have() >= this.part().n() ? [this.card('D0')] : [this.card('R1'), this.card(this.hint())];
+    if (this.batFor()) return [this.card(this.batFor() === this.r ? 'N1' : 'N2'), ...this.batCards()];
     if (!s.done) return s.carry ? [this.card('C1')] : [this.card('F1'), this.card('F2')];
     if (this.finished()) return [this.card('V1'), this.card('V2', { ok: this.w('again'), later: this.w('later'), onOk: () => this.enterRoom() })];
     return [this.card('X1'), this.card('X2'), this.card('Y1'), this.card('Y2'), this.card('Y3', { ok: this.w('go'), later: this.w('later'), onOk: () => this.enterRoom() })];
@@ -183,6 +203,7 @@ export class RobotsQuest {
   action(){
     const s = this.s; if (!s.accepted || s.done || this.g.talking) return null;
     if (s.stage < 3) return this.dist(this.r) < TUNING.robots.fitRange ? { kind: 'fit', p: this.part() } : null;
+    const bat = this.batFor(); if (bat) return this.dist(bat) < TUNING.robots.fitRange ? { kind: 'bat', id: bat === this.r ? 'r' : 't' } : null;
     if (s.carry) return this.dist(this.t) < TUNING.robots.fitRange ? { kind: 'fitT', id: s.carry } : null;
     const P = this.g.player.body; for (const id of TPARTS){ if (s.fitted.includes(id)) continue; const h = this.loose[id].holder.position;
       if (Math.hypot(P.x - h.x, P.z - h.z) >= TUNING.robots.spotRange) continue;
@@ -190,14 +211,14 @@ export class RobotsQuest {
       return { kind: 'take', id }; }
     return null;
   }
-  press(){ const a = this.action(); if (!a) return; if (a.kind === 'fit') this.fitRabbit(); else if (a.kind === 'take') this.take(a.id); else this.fitTurtle(); }
+  press(){ const a = this.action(); if (!a) return; if (a.kind === 'fit') this.fitRabbit(); else if (a.kind === 'take') this.take(a.id); else if (a.kind === 'bat') this.batFit(); else this.fitTurtle(); }
   fitRabbit(){
     const g = this.g, s = this.s, p = this.part(), need = p.n(), have = this.have();
     if (have < need){ g.sound.play('no'); return g.npcs.say(this.r, [this.card('R1'), this.card(this.hint())]); }
     g.inv.remove(p.item, need); g.bus.emit('inv', { gained: -need, slot: -1 }); s.stage++; this.paint(); g.sound.play(s.stage === 2 ? 'pop' : 'place'); g.cam.shake = .15;
     g.particles.burst(this.r.p.clone().add(new THREE.Vector3(0, .8, 0)), { color: '#ffc94d', shape: 'star', n: 14, speed: 3 }); g.track('robots_delivery', { slot: p.id });
     const cards = [this.card(p.done)]; if (p.id === 'body') cards.push(this.card('D2b'));
-    if (s.stage >= 3){ cards.push(this.card('W1'), this.card('F1'), this.card('F2')); g.sound.play('star'); this.play(this.r, 'hop', true); }
+    if (s.stage >= 3) cards.push(this.card('N1'), ...this.batCards());   // built, but no power yet: the battery wakes him
     this.say(); g.saveSoon(); g.save && g.save(); g.npcs.say(this.r, cards);
   }
   take(id){ const g = this.g, s = this.s; s.carry = id; this.paint(); g.sound.play('pop'); g.track('robots_part_found', { part: id }); this.say(); g.saveSoon();
@@ -207,10 +228,24 @@ export class RobotsQuest {
     const g = this.g, s = this.s, id = s.carry; s.fitted.push(id); s.carry = ''; this.paint(); g.sound.play('place'); g.cam.shake = .15;
     g.particles.burst(this.t.p.clone().add(new THREE.Vector3(0, .6, 0)), { color: '#ffc94d', shape: 'star', n: 14, speed: 3 }); g.track('robots_part_fitted', { part: id });
     let cards = id === 'head' ? [this.card('K1'), this.card('K2')] : [];
-    if (s.fitted.length >= TPARTS.length){ s.done = true; this.paint(); this.pose(this.t); g.sound.play('star'); this.play(this.r, 'cheer', true); this.play(this.t, 'win', true);
-      g.track('robots_unlocked', { elapsed_since_accept_s: Math.round((Date.now() - s.t0) / 1000) });
-      cards = [...cards, this.card('E1'), this.card('B1'), this.card('B2', { onOk: () => { this.bump(); return [this.card('H1'), this.card('H2')]; } })]; }
-    this.say(); g.saveSoon(); g.save && g.save(); if (cards.length) g.npcs.say(s.done ? this.t : this.r, cards);
+    if (s.fitted.length >= TPARTS.length) cards = [...cards, this.card('N2'), ...this.batCards()];   // all six on, but no power yet
+    this.say(); g.saveSoon(); g.save && g.save(); if (cards.length) g.npcs.say(this.r, cards);
+  }
+  // the battery (owner 2026-12-17): make one at Zoomy Fox's bench game from iron + copper, then fit it; the robot wakes
+  batFit(){
+    const g = this.g, s = this.s, n = this.batFor(); if (!n || g.talking || (this.games && this.games.root.isConnected)) return; const h = this.batHave();   // never two mini-games at once
+    if (h.cell){ g.inv.remove('battery_small', 1); g.bus.emit('inv', { gained: -1, slot: -1 }); g.cam.shake = .15; g.sound.play('star');
+      g.particles.burst(n.p.clone().add(new THREE.Vector3(0, 1, 0)), { color: '#ffc94d', shape: 'star', n: 18, speed: 3 }); g.track('robots_battery_fitted', { robot: n === this.r ? 'robobit' : 'turbot' });
+      let cards;
+      if (n === this.r){ s.rBat = true; this.paint(); this.play(this.r, 'hop', true); cards = [this.card('N6'), this.card('W1'), this.card('F1'), this.card('F2')]; }
+      else { s.done = true; this.paint(); this.pose(this.t); this.play(this.r, 'cheer', true); this.play(this.t, 'win', true);
+        g.track('robots_unlocked', { elapsed_since_accept_s: Math.round((Date.now() - s.t0) / 1000) });
+        cards = [this.card('E1'), this.card('B1'), this.card('B2', { onOk: () => { this.bump(); return [this.card('H1'), this.card('H2')]; } })]; }
+      this.btnKey = ''; this.say(); g.saveSoon(); g.save && g.save(); return g.npcs.say(n === this.r ? this.r : this.t, cards); }
+    if (this.batReady()) return this.games = openBench(g, () => { if (!this.batReady()) return; const need = batteryNeed(); g.inv.remove('iron', need.iron); g.inv.remove('copper', need.copper);   // counted again: the bag may have changed while the bench was open
+      if (!g.inv.add('battery_small', 1)){ g.inv.add('iron', need.iron, true); g.inv.add('copper', need.copper, true); g.bus.emit('inv', {}); g.sound.play('no'); return g.hud.say(this.w('bagFull'), 3500); }   // full bag: the metals go back
+      g.bus.emit('inv', {}); g.track('robots_battery_made', {}); this.btnKey = ''; this.say(); g.saveSoon(); g.npcs.say(this.r, [this.card('N5')]); });
+    g.sound.play('no'); g.npcs.say(this.r, this.batCards());
   }
   // the intro's gag: Robobit hops into the player's back (storyboard s056-s057)
   bump(){ const g = this.g; this.play(this.r, 'hop', true); g.cam.shake = .25; g.sound.play('pop'); }
@@ -224,11 +259,14 @@ export class RobotsQuest {
     for (const id of TPARTS){ const L2 = this.loose[id]; if (!L2) continue; L2.mark.position.y = L2.holder.userData.home.y + 1.7 + Math.sin(t * 2.4) * .12; L2.mark.rotation.y = t * 1.6;
       if (s.carry === id){ const B = this.g.player.body; L2.holder.position.set(B.x, B.y + B.h + .2 + Math.sin(t * 3) * .05, B.z);   /* just over the player's head, under the islanders' bubbles */ L2.holder.scale.setScalar(this.t.m.scale.x * TUNING.robots.carryScale); }
       else if (!s.fitted.includes(id)){ L2.holder.position.copy(L2.holder.userData.home); L2.holder.scale.copy(this.t.m.scale).multiplyScalar(TUNING.robots.partScale); } }
-    const a = this.action(), key = a ? a.kind + (a.id || a.p.id) + this.have() + i18n.lang : '';
+    const a = this.action(), key = a ? a.kind + (a.id || a.p.id) + this.have() + (a.kind === 'bat' ? JSON.stringify(this.batHave()) : '') + i18n.lang : '';
     if (this.btn.hidden === !!a) this.btn.hidden = !a;
     if (key !== this.btnKey){ this.btnKey = key; if (a){
       if (a.kind === 'fit'){ const p = a.p, have = Math.min(this.have(), p.n()), ok = have >= p.n(); this.btn.classList.toggle('short', !ok);
         this.btn.innerHTML = `<i class="it">${iconOf(p.item)}</i><span>${this.w('fit')}${p[i18n.lang]} ${have}/${p.n()}</span>`; }
+      else if (a.kind === 'bat'){ const h = this.batHave(), ready = h.cell > 0 || this.batReady(); this.btn.classList.toggle('short', !ready);
+        const icon = h.cell ? iconOf('battery_small') : iconOf(h.iron < h.n.iron ? 'iron' : 'copper');
+        this.btn.innerHTML = `<i class="it">${icon}</i><span>${h.cell ? this.w('fitBat') : this.w('make') + (ready ? '' : ' ' + (Math.min(h.iron, h.n.iron) + Math.min(h.copper, h.n.copper)) + '/' + (h.n.iron + h.n.copper))}</span>`; }
       else { this.btn.classList.remove('short'); const nm = (i18n.lang === 'th' ? PART_TH : PART_EN)[a.id]; this.btn.innerHTML = `<span>${this.w(a.kind === 'take' ? 'take' : 'fit')}${nm}</span>`; } } }
   }
   save(){ return { ...this.s, fitted: [...this.s.fitted] }; }

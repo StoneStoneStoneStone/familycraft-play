@@ -65,16 +65,18 @@ export const NPCS = {
   },
   // Robobit + TurBot (spec docs/superpowers/specs/2026-12-02-coding-robots-design.md §4; lines design/npc-coder/robots-script.md, owner-tuned 2026-12-10).
   // Their unlock quest (rooms/quest-robots.js) gives every card; finished, the cards end in their code room (game.html?room=code).
-  // ownAnim: the quest plays the GLB's own clips (idle, sleep, hop, win); bust + card face = img/npc/robots/robobit-<pose>.webp. No voice yet (owner's order).
+  // ownAnim: the quest plays the GLB's own clips (idle, sleep, hop, win); bust + card face = img/npc/robots/robobit-<pose>.webp.
+  // Voiced in Thai (owner 2026-12-18, free): Robobit = macOS Kanya + robot filter, TurBot = Microsoft Niwat (edge-tts), both open on their A beep;
+  // one folder for both, a card's clip = music/voice/robots/<line id>-th.mp3 (rooms/quest-robots.js), code-room clips in music/voice/robots/code/.
   robobit: {
-    id: 'robobit', color: '#2F5DC0', file: 'models/robobit-anim.glb', get size(){ return TUNING.robots.rabbitSize; }, th: 'โรโบบิท', en: 'Robobit', bust: 'img/npc/robots/robobit-', ext: '.webp', mapFace: 'img/npc/robots/robobit-face-greet.webp', still: true, ownAnim: true,
+    id: 'robobit', color: '#2F5DC0', file: 'models/robobit-anim.glb', get size(){ return TUNING.robots.rabbitSize; }, th: 'โรโบบิท', en: 'Robobit', bust: 'img/npc/robots/robobit-', ext: '.webp', mapFace: 'img/npc/robots/robobit-face-greet.webp', still: true, ownAnim: true, voice: 'music/voice/robots/', voiceLangs: ['th'],
     near: { th: ['หวัดดี! ดูตรงนี้ ๆ กองที่กะพริบตาได้นี่ไง!'], en: ['Hi! Over here, look! I’m the pile that blinks!'] },
     subjects: [], levels: [], lines: { th: () => [], en: () => [] },
     words: { th: { talk: 'คุยกับ', next: 'ต่อไป', close: 'ปิด', later: 'ไว้ก่อน', closer: 'เดินเข้าไปใกล้โรโบบิทอีกนิด' },
              en: { talk: 'Talk to', next: 'Next', close: 'Close', later: 'Not now', closer: 'Walk a little closer to Robobit' } }
   },
   turbot: {
-    id: 'turbot', color: '#5E9A34', file: 'models/turbot-anim.glb', get size(){ return TUNING.robots.turtleSize; }, th: 'เทอร์บอท', en: 'TurBot', bust: 'img/npc/robots/turbot-', ext: '.webp', mapFace: 'img/npc/robots/turbot-face-greet.webp', still: true, ownAnim: true,
+    id: 'turbot', color: '#5E9A34', file: 'models/turbot-anim.glb', get size(){ return TUNING.robots.turtleSize; }, th: 'เทอร์บอท', en: 'TurBot', bust: 'img/npc/robots/turbot-', ext: '.webp', mapFace: 'img/npc/robots/turbot-face-greet.webp', still: true, ownAnim: true, voice: 'music/voice/robots/', voiceLangs: ['th'],
     near: null, subjects: [], levels: [], lines: { th: () => [], en: () => [] },
     words: { th: { talk: 'คุยกับ', next: 'ต่อไป', close: 'ปิด', later: 'ไว้ก่อน', closer: 'เดินเข้าไปใกล้เทอร์บอทอีกนิด' },
              en: { talk: 'Talk to', next: 'Next', close: 'Close', later: 'Not now', closer: 'Walk a little closer to TurBot' } }
