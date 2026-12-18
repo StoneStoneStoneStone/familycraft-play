@@ -96,9 +96,9 @@ try {
       await host.waitForFunction(([x,z]) => [...__g.net.remotes.values()].some(r => r.s &&
         Math.hypot(r.s.x-__g.world.wx(x),r.s.z-__g.world.wx(z))<.35), { polling: 200 }, [x,z]);
     };
-    const tap = page => page.evaluate(() => document.querySelector('.explore-target:not([hidden])')?.click());
+    const tap = page => page.evaluate(() => document.querySelector(':is(.journal-task,.journal-bubble)[data-target]')?.click());
     const ready = (page, id) => page.waitForFunction(id =>
-      document.querySelector('.explore-target:not([hidden])')?.dataset.target===id, { polling: 200 }, id);
+      document.querySelector(':is(.journal-task,.journal-bubble)[data-target]')?.dataset.target===id, { polling: 200 }, id);
     await host.evaluate(() => { __g.room.receiveDoor('m1'); __g.room.receiveDoor('m2'); });
     await move(host,23,23); await move(guest,23,23); await remoteAt(23,23);
     await Promise.all([ready(host,'m1-crest'),ready(guest,'m1-crest')]);
@@ -275,8 +275,8 @@ try {
     });
     await wait(guest, () => {
       const g = __g, room = g.room, carrier = g.net.remotes.get(room.key.carrier);
-      return carrier && room.keyView.carried.visible && room.keyView.slot.hidden &&
-        room.keyView.carried.position.distanceTo(carrier.pos) < 1;
+      return carrier && room.keyView.slot.hidden && !room.keyModel.visible &&
+        !!carrier.tag.querySelector('.vault-carrier svg');
     });
     await host.evaluate(() => {
       const g = __g, r = g.room, remote = [...g.net.remotes.values()][0];
@@ -308,10 +308,16 @@ try {
         localStorage.setItem(key, JSON.stringify({ ...save, bonebud_won: true }));
         g.room.boss.handle({ type: 'dead' }, []);
       });
-      await wait(late, () => __g.room.rewardChest && !__g.player.balloon);
+      await wait(host, () => !!document.querySelector('#victory[open]'));
+      await wait(late, () => document.querySelector('#victory[data-beat=continue]') && !__g.player.balloon);
       assert.ok(await late.evaluate(() => {
         const g = __g;
-        return g.room.rewardFirst === false && g.player.hp === Math.ceil(g.player.maxHp / 2) &&
+        const panel = document.querySelector('#victory');
+        const before = g.coins.get();
+        g.room.boss.receivePose(g.room.boss.hostPose);
+        panel.querySelector('button').click();
+        return panel.querySelector('.v-shine') && g.room.rewardClosed && g.coins.get() === before &&
+          g.room.rewardFirst === false && g.player.hp === Math.ceil(g.player.maxHp / 2) &&
           JSON.parse(localStorage.getItem('fc-cards')).includes('bonebud');
       }));
     });
@@ -320,12 +326,12 @@ try {
     const afterWin = await open('room=dungeon&join=' + code);
     await check('lateWinnerGetsNoChest', async () => {
       await wait(afterWin, () => __g.room.fight === 'won');
-      assert.equal(await afterWin.evaluate(() => !!__g.room.rewardChest), false);
+      assert.equal(await afterWin.evaluate(() => !!document.querySelector('#victory') || __g.room.victoryStarted === true), false);
     });
     await check('hostTimeoutReturnsBalloonHome', async () => {
       await afterWin.evaluate(() => {
         const g = __g, net = g.net, id = net.hostId, recv = net.recv.bind(net);
-        g.room.rewardChest ||= { opened: true, button: { hidden: true }, position: g.player.body };
+        g.room.rewardClosed = false;
         g.room.balloon(g, g.player);
         net.recv = m => { if (m.f !== id || m.k === 'bye') recv(m); };
         net.remotes.get(id).seen = performance.now() - 13000;

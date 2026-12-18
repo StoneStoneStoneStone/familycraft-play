@@ -35,7 +35,8 @@ try {
     return { fight, root: root.visible, rear, smoke: visible(smoke), embers: visible(embers),
       state: boss.brain.state, height: boss.auraHeight, hp: boss.brain.hp };
   });
-  assert.ok(result.fight === 'on' && result.root && result.rear && result.smoke > 0 && result.embers > 0,
+  /* dark smoke is off by default since the owner called it muddy (2026-12-16, TUNING.bossAura.smokeOn) */
+  assert.ok(result.fight === 'on' && result.root && result.rear && result.smoke === 0 && result.embers > 0,
     JSON.stringify(result));
   console.log('Fight aura:', result);
   if (process.env.AURA_SHOT) await page.screenshot({ path: process.env.AURA_SHOT });

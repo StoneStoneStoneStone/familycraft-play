@@ -48,61 +48,113 @@
   box-shadow: 0 0 0 2px var(--vault-ink);
 }
 .vault-ui :is(.explore-dialog, #reward)::backdrop { background: #3A1F087A; }
-.vault-ui .vault-toast:not([data-kind]),
 .vault-ui :is(#bossbar, #dungeon-key-slot)[hidden] { display: none; }
 
-html body.vault-ui #hint#hint {
-  display: grid !important;
-  grid-template-columns: var(--vault-emblem) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--vault-emblem-gap);
-  left: 50% !important;
-  top: calc(var(--vault-edge-inset) + env(safe-area-inset-top)) !important;
-  width: var(--vault-sign-width);
-  max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 32px) !important;
-  min-height: var(--vault-sign-height);
-  padding: 0 14px !important;
-  box-sizing: border-box;
-  border: 2px solid var(--vault-ink) !important;
-  border-image: none !important;
-  border-radius: 13px !important;
-  background: var(--vault-frame-bg) !important;
-  box-shadow: var(--vault-frame-shadow) !important;
-  font: 600 18px/1.35 var(--vault-font) !important;
-  text-align: start;
+.nametag .vault-carrier {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  translate: -50% 0;
+  line-height: 0;
 }
-html body.vault-ui #hint#hint::before {
-  display: block;
-  top: -7px;
-  left: calc(50% - 6px);
-  height: 12px;
-  width: 12px;
-  border-radius: 0;
-  background: linear-gradient(135deg, var(--vault-cream), var(--vault-sun) 32%, var(--vault-brass) 34%);
-}
-html body.vault-ui #hint#hint::after { display: none; }
-html body.vault-ui #hint#hint .hTxt { display: block; overflow: visible; text-wrap: wrap; }
-html body.vault-ui #hint#hint.hasIcon .vault-sign-icon { visibility: hidden; }
-html body.vault-ui #hint#hint:empty,
-html body.vault-ui #hint#hint[style*="opacity: 0"] { display: none !important; }
-body.vault-ui:has(#bossbar:not([hidden])) #hint#hint { visibility: hidden; }
+.nametag .vault-carrier .vault-icon { width: var(--vault-key-emblem); height: var(--vault-key-emblem); }
 
-.vault-toast {
-  position: fixed;
-  z-index: 8;
-  inset: min(var(--vault-toast-center), 64dvh) auto auto 50%;
-  translate: -50% -50%;
-  display: grid;
-  grid-template-columns: var(--vault-emblem) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--vault-emblem-gap);
-  width: var(--vault-toast-width);
-  min-height: var(--vault-toast-height);
-  max-width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 32px);
-  padding: 0 14px;
-  font: 600 18px/1.35 var(--vault-font);
-  color: var(--vault-ink);
-  pointer-events: none;
+/* Pocket journal. The hero's border box supplies the entire dock geometry. */
+html body.vault-ui #hint#hint,
+.vault-ui .journal-bubble[hidden],
+body.vault-ui:is(.talking,.victorious,:has(dialog[open],#bossIntro:not([hidden]),.bonebud-dialogue,.mm-root[data-s="full"])) :is(.journal,.journal-bubble) {
+  display:none !important;
 }
-.vault-toast[data-kind="dunKey"] .vault-icon { filter: drop-shadow(0 0 6px var(--vault-sun)); }
-.vault-ui:has(dialog[open], #bossIntro:not([hidden])) :is(.vault-toast, .explore-hud) { visibility: hidden; }
+.vault-ui :is(.journal,.journal-bubble) {
+  --wood:#693913;
+  --accent:var(--vault-sun);
+  --size:var(--vault-quest-font);
+  --medal:var(--vault-quest-medal);
+  --hand:var(--vault-quest-hand);
+  --label:var(--vault-quest-label);
+  --count:var(--vault-quest-count);
+  --socket:var(--vault-quest-socket);
+  --socket-h:var(--vault-quest-socket-height);
+  position:fixed;
+  z-index:7;
+  box-sizing:border-box;
+  border:3px solid var(--vault-ink);
+  border-radius:17px;
+  color:var(--vault-ink);
+  background:var(--vault-cream);
+  box-shadow:inset 0 0 0 3px var(--vault-oak),0 4px var(--wood),0 6px var(--vault-ink),0 9px 12px #3A1F0855;
+  font:600 18px/1.25 var(--vault-font);
+}
+.vault-ui .journal { container-type:inline-size; pointer-events:none; overflow:hidden; }
+.vault-ui .journal[data-mode="done"] { --accent:var(--vault-leaf); }
+.vault-ui .journal[data-mode="near"] { --accent:#2FB39E; }
+.vault-ui .journal[data-mode="boss"] { --accent:var(--vault-berry); }
+.vault-ui .journal button, .vault-ui .journal-bubble {
+  display:flex; align-items:center; min-height:var(--vault-quest-tap);
+  box-sizing:border-box; cursor:pointer; pointer-events:auto; touch-action:manipulation;
+}
+.vault-ui .journal button {
+  width:100%; background:none; border:0; font:inherit; color:inherit; text-align:start; opacity:1;
+}
+.vault-ui .journal-task { gap:var(--vault-quest-gap); padding:var(--vault-quest-padding) var(--vault-quest-gap); }
+.vault-ui :is(.journal-task,.journal-bubble):disabled { cursor:default; pointer-events:none; }
+.vault-ui .journal[data-mode="fresh"] .journal-task { background:var(--vault-sun); }
+.journal-medal {
+  display:grid; place-items:center; flex:none; width:var(--medal); height:var(--medal);
+  box-sizing:border-box; border-radius:50%; border:3px solid var(--vault-ink); background:var(--accent);
+  box-shadow:inset 0 3px var(--vault-cream),inset 0 -4px #3A1F0838,0 2px var(--wood);
+}
+.journal-medal img { width:86%; height:86%; object-fit:contain; filter:drop-shadow(0 2px 1px #3A1F0866); }
+.journal-copy { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.journal-label { display:block; font-size:var(--label); color:var(--wood); }
+.journal-goal { display:block; font-size:var(--size); line-height:1.35; }
+.vault-ui .journal .explore-hud {
+  justify-content:center; flex-wrap:wrap; gap:var(--vault-quest-socket-gap) var(--vault-quest-footer-gap); padding:3px;
+  background:var(--wood); color:var(--vault-cream); border-top:3px solid var(--vault-brass);
+}
+.vault-progress,.vault-sockets { display:flex; align-items:center; gap:var(--vault-quest-socket-gap); }
+.vault-count { font-size:var(--count); color:var(--vault-sun); font-weight:650; }
+.vault-socket {
+  display:grid; place-items:center; width:var(--socket); height:var(--socket-h); box-sizing:border-box;
+  border:var(--vault-socket-border) solid var(--vault-oak); border-radius:7px; background:var(--vault-ink);
+}
+.vault-found {
+  color:var(--vault-ink); background:var(--vault-sun); border-color:var(--vault-cream);
+  box-shadow:inset 0 -3px #A96D3255;
+}
+.vault-ui button.journal-bubble {
+  gap:8px; padding:6px 18px 6px 7px; border-radius:40px;
+  font-size:var(--size); line-height:1.35; background:var(--vault-sun); white-space:nowrap;
+}
+.journal-bubble img { width:var(--hand); height:var(--hand); }
+.journal-bubble::after {
+  content:""; position:absolute; top:100%; left:50%; transform:translate(-50%,-6px) rotate(45deg);
+  width:16px; height:16px; background:var(--vault-sun); border:solid var(--vault-ink); border-width:0 3px 3px 0;
+}
+.journal-bubble[data-side="left"]::after { left:100%; top:50%; transform:translate(-65%,-50%) rotate(-45deg); }
+.journal-bubble[data-side="right"]::after { left:0; top:50%; transform:translate(-35%,-50%) rotate(135deg); }
+.vault-ui .journal button:focus-visible,.journal-bubble:focus-visible { outline:3px solid #2FB39E; outline-offset:-4px; }
+@media(max-width:1000px),(max-height:480px) {
+  .vault-ui :is(.journal,.journal-bubble) {
+    --size:var(--vault-quest-small-font); --medal:var(--vault-quest-small-medal);
+    --label:var(--vault-quest-small-label); --count:var(--vault-quest-small-count);
+    --hand:var(--vault-quest-small-hand);
+    --socket:var(--vault-quest-small-socket); --socket-h:var(--vault-quest-small-socket-height);
+    font-size:16px;
+  }
+  .vault-ui .journal-task { gap:var(--vault-quest-small-gap); padding:var(--vault-quest-small-padding) var(--vault-quest-small-inset); }
+  .vault-ui .journal .explore-hud { column-gap:var(--vault-quest-small-footer-gap); }
+  .vault-sockets { gap:var(--vault-quest-small-socket-gap); }
+  .vault-ui button.journal-bubble { padding:5px 14px 5px 6px; }
+}
+@container (max-width: 200px) {
+  .vault-ui .journal .journal-task {
+    display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 var(--vault-quest-socket-gap);
+    padding:var(--vault-quest-socket-gap);
+  }
+  .journal-copy { display:contents; }
+  .journal-goal { grid-column:1 / -1; text-align:center; overflow-wrap:anywhere; }
+  .journal-label { overflow-wrap:anywhere; }
+  .journal-medal { width:min(22cqw,var(--medal)); height:min(22cqw,var(--medal)); }
+  .vault-ui .journal .explore-hud { column-gap:var(--vault-quest-small-socket-gap); font-size:var(--vault-quest-small-label); }
+}

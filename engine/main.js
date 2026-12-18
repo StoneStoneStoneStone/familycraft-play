@@ -53,3 +53,24 @@ if (matchMedia('(pointer:coarse)').matches){
     if (document.fullscreenElement) go(); else if (d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).then(go).catch(() => {}); };
   addEventListener('pointerup', lock, { once: true });
 }
+
+// Debug-only, harmless swings for paused third-person screenshots.
+if (window.__g === game) window.__slashPeak = (kind = 'slash') => {
+  const g = game, p = g.player, inv = g.inv;
+  if (!inv.count('sword')) inv.add('sword', 1, true);
+  const slot = inv.slots.findIndex(s => s?.id === 'sword');
+  if (slot < 0) throw Error('Free one inventory slot / กรุณาเว้นช่องเก็บของหนึ่งช่อง');
+  if (slot) inv.swap(slot, 0);
+  inv.select(0);
+  p.cutN = kind === 'slash2' ? 1 : 0;
+  const a = p.beginSwing(kind === 'charged' ? { type:'strike', kind:'strike', level:1 } : { type:'slash' });
+  g.dressing = false;
+  requestAnimationFrame(function check(){
+    if (p.action !== a) return;
+    const trail = g.anim.trail;
+    if (trail?.action === a && a.hit && kind === 'back') trail.impact(true, g.camera);
+    if (trail?.action === a && trail.arc.visible && trail.arcMs >= trail.cfg.wipeMs*(trail.calm ? trail.cfg.calmScale : 1)/2){
+      g.dressing = true;
+    } else requestAnimationFrame(check);
+  });
+};

@@ -1,0 +1,69 @@
+body:is(.victorious,.boss-sulk) > :not(#c,#victory) { visibility:hidden!important; pointer-events:none!important }
+#victory[open] {
+  --u:min(1vh,.5vw);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(3 * var(--u));
+  position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+  padding:0; margin:0; border:0; overflow:hidden; background:transparent; color:#F5E6D3;
+  font:700 max(20px,calc(4.5 * var(--u)))/1.35 Fredoka,Mitr,sans-serif;
+  text-align:center; touch-action:manipulation; cursor:pointer;
+}
+#victory [hidden], #victory[data-beat="death"] > * { display:none!important }
+#victory::backdrop {
+  backdrop-filter:blur(5px) brightness(.57);
+  background:radial-gradient(ellipse,#3a1f081a 20%,#241305ce 92%);
+}
+#victory[data-beat="death"]::backdrop { background:transparent; backdrop-filter:none }
+#victory h1 {
+  margin:0; white-space:nowrap; font:inherit; font-size:max(36px,calc(9 * var(--u))); line-height:1.24;
+  color:#FFC94D; text-shadow:0 4px #3A1F08,0 6px 14px #24130580;
+}
+#victory h1 [lang=en] { color:#F5E6D3 }
+#victory:is([data-beat=banner],[data-beat=chest],[data-beat=open]) h1 {
+  padding:0 .75em .08em; border-radius:1em; background:linear-gradient(#A96D32,#3A1F08);
+  box-shadow:0 0 0 3px #FFC94D,0 7px #3A1F08;
+}
+#victory :is(.v-stage,section,.v-loot,.v-loot > div) { display:flex; align-items:center; justify-content:center }
+#victory .v-stage { position:relative; isolation:isolate; height:calc(56 * var(--u)); width:100%; gap:calc(8 * var(--u)) }
+#victory .v-stage::before {
+  content:""; position:absolute; inset:-15% 0; z-index:-1; pointer-events:none;
+  background:radial-gradient(closest-side,#ffc94da6,transparent),
+    repeating-conic-gradient(#ffc94d50 0deg 8deg,transparent 8deg 20deg);
+  mask-image:radial-gradient(closest-side,black 24%,transparent 100%);
+}
+#victory img { display:block; object-fit:contain; filter:drop-shadow(0 7px 5px #24130555) }
+#victory .v-caption { background:#3a1f08ed; padding:.28em 1em; border-radius:2em; white-space:nowrap }
+#victory :is(.v-boss,.v-chest) { height:94%; max-width:94% }
+#victory .v-chest { position:relative; aspect-ratio:1 }
+#victory .v-chest img { position:absolute; inset:0; width:100%; height:100% }
+#victory .v-chest img:first-child { clip-path:polygon(0 45%,25% 42%,50% 40%,75% 42%,100% 45%,100% 100%,0 100%) }
+#victory .v-chest img:last-child { clip-path:polygon(0 0,100% 0,100% 46%,75% 43%,50% 41%,25% 43%,0 46%) }
+#victory[data-beat=chest] .v-chest img:last-child { transform:translateY(31%) scaleY(.8) }
+#victory .v-loot { gap:calc(3 * var(--u)) }
+#victory .v-loot > div { flex-direction:column; gap:calc(2 * var(--u)) }
+#victory .v-loot img { width:calc(26 * var(--u)); height:calc(26 * var(--u)) }
+#victory .v-loot b { font-size:1.32em; line-height:1.3; border-radius:2em; color:#3A1F08; background:#F5E6D3; padding:0 .55em; border:3px solid #A96D32 }
+#victory .v-card {
+  position:relative; height:84%; aspect-ratio:5/7; transform:rotate(6deg); border-radius:7% / 5%;
+  box-shadow:0 0 0 2px #FFC94D,0 0 26px #ffc94d88; overflow:hidden;
+}
+#victory .v-card img { width:100%; height:100%; object-fit:cover }
+#victory .v-card:not(.v-shine) img:last-child, #victory .v-shine img:first-child { display:none }
+#victory .v-shine::after {
+  content:""; position:absolute; inset:0; background:linear-gradient(125deg,transparent 39%,#fff8d980 49%,transparent 58%);
+  animation:victory-shine var(--flip) ease-out both;
+}
+@keyframes victory-shine { from { transform:translateX(-105%) } to { transform:translateX(105%) } }
+#victory.v-front { flex-direction:row; gap:calc(7 * var(--u)) }
+#victory.v-front .v-stage { height:calc(80 * var(--u)); width:calc(68 * var(--u)) }
+#victory.v-front .v-card { height:100%; transform:none }
+#victory section { flex-direction:column; gap:calc(5 * var(--u)) }
+#victory section h1 span { display:block }
+#victory button {
+  font:inherit; color:#3A1F08; padding:0 1.35em; min-height:max(56px,calc(12 * var(--u)));
+  border:3px solid #3A1F08; border-radius:2em; background:#FFC94D; cursor:pointer;
+  box-shadow:inset 0 4px #ffe9a3,inset 0 -5px #e59a32,0 5px #A96D32,0 8px #3A1F08;
+}
+#victory button:active { transform:translateY(3px) }
+#victory[data-beat=continue]:not(.v-front) .v-loot { gap:calc(13 * var(--u)) }
+#victory[data-beat=continue]:not(.v-front) .v-stage { height:calc(45 * var(--u)) }
+@media (prefers-reduced-motion:reduce) { #victory .v-shine::after { animation:none; opacity:0 } }

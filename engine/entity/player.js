@@ -497,7 +497,7 @@ export class Player {
     }
     if (a.effect === 'dig'){ this.digStrike(a); return; }
     if (a.effect === 'legacyDig'){ this.legacyDigContact(a); return; }
-    if (a.boss){ a.boss = false; const boss = g.room.boss; if (boss && this.bossInReach(boss, a.melee.reach) && boss.hitFrom(a.melee.dmg, { x: this.body.x, z: this.body.z }, 'me', g.inv.item.backBonus || 1).dmg) this.wearTool(); }
+    if (a.boss){ a.boss = false; const boss = g.room.boss; if (boss && this.bossInReach(boss, a.melee.reach) && (a.bossHit = boss.hitFrom(a.melee.dmg, { x: this.body.x, z: this.body.z }, 'me', g.inv.item.backBonus || 1)).dmg){ this.wearTool(); if (g.inv.item.kind === 'sword') g.swordFx.hit(new THREE.Vector3((this.body.x + boss.x) / 2, this.body.y + 1.1, (this.body.z + boss.z) / 2), toolTier(g.inv.item), !!(a.crit || a.bossHit.back), 'boss'); } }   /* the owner's sword 'โช๊ะ' cut + cut line on the boss too, the boss's punch take plays under it (owner 2026-12-18) */
     if (a.mobs){ const L = a.mobs; a.mobs = null; for (const m of L) this.strike({ ...a, mob: m }); return; }   /* sword spin: everything around is hit */
     if (a.type === 'eat'){ const s = g.inv.slots[g.inv.sel]; if (s && s.id === a.food.id){ g.inv.takeSel(); this.heal(a.food.food.heal); if (a.food.food.buff) this.setBuff(a.food.food.buff); g.track('item_use', { item: a.food.id, effect: 'heal', amount: a.food.food.heal }); } return; }
     const m = a.mob; if (!m || m.dead) return; if (a.id && Math.hypot(m.body.x - this.body.x, m.body.z - this.body.z) > (a.melee.reach || 1.5) + .6) return;   /* it got away before the blow landed */ const pos = new THREE.Vector3(m.body.x, m.body.y + .5, m.body.z);
@@ -532,6 +532,7 @@ export class Player {
     if (this.seatSpot) this.stand(); this.hp -= n; this.action = { type: 'hurt', t: 0, dur: .35, at: 9 };
     if (from){ const d = Math.hypot(this.body.x - from.x, this.body.z - from.z) || 1; this.body.kx = (this.body.x - from.x) / d * 6; this.body.kz = (this.body.z - from.z) / d * 6; this.body.vy = 4.5; }
     g.sound.play('hurt'); g.cam.shake = .5; g.hud.hurt(); g.floaters.add(new THREE.Vector3(this.body.x, this.body.y + 1.7, this.body.z), '-' + n, 'hurt', .9 + Math.min(n, 6) * .12); g.track('hurt', { cause, amount: n, hp: Math.max(0, this.hp) });
+    if (g.room.fight === 'on') g.room.boss?.playerHurt?.(this.hp);
     if (this.hp <= 0){
       if (g.rules.balloon && g.room.balloon) return g.room.balloon(g, this);
       g.track('respawn', { cause }); this.hp = this.maxHp; this.spawn(...g.room.spawn); this.shieldT = TUNING.night.respawnShield; this.safe = Math.max(this.safe || 0, TUNING.night.respawnShield);   /* night hunters: a few seconds' peace after getting up (owner 2026-12-16) */ g.hud.say(g.t('rest'), 3000); }
@@ -609,6 +610,7 @@ export class Player {
     if (!hold) g.anim.update(dt, { model: this.model, speed: this.speed, phase: this.phase, ground: b.ground, vy: b.vy, action: this.seatSpot ? this.sitPose : this.action || this.sitPose, hold: sw ? sw.itemId : g.holding(), face: this.face, t, hideHeld: first || this.action?.type === 'lift' });
     this.liftFollow(); this.pickFollow(); this.cutFollow(dt);
     if (contact){ sw.hit = true; if (sw.effect !== 'none') this.strike(sw); }   /* the pose above is the contact pose: the hit lands now */
+    if (contact && sw.crit && g.anim.trail?.action === sw) g.anim.trail.impact(false);
     if (done) this.finishSwing(sw);
     this.feet(dt);
   }

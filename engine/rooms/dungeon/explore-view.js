@@ -1,4 +1,3 @@
-import { vaultIcon } from './vault-ui.js';
 import { i18n } from '../../core/i18n.js';
 import { EXPLORE } from './explore-data.js';
 import { SIZE } from './layout.js';
@@ -63,19 +62,15 @@ function optionContent(el, option){
 export class ExploreView {
   constructor(explore){
     this.explore = explore;
-    this.target = button('', () => explore.activate(explore.target), 'explore-target');
-    this.target.hidden = true;
     this.hud = button('', () => { if (!explore.blocked()) this.show('clues'); }, 'explore-hud');
     this.dialog = node('dialog', '', 'explore-dialog');
-    this.hud.classList.add('vault-frame');
     this.dialog.classList.add('vault-frame');
     this.dialog.setAttribute('aria-labelledby', 'explore-title');
     this.dialog.addEventListener('cancel', e => { e.preventDefault(); explore.close(); });
     this.dialog.addEventListener('close', () => { if (!this.dialog.open && this.mode) explore.close(); });
     this.dialog.addEventListener('pointerdown', e => e.stopPropagation());
-    this.target.addEventListener('pointerdown', e => e.stopPropagation());
     this.hud.addEventListener('pointerdown', e => e.stopPropagation());
-    document.body.append(this.target, this.hud, this.dialog);
+    document.body.append(this.dialog);
   }
   show(mode, spot){
     this.mode = mode;
@@ -106,22 +101,17 @@ export class ExploreView {
     const found = this.explore.snapshot?.found || [];
     const clues = this.explore.door?.clues || [];
     const count = found.length + '/' + EXPLORE.interactables.length;
-    const compass = node('span', '', 'vault-compass');
-    compass.innerHTML = vaultIcon('compass');
     const progress = node('span', '', 'vault-progress');
-    progress.append(node('span', words('สำรวจแล้ว ', 'Explored ')), node('b', count, 'vault-count'));
+    progress.append(node('span', words('สำรวจ ', 'Explored ')), node('b', count, 'vault-count'));
     const sockets = node('span', '', 'vault-sockets');
     sockets.setAttribute('aria-hidden', 'true');
     sockets.append(...door.clues.map((_, i) => {
       const socket = node('span', String(i + 1), 'vault-socket');
-      if (clues[i]){
-        socket.classList.add('vault-found');
-        socket.insertAdjacentHTML('beforeend', vaultIcon('check'));
-      }
+      if (clues[i]) socket.classList.add('vault-found');
       return socket;
     }));
-    this.hud.replaceChildren(compass, progress, sockets);
-    this.hud.setAttribute('aria-label', words('สำรวจแล้ว ', 'Explored ') + count + ' · ' + words('ดูเบาะแส', 'View clues'));
+    this.hud.replaceChildren(progress, sockets);
+    this.hud.setAttribute('aria-label', words('สำรวจ ', 'Explored ') + count + ' · ' + words('ดูเบาะแส', 'View clues'));
   }
   render(){
     this.updateHud();
@@ -141,6 +131,7 @@ export class ExploreView {
     if (spot) body = this.renderSpot(content, spot);
     else if (this.map !== null) this.renderMap(content);
     else {
+      if (!isCode) content.append(node('p', this.explore.room.journal.detail));
       this.renderClues(content);
       if (isCode) this.renderCode(content);
       else if (this.explore.lease !== null) content.append(button(words('กลับไปกรอกรหัส', 'Back to the code'), () => {

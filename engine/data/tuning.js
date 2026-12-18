@@ -17,6 +17,8 @@ export function gearMobDefaults(kind){
 }
 
 export const TUNING = {
+  victory: { cameraMs: 600, bannerDelayMs: 1200, bannerRiseMs: 240, bannerMs: 1400, chestDropMs: 420, lidMs: 300, lootMs: 500, cardBackMs: 900, flipMs: 600, victoryCheerMs: 1667 },
+  bossMotion: { coilMs: 1100, spinLeadMs: 200, drawMs: 1300, crouchMs: 600, landMs: 500, sitMs: 400, standMs: 433, recoilMs: 260, backHitMs: 380, blendMs: 120, recoilInMs: 60, recoilOutMs: 90, landBlendMs: 80, recoverMs: 150, poseBlendMs: 160 },
   dungeonLoot: { propHits: 2, emptyChance: .45, coinChance: .35, appleChance: .12, coinMin: 1, coinMax: 3, gelShare: .5, creamMix: .15, stoneMix: .20, woodGlow: .035, rimRange: 2.4, rimGlow: .12, propReach: 1.65, propHitHeight: 1.35, remoteReachPad: .5, wobbleSec: .24, wobbleSize: .16, chunkCount: 8, chunkSize: .65, chunkSec: .8, lootLift: .5 },
   gear: { handAtk: 1, damageFloor: 1, atkCap: 99, atkBarMax: 12, defCap: 10, defPerPoint: 1, dodgeCap: .20, speedCap: 1.25, staBonusCap: 50, lukCap: 10, critPerLuck: .01, critCap: .45, rarePerLuck: .01, rareCap: .10, doublePerLuck: .02, doubleCap: .20, hotbarSlots: 8, bagSlots: 22, bagBonusCap: 12, mobContactAtk: 1, guestMobDamageCap: 5, hurtCooldownSec: 1.1 },
   gearItems: { explorer: { sta: 5 }, explorer_fern: { luk: 1 }, explorer_sky: { critChance: .03 }, acorn_vest: { def: 1 }, duckling_shield: { def: 1 }, sprout_shorts: { dodge: .05 }, puddle_boots: { spd: .08 }, honey_pin: { luk: 2 }, oat_charm: { sta: 10 }, toast_pack: { bagExtra: 4 } },
@@ -97,7 +99,7 @@ export const TUNING = {
       hand: { punch: { durationSec: .3, impactSec: .12, sourceStartSec: 0, sourceContactSec: .192, sourceEndSec: .48 }, legacy: { contactPhase: .54, sourceStartSec: 0, sourceContactSec: 0, sourceEndSec: .7 }, pick: { durationSec: .3, impactSec: .17, sourceStartSec: 0, sourceContactSec: .167, sourceEndSec: 0 } },
       sickle: { reap: { durationSec: .5, impactSec: .26, sourceStartSec: 0, sourceContactSec: .24, sourceEndSec: 0 } },   /* crop harvest (2026-12-17): the hand pull (FC_Pick, hands rise at .167 s) and the sickle sweep (FC_Sickle, blade crosses the front at .240 s), measured on the Blender keys */
       air: { sourceContactSec: .28 } } },
-  swordFx: { trailMs: 200, trailLead: 1.2, trailAfterMs: 50, trailMinStep: .03, trailSweepCos: .5, trailGain: 1.25, trailOpacity: .8, size: 1.4, stopMs: 32, sparks: 5, sparksCrit: 8, sliceVol: .9, steelVol: .35, chopVol: .5 },   /* sword trail + hit (engine/fx/sword-fx.js, owner pick B 2026-12-09): how long the crescent trail lasts (ms), how far before contact it starts (x trailMs, so the wind-up is left out), how long after contact it keeps drawing (ms), smallest blade-tip move that adds to the trail (blocks; stops wobble zig-zags), how sideways the blade must sweep on screen to draw (cosine: 0 = only straight across, 1 = anything; stabs draw nothing), its strength, how see-through it is (0..1, lower = softer), size of the hit cut line/ring, freeze on a normal hit (ms; a crit uses crit.stopMs), spark streaks normal/crit. Sounds on contact (owner 2026-12-09 'ฟันโช๊ะๆ'): sliceVol the blade cut, steelVol the steel shimmer of metal swords, chopVol the wooden chop of wood/stone/bone swords. */
+  swordFx: { trailMs: 200, trailLead: 1.2, trailAfterMs: 50, trailMinStep: .03, trailSweepCos: .5, trailGain: 1.25, trailOpacity: .8, size: 1.4, stopMs: 32, sparks: 5, sparksCrit: 8, sliceVol: .9, mobCutVol: 1, critCutVol: 1.1, swingVol: .9, steelVol: .35, chopVol: .5 },   /* sword trail + hit (engine/fx/sword-fx.js, owner pick B 2026-12-09): how long the crescent trail lasts (ms), how far before contact it starts (x trailMs, so the wind-up is left out), how long after contact it keeps drawing (ms), smallest blade-tip move that adds to the trail (blocks; stops wobble zig-zags), how sideways the blade must sweep on screen to draw (cosine: 0 = only straight across, 1 = anything; stabs draw nothing), its strength, how see-through it is (0..1, lower = softer), size of the hit cut line/ring, freeze on a normal hit (ms; a crit uses crit.stopMs), spark streaks normal/crit. Sounds on contact (owner 2026-12-09 'ฟันโช๊ะๆ'): sliceVol the blade cut, steelVol the steel shimmer of metal swords, chopVol the wooden chop of wood/stone/bone swords. */
   blockedSfx: { clangVol: .9, thudVol: .8, blockVol: .5, sparks: 5, shake: .12, everyMs: 300 },   /* a dig that can't break what it hits (bedrock, paths, boat deck, locked ground; owner 2026-12-09): how loud the tool's clang is (metal tools), thudVol = the soft thud for hands, wood and stone tools (owner 2026-12-16), the block's own knock (metal tools only) under it, sparks, camera shake, and the shortest gap between two clangs (ms) */
   hitSfx: { bone: 1, soft: 1, squish: 1, shell: 1, leaf: 1, moss: 1, ice: 1, pitchVar: .07, critPitch: 1.12, critSting: 1, critThump: 1, bossPitch: .85 },   /* weapon-hit sounds by critter kind (engine/fx/fx.js HIT_BY_KIND): loudness of each (1 = normal), random pitch wobble (.07 = up to 7% either way), a critical plays its hit this much higher plus a sting and a thump (loudness), the boss's bone hit is this much lower */
   lava: { flow: .7, fallSpeed: 1.4, glow: 1.1, crust: .85, sink: .15, slope: .06 },   /* the liquid lava on the volcano (engine/world/lava.js, owner 2026-12-09, the Minecraft way): how fast it runs down the stream (blocks a second), how fast it pours down the steps, how much each cell leans toward the next drop (slope, blocks), how bright it glows, how much dark crust floats on it (0 = none), how far below the edge of its channel the surface sits */
@@ -157,6 +159,7 @@ export const TUNING = {
   dungeonRoom: { fillLight: 1.25, brazierLight: 24, reach: 1.35, loadingFogNear: 12, loadingFogFar: 30 },   // dungeon ambient light, brazier light and interaction radius
   dungeonExplore: { reach: 1.35, hintAfterTries: 2, assistAfterTries: 3 },
   dungeonKeySpot: { plateReach: .43, plateFootHeight: .24, plateDrop: .06, pressSec: .3, splitSec: .5, riseSec: .8, glideSec: 1.4,
+    leverSwingSec: .25, platePulseSec: 1.6, plateGlowOpacity: .72,
     splitDistance: .42, riseHeight: 1.38, broadsideYaw: -.55, seamGlow: .65, placeRate: .92, placeVolume: .35,
     seamStartHz: 330, seamEndHz: 600, seamToneSec: .26, seamVolume: .08 },
   dungeonFx: { fogNear: 3, fogFar: 16, mistCount: 10, mistOpacity: .09, emberCount: 4, emberSize: .062, mistDrift: .32, puffInterval: .18, puffLife: .5, puffMax: 40, puffSize: .15, puffRise: .25, puffTrail: .22, emberRise: .72, flameFlicker: .12, fireLight: 16, fireLightOut: .45, fireLightLift: .2, fireLightRange: 6, fireLightFade: .18, mobSoundGapMs: 125, warningMusic: .76, heavyFreezeMs: 50, bossFlashMs: 80, heavyShake: .35, heavyVibrateMs: 12, hurtVibrateMs: 20, vibrateGapMs: 250, caveVolume: .052, fireVolume: .034, windVolume: .022, dripVolume: .027, dripMinSec: 2, dripMaxSec: 6, ambientFadeSec: .25, introAmbient: .45, friendStepRange: 8, keyHeight: .6, keyBob: .08, keyBobSec: 1.6, keySpin: .7, keyFlySec: .4, keyArc: .45, keyBeltHeight: .62, keyHudPopMs: 230 },
@@ -168,14 +171,159 @@ export const TUNING = {
      low* = the "Low" quality (phones): largest filter radius, share of leaves and motes kept, shadow picture size in pixels */
   soft: { filter: .7, toon: .8, cloud: .6, air: .6, glow: .6, radius: 3, charRim: .5, charWarm: .4, charSat: .5, band: .55, hemiBoost: .1, sunBoost: 0, lowRadius: 2, lowAir: .55, lowShadow: 1024, grassN: 320, puffN: 120, bushN: 45, lowGrass: .4 }
 };
+TUNING.bossPunch = {
+  comboStep: .055,
+  pitchJitter: .025,   /* owner 2026-12-18: one tone sounded dull and samey; 5 different punch takes, a bit more pitch wobble (kept under half the combo step so combos still rise) */
+  clackVol: 1.8,
+  crackSec: .045,
+  crackHz: 3600,
+  crackVol: 1.25,
+  punchHz: 90,
+  punchEndHz: 60,
+  punchSec: .11,
+  punchVol: .95,
+  heavyVol: 1.45,
+  tingVol: .85,
+  rattleCount: 4,
+  rattleRate: .85,
+  rattleRise: .85,
+  rattleVol: .68,
+  windRate: .72,
+  windVol: .95,
+  swirlVol: 1.55,
+  swooshVol: .9,
+  returnRate: 1.28,
+  swirlDelay: .18,
+  stompRate: .72,
+  stompVol: 1.6,
+  boomHz: 115,
+  boomEndHz: 38,
+  boomSec: .5,
+  boomVol: 1.35,
+  rumbleSec: .65,
+  rumbleHz: 155,
+  rumbleVol: 2,
+  throwVol: 1.55,
+  whistleHz: 780,
+  whistleEndHz: 1610,
+  whistleSec: .33,
+  whistleVol: .35,
+  hurtTakeVol: 1.35,
+  thudHz: 155,
+  thudEndHz: 48,
+  thudSec: .21,
+  thudVol: 1.05,
+  lastVol: 1.65,
+  hitVol: .8,      /* owner 2026-12-17: arcade 'โช๊ะ' takes (audio/sfx/boss-hit-*), no wooden bone clack */
+  critVol: 2,
+  windTakeVol: 1.5,
+  stompTakeVol: 2,
+  playerHurtVol: 1.8,
+  hurtFlashMs: 250,
+  hurtKick: .32,
+  lastKick: .52,
+  duckGain: .5,
+  duckSec: .015,
+  rimPower: 2.4,
+  rimRange: 3,
+  rimHeight: 1.65,
+  rimBehind: 1,
+};
+TUNING.combatFx = {
+  chainMs: 900,
+  badgeCap: 3,
+  halfHp: .5,
+  lowHp: .2,
+  jokeMs: 2500,
+  jokeGapMs: 5000,
+  hitJokeGapMs: 7000,
+  clearancePx: 8,
+  mergeMs: 120,
+  maxNumbers: 2,
+  stopMs: 32,
+  heavyStopMs: 50,
+  creamFlashMs: 80,
+  recoilNormal: .08,
+  recoilHeavy: .16,
+  leanNormal: 5,
+  leanHeavy: 10,
+  recoilOutMs: 60,
+  reboundDeg: 2,
+  settleNormalMs: 260,
+  settleHeavyMs: 380,
+  punchScale: 1.35,
+  punchMs: 105,
+  riseVh: 9,
+  numberMs: 620,
+  critMs: 780,
+  fadeMs: 160,
+  chipCount: 4,
+  heavyChipCount: 8,
+  chipFanVh: 7,
+  heavyFanVh: 11,
+  chipMs: 380,
+  dustCount: 3,
+  heavyDustCount: 5,
+  dustScale: 1.6,
+  dustMs: 300,
+  sparkMs: 100,
+  burstVh: 19,
+  critBurstVh: 27,
+  burstMs: 180,
+  localShakePx: 3,
+  localShakeMs: 80,
+  trailHoldMs: 160,
+  trailCatchMs: 420,
+  shellStartPx: 4,
+  shellReturnPx: 2,
+  shellTurnMs: 45,
+  shellEndMs: 110,
+  eyeMs: 120,
+  smokeCount: 6,
+  smokeMs: 900,
+  smokeRiseVh: 12,
+  lowSmokeAlpha: .25,
+  roarMs: 650,
+  pushFraction: .06,
+  pushInMs: 180,
+  pushHoldMs: 120,
+  pushOutMs: 360,
+  shoulderDeg: 3,
+  breathMs: 720,
+  jointDeg: 8,
+  jointMs: 240,
+  breathCount: 3,
+  exhaleMs: 420,
+  bossPreview: 1,
+  spinBoundaryMs: 1600,
+  crackExpandMs: 140,
+  crackMs: 480,
+  stompDustCount: 10,
+  windTurnMs: 360,
+  boneSamples: 6,
+  boneSampleMs: 20,
+  boneTrailMs: 120,
+};
+
+Object.assign(TUNING.dungeonLoot, { emptyChance: .15, emptyCap: .2, coinChance: .45, ropeChance: .03, gelShare: .4 });
 TUNING.dungeonFx.keyHudSize = 36;
 Object.assign(TUNING.dungeonFx, { fireLight: 9, fireLightRange: 4.5 });
 TUNING.dungeonRoom.brazierLight = 9;
 TUNING.dungeonFx.floorWarn = 0;   // red floor warnings (monster rush strips, boss bone lane, red arena runes): 0 = hidden until the GPT art pass lands (owner 2026-12-09)
 TUNING.dungeonLight = { ambientScale: .42, hemiScale: .5, hemiSky: '#A7C0C5', hemiGround: '#574436', torchColor: '#FFB66B', torchIntensity: 12, torchDistance: 4.5, brazierIntensity: 6, heroFill: .8, heroFillToCamera: 1.2, heroFillDistance: 3, stoneTint: 1, stoneUpper: '#777069', stoneBody: '#625B53', stoneJoint: '#4A443E', floorJoint: '#4E5254', torchDecay: 2, torchFlicker: .05, fogColor: '#292E2D', goldColor: '#FFC94D', goldGlow: .22, runeColor: '#FFD47A', runeGlow: .55 };
 TUNING.dungeonUi = { signWidth: 360, signHeight: 56, chipWidth: 220, chipHeight: 52, chipTop: 116, hpWidth: 328, hpHeight: 12, hpTrailMs: 450, toastWidth: 312, toastHeight: 56, toastCenter: 396, toastMs: 2300, keyToastMs: 2000, keyWidth: 96, keyHeight: 48, keyGap: 8, introWidth: 432, introHeight: 112, spotWidth: 560, spotHeight: 240, spotArt: 144, codeWidth: 864, codeHeight: 368, rewardWidth: 568, rewardHeight: 344, rewardStage: 152, edgeInset: 16, emblem: 32, emblemGap: 12, chipEmblem: 28, keyEmblem: 28, introEmblem: 64, hpName: 22, introSubtitle: 18, socketSize: 22, socketBorder: 2, modalPadding: 20, spotHeader: 48, codeHeader: 56, codeInput: 64, actionHeight: 48, rewardHeader: 52 };
+Object.assign(TUNING.dungeonUi, {
+  questGap: 12, questSmallGap: 8, questPadding: 10, questSmallPadding: 7, questSmallInset: 9,
+  questFooterGap: 9, questSmallFooterGap: 6, questSocketGap: 4, questSmallSocketGap: 3,
+  chestAnchor: .5, doorAnchor: 1.5,
+  questNewMs: 2200, questDoneMs: 1800, questRiseMs: 160, questRise: 8, cluePopMs: 240, clueScale: 1.12,
+  bubbleGap: 12, questTap: 56, questFont: 25, questSmallFont: 20, questMedal: 60, questSmallMedal: 46,
+  questHand: 50, questSmallHand: 40, questLabel: 16, questSmallLabel: 14, questCount: 21, questSmallCount: 19,
+  questSocket: 27, questSmallSocket: 23, questSocketHeight: 29, questSmallSocketHeight: 26
+});
 TUNING.bossAura = { on: 1, auraSmokeCountMin: 18, auraSmokeCountMax: 24, auraEmberCountMin: 6, auraEmberCountMax: 8, auraSmokeStartMin: .10, auraSmokeStartMax: .16, auraSmokeEndMin: .22, auraSmokeEndMax: .32, auraSmokeColor: '#4A3830', auraSmokeAlphaMin: .12, auraSmokeAlphaMax: .28, auraSmokeRiseMin: .070, auraSmokeRiseMax: .105, auraRadiusMin: .22, auraRadiusMax: .35, auraEmitterMin: .020, auraEmitterMax: .055, auraSmokeLifeMin: 2.0, auraSmokeLifeMax: 3.0, auraWaist: .40, auraEmberSizeMin: .006, auraEmberSizeMax: .012, auraEmberAlphaMin: .60, auraEmberAlphaMax: .85, auraEmberRiseMin: .11, auraEmberRiseMax: .19, auraEmberLifeMin: .60, auraEmberLifeMax: 1.1, auraTurnMin: 10, auraTurnMax: 20, auraSpread: .025, auraArcCoverage: .74, auraHeightFade: .07, auraAttackAlpha: .40, auraDimSec: .18 };
-TUNING.bossTalk = { lineSec: 2.5, speechCooldown: 5, hitCooldown: 7, pendingSec: 1.5, springHp: .25, maxSprings: 2, coinBonus: 5 };
+TUNING.bossKO = { rescueWindowSec: 8 };
+TUNING.bossTalk = { lineSec: 2.5, voiceMaxSec: 8, afterVoiceSec: 1.5, speechCooldown: 5, hitCooldown: 7, pendingSec: 1.5, springHp: .25, maxSprings: 2, coinBonus: 5 };
 Object.assign(TUNING.bossTalk, { voicePitch: 1.3, voiceRate: .95, badgePopMs: 180 });
 Object.assign(TUNING.bossAura, { auraSmokeStartMin: .07, auraSmokeStartMax: .11, auraSmokeEndMin: .14, auraSmokeEndMax: .19, auraSmokeAlphaMin: .08, auraSmokeAlphaMax: .16, auraSmokeRiseMin: .025, auraSmokeRiseMax: .045, auraBodyGap: .15, auraWaist: .17, auraHeightFade: .04 });
 if (KINDS.bonelet){ KINDS.bonelet.hp = TUNING.boss.minionHp; KINDS.bonelet.speed = TUNING.bossFx.minionSpeed; }   /* boss minions read the boss numbers (kept here: things.js cannot read TUNING while loading) */
@@ -253,3 +401,7 @@ export async function loadData(){
   const row = await online; if (row){ apply(row.data); dataSource = 'online #' + row.id; }
   const t = store.get('fc-data-try', null); if (t) apply(t);
 }
+Object.assign(TUNING.bossAura, { smokeOn: 0 }); Object.assign(TUNING.bossFx, { lightShaft: 0, runeInFight: 0 });   /* owner 2026-12-16: muddy smoke dots over the boss and the grey light cone looked blurry/blocky; 1 = show again */
+TUNING.slashTrail = { samples:10, lifeMs:160, leadMs:100, followMs:85, legacyContactMs:200, width:.6, opacity:1, heavyScale:1.3, echoGap:.08, echoWidth:.12, inkWidth:.045, creamWidth:.23, brassWidth:.09, calmScale:.6, calmOpacity:.45, rayMs:120, rayLength:.32, rayWidth:.035, rayGap:.08 };
+TUNING.slashTrail = { ...TUNING.slashTrail, sweepDeg:150, tiltDeg:20, diagonalDeg:45, radius:1.25, chargedRadius:1.6, thickness:.32, parallelGap:.18, parallelWidth:.35, forward:.35, chest:.58, wipeMs:80, holdMs:40, fadeMs:130, expand:1.12, arcOpacity:.95, calmOpacity:.6, screenArea:.055, rayMs:140, rayLength:.62, rayWidth:.11, rayGap:.18, burstTravel:.28, starRadius:.24, starInset:.32, outline:.016 };
+TUNING.slashTrail = { ...TUNING.slashTrail, on:0, radiusHeights:1.8, chargedScale:1.3, maxRadius:.22, outlinePx:2.5, arcOpacity:1 }; delete TUNING.slashTrail.screenArea;
