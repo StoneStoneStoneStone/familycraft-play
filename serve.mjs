@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +(process.env.PORT || 8787);
@@ -41,13 +42,20 @@ const server = http.createServer((req, res) => {
 
   if (room && req.method === 'GET') {
     const code = room[1], id = (u.searchParams.get('id') || '').replace(/[^A-Z]/g, '').slice(0, 16);
+    /* each device gets a secret key for its posts, and a name already in the room cannot be taken by a second device: the relay, not the sender,
+       says who a message is from (economy fix review 2026-12-20: a page could post as the host and pay itself) */
+    /* a reconnect from the same page (same private key) replaces its old line; another page asking for that name is refused */
+    const key = (u.searchParams.get('key') || '').slice(0, 64), old = [...(rooms.get(code) || [])].find(c => c.id === id);
+    if (!id || !key || (old && old.key !== key)) { res.writeHead(409); return res.end(); }
+    if (old) { rooms.get(code).delete(old); old.gone = true; try { old.res.end(); } catch (e) {} }
+    const tok = crypto.randomBytes(16).toString('hex');
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive', 'x-accel-buffering': 'no' });
-    res.write(':ok\n\n');
-    const c = { res, id }, set = rooms.get(code) || new Set();
+    res.write(':ok\n\n'); res.write('event: tok\ndata: ' + tok + '\n\n');
+    const c = { res, id, tok, key }, set = rooms.get(code) || new Set();
     set.add(c); rooms.set(code, set);
     const keep = setInterval(() => res.write(':k\n\n'), 20000);
     req.on('close', () => {
-      clearInterval(keep); set.delete(c);
+      clearInterval(keep); set.delete(c); if (c.gone) return;   /* replaced by its own reconnect: no goodbye */
       if (!set.size) rooms.delete(code); else if (id) cast(code, JSON.stringify({ k: 'bye', f: id }));
     });
     return;
@@ -60,7 +68,10 @@ const server = http.createServer((req, res) => {
       let msg;
       try { msg = JSON.parse(body); } catch (e) { res.writeHead(400); return res.end(); }
       if (!msg || typeof msg !== 'object') { res.writeHead(400); return res.end(); }
-      cast(room[1], JSON.stringify(msg), typeof msg.f === 'string' ? msg.f : '');
+      const tok = req.headers['x-fc-tok'], from = tok && [...(rooms.get(room[1]) || [])].find(c => c.tok === tok);
+      if (!from) { res.writeHead(403); return res.end(); }
+      msg.f = from.id;   /* the sender is the device that owns the key, whatever the message says */
+      cast(room[1], JSON.stringify(msg), from.id);
       res.writeHead(204); res.end();
     });
     return;

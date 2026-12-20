@@ -1,4 +1,5 @@
 import { HOME_SAVE } from './dungeon/rewards.js';
+import { ITEMS } from '../items/items.js';
 import { TUNING } from '../data/tuning.js';
 // Room: the family's home island. Grass on soil on stone, block trees, beaches, stars to find, and
 // critter spawn points that refill after a while. The world is saved, so what the family builds stays.
@@ -153,11 +154,16 @@ export default {
     /* a guest never saves the home: what the mine and the dungeon's crates staged stays in the save until the child is home alone (it was put in the unsaved bag and taken off the save: lost) */
     if (!joining) for (const [id, n] of Object.entries(progress.mineLoot || {})) if (n > 0) pending[id] = (pending[id] || 0) + n;
     if (!joining) for (const [id, n] of Object.entries(progress.dungeonBag || {})) if (n > 0 && ['rope', 'gel', 'seeds'].includes(id)) pending[id] = (pending[id] || 0) + n;   /* the dungeon's crate finds (dungeon/rewards.js stageBag) */
+    this.tradeSettled = !joining;   /* not settled yet (joining a friend): save() keeps the record for the next time home alone */
+    if (joining && progress.guestTrade) for (const [id, n] of Object.entries(progress.guestTrade.take || {})) if (n > 0 && ITEMS[id]) game.inv.remove(id, Math.min(n, game.inv.count(id)));   /* crops already handed in on an earlier visit are not in the bag again */
+    if (!joining && progress.guestTrade){ const L = progress.guestTrade;   /* a friend's boat order, played as a guest (trade-shop.js guestLedger): crops handed in leave, seeds earned arrive */
+      for (const [id, n] of Object.entries(L.take || {})) if (n > 0 && ITEMS[id]) game.inv.remove(id, Math.min(n, game.inv.count(id)));
+      for (const [id, n] of Object.entries(L.add || {})) if (n > 0 && ITEMS[id]) pending[id] = (pending[id] || 0) + n; }
     for (const [id, n] of Object.entries(pending)){
       const added = game.inv.add(id, n);
       if (added < n) this.dungeonLoot[id] = n - added;
     }
-    if (!joining && Object.keys(pending).length) game.saveSoon();
+    if (!joining && (Object.keys(pending).length || progress.guestTrade)) game.saveSoon();
     // places that wait for their islanders (mole, pangolin, frog sites; the rabbit and turtle plot: the robots' tinker yard stands there, see below), the boatyard and the cat shelves: props only, no NPCs yet
     this.sites = TUNING.sites.show ? buildSites(game) : []; this.robotYard = buildRobotYard(game); this.yardSound = createYardSound(game.sound); this.robotYard.onPress = () => this.yardSound.press();   /* the robots' tinker yard replaces the trail arch (owner 2026-12-10) */ this.yard = buildYard(game); this.skull = skullProxy(game); buildCaptainCamp(game);
     this.fishJetty = buildJetty(game); this.platforms = LAYOUT.platforms.map(p => p && buildPlatform(game, p));   /* fishing stop 1's beach jetty and the platforms at stops 2-5 (owner 2026-12-10) */
@@ -412,5 +418,5 @@ export default {
   jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 4), z: W.wx(ez) + .5 }; },   /* the yard shore beside the boat */
   save(game){ const P = game.player;
     return { ...(this.sail && { player: { ...this.jetty(game), hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: -Math.PI / 2 } }), boat: !!this.boatBuilt, walrus: this.walrus?.save() ?? this.saved?.walrus, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
-    dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, day: game.day.d, regrow: this.regrow ? this.regrow.save() : undefined, fruitTrees: this.fruitTrees ? this.fruitTrees.save() : undefined, fruitTreesV1: 1, oreRegrow: this.oreRegrow ? this.oreRegrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, slip3: 1, field3: 1, beach2: 1, minePad: 1, mineRoad: 1, banks1: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), robots: this.robots ? this.robots.save() : (this.saved && this.saved.robots), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade), fishing: this.fishing ? this.fishing.save() : (this.saved && this.saved.fishing) }; }
+    guestTrade: this.tradeSettled ? undefined : store.get(HOME_SAVE)?.guestTrade, dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, day: game.day.d, regrow: this.regrow ? this.regrow.save() : undefined, fruitTrees: this.fruitTrees ? this.fruitTrees.save() : undefined, fruitTreesV1: 1, oreRegrow: this.oreRegrow ? this.oreRegrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, slip3: 1, field3: 1, beach2: 1, minePad: 1, mineRoad: 1, banks1: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), robots: this.robots ? this.robots.save() : (this.saved && this.saved.robots), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade), fishing: this.fishing ? this.fishing.save() : (this.saved && this.saved.fishing) }; }
 };

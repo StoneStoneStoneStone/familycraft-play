@@ -245,3 +245,19 @@
 .crBubble p{margin:0;min-width:0;display:flex;flex-direction:column}
 .crBubble b{font:500 12px/17px 'Mitr',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .crBubble span{font:500 10px/13px 'Fredoka',sans-serif;color:#7A4A22;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* the bait row (owner pick B, 2026-12-20; wood like the hotbar: the plank frame and the slot art of css/wood.css): over the hotbar while a rod is held */
+#baitRow{position:fixed;z-index:5;left:calc((var(--joyW,0px) + 100vw - var(--actW,0px)) / 2);transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));
+  display:none;gap:6px;padding:0 2px;border:12px solid transparent;border-image:url(../img/ui/plank.svg) 22 fill / 12px stretch;
+  filter:drop-shadow(0 4px 0 #2a1404) drop-shadow(0 8px 8px rgba(40,20,5,.3));pointer-events:auto}
+#baitRow.on{display:flex}
+#baitRow .bslot{position:relative;width:44px;height:44px;padding:0;border:0;cursor:pointer;display:grid;place-items:center;
+  background:url(../img/ui/slot.svg) center/100% 100% no-repeat;border-radius:12px;font:700 12px/1.05 var(--fc-font-body,'Prompt',sans-serif);color:var(--fc-paper,#FFF8EC);text-shadow:0 2px 0 #55300f}
+#baitRow .bslot img.pic{width:72%;height:72%;object-fit:contain;pointer-events:none}
+#baitRow .bslot.none span{max-width:40px;text-align:center}
+#baitRow .bslot.on{box-shadow:0 0 0 2px var(--fc-ink,#3A1F08),0 0 0 5px var(--fc-sun,#FFC94D),0 0 0 7px var(--fc-ink,#3A1F08);transform:translateY(-3px)}
+#baitRow .bslot:disabled{opacity:.45;cursor:default}
+#baitRow .bslot b.n{position:absolute;right:-5px;bottom:-6px;min-width:17px;height:17px;padding:0 3px;border-radius:9px;background:var(--fc-ink,#3A1F08);color:#fff;font:700 11px/17px var(--fc-font-head,'Prompt',sans-serif);text-shadow:none}
+@media (max-height:480px){#baitRow{bottom:calc(62px + env(safe-area-inset-bottom));scale:.9;transform-origin:bottom center}}
+body.talking #baitRow{display:none}
+#baitRow.locked .bslot:not(.on){opacity:.45}

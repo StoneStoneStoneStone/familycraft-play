@@ -81,7 +81,8 @@ export async function openTransport(code, id, onMsg){
   if (want !== 'bc' && /^https?:$/.test(location.protocol)){
     try{
       const r = await fetch('fc/ping', { cache: 'no-store' }), j = r.ok ? await r.json() : null;
-      if (j && j.fc){ const url = 'fc/room/' + code, es = new EventSource(url + '?id=' + id);
+      if (j && j.fc){ const url = 'fc/room/' + code, es = new EventSource(url + '?id=' + id + '&key=' + rid(24)); let tok = '';
+        const gotTok = new Promise(ok => es.addEventListener('tok', e => { tok = String(e.data || ''); ok(); }));   /* a reconnect brings a new key: read through tx.tok, never a copy */   /* the relay's key for this device's posts (serve.mjs) */
         es.onmessage = e => {
           try {
             const message = JSON.parse(e.data);
@@ -93,12 +94,13 @@ export async function openTransport(code, id, onMsg){
           } catch (_) {}
         };
         await new Promise((ok, no) => { es.onopen = ok; es.onerror = no; setTimeout(no, 5000); }); es.onerror = null;
+        await Promise.race([gotTok, new Promise((ok, no) => setTimeout(no, 5000))]);
         const post = (message, keepalive) => fetch(url, {
-          method: 'POST', body: JSON.stringify(message), keepalive
+          method: 'POST', body: JSON.stringify(message), keepalive, headers: { 'x-fc-tok': tok }
         });
         const queue = wifiQueue((messages, keepalive) => post(messages.length === 1 ? messages[0] :
           { k: 'batch', f: id, messages }, keepalive));
-        return { via: 'wifi', lan: j.lan || '', send: queue.send,
+        return { via: 'wifi', lan: j.lan || '', get tok(){ return tok; }, send: queue.send,
           unload: () => queue.unload({ k: 'bye', f: id }),
           close: () => es.close() }; }
     }catch(e){}

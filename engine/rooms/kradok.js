@@ -14,6 +14,7 @@
 //   The panel counts as an open panel for fishing (fishing.js panelOpen), so a line in the water reels in for free.
 //   Trading is for a player on their own island: a guest's bag is never saved, so for guests the buttons are off (with a line) and there is no free rod.
 import * as THREE from 'three';
+import { pickBait } from '../ui/bait-row.js';
 import { TUNING } from '../data/tuning.js';
 import { ITEMS } from '../items/items.js';
 import { i18n } from '../core/i18n.js';
@@ -310,7 +311,7 @@ export class KradokShop {
     if (!I.slots.some(s => !s || (s.id === B.item && s.n < max))){ this.say(this.t('kr_full'), null, 'full'); g.sound.play('no'); return false; }
     this.busy = true; const paid = price <= 0 || g.coins.spend(price, 'kradok_' + kind); this.busy = false;   /* no redraw from the coins event: the shaking button stays */
     if (!paid){ this.say(this.t('kr_short', { n: price - g.coins.get() }), null, 'short'); g.sound.play('no'); this.pop('short', '.kPurse'); return false; }
-    this.busy = true; I.add(B.item, 1); this.busy = false; g.sound.play('pop'); g.track('kradok_buy', { bait: kind, price, coins: g.coins.get() });
+    this.busy = true; I.add(B.item, 1); this.busy = false; pickBait(kind); g.sound.play('pop');   /* buying a bait puts it on the hook (bait row, owner pick B 2026-12-20) */ g.track('kradok_buy', { bait: kind, price, coins: g.coins.get() });
     if (this.isOpen){ this.draw(); this.say(this.t('kr_got', { x: this.t('bait_' + kind) }), B.item, 'got'); } return true;
   }
   /* sell n of a fish or an odd find (id 'squid', 'fish_squid', 'boot' or 'junk_boot'): never more than the bag holds; returns how many were sold */

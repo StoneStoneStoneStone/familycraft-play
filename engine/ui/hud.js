@@ -79,7 +79,7 @@ PAINTED.add('bone_bud_bone').add('sword_bone').add('bone').add('bone_meal').add(
 for (const id of ['torch', 'lantern', 'campfire', 'candle']) PAINTED.add(id);   /* the placeable lights, cut from design/mine/img/lights-a.png (owner 2026-12-15) */
 PAINTED.add('fertiliser');   /* the GPT sack icon (crop harvest Task 3) */
 for (const id of ['waterspinach', 'tomato', 'corn', 'corn_wild', 'seeds_waterspinach', 'seeds_tomato', 'seeds_corn']) PAINTED.add(id);
-const PIC = { corn_wild: 'corn' };   /* items that share another item's painted picture */
+const PIC = {};   /* items that share another item's painted picture */
 for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat) PAINTED.add(id);   /* material tier icons, including the watering cans (owner 2026-12-05) */
 for (const [id, it] of Object.entries(ITEMS)) if (it.fish || it.bait || it.junk) PAINTED.add(id);   /* fishing (2026-12-10): the painted fish and bait icons (rods come in through line + mat above) */
 const FISHING = new Set(Object.entries(ITEMS).filter(([, it]) => it.fish || it.bait || it.junk).map(([id]) => id));   /* premium pass (2026-12-10): the bag shows the same clay icon as the shop and the book (img/fishing/items) */
