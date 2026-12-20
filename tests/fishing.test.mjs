@@ -62,7 +62,7 @@ try {
     }; });
   C.castNeedsSpot = await p.evaluate(() => { const g = window.__g, F = T.F(); T.reset(); T.rod(36); T.place(0, -8); g.player.use(); const far = F.state === 'idle' && T.hint() === g.t('fish_far') && F.tapCast() === false;
     T.place(0); g.player.use(); const aim = F.state === 'aim' && F.aimMark.visible; g.player.mineUp(); const ok = aim && F.state === 'cast' && F.bob.visible && !F.aimMark.visible; F.reelIn(); return far && ok; });   /* hold the rod button = aim, lift = cast (owner 2026-12-16) */
-  C.nibbleKeepsBait = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv; T.reset(); T.rod(36); T.place(0); I.add('bait_worm', 2, true);
+  C.nibbleKeepsBait = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv; T.reset(); T.rod(36); T.place(0); I.add('bait_worm', 2, true); localStorage.setItem('fc-bait', '"worm"');
     F.tapCast(); F.skip(.4); const wait = F.state === 'wait', n = F.nibbles.length; F.skip(F.nibbles[0] - F.t + .05); const nib = F.ring.visible && F.nibbles.length === n - 1;
     const pressed = F.tapCast(); return wait && nib && pressed && F.state === 'idle' && I.count('bait_worm') === 2 && T.d() === 36 && !F.bob.visible; });
   C.catchInWindow = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv; T.reset(); T.rod(36); T.place(0); F.tapCast(); window.__ev = []; g.bus.on('fish_catch', e => window.__ev.push(e));
@@ -73,7 +73,7 @@ try {
   C.catchInWindow = C.catchInWindow && await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv; F.skip(.3); F.tapCast();
     return I.count('fish_mackerel') === 1 && F.book().mackerel === 1 && T.d() === 35 && F.state === 'idle' && !document.getElementById('bMine').classList.contains('bite') && F.reveal.active && F.reveal.el.classList.contains('on') && F.reveal.el.textContent.includes('ปลาทู') && window.__ev.length === 1 && window.__ev[0].id === 'mackerel'; });
   if (C.catchInWindow){ await W(400); await p.screenshot({ path: new URL('./out/fishing-catch-card.jpg', import.meta.url).pathname, type: 'jpeg', quality: 85 }); }
-  C.missLate = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv; T.reset(); T.rod(20); T.place(0); I.add('bait_worm', 2, true); F.tapCast(); T.toBite(); F.skip(F.window + .1);
+  C.missLate = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv; T.reset(); T.rod(20); T.place(0); I.add('bait_worm', 2, true); localStorage.setItem('fc-bait', '"worm"'); F.tapCast(); T.toBite(); F.skip(F.window + .1);
     return F.state === 'idle' && I.count('fish_mackerel') === 0 && I.count('bait_worm') === 1 && T.d() === 19 && T.hint() === g.t('fish_miss'); });
   /* Review 1: the bite comes while the bag is full: book +1, "bag full" line, the animal is released, nothing lost or duplicated */
   C.bagFull = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv; T.reset(); const keep = JSON.stringify(I.slots), sel = I.sel; T.rod(20); T.place(0);
@@ -86,7 +86,7 @@ try {
     await new Promise(r => setTimeout(r, 100));
     return I.count('fish_mackerel') === 1 && I.slots[k] === null && I.count('rod_wood') === rods - 1 && document.getElementById('bMine').dataset.kind === 'hand' && F.state === 'idle' && !!T.hint() && g.t('tool_broke').startsWith(T.hint()); });   /* the sign shows the message's first part (main 2026-12-17 made it longer) */
   /* Review 3: switching item, walking away or opening a panel mid-cast reels in, bait kept, no stuck state */
-  C.cancelOnSwitch = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv, tick = () => new Promise(r => setTimeout(r, 400)); T.reset(); const k = T.rod(10);   /* 400 ms: a busy machine runs fewer frames */ T.place(0); I.add('bait_worm', 2, true);
+  C.cancelOnSwitch = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv, tick = () => new Promise(r => setTimeout(r, 400)); T.reset(); const k = T.rod(10);   /* 400 ms: a busy machine runs fewer frames */ T.place(0); I.add('bait_worm', 2, true); localStorage.setItem('fc-bait', '"worm"');
     const r = [];
     F.tapCast(); F.skip(.4); I.select((k + 1) % 8); await tick(); r.push(F.state === 'idle' && !F.bob.visible); I.select(k);
     F.tapCast(); const s1 = F.state; await tick(); const s2 = F.state; T.place(0, -8); await tick(); r.push(F.state === 'idle'); window.__cosS = [s1, s2, F.state, F.spotHere() === F.spot, g.inv.sel, k]; T.place(0);
@@ -95,7 +95,7 @@ try {
     window.__cos = [window.__cosS, r, I.count('bait_worm'), T.d(), I.count('fish_mackerel')]; return r.every(Boolean) && I.count('bait_worm') === 2 && T.d() === 10 && I.count('fish_mackerel') === 0; });
   if (!C.cancelOnSwitch) console.log('cancelOnSwitch', JSON.stringify(await p.evaluate(() => window.__cos)));
   /* Review 4: night starts during the wait: the animal is rolled from the hour at the bite (glow + rnd 0 at sea: day = puffer, night = squid) */
-  C.nightRollAtBite = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv; T.reset(.0); T.rod(30); T.place(0); I.add('bait_glow', 1, true);
+  C.nightRollAtBite = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv; T.reset(.0); T.rod(30); T.place(0); I.add('bait_glow', 1, true); localStorage.setItem('fc-bait', '"glow"');
     g.day.set(18.99); F.tapCast(); F.skip(.4); F.skip(F.wait - .1); const before = F.state === 'wait'; g.day.set(19.5); F.skip(.2);
     const squid = F.state === 'bite' && F.fish.id === 'squid' && F.reel.on && F.reel.spec.beats === 2;   /* a hard night animal: two hits on the reel bar */ F.tapCast();
     return before && squid && I.count('fish_squid') === 1 && I.count('bait_glow') === 0 && F.book().squid === 1; });
@@ -111,7 +111,7 @@ try {
   C.minors = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv, r = []; T.reset(); const k = T.rod(30); T.place(0);
     const k2 = (k + 1) % 8, keep = I.slots[k2]; I.slots[k2] = { id: 'rod_stone', n: 1, d: 72 }; F.tapCast(); T.toBite(); I.sel = k2; F.tapCast(); r.push(F.state === 'idle' && I.count('fish_mackerel') === 0 && I.slots[k2].d === 72 && I.slots[k].d === 30); I.slots[k2] = keep; I.select(k);
     F.tapCast(); F.skip(.4); F.skip(F.nibbles[0] - F.t + .05); F.reelIn(); r.push(F.nibT === 0);
-    T.reset(.0); T.rod(30); T.place(0); I.add('bait_glow', 1, true); I.add('bait_worm', 1, true); g.day.set(12); F.tapCast(); I.remove('bait_glow', 1); T.toBite(); r.push(F.bait === 'worm' && F.fish.id === 'puffer'); F.tapCast(); r.push(I.count('bait_worm') === 0);
+    T.reset(.0); T.rod(30); T.place(0); I.add('bait_glow', 1, true); I.add('bait_worm', 1, true); localStorage.setItem('fc-bait', '"glow"'); g.day.set(12); F.tapCast(); I.remove('bait_glow', 1); T.toBite(); r.push(F.bait === 'none'); F.tapCast(); r.push(I.count('bait_worm') === 1);   /* bait row 2026-12-20: the glow lure gone mid-cast leaves the hook bare, it never takes the worm instead */
     return r.every(Boolean); });
   C.telemetry = await p.evaluate(() => { const g = window.__g, F = T.F(), I = g.inv, got = []; const tr = g.track; g.track = (type, d) => { if (type === 'fish') got.push(d); tr.call(g, type, d); };
     T.reset(); T.rod(30); T.place(0); F.tapCast(); T.toBite(); F.tapCast(); g.track = tr; const c = got.find(d => d.ev === 'catch');
@@ -153,7 +153,7 @@ try {
   await vp(1180, 560); await W(500); C.noClip1180 = (await noClip()).ok; await p.screenshot({ path: OUT('book-1180.jpg'), type: 'jpeg', quality: 88 });
   await lang('en'); await vp(844, 390); await W(400); const ncE = await noClip(); if (!ncE.ok) console.log('noClipEn844', JSON.stringify(ncE.bad)); C.noClipEn844 = ncE.ok && await p.evaluate(() => document.querySelector('#fishBookP .fbT[data-id="squid"]').textContent.includes('Squid')); await lang('th');
   /* the book counts as an open panel: opening it mid-bite reels in at no cost, and a cast is refused while it is open */
-  C.bookReelsIn = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv; F.bookUI.close(); T.reset(); T.rod(30); T.place(0); I.add('bait_worm', 1, true); F.tapCast(); T.toBite(); const bite = F.state === 'bite';
+  C.bookReelsIn = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv; F.bookUI.close(); T.reset(); T.rod(30); T.place(0); I.add('bait_worm', 1, true); localStorage.setItem('fc-bait', '"worm"'); F.tapCast(); T.toBite(); const bite = F.state === 'bite';
     F.bookUI.open(); await new Promise(r => setTimeout(r, 150)); const idle = F.state === 'idle' && !F.ring.visible && !document.getElementById('bMine').classList.contains('bite');
     const refused = F.tapCast() === false && F.state === 'idle'; F.bookUI.close(); return bite && idle && refused && I.count('bait_worm') === 1 && T.d() === 30 && !document.getElementById('fishBookP').classList.contains('on'); });
   /* the book opens from the bag panel and closes back to play */
@@ -198,7 +198,7 @@ try {
   C.baitModel = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv, L = await import(new URL('engine/rooms/fishing-look.js', location.href).href);
     const models = ['worm', 'shrimp', 'glow', 'bait_worm'].every(id => { const m = L.baitModel(id); let meshes = 0; m.traverse(o => { if (o.isMesh) meshes++; }); return m.isObject3D && meshes > 0; });
     let trays = 0; K.k().npc.prop.traverse(o => { if (/^bait (worm|shrimp|glow)$/.test(o.name)) trays++; });
-    T.reset(); const keep = JSON.stringify(I.slots); I.add('bait_shrimp', 2, true); T.rod(30); await new Promise(r => setTimeout(r, 300)); F.updateHang(0);
+    T.reset(); const keep = JSON.stringify(I.slots); I.add('bait_shrimp', 2, true); localStorage.setItem('fc-bait', '"shrimp"'); T.rod(30); await new Promise(r => setTimeout(r, 300)); F.updateHang(0);
     const hook = F.hangRig.children.find(c => /rig bait shrimp/.test(c.name)), hung = !F.hang.visible || (!!hook && hook.visible && F.hookBait() === 'shrimp');
     I.slots = JSON.parse(keep); return models && trays === 3 && hung; });
   /* dawn while his shop is open: the panel and the talk close as he moves */
@@ -251,8 +251,8 @@ try {
     g.npcs.talk(n); await new Promise(r => setTimeout(r, 60)); const noRod = I.count('rod_wood') === r0 && F.freeRod === false && !g.npcs.cards.some(c => /คันเบ็ด/.test(c.text)); g.npcs.end();
     const same = g.coins.get() === 30 && JSON.stringify(I.slots) === keep; g.guest = false; F.freeRod = fr; I.remove('fish_squid', 2); return buy && sell && off && offAll && offB && noRod && same; });
   /* bait: coins down by the TUNING price, +1 bait; refused when short, nothing changes */
-  C.buyBait = await p.evaluate(() => { const g = window.__g, I = g.inv, S = K.s(); T.reset(); g.coins.n = 5; g.coins.save();
-    const P = { worm: 1, shrimp: 3, glow: 6 }, w0 = I.count('bait_worm'), ok1 = S.buy('worm') === true && g.coins.get() === 5 - P.worm && I.count('bait_worm') === w0 + 1;
+  C.buyBait = await p.evaluate(() => { const g = window.__g, I = g.inv, S = K.s(); T.reset(); g.coins.n = 3; g.coins.save();   /* prices 1 / 2 / 3 (economy 2026-12-20); buying picks that bait */
+    const P = { worm: 1, shrimp: 2, glow: 3 }, w0 = I.count('bait_worm'), ok1 = S.buy('worm') === true && g.coins.get() === 3 - P.worm && I.count('bait_worm') === w0 + 1 && localStorage.getItem('fc-bait') === '"worm"';
     const c = g.coins.get(), g0 = I.count('bait_glow'), no = S.buy('glow') === false && g.coins.get() === c && I.count('bait_glow') === g0;
     return ok1 && no; });
   C.buyBagFull = await p.evaluate(() => { const g = window.__g, I = g.inv, S = K.s(); T.reset(); const keep = JSON.stringify(I.slots); g.coins.n = 20; for (let i = 0; i < I.slots.length; i++) if (!I.slots[i]) I.slots[i] = { id: 'planks', n: 64 };
@@ -265,7 +265,7 @@ try {
   C.shopTelemetry = await p.evaluate(() => { const g = window.__g, I = g.inv, S = K.s(), got = [], gt = g.track; g.track = (e, d) => { got.push([e, d]); gt.call(g, e, d); }; g.coins.n = 9; S.buy('worm'); S.sell('tilapia', 1); g.track = gt;
     const b = got.find(x => x[0] === 'kradok_buy'), s = got.find(x => x[0] === 'kradok_sell'); return !!b && b[1].bait === 'worm' && b[1].price === 1 && !!s && s[1].fish === 'tilapia' && s[1].n === 1; });
   /* the shop is an open panel: a line in the water reels in for free */
-  C.shopReelsIn = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv, S = K.s(); T.reset(); T.rod(30); T.place(0); I.add('bait_worm', 1, true); F.tapCast(); T.toBite(); const bite = F.state === 'bite';
+  C.shopReelsIn = await p.evaluate(async () => { const g = window.__g, F = T.F(), I = g.inv, S = K.s(); T.reset(); T.rod(30); T.place(0); I.add('bait_worm', 1, true); localStorage.setItem('fc-bait', '"worm"'); F.tapCast(); T.toBite(); const bite = F.state === 'bite';
     S.open(); await new Promise(r => setTimeout(r, 150)); const idle = F.state === 'idle' && F.tapCast() === false; S.close(); return bite && idle && I.count('bait_worm') === 1 && T.d() === 30; });
   /* the panel at phone and tablet size (Shop C, design/fishing/shop2/shop-C.png): nothing clipped or overlapping, painted icons, one label per thing (Thai only in Thai), big buttons */
   const kNoClip = () => p.evaluate(() => { const P = document.getElementById('kradokP'), card = P.querySelector('.kCard'), r = card.getBoundingClientRect(), bad = [];
@@ -275,7 +275,7 @@ try {
     const inside = boxes.every(b => b.left >= list.left - 1 && b.right <= list.right + 1);
     return { ok: bad.length === 0 && !overlap && inside && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth, bad, overlap, inside }; });
   const kOut = f => new URL('./out/' + f, import.meta.url).pathname;
-  await p.evaluate(() => { const g = window.__g, I = g.inv; T.reset(); g.coins.n = 23; g.coins.save(); I.add('bait_worm', 3, true); I.add('fish_squid', 2, true); I.add('fish_mackerel', 4, true); I.add('fish_tilapia', 1, true); I.add('fish_mudcrab', 1, true); I.add('fish_eel', 2, true); K.s().open('bait'); });
+  await p.evaluate(() => { const g = window.__g, I = g.inv; T.reset(); g.coins.n = 23; g.coins.save(); I.add('bait_worm', 3, true); localStorage.setItem('fc-bait', '"worm"'); I.add('fish_squid', 2, true); I.add('fish_mackerel', 4, true); I.add('fish_tilapia', 1, true); I.add('fish_mudcrab', 1, true); I.add('fish_eel', 2, true); K.s().open('bait'); });
   await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 2 }); await W(600);
   C.baitTab = await p.evaluate(() => { const P = document.getElementById('kradokP'), it = [...P.querySelectorAll('.kItem.kBait')], f = P.querySelector('.kFace');
     return it.length === 3 && it.every(e => { const im = e.querySelector('.kStage img.kPic'), b = e.querySelector('.kBuy'); return im && /img\/fishing\/items\/bait_/.test(im.src) && im.naturalWidth > 0 && e.querySelector('svg.kMeter') && b && b.getBoundingClientRect().height >= 48; }) && !/[\u{1F300}-\u{1FAFF}☀-➿]/u.test(P.textContent)

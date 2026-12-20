@@ -28,7 +28,7 @@ export async function leadTravel(game, room){
       // Wait for the relay to broadcast before unloading the host page.
       try {
         const response = await fetch('fc/room/' + net.code, {
-          method: 'POST', body: JSON.stringify({ ...message, f: net.id }), keepalive: true
+          method: 'POST', body: JSON.stringify({ ...message, f: net.id }), keepalive: true, headers: { 'x-fc-tok': net.tx?.tok || '' }
         });
         if (!response.ok) return;
       } catch {

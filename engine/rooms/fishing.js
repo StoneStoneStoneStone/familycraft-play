@@ -14,12 +14,13 @@ import { FishBook } from '../ui/fishbook.js';
 import { CatchReveal } from '../ui/catch-reveal.js';
 import { angDiff } from '../core/core.js';
 import { ReelBar, reelSpec } from '../ui/reel-bar.js';
+import { BaitRow, baitInUse } from '../ui/bait-row.js';
 
 /* the player's rod clips (assets/anim/FC_Fish.glb, keyed in Blender at 24 fps, Task 10): seconds each one-shot runs, and when in the cast the
    rod whips forward and lets the bobber go (frame 5 of FC_Cast); until then the bobber rides on the rod tip */
 const LINE_R = .016;   // fishing line radius in blocks: reads as a thin bright thread at 844x390
 const CLIP_SEC = { cast: 14 / 24, reel: 12 / 24, holdup: 22 / 24 }, CAST_RELEASE = 5 / 24, _tip = new THREE.Vector3(), _end = new THREE.Vector3();
-const BAIT_ORDER = ['glow', 'shrimp', 'worm'];   // the best bait in the bag goes on the hook
+// the bait on the hook is the child's pick from the bait row (ui/bait-row.js, owner pick B 2026-12-20); before, the dearest bait in the bag went on by itself
 const HANG = .5, RIG_DROP = .2;   // the float hangs this far below the rod tip while the line is up; the hook this far below the float
 /* the hook and the bait on it (owner 2026-12-10, design/fishing/ad/bait-in-game.md): a bare hook when there is no bait; the bait is hung by its middle
    (the glow lure by its front eyelet). setRigBait swaps the bait shown, one cached model per kind. */
@@ -47,7 +48,7 @@ export class Fishing {
     const geo = new THREE.RingGeometry(.42, .5, 40); geo.rotateX(-Math.PI / 2);
     this.ring = new THREE.Mesh(geo, ringMat); this.ring.visible = false; this.ring.name = 'fishing ring'; game.scene.add(this.ring);
     /* the aim marker (owner 2026-12-16, aim A): a gold ring on the water where the float will land, a second ripple when the cast reaches far */
-    this.reel = new ReelBar();   /* the reel bar (owner pick A): tap while the peg is in the green gate */
+    this.reel = new ReelBar(); this.baitRow = new BaitRow(game);   /* the reel bar (owner pick A): tap while the peg is in the green gate */
     this.aimMark = new THREE.Group(); this.aimMark.name = 'aim ring'; this.aimMark.visible = false; game.scene.add(this.aimMark);
     /* GPT's glow rings (design/fishing/redesign-2026-12-16/ui/parts): drawn as screen ellipses, laid on a square they read as round rings on the water; tinted gold so they don't go pale over the teal */
     const ringTex = f => { const t = new THREE.TextureLoader().load(new URL('../../img/fx/' + f, import.meta.url).href); t.colorSpace = THREE.SRGBColorSpace; return t; },
@@ -142,7 +143,7 @@ export class Fishing {
   cast(spot, rod, at = spot.cast){
     const g = this.g, W = g.world, P = g.player.body, [cx, cz] = at, I = g.inv, it = ITEMS[rod.id];
     this.spot = spot; this.slot = I.sel; this.rodId = rod.id; this.power = ROD_POWER[it.mat] || it.power || 1;
-    this.bait = BAIT_ORDER.find(k => I.count('bait_' + k) > 0) || 'none';
+    this.bait = baitInUse(I);
     const r = rollWait(() => this.rnd()); this.wait = r.wait;
     this.nibbles = Array.from({ length: r.nibbles }, (_, k) => r.wait * (k + 1) / (r.nibbles + 1) * .9);   /* false nibbles spread through the wait, none right at the bite */
     this.act('cast'); this.from = this.tip(new THREE.Vector3()); this.to = new THREE.Vector3(W.wx(cx), this.waterY(cx, cz), W.wx(cz));
@@ -164,6 +165,7 @@ export class Fishing {
   pulse(on){ const b = document.getElementById('bMine'); if (b) b.classList.toggle('bite', on); }
 
   update(dt, t){
+    this.baitRow.show(!!this.rodSlot() && !this.panelOpen() && !this.g.net?.traveling, this.state !== 'idle');
     if (this.state === 'aim'){ const rod = this.rodSlot(); if (!rod || this.g.inv.sel !== this.slot || rod.id !== this.rodId || this.spotHere() !== this.spot || this.panelOpen()){ this.state = 'idle'; this.aimMark.visible = false; } else this.stepAim(dt); }
     if (this.state !== 'idle' && this.state !== 'aim'){
       const rod = this.rodSlot(), I = this.g.inv;
@@ -173,7 +175,8 @@ export class Fishing {
     this.reel.update(this.manual ? 0 : dt); this.updateRemotes(dt, t); this.updatePops(dt); this.reveal.update(dt); this.step(this.manual ? 0 : dt, t); this.updateHang(t); this.shadows.update(dt, t);
   }
   /* the bait the next cast puts on the hook: the best one in the bag */
-  hookBait(){ const I = this.g.inv; return BAIT_ORDER.find(k => I.count('bait_' + k) > 0) || 'none'; }
+  hookBait(){ return baitInUse(this.g.inv); }
+  baitPicked(){ if (this.hangRig) setRigBait(this.hangRig, this.hookBait()); }
   /* while a rod is in the hand and the line is up, the float hangs under the rod tip with the hook and the bait below it */
   updateHang(t = 0){
     const show = this.state === 'idle' && !!this.rodSlot() && !this.panelOpen() && !!(this.g.anim && this.g.anim.rodTip && this.g.anim.rodTip(_tip));
@@ -219,7 +222,7 @@ export class Fishing {
     this.shadows.approach(this.to, shadowSize(this.fish), Math.min(this.wait, this.nibbles.length ? this.nibbles[0] : this.wait), this.spot.i);
   }
   bite(){
-    const g = this.g; if (this.bait !== 'none' && g.inv.count('bait_' + this.bait) < 1) this.bait = BAIT_ORDER.find(k => g.inv.count('bait_' + k) > 0) || 'none';   /* the cast's bait left the bag during the wait: the best bait still there (or none) is used up; the reserved catch stays */
+    const g = this.g; if (this.bait !== 'none' && g.inv.count('bait_' + this.bait) < 1) this.bait = 'none';   /* the cast's bait left the bag during the wait: nothing else is put on for the child; the reserved catch stays */
     if (!this.fish) this.land();   /* (a bite with no landing never happens in play; kept safe for tests that jump states) */
     this.shadows.bite();
     const f = this.fish, spec = reelSpec(f.diff || 1, this.power, { junk: !!f.junk, first: !Object.keys(this.bookData || {}).length }); if (!f.junk && shadowSize(f) === 'L') spec.beats = 2;

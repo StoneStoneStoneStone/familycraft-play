@@ -1036,11 +1036,11 @@ async function openTx(code,onMsg){
   if(want!=='bc'&&/^https?:$/.test(location.protocol)){
     try{
       const r=await fetch('fc/ping',{cache:'no-store'}), j=r.ok?await r.json():null;
-      if(j&&j.fc){ net.lan=j.lan||''; const url='fc/room/'+code, es=new EventSource(url+'?id='+net.id);
+      if(j&&j.fc){ net.lan=j.lan||''; const url='fc/room/'+code, es=new EventSource(url+'?id='+net.id+'&key='+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)); let tok=''; const gotTok=new Promise(ok=>es.addEventListener('tok',e=>{ tok=String(e.data||''); ok(); }));
         es.onmessage=e=>{ try{ onMsg(JSON.parse(e.data)); }catch(_){} };
-        await new Promise((ok,no)=>{ es.onopen=ok; es.onerror=no; setTimeout(no,5000); }); es.onerror=null;
+        await new Promise((ok,no)=>{ es.onopen=ok; es.onerror=no; setTimeout(no,5000); }); es.onerror=null; await Promise.race([gotTok,new Promise((ok,no)=>setTimeout(no,5000))]);
         let q=Promise.resolve(); // one POST at a time keeps messages in order
-        return {via:'sse',send:m=>{ const b=JSON.stringify(m); q=q.then(()=>fetch(url,{method:'POST',body:b})).catch(()=>{}); },close:()=>es.close()}; }
+        return {via:'sse',send:m=>{ const b=JSON.stringify(m); q=q.then(()=>fetch(url,{method:'POST',body:b,headers:{'x-fc-tok':tok}})).catch(()=>{}); },close:()=>es.close()}; }
     }catch(e){}
   }
   if(window.BroadcastChannel){ const bc=new BroadcastChannel('familycraft-'+code); bc.onmessage=e=>onMsg(e.data); return {via:'bc',send:m=>bc.postMessage(m),close:()=>bc.close()}; }

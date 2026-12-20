@@ -17,6 +17,8 @@ try {
   const need = JSON.parse(await run(A, `return JSON.stringify(R.order.need)`)), ids = Object.keys(need), first = ids[0];
   for (const id of ids){ await run(A, `put('${id}',0)`); await run(B, `put('${id}',0)`); }
   await run(A, `g.coins.add(0)`); const a0 = await run(A, `return g.coins.get()`), b0 = await run(B, `return g.coins.get()`);
+  /* the host only takes a guest's hand-in at the boat (economy fix 2026-12-20): the guest walks up to Boss Otter first */
+  await run(B, `const n = S.n, P = g.player.body; P.x = n.p.x - 1.5; P.z = n.p.z; P.y = n.p.y + .2; P.vy = 0`); await W(1500);
   /* guest hands in 1 of the first crop */
   await run(B, `put('${first}',1); S.give()`); await W(1500);
   C.guestCountsOnHost = await run(A, `return R.order.got['${first}']===1`);
@@ -38,6 +40,7 @@ try {
   await run(A, `R.newDay()`); await W(1500);
   C.newDayToGuest = (await run(A, `return R.day + JSON.stringify([Object.entries(R.order.need).sort(), Object.entries(R.order.got).sort(), R.order.done])`)) === (await run(B, `return R.day + JSON.stringify([Object.entries(R.order.need).sort(), Object.entries(R.order.got).sort(), R.order.done])`));
   const f2 = Object.keys(JSON.parse(await run(A, `return JSON.stringify(R.order.need)`)))[0];
+  await run(B, `const n = S.n, P = g.player.body; P.x = n.p.x - 1.5; P.z = n.p.z; P.y = n.p.y + .2; P.vy = 0`); await W(1500);   /* back at the boat after the reload */
   await run(B, `put('${f2}',1); S.give(); S.give()`); await W(1500);
   C.noPhantomHandIn = (await run(A, `return R.order.got['${f2}']`)) === 1 && (await run(B, `return I.count('${f2}')`)) === 0;
   const bc = await run(B, `return g.coins.get()`); await run(B, `put('corn',3); S.sell('corn',3); S.buy('rope',1)`);

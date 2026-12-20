@@ -22,7 +22,9 @@ try {
   C.wildRegrowsAlone3Min = (grow.at170 === false && grow.at190 === true) || grow;
   C.wildCornIsFood = await run(p, `const { ITEMS } = await import('./engine/items/items.js'); return !!ITEMS.corn_wild?.food && ITEMS.corn_wild.food.heal === ITEMS.corn.food.heal || ITEMS.corn_wild`);
   C.wildCornHasThaiAndEnglishName = await run(p, `const { i18n } = await import('./engine/core/i18n.js'); const th = i18n.t('corn_wild', null, 'th'), en = i18n.t('corn_wild', null, 'en'); return (th === 'ข้าวโพดป่า' && en === 'Wild corn') || { th, en }`);
-  C.wildCornPicture = await run(p, `const { iconOf } = await import('./engine/ui/hud.js'); return /img\\/items\\/corn\\.png/.test(iconOf('corn_wild')) || iconOf('corn_wild')`);
+  /* its own painted picture (owner pick A, 2026-12-20): mixed-colour cob, dry husk; it loads and is not the farm corn picture */
+  C.wildCornPicture = await run(p, `const { iconOf } = await import('./engine/ui/hud.js'); const h = iconOf('corn_wild'); if (!/img\\/items\\/corn_wild\\.png/.test(h)) return h;
+    const i = new Image(); i.src = new URL('img/items/corn_wild.png', location.href).href; await i.decode(); return (i.naturalWidth === 128 && i.naturalHeight === 128) || [i.naturalWidth, i.naturalHeight]`);
   // the boat: dock it, open the sell tab, wild corn is not on it
   await run(p, `g.day.h = 10; await wait(800)`);
   C.boatDocked = await run(p, `return g.room.shop.here || g.room.trade.phase`);

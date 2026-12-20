@@ -9,6 +9,7 @@ import { NPCS, npcSay } from '../entity/npc.js';
 import { i18n } from '../core/i18n.js';
 import { iconOf } from '../ui/hud.js';
 import { TRADE_BOAT } from './home-island.js';
+import { HOME_SAVE } from './dungeon/rewards.js';
 import { CROPS, SEED_OF, dailyStock, applyDelivery, sellValue, canBuy, orderPay, WILD } from '../world/trade-day.js';
 
 const UI = {
@@ -18,6 +19,11 @@ const UI = {
 const u = (k, v) => { let s = UI[i18n.lang][k] || k; for (const a in v || {}) s = s.replace('{' + a + '}', v[a]); return s; };
 const nameOf = id => { const s = i18n.t(id); return s && s !== id ? s : (UI[i18n.lang][id] || id); };
 const line = key => { const L = NPCS.otter.say[i18n.lang][key], i = Math.floor(Math.random() * L.length); return [L[i][0], L[i][1], key + '-' + i]; };   /* [pose, text, recording] */
+/* a guest's bag on a friend's island is not saved, so what the friend's boat order really took from it and gave to it is written into the guest's own
+   home save (guestTrade) and settled the next time the child is home alone (home.js): the seeds stay, and the crops handed in are gone there too */
+function guestLedger(kind, id, n){ if (!(n > 0)) return; const s = store.get(HOME_SAVE) || {};   /* no home save yet: a bare one with only this is read by home.js and ignored as an island (game.js: no world) */ const L = s.guestTrade ||= { add: {}, take: {} };
+  L[kind][id] = (L[kind][id] || 0) + n; store.set(HOME_SAVE, s); }
+i18n.add({ th: { trade_seeds_home: 'ได้{s} {n} เม็ด รออยู่ที่เกาะของเรา กลับบ้านแล้วจะได้เลย' }, en: { trade_seeds_home: '{n} {s} are waiting on your own island. You get them when you go home.' } });
 const tick = '<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" fill="none" stroke="#2f9a3c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 export class TradeShop {
@@ -91,8 +97,11 @@ export class TradeShop {
     for (const need of Object.keys(o.need)){ let left = Math.max(0, o.need[need] - o.got[need]);
      for (const id of WILD[need] ? [WILD[need], need] : [need]){ const have = Math.min(this.g.inv.count(id), this.guest ? left : Infinity); if (have <= 0 || left <= 0) continue; left -= have;   /* wild corn goes in before planted corn; a guest offers no more than the order still needs */
       if (this.guest){   /* take the crops out now (a second tap finds none); the host says how many it used and the rest come back */
-        const q = ++this.q; this.pend[q] = { id, n: have }; this.g.inv.remove(id, have); this.bag(-have); net.send({ k: 'tdel', id, n: have, q });
-        setTimeout(() => this.onTook({ to: net.id, q, n: 0 }), 8000); continue; }
+        const q = ++this.q, msg = { k: 'tdel', id, n: have, q }; this.pend[q] = { id, n: have }; this.g.inv.remove(id, have); this.bag(-have); net.send(msg);
+        /* no answer yet: ask again with the same request (the host answers a repeat with its first answer), and only give the crops back after the last try
+           (GPT review 2026-12-20: a late "yes" used to arrive after the crops had come back, so they were in the order and in the bag) */
+        const retry = k => setTimeout(() => { if (!this.pend[q]) return; if (k < TUNING.tradeBoat.deliverTries && net.on){ net.send(msg); retry(k + 1); } else this.onTook({ to: net.id, q, n: 0 }); }, 4000);
+        retry(1); continue; }
       const took = applyDelivery(o, need, have); if (took){ if (id !== need) o.wild = (o.wild | 0) + took; this.g.inv.remove(id, took); this.bag(-took); } } }
     this.afterOrder();
   }
@@ -108,15 +117,28 @@ export class TradeShop {
       if (paid.includes(sig)) return; store.set('fc-trade-paid-guest', [...paid, sig].slice(-30)); }
     else { if (this.trade.paid === o.day) return; this.trade.paid = o.day; }
     const seed = Object.values(SEED_OF).reduce((a, b) => this.g.inv.count(b) < this.g.inv.count(a) ? b : a);
+    if (this.guest){   /* a guest's seeds wait in its own home save, not in this bag (planted here or dropped from a full bag, they came twice: GPT review 2026-12-20) */
+      guestLedger('add', seed, T.orderSeeds); this.g.coins.add(orderPay(o), 'trade_order');
+      this.g.hud.say(i18n.t('trade_seeds_home', { n: T.orderSeeds, s: i18n.t(seed) }), 4000, { plain: true }); this.g.sound.play('star'); this.say('orderDone');
+      this.g.track('trade_order_done', { day: o.day, together: true }); return; }
+    this.g.save && this.g.save();   /* the order's done and paid mark is written before the coins, so a crash cannot pay the same order twice */
     this.g.coins.add(orderPay(o), 'trade_order'); const left = T.orderSeeds - this.g.inv.add(seed, T.orderSeeds);
     if (left > 0){ const P = this.g.player.body; this.g.drops.spawn(seed, P.x + .5, P.y + .3, P.z, { n: left, pop: false }); } this.g.sound.play('star'); this.say('orderDone');
     this.g.track('trade_order_done', { day: o.day, together: !!(this.g.net && this.g.net.on) });
   }
   /* net: host takes a guest's crops into the order and tells it how many it may remove from its bag */
   onDeliver(m){ const net = this.g.net; if (typeof m.id !== 'string') return; const need = CROPS.includes(m.id) ? m.id : Object.keys(WILD).find(k => WILD[k] === m.id); if (!net.host || !need) return;
-    const o = this.trade.order, took = applyDelivery(o, need, Math.max(0, Math.min(64, m.n | 0))); if (took && need !== m.id) o.wild = (o.wild | 0) + took; net.send({ k: 'tdok', to: m.f, id: m.id, n: took, q: m.q | 0 }); this.afterOrder(); }
+    /* the host only takes a hand-in from a guest standing at the docked boat, once per request (economy fix review 2026-12-20: a page could repeat or
+       send requests from anywhere); anything refused goes back to the guest's bag through the same tdok answer with n 0 */
+    const r = net.remotes.get(m.f), at = this.n?.p, q = m.f + ':' + (m.q | 0), seen = this.seenQ ||= new Map();
+    if (seen.has(q)){ net.send({ k: 'tdok', to: m.f, id: m.id, n: seen.get(q), q: m.q | 0 }); return; }   /* a repeat of a request: the same answer again, never counted twice */
+    const near = r?.pos && at && Math.hypot(r.pos.x - at.x, r.pos.z - at.z) <= TUNING.tradeBoat.deliverRange;
+    if (!this.here || !near){ net.send({ k: 'tdok', to: m.f, id: m.id, n: 0, q: m.q | 0 }); return; }
+    const o = this.trade.order, took = applyDelivery(o, need, Math.max(0, Math.min(64, m.n | 0))); if (took && need !== m.id) o.wild = (o.wild | 0) + took;
+    seen.set(q, took); if (seen.size > TUNING.tradeBoat.deliverMemory) seen.delete(seen.keys().next().value);
+    net.send({ k: 'tdok', to: m.f, id: m.id, n: took, q: m.q | 0 }); this.afterOrder(); }
   onTook(m){ if (m.to !== this.g.net.id) return; const p = this.pend[m.q | 0]; if (!p) return; delete this.pend[m.q | 0];
-    const back = p.n - Math.max(0, Math.min(p.n, m.n | 0)); if (back > 0){ this.g.inv.add(p.id, back, true); this.bag(back); } if (this.isOpen) this.draw(); }
+    const took = Math.max(0, Math.min(p.n, m.n | 0)), back = p.n - took; if (this.guest) guestLedger('take', p.id, took); if (back > 0){ this.g.inv.add(p.id, back, true); this.bag(back); } if (this.isOpen) this.draw(); }
   onTrade(m){ const R = this.trade; if (!R || !m.order || !m.order.need || typeof m.order.need !== 'object') return;
     const need = {}, got = {}; for (const id of CROPS) if (id in m.order.need){ need[id] = Math.max(0, Math.min(64, m.order.need[id] | 0)); got[id] = Math.max(0, Math.min(need[id], (m.order.got || {})[id] | 0)); }
     R.day = Math.max(1, m.day | 0); R.order = { day: m.order.day | 0, need, got, done: Object.keys(need).every(k => got[k] >= need[k]), wild: Math.max(0, Math.min(got.corn || 0, m.order.wild | 0)) };
