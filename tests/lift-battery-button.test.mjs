@@ -11,7 +11,11 @@ try {
   await run(p, `I.add('battery_small', 1); await wait(2000)`); const c = await see();
   C.standingByThePanelTakesNothing = (c.bat === 1 && !c.on) || c;
   C.buttonHasWordsAndPicture = (c.btn && c.text === 'ใส่แบตเตอรี่' && c.pic) || c;
-  await run(p, `(await import('./engine/core/i18n.js')).i18n.set('en'); B.x += 6; await wait(500)`); const away = await see();
+  await run(p, `(await import('./engine/core/i18n.js')).i18n.set('en'); await wait(400)`); const live = await see();
+  C.languageChangeWhileStandingThere = live.text === 'Put in the battery' || live;
+  await run(p, `g.hud.bag(true); await wait(300)`); const bagOpen = await see(); await run(p, `g.room.lift.putBattery(); g.hud.bag(false); await wait(300)`); const bagShut = await see();
+  C.hiddenUnderTheOpenBag = (!bagOpen.btn && bagShut.btn && bagShut.bat === 1 && !bagShut.on) || { bagOpen, bagShut };
+  await run(p, `B.x += 6; await wait(500)`); const away = await see();
   C.buttonGoesAwayFromThePanel = !away.btn || away;
   await run(p, at + `await wait(600)`); const en = await see(); C.englishWords = en.text === 'Put in the battery' || en;
   const box = await p.evaluate(() => { const r = window.__g.room.lift.btn.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: r.width, h: r.height, r: r.right, l: r.left }; });

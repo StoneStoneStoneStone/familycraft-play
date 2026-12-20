@@ -10,6 +10,7 @@ try {
   // the race page sends what its card shows, by item id
   const src = await (await fetch(BASE + 'home/race.html')).text();
   C.racePageSendsItsPrizes = /postMessage\(\{type:'fc-race-result',round:[^}]*rewards:rw\.map/.test(src) && ['log', 'stone', 'seeds', 'box'].every(id => src.includes("'" + id + "'"));
+  C.unseenGhostTakesNoPlaceInASoloRace = src.includes("(e[0]!=='gh'||st.mode==='duo')");   // GPT review 3: the hidden ghost could finish first and turn a win into 2nd, no prize
   await run(p, `const n = g.room.fox.npc; g.npcs.talk(n); await wait(600); g.npcs.pick = { s: 0, l: 0 }; g.npcs.openGame(n, 'math', 0)`);
   await p.waitForFunction(() => document.querySelector('iframe.npc-game')?.contentWindow?.__race, { timeout: 60000 }); await wait(1000);
   // the game page's own message, as its finish() sends it

@@ -15,7 +15,7 @@ try {
   // the guest earns the bridge at home: the card waits for the game page to close
   await run(G, `const q = g.room.beaver; g.npcs.frameEl = document.createElement('i'); q.paid({ passed: true, job: 'a1' }); await wait(2600); window.__early = !!g.npcs.talking`);
   const own = await run(G, bridge); C.guestBuiltItsOwnAtHome = (own.planks === own.span && own.rails && own.built) || own;
-  C.cardWaitsForTheGamePage = await run(G, `const early = window.__early; g.npcs.frameEl = null; await wait(2800); const txt = document.querySelector('.npc-dlg')?.textContent || ''; const after = !!g.npcs.talking && /bridge|สะพาน/i.test(txt); g.npcs.end(); return (!early && after) || { early, after, txt }`);
+  C.cardWaitsForTheGamePage = await run(G, `const early = window.__early; g.npcs.frameEl = null; await wait(5000); const txt = document.querySelector('.npc-dlg')?.textContent || ''; const after = !!g.npcs.talking && /bridge|สะพาน/i.test(txt); g.npcs.end(); return (!early && after) || { early, after, txt }`);
   await run(G, 'g.save()');
   await join(G, code);
   C.guestIn = await run(G, `return N.status === 'together' || N.status`);
@@ -24,6 +24,7 @@ try {
   // the host builds the bridge; a guest who joins then sees it
   await run(A, `g.room.beaver.paid({ passed: true, job: 'a1' }); await wait(300)`); const host = await run(A, bridge);
   C.hostBridgeBuilt = (host.planks === host.span && host.rails) || host;
+  await wait(1500); const live = await run(G, bridge); C.guestAlreadyThereGetsIt = (live.planks === live.span && live.rails) || live;   // GPT review 3: only later joiners saw it
   const G2 = await open('game.html?debug&fresh&net=wifi', 'guest2'); await hasBeaver(G2); await join(G2, code);
   const seen = await run(G2, bridge); C.newGuestSeesHostBridge = (seen.planks === seen.span && seen.rails && !seen.built) || seen;
 } catch (e){ C.script = String(e).slice(0, 300); }

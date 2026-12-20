@@ -43,7 +43,7 @@ export function foldBag(save){
   delete save.dungeonBag; return true;
 }
 export function stageBag(inv){
-  const save = store.get(HOME_SAVE); if (!save) return;
+  const save = store.get(HOME_SAVE) || {};   /* a new player who followed a host here has no home save yet (chests.js does the same) */
   const bag = {}; for (const id of BAG_KEEP){ const n = inv.count(id); if (n > 0) bag[id] = n; }
   if (!Object.keys(bag).length && !save.dungeonBag) return;
   save.dungeonBag = bag; store.set(HOME_SAVE, save);

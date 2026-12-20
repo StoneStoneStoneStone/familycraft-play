@@ -101,7 +101,7 @@ export class FoxQuest {
   // the prizes the race's result card shows on a win are really handed over, once per finished race (bug hunt 2, 2026-12-20: they were only a picture)
   prize(r){ if (!r || r.place !== 1 || !Array.isArray(r.rewards) || typeof r.round !== 'string') return; const g = this.g, F = TUNING.fox, seen = new Set(), b = g.player.body;
     this.paidRounds ??= new Set(); if (this.paidRounds.has(r.round)) return; this.paidRounds.add(r.round);   /* one finished race pays once */
-    for (const row of r.rewards.slice(0, 4)){ const [id, n] = Array.isArray(row) ? row : [], k = Math.max(0, Math.min(F.racePrizeMax, Math.floor(Number(n)) || 0));
+    for (const row of r.rewards.slice(0, 4)){ const [id, n] = Array.isArray(row) ? row : [], k = Math.max(0, Math.min(Math.floor(F.racePrizeMax) || 0, Math.floor(Number(n)) || 0));
       if (!k || seen.has(id)) continue; seen.add(id);
       if (id === 'box') g.coins.add(F.raceBoxCoins, 'race_box');
       else if (id === 'log' || id === 'stone' || id === 'seeds'){ const got = g.inv.add(id, k); if (got < k) g.drops.spawn(id, b.x, b.y + .6, b.z, { n: k - got }); } }   /* a full bag: the rest lies at the child's feet */

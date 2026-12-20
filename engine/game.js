@@ -162,7 +162,6 @@ export class Game {
     /* the placed lights are rebuilt from the host's world (a late joiner saw the torch block with no torch and no light, and kept its own island's lights floating) */
     { const faces = {}; if (m.lights && typeof m.lights === 'object' && !Array.isArray(m.lights)) for (const [k, n] of Object.entries(m.lights).slice(0, 4096)) if (/^\d+,\d+,\d+$/.test(k) && Array.isArray(n) && n.length === 3 && n.every(v => v === 0 || v === 1 || v === -1) && n.filter(v => v).length === 1) faces[k] = n;
       this.lights?.reload(faces); }
-    this.net.tainted = false;
     if (first){ this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); } return true;
   }
   save(){

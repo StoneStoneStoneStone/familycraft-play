@@ -76,7 +76,7 @@ export class BeaverQuest {
     if (r.job.startsWith('daily-')){ const d = today(); if (s.bridgeDailyDay !== d){ s.bridgeDailyDay = d; pay = true; } }
     else if (/^[abc][1-8]$/.test(r.job) && !s.bridgePaid.includes(r.job)){ s.bridgePaid.push(r.job); pay = true; }
     if (pay && wage > 0){ g.coins.add(wage, 'bridge_job'); this.afterGame(() => g.hud.say(g.npcs.w(this.npc, 'wage', { n: wage }), 4000)); }   /* shown once the game page is closed (it sat hidden under the frame) */
-    if (['a1', 'b1', 'c1'].includes(r.job) && !s.bridgeBuilt){ s.bridgeBuilt = true; if (!g.guest){ this.bridgeOn = true; this.buildBridge(true); } }   /* on a friend's island the bridge is the host's to build: ours waits at home */
+    if (['a1', 'b1', 'c1'].includes(r.job) && !s.bridgeBuilt){ s.bridgeBuilt = true; if (!g.guest){ this.bridgeOn = true; this.buildBridge(true); if (g.net.host && g.net.remotes.size) g.net.send(g.net.snapshot()); } }   /* guests already here get the bridge with a fresh snapshot (its planks are not block events) */   /* on a friend's island the bridge is the host's to build: ours waits at home */
     g.saveSoon(); g.save && g.save();
   }
   // a real wooden bridge on the island (decoration you can walk on: plank blocks across the gap, rope rails as models)

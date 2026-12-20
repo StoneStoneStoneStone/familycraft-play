@@ -220,7 +220,7 @@ export class Net {
         let ok = false; try{ ok = g.applySnapshot(m); }catch(e){ console.warn('snapshot', e); }   /* a snapshot that breaks half way has already changed the world: tainted (game.js) makes leave() reload the child's own island instead of saving this one over it */
         if (!ok){ if (this.shared) break;   /* a bad repeat snapshot: keep the host's world we are in (leaving here un-guested the player with the host's world in memory, and the next save wrote it over their own island) */
           this.leave(); g.hud.say(g.t('together_bad_snapshot'), 5000); break; }
-        this.shared = true; clearTimeout(this.joinTimer); this.peer(m.f); this.hour(m.hr, m.dy, m.mv, true); } break;
+        this.shared = true; this.tainted = false; clearTimeout(this.joinTimer); this.peer(m.f); this.hour(m.hr, m.dy, m.mv, true); } break;
       case 'st': if (!this.host && m.f === this.hostId) this.hour(m.hr, m.dy, m.mv);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
         this.peer(m.f).set({ sw: okSwing(m.sw) ? m.sw : null, x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till', 'reap', 'pick', 'lift'].includes(m.a) ? m.a : null, at: num(m.at), chair: m.a === 'sit' && m.chair === 1, lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16), lc: m.a === 'lift' && typeof m.lc === 'string' && Object.hasOwn(CROPS, m.lc) ? m.lc : null, lg: m.lg === 1, year: isSchoolYear(m.year) ? m.year : null });
         if (m.bq) this.bossAnswer(m.f, int(m.bq.seq), int(m.bq.choice));
@@ -256,12 +256,12 @@ export class Net {
         break;
       case 'coins': if (!this.host && m.f === this.hostId && m.to === this.id && typeof m.why === 'string' && m.why.startsWith('miniboss_') && typeof m.uid === 'string' && !(this.paidAwards ||= new Set()).has(m.uid) && this.paidAwards.add(m.uid)) g.coins.add(Math.max(0, Math.min(TUNING.zone.bossCoins, int(m.n))), m.why.slice(0, 24)); break;   /* the host paid me for helping beat a mini-boss (island-zones.js down) */
       case 'card': if (m.to === this.id && m.id === 'nightbone') g.mobs.gotCard('nightbone', g.player.body); break;   /* the host rolled the night card for a skeleton I beat */
-      case 'hit': if (this.host && num(m.dmg) > 0){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.max(0, Math.min(TUNING.gear.guestMobDamageCap, num(m.dmg))), { x: num(m.x), z: num(m.z) }, 1, m.f);
+      case 'hit': { const dmg = Math.min(TUNING.gear.guestMobDamageCap, num(m.dmg)); if (this.host && dmg > 0){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, dmg, { x: num(m.x), z: num(m.z) }, 1, m.f);
         if (g.room.id === 'dungeon'){
           g.sound.mobHit(mob.kind);
           if (killed) g.sound.play('mob-die', { cue: 'critterDeath', rate: 1, vol: .5 });
         }
-        if (killed){ const p = mob.body; g.mobs.dropLoot(mob, { x: p.x, y: p.y + .5, z: p.z }, m.f); g.track('mob_defeat', { mob: mob.kind, weapon: 'partner', hits: mob.hits }); } } } break;
+        if (killed){ const p = mob.body; g.mobs.dropLoot(mob, { x: p.x, y: p.y + .5, z: p.z }, m.f); g.track('mob_defeat', { mob: mob.kind, weapon: 'partner', hits: mob.hits }); } } } } break;
       case 'go':
         if (!this.host && m.f === this.hostId && SHARED.includes(g.room.id) && SHARED.includes(m.room) && m.room !== g.room.id)
           g.room.id === 'dungeon' ? this.followHome('join', m.room) : travel(g, m.room, 'join');
@@ -377,7 +377,7 @@ export class Net {
     if (Number.isInteger(mv) && mv >= 0) d.hostMv = snap || !Number.isInteger(d.hostMv) ? mv : Math.max(d.hostMv, mv);   /* mv: the host's Fishy Cat move (2 x day + half), one-way: a late or old message never sends him back (final review 2, I2) */
     d.sync(((h % 24) + 24) % 24); }   /* dy: the host's island day (the Fishy Cat's stall stop); older hosts send neither dy nor mv */
   hostMove(){ const k = this.g.room && this.g.room.kradok; return this.host && k ? k.sched().m : null; }   /* the move the host's own clock gives now (sent with every 'st' and the snapshot) */
-  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, bridge: g.room.beaver?.s.bridgeBuilt ? 1 : 0, ...g.room.boatWinner, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), lights: g.lights ? g.lights.save() : undefined, farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], fruit: g.room.fruitTrees ? g.room.fruitTrees.snapshot() : undefined, drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2), d.to || '']) }; }
+  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, bridge: (g.room.beaver ? g.room.beaver.s : g.room.beaverSaved)?.bridgeBuilt ? 1 : 0, ...g.room.boatWinner, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), lights: g.lights ? g.lights.save() : undefined, farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], fruit: g.room.fruitTrees ? g.room.fruitTrees.snapshot() : undefined, drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2), d.to || '']) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */

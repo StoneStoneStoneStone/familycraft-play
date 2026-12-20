@@ -72,15 +72,15 @@ export class MineLift {
     /* the panel: stand at it with a battery and the Put in button comes up */
     let atPanel = false;
     if (Math.abs(P.y - this.panelP.y) < 1 && Math.hypot(P.x - this.panelP.x, P.z - this.panelP.z) < 1.4 && !this.on){
-      this.startBag = startBag; atPanel = g.inv.count('battery_small') > 0 && !g.talking;
+      this.startBag = startBag; atPanel = g.inv.count('battery_small') > 0 && !g.talking && !document.querySelector('#set.on, #bagP.on, #craftP.on');   /* never over an open panel (the button sits above them) */
       if (!atPanel && !g.inv.count('battery_small')) this.toast('lift_need'); }
-    if (this.btn.hidden === atPanel){ this.btn.hidden = !atPanel; if (atPanel) this.btn.innerHTML = `<i class="it">${iconOf('battery_small')}</i><span>${g.t('lift_put')}</span>`; }
+    const key = atPanel ? i18n.lang : ''; if (this.btn.hidden === atPanel || key !== this.btnKey){ this.btnKey = key; this.btn.hidden = !atPanel; if (atPanel) this.btn.innerHTML = `<i class="it">${iconOf('battery_small')}</i><span>${g.t('lift_put')}</span>`; }
     /* a cage: stand in it a moment and it rides to the other landing */
     const i = this.cages.findIndex(c => Math.abs(P.y - c.p.y) < .6 && Math.abs(P.x - c.p.x) < .85 && Math.abs(P.z - c.p.z) < .85);
     if (i < 0){ this.hold = 0; return; } if (this.hold < 0) return;   /* just arrived: step out first */
     if (!this.on){ this.toast('lift_off'); return; }
     if ((this.hold += dt) > .6){ this.hold = 0; this.ride = { from: this.cages[i], to: this.cages[1 - i], t: 0, moved: false }; g.sound.play?.('click'); g.cam.shake = .12; }
   }
-  putBattery(){ const g = this.g; if (this.on || this.btn.hidden || !g.inv.count('battery_small')) return; this.btn.hidden = true; this.useBattery(this.startBag); powerUp(this.st, bangkokDate()); this.save(); this.light(); g.sound.play?.('star'); this.say = 0; this.toast('lift_on', 3500); }
+  putBattery(){ const g = this.g, P = g.player.body; if (this.on || this.btn.hidden || !g.inv.count('battery_small') || Math.hypot(P.x - this.panelP.x, P.z - this.panelP.z) >= 1.4 || document.querySelector('#set.on, #bagP.on, #craftP.on')) return; this.btn.hidden = true; this.useBattery(this.startBag); powerUp(this.st, bangkokDate()); this.save(); this.light(); g.sound.play?.('star'); this.say = 0; this.toast('lift_on', 3500); }
   dispose(){ this.fade.remove(); this.btn.remove(); }
 }
