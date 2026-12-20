@@ -41,10 +41,10 @@ const BUFF_ICON = {
 i18n.add({
   th: { buff_swim: 'ว่ายน้ำปลอดภัย', buff_nightEyes: 'มองไกลในความมืด', buff_guard: 'เกราะป้องกัน', buff_energy: 'พลังงานเพิ่ม', buff_until: '{buff} · ถึงพระอาทิตย์ขึ้น',
     seeds: 'เมล็ดแครอท', need_sickle: 'ต้องใช้เคียวเกี่ยวนะ', tree_no_fruit: 'ยังไม่มีผลเลย รออีก {n} คืนนะ', tree_no_fruit_one: 'ยังไม่มีผลเลย รออีก {n} คืนนะ', sickle: 'เคียวไม้', sickle_stone: 'เคียวหิน', sickle_iron: 'เคียวเหล็ก', sickle_copper: 'เคียวทองแดง', sickle_silver: 'เคียวเงิน', sickle_gold: 'เคียวทอง', sickle_diamond: 'เคียวเพชร', crop_days: '{crop} ใช้เวลาปลูกประมาณ {days} วันในชีวิตจริง', did_you_know: 'รู้ไหม?', waterspinach: 'ผักบุ้ง', carrot: 'แครอท', tomato: 'มะเขือเทศ', corn: 'ข้าวโพด',
-    seeds_waterspinach: 'เมล็ดผักบุ้ง', seeds_tomato: 'เมล็ดมะเขือเทศ', seeds_corn: 'เมล็ดข้าวโพด' },
+    seeds_waterspinach: 'เมล็ดผักบุ้ง', seeds_tomato: 'เมล็ดมะเขือเทศ', seeds_corn: 'เมล็ดข้าวโพด', corn_wild: 'ข้าวโพดป่า' },
   en: { buff_swim: 'Safe swimming', buff_nightEyes: 'Night vision', buff_guard: 'Guard', buff_energy: 'Extra stamina', buff_until: '{buff} · Until sunrise',
     seeds: 'Carrot seeds', need_sickle: 'You need a sickle for this.', tree_no_fruit: 'No apples yet. Come back in {n} nights.', tree_no_fruit_one: 'No apples yet. Come back tomorrow.', sickle: 'Wood sickle', sickle_stone: 'Stone sickle', sickle_iron: 'Iron sickle', sickle_copper: 'Copper sickle', sickle_silver: 'Silver sickle', sickle_gold: 'Gold sickle', sickle_diamond: 'Diamond sickle', crop_days: '{crop} takes about {days} days to grow in real life.', did_you_know: 'Did you know?', waterspinach: 'Water spinach', carrot: 'Carrot', tomato: 'Tomato', corn: 'Corn',
-    seeds_waterspinach: 'Water spinach seeds', seeds_tomato: 'Tomato seeds', seeds_corn: 'Corn seeds' }
+    seeds_waterspinach: 'Water spinach seeds', seeds_tomato: 'Tomato seeds', seeds_corn: 'Corn seeds', corn_wild: 'Wild corn' }
 });
 /* special fertiliser and the pull bar (crop harvest Task 3) */
 i18n.add({
@@ -78,11 +78,12 @@ const PAINTED = new Set(['apple', 'axe', 'battery_small', 'bed', 'can', 'carrot'
 PAINTED.add('bone_bud_bone').add('sword_bone').add('bone').add('bone_meal').add('bone_bundle').add('door').add('window').add('fence').add('gate');
 for (const id of ['torch', 'lantern', 'campfire', 'candle']) PAINTED.add(id);   /* the placeable lights, cut from design/mine/img/lights-a.png (owner 2026-12-15) */
 PAINTED.add('fertiliser');   /* the GPT sack icon (crop harvest Task 3) */
-for (const id of ['waterspinach', 'tomato', 'corn', 'seeds_waterspinach', 'seeds_tomato', 'seeds_corn']) PAINTED.add(id);
+for (const id of ['waterspinach', 'tomato', 'corn', 'corn_wild', 'seeds_waterspinach', 'seeds_tomato', 'seeds_corn']) PAINTED.add(id);
+const PIC = { corn_wild: 'corn' };   /* items that share another item's painted picture */
 for (const [id, it] of Object.entries(ITEMS)) if (it.line && it.mat) PAINTED.add(id);   /* material tier icons, including the watering cans (owner 2026-12-05) */
 for (const [id, it] of Object.entries(ITEMS)) if (it.fish || it.bait || it.junk) PAINTED.add(id);   /* fishing (2026-12-10): the painted fish and bait icons (rods come in through line + mat above) */
 const FISHING = new Set(Object.entries(ITEMS).filter(([, it]) => it.fish || it.bait || it.junk).map(([id]) => id));   /* premium pass (2026-12-10): the bag shows the same clay icon as the shop and the book (img/fishing/items) */
-export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(FISHING.has(id) ? `../../img/fishing/items/${id}.png` : `../../img/items/${id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' || ITEMS[id]?.crop || ITEMS[id]?.food?.buff ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
+export const iconOf = id => { if (PAINTED.has(id)) return `<img class="pic" src="${new URL(FISHING.has(id) ? `../../img/fishing/items/${id}.png` : `../../img/items/${PIC[id] || id}.png`, import.meta.url).href}" alt="${id === 'bone_bud_bone' || id === 'sword_bone' || ITEMS[id]?.crop || ITEMS[id]?.food?.buff ? i18n.t(id) : ''}" draggable="false">`; const it = ITEMS[id]; return it && it.look !== undefined ? cube(it.look) : it && it.place !== undefined ? cube(it.place) : (SVG[id] || SVG.hand); };
 
 // a sign shows one short page at a time: "|" marks pages by hand, otherwise sentences, then words packed up to a page length (Thai lines are denser)
 export function signPages(text, lang){ const max = lang === 'th' ? 46 : 64; text = String(text);
@@ -188,7 +189,7 @@ export class Hud {
       if (r.needsCard && !cards.has(r.needsCard)) return;
       const ok = inv.canCraft(r), d = document.createElement('button'); d.className = 'recipe' + (ok ? ' ok' : '');
       d.innerHTML = `<span class="out">${iconOf(r.out)}${r.n > 1 ? `<b class="n">${r.n}</b>` : ''}</span><span class="eq">=</span>` + Object.entries(r.need).map(([id, n]) => `<span class="ing ${inv.count(id) >= n ? 'have' : 'miss'}">${iconOf(id)}<b class="n">${inv.count(id) >= n ? n : inv.count(id) + '/' + n}</b></span>`   /* enough: just the amount it uses, on green; short: have/need on red (bug 2026-12-17: '8/3' puzzled kids) */).join('');
-      d.onclick = () => { if (inv.craft(r)){ this.g.sound.play('star'); this.g.track('craft', { item: r.out, n: r.n }); this.drawCraft(); } else { this.g.sound.play('no'); d.classList.remove('no'); void d.offsetWidth; d.classList.add('no'); } };
+      d.onclick = () => { if (inv.craft(r)){ this.g.sound.play('star'); this.g.track('craft', { item: r.out, n: r.n }); this.drawCraft(); } else { this.g.sound.play('no'); d.classList.remove('no'); void d.offsetWidth; d.classList.add('no'); if (inv.full){ const s = $('craftP').querySelector('small'); s.textContent = this.g.t('bag_full'); clearTimeout(this.craftFullT); this.craftFullT = setTimeout(() => { s.textContent = this.g.t('craftHint'); }, 2500); } } };   /* the panel covers the hint sign, so the reason shows in the panel's own line */
       el.appendChild(d); });
   }
   stamina(sp, max){ const k = Math.max(0, sp / max); $('stam').firstChild.style.width = $('stam').lastChild.style.width = (k * 100).toFixed(1) + '%'; $('stam').classList.toggle('low', k < .25); $('stam').classList.toggle('empty', sp <= 0); }
@@ -261,7 +262,7 @@ export class Hud {
     if (this.g.room?.journal){
       this.g.room.journal.hint = text;
       clearTimeout(this.sayT);
-      if (ms) this.sayT = setTimeout(() => this.clearMessage(), ms);
+      if (ms) this.sayT = setTimeout(() => { const j = this.g.room?.journal; if (j && j.hint === text) j.hint = ''; }, ms);   /* the timed line leaves the mission card and the goal shows again (was a call to a function that does not exist) */
       return;
     }
     if (icon){ const im = document.createElement('img'); im.className = 'hIcon'; im.src = icon; im.alt = ''; parts.push(im); }

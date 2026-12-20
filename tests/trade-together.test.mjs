@@ -25,7 +25,7 @@ try {
   await run(A, `${JSON.stringify(ids)}.forEach(id=>put(id,10)); S.give()`); await W(1500);
   C.doneBoth = await run(A, `return R.order.done`) && await run(B, `return R.order.done`);
   C.sameDay = (await run(A, `return R.day`)) === (await run(B, `return R.day`));
-  const T = await run(A, `const { TUNING } = await import('/engine/data/tuning.js'); return TUNING.tradeBoat.orderCoins`);
+  const T = await run(A, `const { orderPay } = await import('/engine/world/trade-day.js'); return orderPay(R.order)`);   /* economy fix 2026-12-20: an order pays the boat's price of its crops + bonus, never under 15 */
   C.hostPaidOnce = (await run(A, `return g.coins.get()`)) === a0 + T;
   C.guestPaidOnce = (await run(B, `return g.coins.get()`)) === b0 + T;
   await run(A, `S.afterOrder()`); await W(1200);

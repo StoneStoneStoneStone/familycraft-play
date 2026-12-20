@@ -34,7 +34,7 @@ const T = {
         T1: 'Use your axe on a tree past the pit!', T2: 'Turn a log into planks in the crafting menu!', T3: 'Use your pickaxe on the rock south of the pit!',
         R1: "We're a bit short, so let's find some more!", D0: 'Walk up to the kart and press Fit part!', D1: "That's a sturdy frame for my fluffy tail!", D2: 'Wheels on, paws off!',
         D3: 'Those stripes are flashier than my tail!', F1: 'Kart complete, raise the banner!', F2: "Talk to me when you're ready to race!", W1: 'Take the workshop plan to Beaver!',
-        help: 'Help fix it', later: 'Not now', next: 'Next', close: 'Close', fit: 'Fit',
+        help: 'Help fix it', later: 'Not now', next: 'Next', close: 'Close', fit: 'Fit ',
         g_offer: 'Talk to Zoomy Fox', g_frame: 'Build the frame: planks {a}/{b}', g_wheels: 'Fit the wheels: stone {a}/{b}', g_rear: 'Fit the rear: planks {a}/{b}', g_open: 'Talk to Zoomy Fox to race', g_won: 'Take the plan to Beaver (coming soon)',
         apples: 'Zoomy Fox gives you {n} apples', plan: 'You got "Beaver\'s Workshop Plan"',
         B1: "The kart's built, but the lamps are dead dark. No electricity!", B2: 'Secret trick: copper and iron, two different metals, with paste between. That makes a battery!',
@@ -65,7 +65,7 @@ export class FoxQuest {
   paint(){ PARTS.forEach((p, i) => this.kart.userData.parts[p.id].traverse(o => { if (!o.isMesh) return; const solid = i < this.s.stage; o.material = solid ? o.userData.solid : i === this.s.stage && this.s.accepted ? this.glow : this.ghost; o.castShadow = solid && o.userData.shadow; })); }
   goal(){ const s = this.s; if (this.batOn()) return this.batGoal(); if (s.stage >= 3 || !s.accepted) return '';   /* open world (owner 2026-12-03): the sign shows only a quest the player took, never 'go talk to...' */ const p = this.part(); return this.w('g_' + p.id, { a: Math.min(this.have(), p.n()), b: p.n() }); }
   // the one goal sign: this quest's goal first, else Beaver's (bug 2026-12-17: an empty fox goal wiped Beaver's sign on every pickup and reload)
-  line(){ const B = this.g.room && this.g.room.beaver; return this.goal() || (B && B.goal()) || ''; }
+  line(){ const B = this.g.room && this.g.room.beaver, R = this.g.room && this.g.room.robots; return this.goal() || (B && B.goal()) || (R && R.goal()) || ''; }
   refresh(){ const h = this.g.hud; if (h && !(performance.now() < Math.max(this.factUntil || 0, h.holdUntil || 0))) h.say(this.line()); this.btnKey = ''; }   // a pickup never cuts a timed sign (fun fact, rain, wage) short; the 1 s keeper brings the goal back after   // a pickup never cuts the fun-fact sign short
   card(id, extra){ return Object.assign({ face: FACE[id], text: this.w(id), voice: 'quest/' + id }, extra); }   // voice: <npc voice>/quest/<id>-<th|en>.mp3 (ElevenLabs, 2026-12-05; battery lines B*/H*/J1 2026-12-17, voice 'FamilyCraft - จิ้งจอกซิ่ง')
   // what is still missing decides the hint: no logs and no planks -> chop; logs in the bag -> craft; stone -> dig
@@ -98,6 +98,14 @@ export class FoxQuest {
   // the race came back: remember the first win (free order, owner 2026-12-09: no plan for Beaver any more, he asks for help himself)
   result(r){ const s = this.s, first = r.place === 1 && !s.won; this.g.track('fox_race_finished', { subject: r.theme, difficulty: r.level, result: r.place === 1 ? 'win' : 'loss', race_duration_s: r.seconds, first_win_reward_granted: first });
     if (!first) return null; s.won = true; this.refresh(); this.g.saveSoon(); return null; }
+  // the prizes the race's result card shows on a win are really handed over, once per finished race (bug hunt 2, 2026-12-20: they were only a picture)
+  prize(r){ if (!r || r.place !== 1 || !Array.isArray(r.rewards) || typeof r.round !== 'string') return; const g = this.g, F = TUNING.fox, seen = new Set(), b = g.player.body;
+    this.paidRounds ??= new Set(); if (this.paidRounds.has(r.round)) return; this.paidRounds.add(r.round);   /* one finished race pays once */
+    for (const row of r.rewards.slice(0, 4)){ const [id, n] = Array.isArray(row) ? row : [], k = Math.max(0, Math.min(F.racePrizeMax, Math.floor(Number(n)) || 0));
+      if (!k || seen.has(id)) continue; seen.add(id);
+      if (id === 'box') g.coins.add(F.raceBoxCoins, 'race_box');
+      else if (id === 'log' || id === 'stone' || id === 'seeds'){ const got = g.inv.add(id, k); if (got < k) g.drops.spawn(id, b.x, b.y + .6, b.z, { n: k - got }); } }   /* a full bag: the rest lies at the child's feet */
+    g.saveSoon(); }
   // once built, the kart drives laps of the painted oval by itself (owner 2026-12-09: "make it run on its own, it looks alive")
   drive(dt, t){ const L = this.lap, K = this.kart; if (!L) return;
     if (!this.lapOn){ this.lapOn = true; this.lapS = L.near(K.position.x, K.position.z); }

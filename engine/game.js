@@ -82,8 +82,8 @@ export class Game {
     this.inv.collectCoins = n => { this.coins.add(n, 'dungeon_loot'); return n; };
     this.telemetry = new Telemetry({ profile: store.get('fc-profile', 'child'), room: room.id });
     setCardTracker((type, data) => this.track(type, data));
-    boot.progress(.5, 'island'); room.build(this, saved); if (saved) this.farm.load(saved.farm); this.lights?.dispose(); this.lights = new Lights(this, saved?.lights || room.lightFaces || {}); this.world.rebuild(); this.minimap = new Minimap(this); boot.progress(.62, 'hero');
-    if (saved && saved.player){ this.player.spawn(saved.player.x, saved.player.z); this.player.hp = saved.player.hp; this.player.sp = Math.min(this.player.maxSp, saved.player.sp ?? this.player.maxSp); this.player.face = saved.player.face || 0; }
+    boot.progress(.5, 'island'); const at0 = saved?.player && saved.player.x + ',' + saved.player.z; room.build(this, saved); if (saved) this.farm.load(saved.farm); this.lights?.dispose(); this.lights = new Lights(this, saved?.lights || room.lightFaces || {}); this.world.rebuild(); this.minimap = new Minimap(this); boot.progress(.62, 'hero');
+    if (saved && saved.player){ this.player.spawn(saved.player.x, saved.player.z, saved.player.x + ',' + saved.player.z === at0 ? saved.player.y : undefined);   /* the saved height only counts where the room left the saved spot alone */ this.player.hp = saved.player.hp; this.player.sp = Math.min(this.player.maxSp, saved.player.sp ?? this.player.maxSp); this.player.face = saved.player.face || 0; }
     else { this.player.spawn(...room.spawn); if (room.spawnFace !== undefined) this.player.face = room.spawnFace; }
     if (room.id === 'home' && saved && !saved.cropSeedsGift){
       const { x, y, z } = this.player.body;
@@ -105,7 +105,7 @@ export class Game {
     const inp = this.input;
     inp.on('jump', () => this.talking || this.held() || this.player.jump()); inp.on('use', () => this.talking || this.cardHeld() || this.pullBar.press() || this.player.use()); inp.on('mineDown', () => this.talking || this.cardHeld() || this.pullBar.press() || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
     inp.on('mainDown', () => { if (this.talking || this.cardHeld() || this.pullBar.press()) return; this.hud.mainUses ? this.player.use() : this.player.mineDown(); }); inp.on('mainUp', () => this.player.mineUp());   // the on-screen main button: use what is held, or dig / hit
-    inp.on('tap', p => this.cardHeld() || this.player.tap(p.x, p.y)); inp.on('slot', i => this.inv.select(i)); inp.on('view', () => this.cardHeld() || this.toggleView()); inp.on('sit', () => this.cardHeld() || this.player.sit()); inp.on('craft', () => this.cardHeld() || this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); inp.on('bag', () => this.cardHeld() || this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
+    inp.on('tap', p => this.cardHeld() || this.player.tap(p.x, p.y)); inp.on('slot', i => this.inv.select(i)); inp.on('view', () => this.cardHeld() || this.toggleView()); inp.on('sit', () => this.cardHeld() || this.player.sit()); inp.on('craft', () => this.cardHeld() || this.npcs?.talking || this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); inp.on('bag', () => this.cardHeld() || this.npcs?.talking || (this.npcs?.near && !document.getElementById('bagP').classList.contains('on') && inp.keys.KeyE) || this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
     this.bus.on('block_place', () => this.saveSoon()); this.bus.on('block_break', () => this.saveSoon()); this.bus.on('inv', () => this.saveSoon());
     const shareBlock = e => { if (!e.remote && this.net.on) this.net.send({ k: 'blk', x: e.x, y: e.y, z: e.z, b: e.b && this.world.get(e.x, e.y, e.z) ? e.b : 0, ...(e.n && { n: e.n }) }); };   /* n: the side a placed light sits on */
     this.bus.on('block_place', shareBlock); this.bus.on('block_break', e => shareBlock({ ...e, b: 0 }));
@@ -151,13 +151,19 @@ export class Game {
   applySnapshot(m){
     const W = this.world, rle = m.world, size = W.N * W.N * W.H;
     if (m.room !== this.room.id) return false;
-    if (!this.room.applySnapshot){ this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); return true; }   // rooms that share no world (skull island, dungeon) only need the right room
+    const first = !this.net.shared;   /* a later snapshot (another guest joined) must not send a guest who is already here back to the start */
+    if (!this.room.applySnapshot){ if (first){ this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); } return true; }   // rooms that share no world (skull island, dungeon) only need the right room
     if (m.saveVer !== this.room.saveVer || m.N !== W.N || !Array.isArray(rle) || rle.length % 2 || rle.length > 2 * size) return false;
     let total = 0;
     for (let i = 0; i < rle.length; i += 2){ const b = rle[i], n = rle[i + 1];
       if (!Number.isInteger(b) || b < 0 || b >= BLOCKS.length || !Number.isSafeInteger(n) || n <= 0 || (total += n) > size) return false; }
     if (total !== size) return false;
-    this.room.applySnapshot(this, m); this.world.dirty = true; this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); return true;
+    this.net.tainted = true; this.room.applySnapshot(this, m); this.world.dirty = true;
+    /* the placed lights are rebuilt from the host's world (a late joiner saw the torch block with no torch and no light, and kept its own island's lights floating) */
+    { const faces = {}; if (m.lights && typeof m.lights === 'object' && !Array.isArray(m.lights)) for (const [k, n] of Object.entries(m.lights).slice(0, 4096)) if (/^\d+,\d+,\d+$/.test(k) && Array.isArray(n) && n.length === 3 && n.every(v => v === 0 || v === 1 || v === -1) && n.filter(v => v).length === 1) faces[k] = n;
+      this.lights?.reload(faces); }
+    this.net.tainted = false;
+    if (first){ this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); } return true;
   }
   save(){
     if (!this.room.persist) return;
@@ -172,7 +178,7 @@ export class Game {
     }
     const P = this.player;
     store.set(key, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(),
-      player: { x: P.seatSpot?.standX ?? P.body.x, z: P.body.z, hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: P.face },
+      player: { x: P.seatSpot?.standX ?? P.body.x, y: P.body.y, z: P.body.z, hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: P.face },
       farm: this.farm.save(), lights: this.lights.save(), learnedCrops, cardsMigrated: true, ...(this.room.id === 'home' && { cropSeedsGift: true, gotSickle: true }), ...this.room.save(this) });
   }
   loop(){

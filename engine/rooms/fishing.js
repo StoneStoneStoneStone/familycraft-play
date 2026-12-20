@@ -156,6 +156,7 @@ export class Fishing {
   /* the player's rod clip for this moment (character.js FISH_CLIP): never over a swing, a bite of food or a hurt, only over another fishing clip */
   act(type){ const P = this.g.player, a = P.action; if (a && !/^(cast|fishwait|reel|holdup)$/.test(a.type)) return; P.action = type ? { type, t: 0, dur: type === 'fishwait' ? 1e9 : CLIP_SEC[type], at: 1e9 } : null; }
   reelIn(quiet){ if (this.reel.on && !this.reel.result) this.reel.hide();
+    if (this.state === 'bite'){ const h = document.querySelector('#hint .hTxt'); if (h && h.textContent === this.g.t('fish_bite')) this.g.hud.hideHint(); }   /* the bite is over: its 'Now!' sign goes too (it stayed up for the whole bite window after a quick catch) */
     if (this.state === 'aim'){ this.state = 'idle'; this.aimMark.visible = false; return; }
     if (this.state === 'wait' || this.state === 'bite') this.shadows.escape(); if (this.state !== 'idle' && !quiet){ this.tell('reel', this.to.x, this.to.z); this.act('reel'); this.reelSound(null); } else if (this.g.player.action?.type === 'fishwait') this.act(null); this.state = 'idle'; this.t = 0; this.nibT = 0; this.fish = null; this.bob.visible = this.line.visible = this.ring.visible = false; this.pulse(false); }
   /* the reel's ratchet while the line comes in (TUNING.fishing.reelSound): with a fish on it clicks slower for a bigger fish, an empty line spins fast; local only */

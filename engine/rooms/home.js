@@ -150,13 +150,14 @@ export default {
     this.dungeonLoot = {};
     const joining = /^[A-Za-z]{4}$/.test(new URLSearchParams(location.search).get('join') || '');
     const pending = { ...(progress.dungeonLoot || {}) };   /* the mine's gains (mine.js stage) wait beside the dungeon's */
-    for (const [id, n] of Object.entries(progress.mineLoot || {})) if (n > 0) pending[id] = (pending[id] || 0) + n;
+    /* a guest never saves the home: what the mine and the dungeon's crates staged stays in the save until the child is home alone (it was put in the unsaved bag and taken off the save: lost) */
+    if (!joining) for (const [id, n] of Object.entries(progress.mineLoot || {})) if (n > 0) pending[id] = (pending[id] || 0) + n;
+    if (!joining) for (const [id, n] of Object.entries(progress.dungeonBag || {})) if (n > 0 && ['rope', 'gel', 'seeds'].includes(id)) pending[id] = (pending[id] || 0) + n;   /* the dungeon's crate finds (dungeon/rewards.js stageBag) */
     for (const [id, n] of Object.entries(pending)){
       const added = game.inv.add(id, n);
       if (added < n) this.dungeonLoot[id] = n - added;
     }
     if (!joining && Object.keys(pending).length) game.saveSoon();
-    if (joining && progress.mineLoot){ delete progress.mineLoot; store.set(HOME_SAVE, progress); }   /* a guest never saves the home, so the mine's gains are taken off once they are in the bag (never added twice) */
     // places that wait for their islanders (mole, pangolin, frog sites; the rabbit and turtle plot: the robots' tinker yard stands there, see below), the boatyard and the cat shelves: props only, no NPCs yet
     this.sites = TUNING.sites.show ? buildSites(game) : []; this.robotYard = buildRobotYard(game); this.yardSound = createYardSound(game.sound); this.robotYard.onPress = () => this.yardSound.press();   /* the robots' tinker yard replaces the trail arch (owner 2026-12-10) */ this.yard = buildYard(game); this.skull = skullProxy(game); buildCaptainCamp(game);
     this.fishJetty = buildJetty(game); this.platforms = LAYOUT.platforms.map(p => p && buildPlatform(game, p));   /* fishing stop 1's beach jetty and the platforms at stops 2-5 (owner 2026-12-10) */
@@ -166,7 +167,7 @@ export default {
     this.boatBuilt = !!(saved?.boat ?? saved?.boatBuilt); this.buildBoard(game);
     if (this.boatBuilt) this.placeBoat(game);
     const arrive = sessionStorage.getItem('fc-arrive'); sessionStorage.removeItem('fc-arrive');
-    const sp = saved && saved.player, off = sp && (Math.abs(sp.x) > W.H0 - 1 || Math.abs(sp.z) > W.H0 - 1 || this.deckCell(Math.round(sp.x + W.H0), Math.round(sp.z + W.H0)) || (!saved.slip3 && !W.top(Math.floor(sp.x + W.H0), Math.floor(sp.z + W.H0))));   /* saved standing on the lifted slip or old berth */
+    const sp = saved && saved.player, edge = i => { const c = Math.round(i + W.H0); return c === W.N ? W.N - 1 : c === -1 ? 0 : c; }, off = sp && (((Math.abs(sp.x) > W.H0 - 1 || Math.abs(sp.z) > W.H0 - 1) && !W.top(edge(sp.x), edge(sp.z))) /* by the edge and nothing to stand on; the arrival pier reaches the edge and is a fine place to come back to */ || this.deckCell(Math.round(sp.x + W.H0), Math.round(sp.z + W.H0)) || (!saved.slip3 && !W.top(Math.floor(sp.x + W.H0), Math.floor(sp.z + W.H0))));   /* saved standing on the lifted slip or old berth */
     if (arrive === 'mine'){ sessionStorage.setItem('mine-ring-return', '1');   /* back from the mine: on the trail in front of the portal, facing the Long Way */
       const [tx, , tz] = LAYOUT.mine.trail, x = W.wx(tx) + .5, z = W.wx(tz); this.spawn = [x, z];
       if (saved && saved.player) Object.assign(saved.player, { x, z, face: 0 }); game.cam.yaw = 0; game.player.face = 0; }
@@ -398,6 +399,7 @@ export default {
   },
   applySnapshot(game, m){
     game.world.load(m.world); game.deco.clearAll();
+    this.hostBridge = m.bridge === 1;   /* Uncle Beaver's real bridge is the host's (quest-beaver.js syncBridge) */
     this.got = new Set(m.stars || []); this.meshes.forEach(s => s.visible = !this.got.has(s.userData.k)); game.hud.goal(this.total ? this.got.size + '/' + this.total : '');   /* no stars on this island: no '0/0' plate on the guest (bug 2026-12-17) */
     game.drops.clear(); for (const [uid, id, n, x, y, z, to] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false, ...(typeof to === 'string' && to && to.length <= 40 && { to }) });
     for (const c of [...game.farm.crops.values()]) game.farm.remove(c); game.farm.wet.clear(); game.farm.load(m.farm);

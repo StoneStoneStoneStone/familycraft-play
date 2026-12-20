@@ -13,6 +13,15 @@ import { BLOCK } from '../world/voxel.js';
 import { LAYOUT, zoneCells, fieldRow, topAt, cellKind } from './island-layout.js';
 import { holdFence } from './fence-hold.js';
 
+// who gets a beaten mini-boss's coins: hit it within bossAssistSec and stand within bossAssistRange cells of it now ('me' = this device)
+export function bossHelpers(m, g, T = TUNING.zone, now = performance.now()){
+  if (!(T.bossCoins > 0) || !m.helpers) return [];
+  const W = g.world, range = Math.max(0, T.bossAssistRange) * (W?.bs || 1), out = [];
+  for (const [id, at] of m.helpers){ if (now - at > Math.max(0, T.bossAssistSec) * 1000) continue;
+    const pos = id === 'me' ? g.player?.body : g.net?.remotes?.get(id)?.pos; if (!pos) continue;
+    if (Math.hypot(pos.x - m.body.x, pos.z - m.body.z) <= range) out.push(id); }
+  return out;
+}
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
 // zone -> the critter that lives there and the ground it never leaves
 const ZONES = [
@@ -64,10 +73,12 @@ export class Zones {
       const [nx, nz] = holdFence(o[0], o[1], x, z, F.rect, F.gates); if (nx === x && nz === z) return;
       B.x = nx - H; B.z = nz - H; if (nx !== x) B.vx = 0; if (nz !== z) B.vz = 0; B.fenceLast = [nx, nz]; };
     hold(g.player.body); for (const m of g.mobs ? g.mobs.list : []) if (m.body && !m.dead) hold(m.body); }
-  // the host's reward for a beaten mini-boss: a handful of its kind's drop and some coins for whoever beat it
-  down(m, local){ if (!m.boss) return; const T = TUNING.zone, g = this.g, p = m.body;
+  // the host's reward for a beaten mini-boss: a handful of its kind's drop, and coins for EVERY player who hit it in the last bossAssistSec
+  // and still stands within bossAssistRange cells (bug hunt 2 economy, owner 2026-12-20: "ทุกคนที่ช่วยตีได้รางวัล"; before, only the host's own last hit paid)
+  down(m){ if (!m.boss) return; const T = TUNING.zone, g = this.g, p = m.body;
     if (m.K.drop) g.drops.spawn(m.K.drop, p.x, p.y + .5, p.z, { n: Math.max(0, T.bossDrops | 0) });
-    if (local && T.bossCoins > 0) g.coins.add(T.bossCoins, 'miniboss_' + m.zone);
+    for (const id of bossHelpers(m, g, T)){ if (id === 'me') g.coins.add(T.bossCoins, 'miniboss_' + m.zone); else g.net?.send({ k: 'coins', to: id, n: T.bossCoins, why: 'miniboss_' + m.zone, uid: g.net.id + ':' + m.zone + ':' + (this.awards = (this.awards || 0) + 1) + ':' + Date.now() }); }
+    m.helpers = null;
     g.particles.burst(new THREE.Vector3(p.x, p.y + .6, p.z), { color: '#ffd21f', n: 18, shape: 'star', speed: 5 }); g.track('miniboss_defeat', { zone: m.zone, mob: m.kind }); }
   update(dt, t){
     const g = this.g, W = g.world, T = TUNING.zone, owner = !(g.net && g.net.guest);

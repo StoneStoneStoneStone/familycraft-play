@@ -11,7 +11,7 @@ import { BLOCK } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
 import { store } from '../core/core.js';
 import { ITEMS } from '../items/items.js';
-import { HOME_SAVE } from './dungeon/rewards.js';
+import { HOME_SAVE, foldBag, stageBag } from './dungeon/rewards.js';
 import { islandSign } from './home-island.js';
 import { leadTravel } from './dungeon/travel.js';
 import Balloons, { balloonWords } from './dungeon/balloon.js';
@@ -222,6 +222,10 @@ export default {
     this.bossFightSound = 'wait';
     this.runeParty = new Set();
     addEventListener('pagehide', () => this.audio.stop());
+    /* rope, gel and seeds picked up here are staged for home a moment after each change and on the way out (rewards.js stageBag) */
+    { const home = store.get(HOME_SAVE); if (foldBag(home)) store.set(HOME_SAVE, home); }
+    game.bus.on('inv', () => { clearTimeout(this.bagT); this.bagT = setTimeout(() => stageBag(game.inv), 1000); });
+    addEventListener('pagehide', () => stageBag(game.inv));
     Balloons.init(game);
     const W = game.world, at = cell => point(W, cell);
     const spawn = at(SPAWN); this.spawn = [spawn.x, spawn.z];

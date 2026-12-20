@@ -32,3 +32,19 @@ export function carryLoot(save, items){
     if (id !== 'coins' && id !== 'card_bonebud' && n > 0) pending[id] = (pending[id] || 0) + n;
   store.set(HOME_SAVE, save);
 }
+
+// What crates and monsters drop that is no use inside the dungeon (rope, gel, seeds) goes home too (bug hunt 2, 2026-12-20: it was lost at the exit).
+// The bag's count replaces the last staged count (never added twice); a new run first folds the old run's count into dungeonLoot.
+export const BAG_KEEP = ['rope', 'gel', 'seeds'];
+export function foldBag(save){
+  if (!save || !save.dungeonBag) return false;
+  const pending = save.dungeonLoot ??= {};
+  for (const id of BAG_KEEP){ const n = Math.floor(Number(save.dungeonBag[id])); if (n > 0) pending[id] = (pending[id] || 0) + n; }
+  delete save.dungeonBag; return true;
+}
+export function stageBag(inv){
+  const save = store.get(HOME_SAVE); if (!save) return;
+  const bag = {}; for (const id of BAG_KEEP){ const n = inv.count(id); if (n > 0) bag[id] = n; }
+  if (!Object.keys(bag).length && !save.dungeonBag) return;
+  save.dungeonBag = bag; store.set(HOME_SAVE, save);
+}

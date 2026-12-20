@@ -9,7 +9,7 @@ import { NPCS, npcSay } from '../entity/npc.js';
 import { i18n } from '../core/i18n.js';
 import { iconOf } from '../ui/hud.js';
 import { TRADE_BOAT } from './home-island.js';
-import { CROPS, SEED_OF, dailyStock, applyDelivery, sellValue, canBuy } from '../world/trade-day.js';
+import { CROPS, SEED_OF, dailyStock, applyDelivery, sellValue, canBuy, orderPay, WILD } from '../world/trade-day.js';
 
 const UI = {
   th: { sell: 'ขาย', buy: 'ซื้อ', order: 'ใบสั่ง', sell1: 'ขาย 1', sellAll: 'ขายหมด', buyIt: 'ซื้อ', give: 'ส่งของ', close: 'กลับไปเล่น', have: 'มี {n}', each: '{n} เหรียญ/ชิ้น', price: '{n} เหรียญ', reward: 'รางวัล: {c} เหรียญ + เมล็ด {s} ถุง', done: 'ส่งครบแล้ว', guest: 'มาเป็นแขก: ช่วยส่งของใบสั่งได้ ขายและซื้อที่เกาะของตัวเองนะ', full: 'กระเป๋าเต็ม คืนเหรียญให้แล้ว', rope: 'เชือก', planks: 'แผ่นไม้' },
@@ -68,13 +68,14 @@ export class TradeShop {
     if (this.tab === 'buy') dailyStock(this.trade.day).forEach(({ id, price }) => {
       row(id, u('price', { n: price }), [btn(u('buyIt'), true, () => this.buy(id, price))]); if (!canBuy(coins, price)) list.lastChild.classList.add('poor'); });
     if (this.tab === 'order'){ const o = this.trade.order, T = TUNING.tradeBoat;
-      Object.keys(o.need).forEach(id => { const full = o.got[id] >= o.need[id]; row(id, `${o.got[id]}/${o.need[id]}` + ' · ' + u('have', { n: inv.count(id) }), full ? [Object.assign(document.createElement('span'), { className: 'tick', innerHTML: tick })] : []); });
-      const foot = document.createElement('div'); foot.className = 'tfoot'; foot.textContent = o.done ? u('done') : u('reward', { c: T.orderCoins, s: T.orderSeeds }); list.appendChild(foot);
+      const owned = id => inv.count(id) + (WILD[id] ? inv.count(WILD[id]) : 0);   /* wild field corn fills a corn order too */
+      Object.keys(o.need).forEach(id => { const full = o.got[id] >= o.need[id]; row(id, `${o.got[id]}/${o.need[id]}` + ' · ' + u('have', { n: owned(id) }), full ? [Object.assign(document.createElement('span'), { className: 'tick', innerHTML: tick })] : []); });
+      const foot = document.createElement('div'); foot.className = 'tfoot'; foot.textContent = o.done ? u('done') : u('reward', { c: orderPay({ ...o, wild: (o.wild | 0) + Object.keys(WILD).reduce((a, id) => a + (o.need[id] ? Math.min(inv.count(WILD[id]), Math.max(0, o.need[id] - o.got[id])) : 0), 0) }), s: T.orderSeeds }); list.appendChild(foot);
       if (this.guest){ const gn = document.createElement('div'); gn.className = 'tfoot'; gn.textContent = u('guest'); list.appendChild(gn); }
-      if (!o.done){ const can = Object.keys(o.need).some(id => o.got[id] < o.need[id] && inv.count(id) > 0); list.appendChild(btn(u('give'), can, () => this.give())); } }
+      if (!o.done){ const can = Object.keys(o.need).some(id => o.got[id] < o.need[id] && owned(id) > 0); list.appendChild(btn(u('give'), can, () => this.give())); } }
   }
   sell(id, n){
-    if (this.guest || !this.here) return; n = Math.min(n, this.g.inv.count(id)); if (n <= 0) return; const coins = sellValue(id, n);
+    if (this.guest || !this.here || !CROPS.includes(id)) return; n = Math.min(n, this.g.inv.count(id)); if (n <= 0) return; const coins = sellValue(id, n);
     this.g.inv.remove(id, n); this.bag(-n); this.g.coins.add(coins, 'trade_sell'); this.g.sound.play('star'); this.say('sold');
     this.g.track('trade_sell', { id, n, coins });
   }
@@ -87,11 +88,12 @@ export class TradeShop {
   /* hand in every crop the order still needs; a guest asks the host first */
   give(){
     const o = this.trade.order, net = this.g.net; if (!this.here) return;
-    for (const id of Object.keys(o.need)){ const have = this.g.inv.count(id); if (have <= 0 || o.got[id] >= o.need[id]) continue;
+    for (const need of Object.keys(o.need)){ let left = Math.max(0, o.need[need] - o.got[need]);
+     for (const id of WILD[need] ? [WILD[need], need] : [need]){ const have = Math.min(this.g.inv.count(id), this.guest ? left : Infinity); if (have <= 0 || left <= 0) continue; left -= have;   /* wild corn goes in before planted corn; a guest offers no more than the order still needs */
       if (this.guest){   /* take the crops out now (a second tap finds none); the host says how many it used and the rest come back */
         const q = ++this.q; this.pend[q] = { id, n: have }; this.g.inv.remove(id, have); this.bag(-have); net.send({ k: 'tdel', id, n: have, q });
         setTimeout(() => this.onTook({ to: net.id, q, n: 0 }), 8000); continue; }
-      const took = applyDelivery(o, id, have); if (took){ this.g.inv.remove(id, took); this.bag(-took); } }
+      const took = applyDelivery(o, need, have); if (took){ if (id !== need) o.wild = (o.wild | 0) + took; this.g.inv.remove(id, took); this.bag(-took); } } }
     this.afterOrder();
   }
   afterOrder(){
@@ -106,17 +108,17 @@ export class TradeShop {
       if (paid.includes(sig)) return; store.set('fc-trade-paid-guest', [...paid, sig].slice(-30)); }
     else { if (this.trade.paid === o.day) return; this.trade.paid = o.day; }
     const seed = Object.values(SEED_OF).reduce((a, b) => this.g.inv.count(b) < this.g.inv.count(a) ? b : a);
-    this.g.coins.add(T.orderCoins, 'trade_order'); const left = T.orderSeeds - this.g.inv.add(seed, T.orderSeeds);
+    this.g.coins.add(orderPay(o), 'trade_order'); const left = T.orderSeeds - this.g.inv.add(seed, T.orderSeeds);
     if (left > 0){ const P = this.g.player.body; this.g.drops.spawn(seed, P.x + .5, P.y + .3, P.z, { n: left, pop: false }); } this.g.sound.play('star'); this.say('orderDone');
     this.g.track('trade_order_done', { day: o.day, together: !!(this.g.net && this.g.net.on) });
   }
   /* net: host takes a guest's crops into the order and tells it how many it may remove from its bag */
-  onDeliver(m){ const net = this.g.net; if (!net.host || typeof m.id !== 'string' || !CROPS.includes(m.id)) return;
-    const took = applyDelivery(this.trade.order, m.id, Math.max(0, Math.min(64, m.n | 0))); net.send({ k: 'tdok', to: m.f, id: m.id, n: took, q: m.q | 0 }); this.afterOrder(); }
+  onDeliver(m){ const net = this.g.net; if (typeof m.id !== 'string') return; const need = CROPS.includes(m.id) ? m.id : Object.keys(WILD).find(k => WILD[k] === m.id); if (!net.host || !need) return;
+    const o = this.trade.order, took = applyDelivery(o, need, Math.max(0, Math.min(64, m.n | 0))); if (took && need !== m.id) o.wild = (o.wild | 0) + took; net.send({ k: 'tdok', to: m.f, id: m.id, n: took, q: m.q | 0 }); this.afterOrder(); }
   onTook(m){ if (m.to !== this.g.net.id) return; const p = this.pend[m.q | 0]; if (!p) return; delete this.pend[m.q | 0];
     const back = p.n - Math.max(0, Math.min(p.n, m.n | 0)); if (back > 0){ this.g.inv.add(p.id, back, true); this.bag(back); } if (this.isOpen) this.draw(); }
-  onTrade(m){ const R = this.trade; if (!R || !m.order || typeof m.order.need !== 'object') return;
-    const need = {}, got = {}; for (const id of CROPS) if (id in m.order.need){ need[id] = Math.max(0, m.order.need[id] | 0); got[id] = Math.max(0, Math.min(need[id], (m.order.got || {})[id] | 0)); }
-    R.day = Math.max(1, m.day | 0); R.order = { day: m.order.day | 0, need, got, done: Object.keys(need).every(k => got[k] >= need[k]) };
+  onTrade(m){ const R = this.trade; if (!R || !m.order || !m.order.need || typeof m.order.need !== 'object') return;
+    const need = {}, got = {}; for (const id of CROPS) if (id in m.order.need){ need[id] = Math.max(0, Math.min(64, m.order.need[id] | 0)); got[id] = Math.max(0, Math.min(need[id], (m.order.got || {})[id] | 0)); }
+    R.day = Math.max(1, m.day | 0); R.order = { day: m.order.day | 0, need, got, done: Object.keys(need).every(k => got[k] >= need[k]), wild: Math.max(0, Math.min(got.corn || 0, m.order.wild | 0)) };
     this.payIfDone(); if (this.isOpen) this.draw(); }
 }

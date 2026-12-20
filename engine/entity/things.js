@@ -15,6 +15,12 @@ import { applyDef, mobStats, rollDodge } from '../data/gear.js';
 import { TUNING, gearMobDefaults } from '../data/tuning.js';
 import { HunterMethods, NIGHTBONE, nightNow } from './hunters.js';
 import { nearest } from './night.js';
+// a landed hit on a mini-boss: 'me' for this device's own player, or a guest's id when its synced position is within reach of the mob
+// (economy fix review: a guest's hit message alone, sent from across the island, does not earn a share)
+function helped(g, m, from, by){ let who = null;
+  if (from === g.player.body) who = 'me';
+  else if (typeof by === 'string' && by){ const r = g.net?.remotes?.get(by)?.pos; if (r && Math.hypot(r.x - m.body.x, r.z - m.body.z) <= TUNING.zone.bossHitReach) who = by; }
+  if (who) (m.helpers ||= new Map()).set(who, performance.now()); }
 export class Drops {
   constructor(game){ this.g = game; this.list = []; }
   spawn(id, x, y, z, { pop = true, n = 1, uid, remote = false, hop = 1, to, wait = .35, roll = null } = {}){   // hop: rare loot jumps higher (TUNING.juice.rareHop); to: a player id, the only one who may take it;
@@ -253,16 +259,17 @@ export class Mobs {
   /* a critter bites the player: its attack voice and the fight readouts start when the bite really goes for them (not while the player is still blinking safe), even if it then misses */
   bite(m){ const p = this.g.player; if (!(p.safe > 0) && this.g.rules.damage){ this.g.sound.mobCry(m.kind, 'attack'); this.g.readouts && this.g.readouts.fight(m, true); }
     const night = this.g.day && this.g.day.on && this.g.day.night > .5; p.hurt(m.stats.atk * (night && !m.hunter && !this.g.net?.guest ? nightNow().mobAtk || 1 : 1), 'critter', m.body); }
-  hit(m, dmg, from, knock = 1){
+  hit(m, dmg, from, knock = 1, by){
     if (m.K.dummy){ m.hits++; m.flash = .2; m.glowT = TUNING.readout.dummyGlowMs / 1000; const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz) || 1; m.wv = Math.max(-4, Math.min(4, (m.wv || 0) + (dx / d) * 1.3 * knock * Math.min(2, .6 + dmg * .2)));
       this.g.particles.burst(new THREE.Vector3(m.body.x, m.body.y + 1.1, m.body.z), { color: '#E0A86C', n: 6, speed: 2.5 });
       const Z = TUNING.zone, every = Math.max(1, Z.strawEvery | 0); if (Z.strawDrop > 0 && m.hits % every === 0) this.g.drops.spawn('straw', m.body.x + (dx / d) * .6, m.body.y + 1.3, m.body.z + (dz / d) * .6, { n: Z.strawDrop | 0 });   /* every few hits a bundle of straw falls out, toward the hitter */
       return false; }   /* the scarecrow: straw flies, it rocks, it never falls */
     if (rollDodge(m.stats.dodge)) return false;
+    if (m.boss && dmg > 0) helped(this.g, m, from, by);   /* a mini-boss remembers who really hit it (island-zones.js down pays every helper) */
     m.hp -= applyDef(dmg, m.stats.def); m.hits++; m.flash = .2; m.fightT = TUNING.readout.barHideSec; const T = TUNING.mob; m.angry = T.angryTime;
     for (const o of this.list) if (o !== m && !o.dead && o.kind === m.kind && !(o.angry > 0) && Math.hypot(o.body.x - m.body.x, o.body.z - m.body.z) < T.callRange){   // its own kind comes to help
       o.angry = T.angryTime; if (this.g.floaters) this.g.floaters.add(o.g.position.clone().add(new THREE.Vector3(0, o.K.h + .4, 0)), '!', 'dmg'); } const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz) || 1; m.body.kx = dx / d * 7 * knock; m.body.kz = dz / d * 7 * knock; m.body.vy = 4 * Math.sqrt(knock);
-    if (m.hp <= 0){ this.kill(m); if (this.g.room && this.g.room.zones) this.g.room.zones.down(m, from === this.g.player.body); return true; } return false;
+    if (m.hp <= 0){ this.kill(m); if (this.g.room && this.g.room.zones) this.g.room.zones.down(m); return true; } return false;
   }
 }
 

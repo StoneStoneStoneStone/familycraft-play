@@ -78,6 +78,8 @@ h1,h2,b.t{font-family:'Mitr',sans-serif}
 .ped .ic{width:48px;height:48px;position:relative;z-index:2}
 .ped{display:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#FFF3D6!important;text-shadow:0 2px 0 #3A1F08,0 0 3px #3A1F08}
 .ped b{margin:0!important;font-size:14px}
+/* no words on the pedals (owner 2026-12-20: children know brake and gas; the picture sits in the middle of the button) */
+.ped b{display:none!important}
 .pst-wood .ped::before{display:none}
 .pst-round .ped.brake,.pst-round .ped.gas{border-radius:50%}
 .mute svg,.q .spk svg{stroke:#FFF3D6!important;filter:drop-shadow(0 2px 0 #3A1F08)}
@@ -342,13 +344,19 @@ function drawAns(x,a,w,h){if(typeof a==='string'){var fs=h*.86;x.fillStyle='#3A1
 var day=Math.floor((Date.now()+7*3600e3)/864e5);
 var st={theme:TH[day%TH.length].id,lv:0,mode:'solo',run:false,count:0,foxlv:+(store('fc-race-foxlv')||1),pst:'wood'};
 var FOXLV=[{id:0,n:'สบาย ๆ',s:'ของ ×1'},{id:1,n:'เก่ง',s:'ของ ×1.5'},{id:2,n:'เทพ',s:'ของ ×2'}],FOXSPD=[1.02,1.14,1.27],FOXREW=[1,1.5,2],FOXBONUS=[.1,.35,.7];
-var QS=new URLSearchParams(location.search),AUTO=QS.get('auto')==='1',BACK=(function(b){if(!b)return'';try{var u=new URL(b,location.href);return u.origin===location.origin?u.href:''}catch(e){return''}})(QS.get('back'));
+var QS=new URLSearchParams(location.search),EN=QS.get('lang')==='en',fcTr=function(th,en){return EN?en:th},AUTO=QS.get('auto')==='1',BACK=(function(b){if(!b)return'';try{var u=new URL(b,location.href);return u.origin===location.origin?u.href:''}catch(e){return''}})(QS.get('back'));
 if(AUTO){if(TH.some(function(t){return t.id===QS.get('theme')}))st.theme=QS.get('theme');if(/^[012]$/.test(QS.get('lv')||''))st.lv=+QS.get('lv')}
-function cur(){$('cur').textContent='รอบนี้ฝึก: '+CUR[st.theme][st.lv];store('fc-race-foxlv',st.foxlv);}
+function cur(){$('cur').textContent=EN?'':'รอบนี้ฝึก: '+CUR[st.theme][st.lv];store('fc-race-foxlv',st.foxlv);}
+if(EN){(function(){var D={'#posN':'1st','#rotate b':'Turn your screen sideways','#rotate small':'This game is played sideways, so you can see more of the track','#shout b':'Zoomy Fox','#talk .name':'Zoomy Fox','#nextBtn':'Next','#start h1':'Zoomy Fox challenges you!','#cname':'Zoomy Fox','#csay':'Race me! Pick the questions and the level, then press Start','#start .go small':'Drive through the gate with the right answer to zoom. A wrong gate slows you down','#goBtn':'Start race'};
+  Object.keys(D).forEach(function(k){var e=document.querySelector(k);if(e)e.textContent=D[k]});
+  var rows=['Today\'s theme (changes each day, tap to try another)','Level','Who plays','How good the fox is (better fox, bigger prizes)'];[].forEach.call(document.querySelectorAll('#start .row > span'),function(e,i){if(rows[i])e.textContent=rows[i]});
+  var A={mute:'Sound off',q:'Hear the question again',pBrake:'Brake (hold)',pGas:'Gas: zoom ahead',padL:'Lane left',padR:'Lane right',meetBtn:'Talk to Zoomy Fox'};Object.keys(A).forEach(function(k){var e=$(k);if(e)e.setAttribute('aria-label',A[k])});
+  TH[0].n='English';TH[1].n='Maths';TH[2].n='Thai';LV[0].n='Easy';LV[0].s='age 4–6 · 6 questions, slow';LV[1].n='Medium';LV[1].s='age 7–9 · 8 questions';LV[2].n='Hard';LV[2].s='age 10–12 · 10 questions, fast';
+  FOXLV[0].n='Easygoing';FOXLV[0].s='prizes ×1';FOXLV[1].n='Good';FOXLV[1].s='prizes ×1.5';FOXLV[2].n='Champion';FOXLV[2].s='prizes ×2'})()}
 function chips(box,list,k){box.innerHTML='';list.forEach(function(o){var b=document.createElement('button');b.type='button';b.className='chip';b.textContent=o.n;if(o.s){var sm=document.createElement('small');sm.textContent=' '+o.s;b.appendChild(sm)}if(o.off)b.disabled=true;b.setAttribute('aria-pressed',st[k]===o.id);b.addEventListener('click',function(){st[k]=o.id;chips(box,list,k);cur()});box.appendChild(b)})}
-chips($('themes'),TH.map(function(t,i){return{id:t.id,n:t.n+(i===day%TH.length?' (วันนี้)':'')}}),'theme');chips($('levels'),LV,'lv');
+chips($('themes'),TH.map(function(t,i){return{id:t.id,n:t.n+(i===day%TH.length?fcTr(' (วันนี้)',' (today)'):'')}}),'theme');chips($('levels'),LV,'lv');
 document.body.classList.add('pst-'+st.pst);
-chips($('modes'),[{id:'solo',n:'เล่นคนเดียว'},{id:'duo',n:'2 คน',s:'เห็นรถอีกคนจาง ๆ (จำลอง)'},{id:'party',n:'3–4 คน',s:'เร็ว ๆ นี้',off:true}],'mode');
+chips($('modes'),[{id:'solo',n:fcTr('เล่นคนเดียว','Solo')},{id:'duo',n:fcTr('2 คน','2 players'),s:fcTr('เห็นรถอีกคนจาง ๆ (จำลอง)','a faint second kart (demo)')},{id:'party',n:fcTr('3–4 คน','3–4 players'),s:fcTr('เร็ว ๆ นี้','coming soon'),off:true}],'mode');
 chips($('foxlv'),FOXLV,'foxlv');cur();
 
 /* ---------- sound: countdown, engine, music, effects (all made in code) ---------- */
@@ -614,7 +622,7 @@ function reset(){S={gasCd:0,brake:false,z:0,lane:1,x:0,v:0,boost:0,slow:0,rz:0,r
   var pg=$('prog');pg.innerHTML='';[['me'],['rv']].concat(st.mode==='duo'?[['gh']]:[]).forEach(function(e){var i=document.createElement('i');i.id='p_'+e[0];i.style.backgroundImage='url('+FACE[e[0]]+')';pg.appendChild(i)});showQ()}
 /* word puzzles: the fox says the instruction, the board shows only the word, big, with the missing letter as a bright box */
 function bigWord(q,o){var d=document.createElement('div');d.className='bw';if(o.w){var w=document.createElement('span');w.className='ws';w.textContent=o.w.split('').map(function(ch,k){return k===o.i?'_':ch}).join(' ');d.appendChild(w)}var t=document.createElement('span');t.className='th';t.textContent=o.th;d.appendChild(t);q.appendChild(d)}
-function showQ(){var g=gates[S.qi],q=$('qt');q.textContent='';if(!g){q.textContent='เข้าเส้นชัย!';$('qh').textContent='';pendQ=null;clearTimeout(qT);if(SY)SY.cancel();return}if(g.Q.show)bigWord(q,g.Q.show);else q.appendChild(document.createTextNode(g.Q.q));
+function showQ(){var g=gates[S.qi],q=$('qt');q.textContent='';if(!g){q.textContent=fcTr('เข้าเส้นชัย!','Finish line!');$('qh').textContent='';pendQ=null;clearTimeout(qT);if(SY)SY.cancel();return}if(g.Q.show)bigWord(q,g.Q.show);else q.appendChild(document.createTextNode(g.Q.q));
   if(g.Q.qpic){var c=document.createElement('canvas'),n=g.Q.qpic.n;c.width=Math.max(130,n*62);c.height=n>5?150:84;c.style.height=(n>5?96:64)+'px';drawAns(c.getContext('2d'),g.Q.qpic,c.width,c.height);q.appendChild(c)}
   $('qh').textContent='';if(st.run)askQ(g.Q,350)}
 function flash(k,txt){var f=$('flash'),t=$('toast');f.className='flash '+k;setTimeout(function(){f.className='flash'},260);t.textContent=txt;t.style.color=k==='ok'?'#FFC94D':'#fff';t.classList.remove('on');void t.offsetWidth;t.classList.add('on')}
@@ -632,7 +640,7 @@ function tick(dt){
   S.v+=(target-S.v)*Math.min(1,dt*(S.brake?5.5:3.2));S.z+=S.v*dt;
   S.x+=(LANE[S.lane]-S.x)*Math.min(1,dt*12);
   var g=gates[S.qi];
-  if(g&&S.z>=-g.grp.position.z){var ok=S.lane===g.Q.ok,sk=S.sk[g.Q.hint]||(S.sk[g.Q.hint]={ok:0,n:0});sk.n++;if(ok){sk.ok++;S.right++;S.boost=1.7;sOk();flash('ok','ถูก! พุ่งเลย')}else{S.slow=1.3;sNo();flash('no',g.box?'อุ๊ย ผิดกล่อง':'อุ๊ย ผิดประตู')}
+  if(g&&S.z>=-g.grp.position.z){var ok=S.lane===g.Q.ok,sk=S.sk[g.Q.hint]||(S.sk[g.Q.hint]={ok:0,n:0});sk.n++;if(ok){sk.ok++;S.right++;S.boost=1.7;sOk();flash('ok',fcTr('ถูก! พุ่งเลย','Right! Zoom!'))}else{S.slow=1.3;sNo();flash('no',g.box?fcTr('อุ๊ย ผิดกล่อง','Oops, wrong box'):fcTr('อุ๊ย ผิดประตู','Oops, wrong gate'))}
     g.signs.forEach(function(s,i){s.material.color.copy(C(i===g.Q.ok?'#B8F0A0':'#F5B5B0'))});if(g.box){var hb=g.signs[S.lane];hb.visible=false;burst(LANE[S.lane],1.7,g.grp.position.z,S.lane);sBox()}S.qi++;showQ()}
   var rd=(Math.floor(S.rz/GAP)+1)*GAP-S.rz,rs=(LV[st.lv].rival*FOXSPD[st.foxlv]+Math.sin(S.t*.7)*1.2)*(1-.3*Math.min(1,Math.max(0,(32-rd)/12))*Math.min(1,Math.max(0,(rd-2)/5)));S.rz+=rs*dt;S.rl=(Math.floor(S.rz/GAP)*7+day)%3;S.rx+=(LANE[S.rl]-S.rx)*Math.min(1,dt*5);
   var gs=Lv.v*.97+Math.sin(S.t*.5+2)*1.8;S.gz+=gs*dt;S.gl=(Math.floor(S.gz/GAP)*5+1)%3;S.gx+=(LANE[S.gl]-S.gx)*Math.min(1,dt*5);
@@ -643,7 +651,7 @@ function tick(dt){
   dustT-=dt;if(dustT<=0){dustT=S.boost>0?.03:.07;puff(S.x-.9,-S.z);puff(S.x+.9,-S.z)}
   engineSet(S.v,S.boost>0?.075:.05);
   [['me',S.z],['rv',S.rz],['gh',S.gz]].forEach(function(e){var el=$('p_'+e[0]);if(el)el.style.left=Math.min(100,e[1]/FZ*100)+'%';if(e[1]>=FZ&&S.order.indexOf(e[0])<0)S.order.push(e[0])});
-  var stn=standing();$('posN').textContent='ที่ '+(stn.findIndex(function(e){return e[0]==='me'})+1);if(S.lead!==stn[0][0]){S.lead=stn[0][0];$('lead').src=FACE[S.lead]}$('clock').textContent=fmt(S.t);
+  var stn=standing();$('posN').textContent=(function(n){return EN?['1st','2nd','3rd','4th'][n-1]||n+'th':'ที่ '+n})(stn.findIndex(function(e){return e[0]==='me'})+1);if(S.lead!==stn[0][0]){S.lead=stn[0][0];$('lead').src=FACE[S.lead]}$('clock').textContent=fmt(S.t);
   if(S.z>=FZ&&!S.done){S.done=true;finish()}
 }
 function finish(){st.run=false;brake(false);st.cheer=1;st.foxWin=S.order.indexOf('me')!==0;me.fb=0;me.flames.forEach(function(f){f.visible=false});engineStop();musicStop();var pos=S.order.indexOf('me')+1||place();sWin(pos===1);confetti();
@@ -657,19 +665,20 @@ function finish(){st.run=false;brake(false);st.cheer=1;st.foxWin=S.order.indexOf
   $('hsT').textContent='สถิติเวลา · '+TH.filter(function(t){return t.id===st.theme})[0].n+' · '+LV[st.lv].n;
   $('rScore').textContent='เวลา '+fmt(S.t)+' · ตอบถูก '+S.right+' จาก '+NQ+(list[0].d===mine.d?' · สถิติใหม่!':'');
   var sk=$('skills');sk.innerHTML='';Object.keys(S.sk).forEach(function(h){var d=document.createElement('span');d.textContent=h+' '+S.sk[h].ok+'/'+S.sk[h].n;if(S.sk[h].ok===S.sk[h].n)d.className='ok';sk.appendChild(d)});
-  try{if(window.parent!==window)window.parent.postMessage({type:'fc-race-result',place:pos,right:S.right,total:NQ,seconds:Math.round(S.t*10)/10,theme:st.theme,level:st.lv},location.origin)}catch(e){}
+  try{if(window.parent!==window)window.parent.postMessage({type:'fc-race-result',round:Date.now()+'-'+Math.random().toString(36).slice(2,8),place:pos,rewards:rw.map(function(r){return[{'ไม้':'log','หิน':'stone','เมล็ด':'seeds','กล่องสุ่ม':'box'}[r[0]],r[1]]}),right:S.right,total:NQ,seconds:Math.round(S.t*10)/10,theme:st.theme,level:st.lv},location.origin)}catch(e){}
   setTimeout(function(){$('end').hidden=false;show(false);$('backBtn').hidden=!BACK;(BACK?$('backBtn'):$('again')).focus()},1500)}
 function show(on){$('hud').style.display=on?'flex':'none';$('pos').style.display=on?'flex':'none';$('clock').style.display=on?'block':'none';$('padL').style.display=$('padR').style.display=on?'grid':'none';$('pBrake').style.display=$('pGas').style.display=on?'flex':'none'}
 function shout(t){var e=$('shout');$('shoutT').textContent=t;e.hidden=false;clearTimeout(shout.t);shout.t=setTimeout(function(){e.hidden=true},3200)}
-function go(){st.talk=false;st.cheer=0;if(me.driver)sit(me.driver.userData.B);if(rival.driver){rival.driver.visible=true;sit(rival.driver.userData.B)}$('start').hidden=true;$('talk').hidden=true;$('end').hidden=true;$('meetBtn').hidden=true;sing.visible=false;rival.g.visible=true;reset();show(true);st.run=false;st.count=3.99;st.shown=4;$('count').textContent='';shout('ตามฝุ่นฉันให้ทันล่ะ!');fox('start');engineStart();engineSet(2,.03);try{fade(rival,.95);fade(rival,1);rival.fv=1;ren.compile(scene,cam)}catch(e){}}
+function go(){st.talk=false;st.cheer=0;if(me.driver)sit(me.driver.userData.B);if(rival.driver){rival.driver.visible=true;sit(rival.driver.userData.B)}$('start').hidden=true;$('talk').hidden=true;$('end').hidden=true;$('meetBtn').hidden=true;sing.visible=false;rival.g.visible=true;reset();show(true);st.run=false;st.count=3.99;st.shown=4;$('count').textContent='';shout(fcTr('ตามฝุ่นฉันให้ทันล่ะ!','Try to keep up with my dust!'));fox('start');engineStart();engineSet(2,.03);try{fade(rival,.95);fade(rival,1);rival.fv=1;ren.compile(scene,cam)}catch(e){}}
 function countdown(dt){st.count-=dt;var n=Math.ceil(st.count),el=$('count');if(n!==st.shown&&n>=0){st.shown=n;if(n>0){el.textContent=n;beep(440,.22,'square',.14);engineSet(9,.05);setTimeout(function(){engineSet(3,.03)},260)}el.classList.remove('on');void el.offsetWidth;el.classList.add('on')}
-  if(st.count<=0){st.count=0;el.textContent='ไป!';el.classList.remove('on');void el.offsetWidth;el.classList.add('on');beep(880,.6,'square',.16);noise(.5,.15,800,5000);st.run=true;musicStart();if(gates[0])askQ(gates[0].Q,500)}}
+  if(st.count<=0){st.count=0;el.textContent=fcTr('ไป!','Go!');el.classList.remove('on');void el.offsetWidth;el.classList.add('on');beep(880,.6,'square',.16);noise(.5,.15,800,5000);st.run=true;musicStart();if(gates[0])askQ(gates[0].Q,500)}}
 /* meet Sing in the scene, talk (2D bust + text box), then the challenge card */
 /* one action per line (owner: switching mid-line looked jerky) */
 var LINES=[[[['stop',0]],'เฮ้ย หยุดก่อน! ฉันคือจิ้งจอกซิ่ง เร็วที่สุดบนเกาะนี้ อันดับสองคือลมนะ'],[[['point',0]],'วันนี้ฉันขอท้าเธอ มาแข่งแก้โจทย์กัน! กล้าไหมล่ะ หรือจะกลับไปนอนกลางวันดี'],[[['smug',0]],'ลอดประตูที่คำตอบถูก รถจะพุ่ง ถ้าชนะฉันได้ มีของดีให้แน่ แต่บอกไว้ก่อน ยังไม่มีใครชนะฉันเลย... ตั้งแต่เมื่อวาน']],li=0,tw=null;
+if(EN){LINES[0][1]="Hey, stop right there! I'm Zoomy Fox, the fastest on this island. Second fastest is the wind";LINES[1][1]="Today I challenge you to a quiz race! Do you dare, or would you rather go back for a nap?";LINES[2][1]="Drive through the gate with the right answer and your kart zooms. Beat me and there's a prize. But be warned: nobody has beaten me... since yesterday"}
 var FOXF=['stop','brag','point','sleepy','cheeky','smug','oops','sulk','laugh'],foxOK={};FOXF.forEach(function(f){var im=new Image();im.onload=function(){foxOK[f]=1};im.src='img/fox/'+f+'.webp'});
 function act(f){var b=$('bust'),src=foxOK[f]?'img/fox/'+f+'.webp':'img/rc-bust-front.png';if(b.getAttribute('src')===src)return;b.src=src;b.classList.remove('hit');void b.offsetWidth;b.classList.add('hit')}
-function say(){var L=LINES[li],el=$('line'),txt=L[1],n=0,fr=L[0],fi=0;fox('talk-'+(li+1));act(fr[0][0]);el.textContent='';clearInterval(tw);tw=setInterval(function(){n++;el.textContent=txt.slice(0,n);while(fr[fi+1]&&n/txt.length>=fr[fi+1][1]){fi++;act(fr[fi][0])}if(n%3===0)beep(520+R(160),.03,'square',.025);if(n>=txt.length){clearInterval(tw);tw=null}},28);$('nextBtn').textContent=li===LINES.length-1?'รับคำท้า!':'ต่อไป'}
+function say(){var L=LINES[li],el=$('line'),txt=L[1],n=0,fr=L[0],fi=0;fox('talk-'+(li+1));act(fr[0][0]);el.textContent='';clearInterval(tw);tw=setInterval(function(){n++;el.textContent=txt.slice(0,n);while(fr[fi+1]&&n/txt.length>=fr[fi+1][1]){fi++;act(fr[fi][0])}if(n%3===0)beep(520+R(160),.03,'square',.025);if(n>=txt.length){clearInterval(tw);tw=null}},28);$('nextBtn').textContent=li===LINES.length-1?fcTr('รับคำท้า!','I accept!'):fcTr('ต่อไป','Next')}
 function next(){if(tw){clearInterval(tw);tw=null;$('line').textContent=LINES[li][1];act(LINES[li][0][LINES[li][0].length-1][0]);return}li++;if(li>=LINES.length){fox();st.talk=false;heroShot();$('talk').hidden=true;$('start').hidden=false;$('goBtn').focus();return}say()}
 $('meetBtn').addEventListener('click',function(){$('meetBtn').hidden=true;$('talk').hidden=false;st.talk=true;li=0;say();$('nextBtn').focus()});
 $('nextBtn').addEventListener('click',next);

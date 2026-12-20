@@ -39,7 +39,7 @@ export class BeaverQuest {
     for (const p of PARTS) this.shop.userData.parts[p.id].traverse(o => { if (o.isMesh){ o.userData.solid = o.material; o.userData.shadow = o.castShadow; } });
     this.btn = document.createElement('button'); this.btn.className = 'npc-talk fit'; this.btn.hidden = true; this.btn.onclick = () => this.fit(); document.body.appendChild(this.btn);
     game.npcs.onBridge = r => this.paid(r);
-    game.bus.on('inv', () => this.refresh()); this.paint(); if (this.s.bridgeBuilt) this.buildBridge(false);
+    game.bus.on('inv', () => this.refresh()); this.paint(); this.bridgeOn = false; this.syncBridge();
   }
   w(k, v){ let s = T[i18n.lang][k] || k; for (const a in v || {}) s = s.replace('{' + a + '}', v[a]); return s; }
   part(){ return PARTS[this.s.stage]; }
@@ -75,21 +75,28 @@ export class BeaverQuest {
     if (!r || r.passed !== true || typeof r.job !== 'string') return; const s = this.s, g = this.g, wage = TUNING.coins.bridgeJob; let pay = false;
     if (r.job.startsWith('daily-')){ const d = today(); if (s.bridgeDailyDay !== d){ s.bridgeDailyDay = d; pay = true; } }
     else if (/^[abc][1-8]$/.test(r.job) && !s.bridgePaid.includes(r.job)){ s.bridgePaid.push(r.job); pay = true; }
-    if (pay && wage > 0){ g.coins.add(wage, 'bridge_job'); g.hud.say(g.npcs.w(this.npc, 'wage', { n: wage }), 4000); }
-    if (['a1', 'b1', 'c1'].includes(r.job) && !s.bridgeBuilt){ s.bridgeBuilt = true; this.buildBridge(true); }
+    if (pay && wage > 0){ g.coins.add(wage, 'bridge_job'); this.afterGame(() => g.hud.say(g.npcs.w(this.npc, 'wage', { n: wage }), 4000)); }   /* shown once the game page is closed (it sat hidden under the frame) */
+    if (['a1', 'b1', 'c1'].includes(r.job) && !s.bridgeBuilt){ s.bridgeBuilt = true; if (!g.guest){ this.bridgeOn = true; this.buildBridge(true); } }   /* on a friend's island the bridge is the host's to build: ours waits at home */
     g.saveSoon(); g.save && g.save();
   }
   // a real wooden bridge on the island (decoration you can walk on: plank blocks across the gap, rope rails as models)
-  buildBridge(cheer){
+  buildBridge(cheer, railsOnly = false){
     const g = this.g, W = g.world, [x0, x1, z] = this.bridgeAt; let y = 1; for (const x of [x0 - 1, x1 + 1]) y = Math.max(y, W.top(x, z) || 1);
-    const lk = W.lock; W.lock = null; for (let x = x0; x <= x1; x++) for (const dz of [0, 1]) W.set(x, y - 1, z + dz, BLOCK.planks); W.lock = lk;
+    const lk = W.lock; W.lock = null; if (!railsOnly) for (let x = x0; x <= x1; x++) for (const dz of [0, 1]) W.set(x, y - 1, z + dz, BLOCK.planks); W.lock = lk;
     if (!this.rails){ const grp = this.rails = new THREE.Group(), rope = clay('#D9B27A'), post = clay('#8A5A34');
       for (const dz of [-.5, 1.5]) for (let x = x0; x <= x1 + 1; x += 2){ const p = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, .9, 8), post); p.position.set(W.wx(x) - .5, y + .45, W.wx(z) + dz); p.castShadow = true; grp.add(p); }
       for (const dz of [-.5, 1.5]){ const r = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, x1 - x0 + 1, 8), rope); r.rotation.z = Math.PI / 2; r.position.set((W.wx(x0) + W.wx(x1)) / 2, y + .75, W.wx(z) + dz); grp.add(r); }
       g.scene.add(grp); }
-    if (cheer){ g.sound.play('star'); g.particles.burst(new THREE.Vector3((W.wx(x0) + W.wx(x1)) / 2, y + 1, W.wx(z) + .5), { color: '#ffc94d', shape: 'star', n: 20, speed: 4 }); g.track('beaver_bridge_built', {}); setTimeout(() => g.npcs.say(this.npc, [this.card('B1')]), 1500); }
+    this.rails.visible = true;
+    if (cheer){ g.sound.play('star'); g.particles.burst(new THREE.Vector3((W.wx(x0) + W.wx(x1)) / 2, y + 1, W.wx(z) + .5), { color: '#ffc94d', shape: 'star', n: 20, speed: 4 }); g.track('beaver_bridge_built', {}); this.afterGame(() => setTimeout(() => g.npcs.say(this.npc, [this.card('B1')]), 1500)); }
   }
+  // runs fn once Beaver's game page is closed and no talk is open (bug hunt 2, 2026-12-20: the B1 card and the wage line came while the frame covered the island, so nobody saw them)
+  afterGame(fn){ const g = this.g, go = () => g.npcs.frameEl || g.npcs.talking ? setTimeout(go, 400) : fn(); go(); }
+  // a guest sees the host's bridge, never its own (bug hunt 2: the guest's bridge stood on a host island that had none, and the host saw the guest walk on air)
+  syncBridge(){ const g = this.g, want = g.guest ? g.room.hostBridge === true : this.s.bridgeBuilt === true; if (want === this.bridgeOn) return; this.bridgeOn = want;
+    if (want) this.buildBridge(false, g.guest); else if (this.rails) this.rails.visible = false; }
   update(dt, t){
+    this.syncBridge();
     const g = this.g, s = this.s, p = this.part(); if (s.accepted && p) this.glow.opacity = .38 + Math.sin(t * 4) * .16;
     const near = !!(s.accepted && p && !g.talking && this.near()), key = near ? p.id + this.have() + i18n.lang : '';
     if (this.btn.hidden === near) this.btn.hidden = !near;

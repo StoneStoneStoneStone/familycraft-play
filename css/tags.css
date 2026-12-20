@@ -22,6 +22,7 @@ button.npc-tag.near i.chat{animation:tagFlap 1.1s ease-in-out infinite;box-shado
 .headtag,.nametag{position:fixed;left:0;top:0;z-index:3;pointer-events:none;padding:0;border:0;border-radius:0;background:none;box-shadow:none;
   font:700 14px/1 'Mitr',var(--fc-font-head);color:#fff;-webkit-text-stroke:3px var(--fc-ink);paint-order:stroke fill;text-shadow:0 2px 0 var(--fc-ink);white-space:nowrap}
 body.talking .headtag{display:none!important}
+#load ~ .headtag{visibility:hidden}   /* not through the loading card while it fades out */
 
 @media (prefers-reduced-motion:reduce){button.npc-tag.warp-tag>span,button.npc-tag .nm,button.npc-tag.near i.chat{animation:none}}
 

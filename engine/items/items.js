@@ -39,6 +39,7 @@ export const ITEMS = {
   waterspinach: { icon: 'waterspinach', food: cropFood('waterspinach', 'swim'), stack: 32 },
   tomato: { icon: 'tomato', food: cropFood('tomato', 'guard'), stack: 32 },
   corn: { icon: 'corn', food: cropFood('corn', 'energy'), stack: 32 },
+  corn_wild: { icon: 'corn', food: cropFood('corn', 'energy'), stack: 32 },   /* free field corn (economy fix, owner 2026-12-20): eats and fills an order like corn, the boat does not buy it */
   gel:     { icon: 'gel', stack: 64 },
   straw:   { icon: 'straw', stack: 64 },   // shaken out of the scarecrow in the corn field; craft it into hay bales
   hay:     { place: BLOCK.hay, stack: 64 },   // a hay bale block: build with it, tap it to sit, two side by side make a bed
@@ -177,7 +178,9 @@ export class Inventory {
   swap(a, b){ [this.slots[a], this.slots[b]] = [this.slots[b], this.slots[a]]; this.bus.emit('inv', { swap: true }); }
   remove(id, n){ for (let i = this.slots.length - 1; i >= 0 && n; i--){ const s = this.slots[i]; if (s && s.id === id){ const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) this.slots[i] = null; } } }
   canCraft(r){ return (!r.needsCard || cards.has(r.needsCard)) && Object.entries(r.need).every(([id, n]) => this.count(id) >= n); }
-  craft(r){ if (!this.canCraft(r)) return false; for (const [id, n] of Object.entries(r.need)) this.remove(id, n); this.add(r.out, r.n); return true; }
+  craft(r){ this.full = false; if (!this.canCraft(r)) return false; const keep = this.slots.map(s => s && { ...s }); for (const [id, n] of Object.entries(r.need)) this.remove(id, n);
+    if (this.add(r.out, r.n, true) < r.n){ keep.forEach((s, i) => { this.slots[i] = s; }); this.full = true; return false; }   /* no room for what it makes: put everything back (it used to take the materials and give nothing) */
+    this.bus.emit('inv', { id: r.out, gained: r.n, slot: this.slots.findIndex((s, i) => s && s.id === r.out && (!keep[i] || keep[i].id !== r.out || keep[i].n !== s.n)) }); return true; }
   // the held can's water: pour uses n (never more than is left, returns how much), refill fills it (owner 2026-12-16)
   water(i = this.sel){ const s = this.slots[i], it = s && ITEMS[s.id], cap = canCap(it); return cap ? { w: s.w ?? cap, cap } : null; }
   pour(n = 1){ const s = this.slots[this.sel], c = this.water(); if (!c) return 0; const k = Math.max(0, Math.min(n, c.w)); s.w = c.w - k; if (k) this.bus.emit('inv', { water: true, slot: this.sel }); return k; }

@@ -147,11 +147,12 @@ export class Net {
   onStatus(f){ this.listeners.push(f); }
   setStatus(s){ this.status = s; this.listeners.forEach(f => f(s)); }
   async start(code, host){
-    this.leave(); if (this.shared) return false; this.code = code; this.host = host; this.setStatus('connecting');
-    this.tx = await openTransport(code, this.id, m => this.recv(m));
-    if (!this.tx){ this.setStatus('fail'); return false; }
+    this.leave(); if (this.shared) return false; const gen = this.gen = (this.gen || 0) + 1; this.code = code; this.host = host; this.setStatus('connecting');
+    const tx = await openTransport(code, this.id, m => { if (gen === this.gen) this.recv(m); });
+    if (gen !== this.gen){ try{ tx?.close(); }catch(e){} return false; }   /* a newer Join / Make started while this one was still connecting: this one is dropped whole (its 9 s timer used to close the newer room) */
+    this.tx = tx; if (!this.tx){ this.setStatus('fail'); return false; }
     this.via = this.tx.via; this.lan = this.tx.lan || '';
-    if (!host){ this.g.guest = true; this.joinTimer = setTimeout(() => { if (this.status === 'joining') this.setStatus('nohost'); }, 9000); }
+    if (!host){ this.g.guest = true; this.joinTimer = setTimeout(() => { if (this.shared || gen !== this.gen) return; this.leave(); this.setStatus('nohost'); this.g.hud.say(i18n.lang === 'th' ? 'ไม่มีใครเปิดห้อง ' + code + ' อยู่ ลองกดเข้าห้องใหม่นะ' : 'No one is hosting ' + code + '. Try Join again', 5000); }, 9000); }   /* no host's world came in 9 s: stop being a guest altogether, so the child's own island saves, grows and fights as usual (it stayed a half-guest, unsaved, until Leave room); they can press Join again */
     this.setStatus(host ? 'waiting' : 'joining'); this.send({ k: 'hello', av: this.g.player.avatar && this.g.player.avatar.id, nm: this.name() });
     this.g.track('together_start', { role: host ? 'host' : 'guest', via: this.via });
     addEventListener('pagehide', this.byeFn = () => this.tx?.unload ? this.tx.unload() : this.send({ k: 'bye' }));
@@ -163,7 +164,7 @@ export class Net {
     if (this.g.room.id === 'home'){ const R = this.g.room; R.boatPending = R.boatRefund = R.boatWinner = null; R.boatDecisions?.clear(); }
     clearTimeout(this.joinTimer);
     if (this.started) this.g.track('together_end', { sec: Math.round((Date.now() - this.started) / 1000) }); this.started = 0; this.setStatus('off');
-    if (this.shared){ const url = new URL(location.href); if (url.searchParams.has('join')){ url.searchParams.delete('join'); location.replace(url.href); } else location.reload(); }   // keep guest saving blocked through pagehide
+    if (this.shared || this.tainted){ const url = new URL(location.href); if (url.searchParams.has('join')){ url.searchParams.delete('join'); location.replace(url.href); } else location.reload(); }   // keep guest saving blocked through pagehide
     else this.g.guest = false; }
   name(){ const a = this.g.player.avatar; return a ? a[i18n.lang] : ''; }
   send(m){ if (!this.tx) return; m.f = this.id; try{ this.tx.send(m); }catch(e){} }
@@ -216,7 +217,9 @@ export class Net {
           }
         }
       case 'snap': if (!this.host && m.room === g.room.id){
-        if (!g.applySnapshot(m)){ this.shared = false; this.leave(); g.hud.say(g.t('together_bad_snapshot'), 5000); break; }
+        let ok = false; try{ ok = g.applySnapshot(m); }catch(e){ console.warn('snapshot', e); }   /* a snapshot that breaks half way has already changed the world: tainted (game.js) makes leave() reload the child's own island instead of saving this one over it */
+        if (!ok){ if (this.shared) break;   /* a bad repeat snapshot: keep the host's world we are in (leaving here un-guested the player with the host's world in memory, and the next save wrote it over their own island) */
+          this.leave(); g.hud.say(g.t('together_bad_snapshot'), 5000); break; }
         this.shared = true; clearTimeout(this.joinTimer); this.peer(m.f); this.hour(m.hr, m.dy, m.mv, true); } break;
       case 'st': if (!this.host && m.f === this.hostId) this.hour(m.hr, m.dy, m.mv);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
         this.peer(m.f).set({ sw: okSwing(m.sw) ? m.sw : null, x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till', 'reap', 'pick', 'lift'].includes(m.a) ? m.a : null, at: num(m.at), chair: m.a === 'sit' && m.chair === 1, lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16), lc: m.a === 'lift' && typeof m.lc === 'string' && Object.hasOwn(CROPS, m.lc) ? m.lc : null, lg: m.lg === 1, year: isSchoolYear(m.year) ? m.year : null });
@@ -251,8 +254,9 @@ export class Net {
           if (death) g.sound.play('mob-die', { cue: 'critterDeath', rate: 1, vol: .5 });
         }
         break;
+      case 'coins': if (!this.host && m.f === this.hostId && m.to === this.id && typeof m.why === 'string' && m.why.startsWith('miniboss_') && typeof m.uid === 'string' && !(this.paidAwards ||= new Set()).has(m.uid) && this.paidAwards.add(m.uid)) g.coins.add(Math.max(0, Math.min(TUNING.zone.bossCoins, int(m.n))), m.why.slice(0, 24)); break;   /* the host paid me for helping beat a mini-boss (island-zones.js down) */
       case 'card': if (m.to === this.id && m.id === 'nightbone') g.mobs.gotCard('nightbone', g.player.body); break;   /* the host rolled the night card for a skeleton I beat */
-      case 'hit': if (this.host){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.min(TUNING.gear.guestMobDamageCap, num(m.dmg)), { x: num(m.x), z: num(m.z) });
+      case 'hit': if (this.host && num(m.dmg) > 0){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.max(0, Math.min(TUNING.gear.guestMobDamageCap, num(m.dmg))), { x: num(m.x), z: num(m.z) }, 1, m.f);
         if (g.room.id === 'dungeon'){
           g.sound.mobHit(mob.kind);
           if (killed) g.sound.play('mob-die', { cue: 'critterDeath', rate: 1, vol: .5 });
@@ -288,7 +292,7 @@ export class Net {
         if (this.host && !this.remotes.get(m.f)?.balloon && this.remotes.has(m.f)){
           const boss = g.room.boss, from = { x: num(m.x), z: num(m.z) };
           const bonus = ITEMS[this.remotes.get(m.f)?.s?.h]?.backBonus || 1;
-          if (boss?.inRoom(from)) boss.hitFrom(Math.min(TUNING.boss.guestDamageCap, num(m.dmg)), from, m.f, Math.max(1, Math.min(bonus, num(m.b))), m.charged === true);
+          if (boss?.inRoom(from)) boss.hitFrom(Math.max(0, Math.min(TUNING.boss.guestDamageCap, num(m.dmg))), from, m.f, Math.max(1, Math.min(bonus, num(m.b))), m.charged === true);
         }
         break;
       case 'bhfx': {
@@ -373,7 +377,7 @@ export class Net {
     if (Number.isInteger(mv) && mv >= 0) d.hostMv = snap || !Number.isInteger(d.hostMv) ? mv : Math.max(d.hostMv, mv);   /* mv: the host's Fishy Cat move (2 x day + half), one-way: a late or old message never sends him back (final review 2, I2) */
     d.sync(((h % 24) + 24) % 24); }   /* dy: the host's island day (the Fishy Cat's stall stop); older hosts send neither dy nor mv */
   hostMove(){ const k = this.g.room && this.g.room.kradok; return this.host && k ? k.sched().m : null; }   /* the move the host's own clock gives now (sent with every 'st' and the snapshot) */
-  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, ...g.room.boatWinner, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], fruit: g.room.fruitTrees ? g.room.fruitTrees.snapshot() : undefined, drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2), d.to || '']) }; }
+  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, bridge: g.room.beaver?.s.bridgeBuilt ? 1 : 0, ...g.room.boatWinner, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), lights: g.lights ? g.lights.save() : undefined, farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], fruit: g.room.fruitTrees ? g.room.fruitTrees.snapshot() : undefined, drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2), d.to || '']) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */

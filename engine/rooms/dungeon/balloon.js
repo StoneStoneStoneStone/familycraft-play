@@ -89,7 +89,7 @@ function up(g, player, id, how, door){
   if (player === g.player){
     state.ko?.card.remove();
     state.ko = null;
-    if (door) player.spawn(door.x, door.z);
+    if (door) player.spawn(door.x, door.z, FLOOR);   /* a door column has a lintel, so the column top is the roof */
     player.hp = how === 'retry' || how === 'spawn' ? player.maxHp : Math.ceil(player.maxHp / 2);
     player.root.visible = g.cam.mode !== 'first';
     g.hud.hearts(player.hp, player.maxHp);

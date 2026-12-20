@@ -11,10 +11,11 @@ import { HOME_SAVE } from './dungeon/rewards.js';
 import { propInto } from '../world/props.js';
 import { bangkokDate } from './mine-layout.js';
 import { powered, powerUp } from './mine-save.js';
+import { iconOf } from '../ui/hud.js';
 
 i18n.add({
-  th: { battery_small: 'แบตเตอรี่', lift_need: 'ลิฟต์ต้องใช้แบตเตอรี่ (เหล็ก 1 + ทองแดง 1)', lift_on: 'ลิฟต์ติดแล้ว ใช้ได้ทั้งวัน', lift_off: 'ใส่แบตเตอรี่ที่แผงข้างลิฟต์ชั้น 1 ก่อน' },
-  en: { battery_small: 'Battery', lift_need: 'The lift needs a battery (1 iron + 1 copper)', lift_on: 'The lift is on for today', lift_off: 'Put a battery in the panel by the floor 1 lift first' }
+  th: { battery_small: 'แบตเตอรี่', lift_need: 'ลิฟต์ต้องใช้แบตเตอรี่ (เหล็ก 1 + ทองแดง 1)', lift_put: 'ใส่แบตเตอรี่', lift_on: 'ลิฟต์ติดแล้ว ใช้ได้ทั้งวัน', lift_off: 'ใส่แบตเตอรี่ที่แผงข้างลิฟต์ชั้น 1 ก่อน' },
+  en: { battery_small: 'Battery', lift_need: 'The lift needs a battery (1 iron + 1 copper)', lift_put: 'Put in the battery', lift_on: 'The lift is on for today', lift_off: 'Put a battery in the panel by the floor 1 lift first' }
 });
 const C = { iron: '#5B5550', ironD: '#3E3934', sun: '#FFC94D', stripe: '#2E2A26', panel: '#8A8580', lampOff: '#6B5A3A' };
 
@@ -22,6 +23,8 @@ export class MineLift {
   // L: the mine layout (L.lift), st/save: the family's mine save, at([x, z], y): cell -> world position, group: the room's scene group
   constructor(game, L, st, save, at, group){
     this.g = game; this.st = st; this.save = save; this.ride = null; this.hold = 0; this.say = 0;
+    /* the battery goes in on a tap of this button, like the islanders' Fit button (owner picked the worded button, 2026-12-20: standing by the panel used to take the battery by itself, the same one Zoomy Fox and the robots ask for) */
+    this.btn = document.createElement('button'); this.btn.className = 'npc-talk fit'; this.btn.hidden = true; this.btn.onclick = () => this.putBattery(); document.body.appendChild(this.btn);
     const { f1, f2 } = L.lift, mid = ([x, z], y) => at([x, z], y).add(new THREE.Vector3(.5, 0, .5));   /* a cage stands on 2 x 2 cells */
     this.cages = [{ p: mid(f1.cage, f1.y) }, { p: mid(f2.cage, f2.y) }];
     for (const c of this.cages){ c.g = new THREE.Group(); c.g.position.copy(c.p); group.add(c.g); const stand = this.cageLook(); c.g.add(stand); propInto(c.g, 'prop-lift-cage', { axis: 'x', size: 1.7, stand }); }
@@ -57,7 +60,7 @@ export class MineLift {
   toast(key, ms = 3200){ if (this.say > 0) return; this.say = 6; this.g.hud.say(this.g.t(key), ms); }
   update(dt, startBag){
     const g = this.g, P = g.player.body; this.say -= dt;
-    if (this.ride){ const r = this.ride; r.t += dt; const T = Math.max(.6, TUNING.mine.liftSec || 2.2);
+    if (this.ride){ this.btn.hidden = true; const r = this.ride; r.t += dt; const T = Math.max(.6, TUNING.mine.liftSec || 2.2);
       if (!r.moved && r.t >= T / 2){ r.moved = true; g.player.spawn(r.to.p.x, r.to.p.z); g.sound.play?.('step'); }
       /* knocked out on the way down: respawn moved the player off the cage, so the ride is off (review 2026-12-17) */
       if (!r.moved && Math.hypot(P.x - r.from.p.x, P.z - r.from.p.z) > 1.5){ r.from.g.position.y = r.from.p.y; this.fade.style.opacity = 0; this.ride = null; this.hold = -1; return; }
@@ -66,16 +69,18 @@ export class MineLift {
       if (r.t >= T * .5 - .35 && !r.moved) this.fade.style.opacity = 1; else if (r.moved) this.fade.style.opacity = 0;
       if (r.t >= T){ r.from.g.position.y = r.from.p.y; r.to.g.position.y = r.to.p.y; this.ride = null; this.hold = -1; }
       return; }
-    /* the panel: stand at it with a battery and it goes in */
+    /* the panel: stand at it with a battery and the Put in button comes up */
+    let atPanel = false;
     if (Math.abs(P.y - this.panelP.y) < 1 && Math.hypot(P.x - this.panelP.x, P.z - this.panelP.z) < 1.4 && !this.on){
-      if (g.inv.count('battery_small') > 0){ if ((this.panelHold = (this.panelHold || 0) + dt) > .5){ this.panelHold = 0; this.useBattery(startBag); powerUp(this.st, bangkokDate()); this.save(); this.light(); g.sound.play?.('star'); this.say = 0; this.toast('lift_on', 3500); } }
-      else this.toast('lift_need'); }
-    else this.panelHold = 0;
+      this.startBag = startBag; atPanel = g.inv.count('battery_small') > 0 && !g.talking;
+      if (!atPanel && !g.inv.count('battery_small')) this.toast('lift_need'); }
+    if (this.btn.hidden === atPanel){ this.btn.hidden = !atPanel; if (atPanel) this.btn.innerHTML = `<i class="it">${iconOf('battery_small')}</i><span>${g.t('lift_put')}</span>`; }
     /* a cage: stand in it a moment and it rides to the other landing */
     const i = this.cages.findIndex(c => Math.abs(P.y - c.p.y) < .6 && Math.abs(P.x - c.p.x) < .85 && Math.abs(P.z - c.p.z) < .85);
     if (i < 0){ this.hold = 0; return; } if (this.hold < 0) return;   /* just arrived: step out first */
     if (!this.on){ this.toast('lift_off'); return; }
     if ((this.hold += dt) > .6){ this.hold = 0; this.ride = { from: this.cages[i], to: this.cages[1 - i], t: 0, moved: false }; g.sound.play?.('click'); g.cam.shake = .12; }
   }
-  dispose(){ this.fade.remove(); }
+  putBattery(){ const g = this.g; if (this.on || this.btn.hidden || !g.inv.count('battery_small')) return; this.btn.hidden = true; this.useBattery(this.startBag); powerUp(this.st, bangkokDate()); this.save(); this.light(); g.sound.play?.('star'); this.say = 0; this.toast('lift_on', 3500); }
+  dispose(){ this.fade.remove(); this.btn.remove(); }
 }

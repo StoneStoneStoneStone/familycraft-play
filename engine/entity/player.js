@@ -24,6 +24,13 @@ const CHARGE_ON = typeof location !== 'undefined' && new URLSearchParams(locatio
 
 const REACH = 4.5, ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
 
+// the level to stand on in a column: the free two-high gap over a solid block that is nearest to y (the lower one on a tie); with no y (or none found) the top of the column
+export function standLevel(W, cx, cz, y){
+  if (Number.isFinite(y)){ const ok = L => L >= 1 && L < W.H && W.solid(cx, L - 1, cz) && !W.solid(cx, L, cz) && !W.solid(cx, L + 1, cz); let best = null;
+    for (let L = 1; L < W.H; L++) if (ok(L) && (best === null || Math.abs(L - y) < Math.abs(best - y))) best = L;
+    if (best !== null) return best; }
+  return W.top(cx, cz);
+}
 export class Player {
   constructor(game){
     this.g = game; this.body = new Body({ r: .28, h: 1.2 }); this.face = 0; this.phase = 0; this.speed = 0; this.action = null;
@@ -35,7 +42,12 @@ export class Player {
     this.crackTex = cracks(); this.glowTex = {}; this.crackMat = new THREE.MeshBasicMaterial({ map: this.crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); this.glowMat = new THREE.MeshBasicMaterial({ map: this.crackTex[0], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false }); this.crack = new THREE.Mesh(new THREE.BoxGeometry(1.012, 1.012, 1.012), this.crackMat); this.crack.visible = false; game.scene.add(this.crack);
   }
   setModel(m, def){ if (this.model) this.root.remove(this.model); this.model = m; this.avatar = def; if (m){ this.root.add(m); this.body.h = def.size * .95; } }
-  spawn(x, z){ if (this.seatSpot) this.stand(); const W = this.g.world, [cx, , cz] = W.cellOf(x, 0, z); this.body.x = x; this.body.z = z; this.body.y = W.top(cx, cz) + .01; this.body.vy = 0; this.body.peak = this.body.y; if (!(this.g.room.isWater?.(cx, cz) ?? (this.body.y < SEA + .1))) this.lastSafe = [x, z]; }
+  /* y (optional) = the height the player stood at: come back on the standing place nearest to it (under the roof, under the tree, in the tunnel), not on the highest block of the column */
+  spawn(x, z, y){ if (this.seatSpot) this.stand(); const W = this.g.world, [cx, , cz] = W.cellOf(x, 0, z); this.body.x = x; this.body.z = z; const rim = i => i === W.N ? W.N - 1 : i === -1 ? 0 : i, B = this.body;
+    /* the saved spot itself when the body fits there and has something under it (the edge of a floor, a half step, beside a fence): the physics' own test; else the nearest level of the column */
+    const fits = Number.isFinite(y) && y > 0 && !B.hits(W, x, y + .01, z) && B.hits(W, x, y - .2, z), pull = (v, c) => c === W.N ? W.wx(W.N - 1) + .5 + B.r - .03 : c === -1 ? W.wx(0) - .5 - B.r + .03 : v;
+    if (!fits){ B.x = x = pull(x, cx); B.z = z = pull(z, cz); }   /* past the last cell with nothing under the feet: a toe back onto the last cell, or the body dropped in the sea */
+    B.y = fits ? y + .01 : standLevel(W, rim(cx), rim(cz), y) + .01;   /* rim: half a step past the last cell the body still stands on it (the end of the pier) */ this.body.vy = 0; this.body.peak = this.body.y; if (!(this.g.room.isWater?.(cx, cz) ?? (this.body.y < SEA + .1))) this.lastSafe = [x, z, this.body.y]; }
   eye(){ return new THREE.Vector3(this.body.x, this.body.y + this.body.h * .85, this.body.z); }
   // reach is counted in cells around the body: 1 = the ring of blocks touching the player, in every direction,
   // from one below the feet to one above the head. Items may set `reach` (cells) later; default 1 (user, 2026-11-22).
@@ -70,7 +82,7 @@ export class Player {
     if (inBody(x, y, z) && t.n[1] === 0 && !W.solid(t.x, t.y + 1, t.z) && !inBody(t.x, t.y + 1, t.z)){ x = t.x; y = t.y + 1; z = t.z; }
     if (!W.inside(x, y, z) || W.solid(x, y, z) || W.lit(x, y, z) || y < 1 || inBody(x, y, z)) return { x, y, z, ok: false };   /* a placed light is not solid but takes its cell */
     if (W.lock && W.lock(x, z, y)) return { x, y, z, ok: false, locked: true };
-    if (g.farm.guarded(x, y - 1, z)) return { x, y, z, ok: false };   /* no building on a giant crop */
+    if (g.farm.guarded(x, y - 1, z) || g.farm.at(x, y - 1, z)) return { x, y, z, ok: false };   /* no building on a giant crop, nor on any planted plot (a block there deleted the crop and its seed without a word) */
     const bx = W.wx(x), bz = W.wx(z);
     for (const m of g.mobs.list) if (!m.dead && Math.abs(m.body.x - bx) < .5 + m.body.r && Math.abs(m.body.z - bz) < .5 + m.body.r && y < m.body.y + m.body.h && y + 1 > m.body.y) return { x, y, z, ok: false };
     return { x, y, z, ok: true }; }
@@ -120,7 +132,7 @@ export class Player {
   hayRest(t){ const W = this.g.world, c = W.center(t.x, t.y, t.z);
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => W.get(t.x + dx, t.y, t.z + dz) === BLOCK.hay && !W.get(t.x + dx, t.y + 1, t.z + dz))) return this.sleep();
     this.stand(); const b = this.body; b.x = c.x; b.z = c.z; b.y = c.y + .5; b.vy = 0; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play("pop"); }
-  sleep(){ const g = this.g; this.stand(); this.setBuff(null); g.hud.fade(() => { this.sp = this.maxSp; this.hp = Math.min(this.maxHp, this.hp + 4); g.hud.hearts(this.hp, this.maxHp); g.hud.stamina(this.sp, this.maxSp); g.room.spawn = [this.body.x, this.body.z]; g.hud.say(g.t('slept'), 2500); g.track('rest', { kind: 'sleep', sec: 0 }); }); }
+  sleep(){ const g = this.g; this.stand(); this.setBuff(null); g.hud.fade(() => { this.sp = this.maxSp; this.hp = Math.min(this.maxHp, this.hp + 4); g.hud.hearts(this.hp, this.maxHp); g.hud.stamina(this.sp, this.maxSp); g.room.spawn = [this.body.x, this.body.z, this.body.y]; g.hud.say(g.t('slept'), 2500); g.track('rest', { kind: 'sleep', sec: 0 }); }); }
   // mine button / left mouse: hit a critter in front if there is one, otherwise dig the aimed block while held
   mineDown(){ this.stand(); const it = this.g.inv.item; if (this.target && this.swingable(this.target) && it.tool !== 'axe' && !this.g.mobs.list.some(m => !m.dead && m.hunter && Math.hypot(m.body.x - this.body.x, m.body.z - this.body.z) < 1.6)) return this.toggle(this.target);
     if (it.farm && !(CHARGE_ON && (it.farm === 'till' || it.farm === 'water'))){ this.use(); return; }
@@ -474,9 +486,9 @@ export class Player {
     } else {
       F.remove(c); F.share(c.x, c.y, c.z, 'crop', { type: c.type, stage: -1 });
     }
-    const n = Math.round(K.regrow ? H.regrowProduce : H.produce), seeds = Math.round(H.seed);
-    if (n) g.drops.spawn(K.give, p.x, p.y, p.z, { n, to: by });
-    if (!K.regrow && seeds) g.drops.spawn(K.seeds, p.x, p.y, p.z, { n: seeds, to: by });
+    const Z = TUNING.zone, n = Math.round(wild ? Z.wildCornYield : K.regrow ? H.regrowProduce : H.produce), seeds = Math.round(wild ? Z.wildCornSeeds : H.seed);   /* free field corn: wild corn, fewer, no seed (economy fix 2026-12-20) */
+    if (n) g.drops.spawn(wild ? 'corn_wild' : K.give, p.x, p.y, p.z, { n, to: by });
+    if (!K.regrow && seeds > 0) g.drops.spawn(K.seeds, p.x, p.y, p.z, { n: seeds, to: by });
     if (mine){ g.learnedCrops.add(c.type); g.discover(c.type); }   /* a first find on this device: the lift + teaching card (engine/ui/card-popup.js, deduped by card id) */
     g.particles.burst(p, { color: '#ff8a2a', n: 10, speed: 2 }); g.sound.play('harvest'); if (mine) this.swing = .3;   // pulling the plant: a leafy rustle (the loot then sounds as it lands in the bag)
     if (mine){ g.track('farm', { action: 'harvest', crop: c.type, n }); g.track('skill', { skill: 'growing', detail: c.type }); } g.saveSoon();
@@ -583,11 +595,11 @@ export class Player {
         if (this.buff?.id === 'swim') this.wetT = 0;
         else { this.wetT += dt; if (this.wetT > .7){ this.wetT = 0; this.hurt(1, 'water'); this.spawn(...(this.lastSafe ?? g.room.spawn)); } }
       }
-      else { this.wetT = 0; if (!water) this.lastSafe = [b.x, b.z]; }
+      else { this.wetT = 0; if (!water) this.lastSafe = [b.x, b.z, b.y]; }
     }
     // recover: a little while standing still, fast while sitting
     const rec = this.sitting ? TUNING.stamina.restSit : (this.speed === 0 && !this.mining ? TUNING.stamina.restIdle : 0); if (rec && this.sp < this.maxSp){ this.sp = Math.min(this.maxSp, this.sp + rec * dt); }
-    if (this.sitting){ this.restT += dt; if (this.restT > 4 && this.hp < this.maxHp && ((this.restT * 10 | 0) % 60 === 0)){ this.hp++; this.g.hud.hearts(this.hp, this.maxHp); } }
+    if (this.sitting){ const was = this.restT / 6 | 0; this.restT += dt; if ((this.restT / 6 | 0) > was && this.hp < this.maxHp){ this.hp++; this.g.hud.hearts(this.hp, this.maxHp); } }   /* one point each 6 s of sitting (the old check was true on every frame of a 0.1 s window, so several points came at once) */
     if ((this.spShown | 0) !== (this.sp | 0)){ this.spShown = this.sp; g.hud.stamina(this.sp, this.maxSp); }
     this.aim();
     if (this.mining && !(this.action && this.action.type !== 'mine')){ if (!this.strikeMob()){ this.dig(dt); if (!this.mineT) this.airSwing(); } }

@@ -98,7 +98,7 @@ export default {
     this.game = game;
     let stored;
     try { stored = localStorage.getItem('fc-band'); } catch {}
-    this.band = getBand('',stored);
+    this.band = getBand(location.search, stored);
     this.mode = 'solo';
     this.selected = 'rabbit';
     this.quest = startQuest(game,{gameId:GAME_ID,band:this.band,

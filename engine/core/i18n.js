@@ -18,6 +18,8 @@ Object.assign(WORDS.en, { rain_day: 'Rainy day! No watering today.', rain_fact: 
 Object.assign(WORDS.th, { apple: 'แอปเปิล', sword_stone: 'ดาบหิน' });
 Object.assign(WORDS.en, { apple: 'Apple', sword_stone: 'Stone sword' });
 Object.assign(WORDS.th, { can_empty: 'ฝักบัวหมดน้ำ! เดินไปหาน้ำ แล้วแตะเพื่อเติม', can_fill: 'เติมน้ำ', can_full: 'น้ำเต็มแล้ว!' });   /* watering-can water (owner 2026-12-16) */
+Object.assign(WORDS.th, { bag_full: 'กระเป๋าเต็ม ทำที่ว่างก่อนนะ' });
+Object.assign(WORDS.en, { bag_full: 'Bag is full. Make room first' });
 Object.assign(WORDS.en, { can_empty: 'Out of water! Walk to the water and tap to refill', can_fill: 'Fill', can_full: 'Full of water!' });
 let lang = store.get('fc-lang', 'th'); if (lang !== 'th' && lang !== 'en') lang = 'th';
 const listeners = [];

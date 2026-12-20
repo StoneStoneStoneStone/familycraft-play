@@ -41,7 +41,7 @@ try {
   C.orderPart = await p.evaluate(ids => { const s = window.__g.room.shop, o = window.__g.room.trade.order; s.give(); return !o.done && ids.every(id => o.got[id] === o.need[id] - 1 && window.__g.inv.count(id) === 0); }, ids);
   for (const id of ids) await put(id, 5);
   if (SHOT){ await p.evaluate(() => { const s = window.__g.room.shop; s.tab = 'order'; s.draw(); }); await W(200); await p.screenshot({ path: SHOT + '-order.jpg', type: 'jpeg', quality: 85 }); }
-  C.orderDone = await p.evaluate(async ids => { const { TUNING } = await import('/engine/data/tuning.js'); const s = window.__g.room.shop, o = window.__g.room.trade.order; s.give(); return o.done && window.__g.coins.get() === TUNING.tradeBoat.orderCoins && ids.every(id => window.__g.inv.count(id) === 4); }, ids);
+  C.orderDone = await p.evaluate(async ids => { const { orderPay } = await import('/engine/world/trade-day.js'); const s = window.__g.room.shop, o = window.__g.room.trade.order; s.give(); return o.done && window.__g.coins.get() === orderPay(o) && orderPay(o) >= 15 &&   /* economy fix 2026-12-20: the boat's price of the order + bonus, never under 15 */ ids.every(id => window.__g.inv.count(id) === 4); }, ids);
   C.noDouble = await p.evaluate(ids => { const s = window.__g.room.shop, c = window.__g.coins.get(); s.give(); s.payIfDone(); return window.__g.coins.get() === c && ids.every(id => window.__g.inv.count(id) === 4); }, ids);
   C.carryUnfinishedOnly = await p.evaluate(() => { const R = window.__g.room.trade, d = R.day; R.newDay(); return R.day === d + 1 && R.order.day === d + 1 && !R.order.done; });
   /* review fixes: selling tells the hotbar (bus 'inv'); a full bag gives the coins back */

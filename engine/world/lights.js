@@ -49,6 +49,7 @@ const LOOKS = {
 };
 
 // the sculpted look, sized to the built one: [axis, size]. Bright flame colours in the paint glow a little
+export const lightLook = kind => LOOKS[kind] ? LOOKS[kind]() : null;   /* the code-made look of a light, for the hand and for a drop (character.js) */
 const SIZE = { torch: ['y', .56], lantern: ['y', .5], campfire: ['x', .8], candle: ['y', .36] };
 function dress(look, kind, src){ const [ax, want] = SIZE[kind];
   for (const c of [...look.children]) if (!c.userData.flame) look.remove(c); else c.visible = false;   /* the built flame stays, hidden, so the flicker code still finds it */
@@ -80,6 +81,9 @@ export class Lights {
     for (const l of [...this.list.values()]){ const [nx, ny, nz] = l.n; if (l.x - nx !== x || l.y - ny !== y || l.z - nz !== z) continue;
       W.set(l.x, l.y, l.z, 0); this.remove(l.x, l.y, l.z); this.g.drops?.spawn(l.kind, W.wx(l.x), l.y + .4, W.wx(l.z));
       this.g.bus.emit('block_break', { x: l.x, y: l.y, z: l.z, was: l.b, loose: true }); } }
+  /* a guest takes the host's world: drop every light and read them again from the world. The same object stays, so its listeners keep their place in the order (a new one ran after the block-sharing listener and a loosened torch dropped twice, GPT review 2026-12-20) */
+  reload(faces = {}){ for (const l of [...this.list.values()]) this.remove(l.x, l.y, l.z); const W = this.g.world;
+    for (let y = 0; y < W.H; y++) for (let z = 0; z < W.N; z++) for (let x = 0; x < W.N; x++){ const b = W.get(x, y, z); if (KIND_OF[b]) this.add(x, y, z, b, faces[key(x, y, z)]); } }
   save(){ const out = {}; for (const [k, l] of this.list) if (l.n[1] !== 1) out[k] = l.n; return out; }   /* only what is not 'standing on the floor' */
   update(dt){
     this.t += dt; const P = this.g.player?.body, T = TUNING.lights; if (!P) return;

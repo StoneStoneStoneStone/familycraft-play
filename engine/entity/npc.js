@@ -164,7 +164,7 @@ export class Npcs {
     game.canvas.addEventListener('pointerdown', e => { const n = this.hit(e.clientX, e.clientY); if (!n || this.talking) return; e.stopImmediatePropagation(); e.preventDefault(); this.tryTalk(n); }, true);
     addEventListener('resize', () => this.fitBust());   /* a turned phone or a resized window: the bust is fitted again */
     addEventListener('keydown', e => { if (e.code === 'KeyE' && this.near && !this.talking && !this.g.talking && !this.g.cardHeld?.() && !(e.target.closest && e.target.closest('input,textarea'))) this.talk(this.near); if (e.code === 'Escape' && this.talking && !this.frameEl && !this.talking.fixedDialogue) this.end(); });
-    addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return; if (e.data.type === 'fc-race-result') this.result = e.data; if (e.data.type === 'fc-game-back') this.closeGame();
+    addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return; if (e.data.type === 'fc-race-result' && this.frameEl && e.source === this.frameEl.contentWindow){ this.result = e.data; this.talking?.quest?.prize?.(e.data); }   /* only the open game page's own word counts */ if (e.data.type === 'fc-game-back') this.closeGame();
       if (e.data.type === 'fc-bridge-result' && this.onBridge) this.onBridge(e.data);   // paid by the island's beaver quest, never from msg.coins, and kept apart from the fox's race result
       if (e.data.type === 'fc-track' && typeof e.data.e === 'string') this.g.track(e.data.e, e.data.d || {}); });
   }
@@ -236,7 +236,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   talk(n, cards){
     const g = this.g; if (this.talking) return; this.cards = cards || (n.quest && n.quest.script()) || null; this.ci = 0; this.talking = n; g.talking = true; this.btn.hidden = true; this.side = 0; this.step = 0;
     this.cam0 = g.camera.position.clone(); this.camP = g.camera.position.clone(); this.camAt = new THREE.Vector3(g.player.body.x, g.player.body.y + 1, g.player.body.z);
-    this.pick = { s: 0, l: 0 }; document.body.classList.add('talking'); g.music && g.music.theme && g.music.theme(TALK_SONGS[n.def.id]);   // the islander's own song while you talk g.player.mineUp && g.player.mineUp(); g.sound.play('pop'); g.track('npc_talk', { npc: n.def.id });
+    this.pick = { s: 0, l: 0 }; document.body.classList.add('talking'); g.music && g.music.theme && g.music.theme(TALK_SONGS[n.def.id]);   /* the islander's own song while you talk */ g.player.mineUp && g.player.mineUp(); g.sound.play('pop'); g.track('npc_talk', { npc: n.def.id });
     const d = this.dlg = el('div', 'npc-dlg', `<img class="bust" alt=""><div class="card"><b class="who"></b><p class="line"></p><small class="note"></small><div class="pick"></div><div class="row"><button class="later"></button><button class="next"></button></div></div>`);
     if (n.showCard) d.className = 'bonebud-dialogue';
     const bust = d.querySelector('.bust'); bust.onerror = () => { bust.style.visibility = 'hidden'; }; bust.onload = () => { bust.style.visibility = ''; };   /* a missing face picture is hidden, never a broken image */
@@ -314,7 +314,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
     this.voice(null); this.g.sound.npcStop && this.g.sound.npcStop(); this.dlg.remove(); this.dlg = null; this.result = null; this.g.music && this.g.music.stop();
     const back = new URL('back.html', location.href).href, f = this.frameEl = el('iframe', 'npc-game'); f.allow = 'autoplay; fullscreen';
     if (n.def.id === 'sing' || n.def.id === 'beaver') attachHostResults(f, n.def.id, i18n.lang, () => this.g.sound.play('star'));
-    f.src = n.def.url ? n.def.url(n, theme) : n.def.game + '?auto=1&theme=' + theme + '&lv=' + lv + '&back=' + encodeURIComponent(back); document.body.appendChild(f); f.focus();
+    f.src = n.def.url ? n.def.url(n, theme) : n.def.game + '?auto=1&lang=' + i18n.lang + '&theme=' + theme + '&lv=' + lv + '&back=' + encodeURIComponent(back); document.body.appendChild(f); f.focus();
     // a close button on the overlay itself, outside the frame: the child can always leave, even if the game page never loads
     const x = this.closeEl = el('button', 'npc-game-x', '<svg viewBox="0 0 32 32"><path d="M9 9l14 14M23 9 9 23" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>'); x.setAttribute('aria-label', this.w(n, 'close')); x.onclick = () => this.closeGame(); document.body.appendChild(x);
   }

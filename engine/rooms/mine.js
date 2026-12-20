@@ -88,6 +88,7 @@ export default {
         if (m) m.respawnFn = () => { batDown(st, ids[i], bangkokDate()); save(); return Infinity; }; }); }
     /* the bag: what we started with, and the gains staged for home a moment after each change and on the way out */
     this.startBag = JSON.parse(JSON.stringify(homeBag()));
+    this.over = {}; for (const [id, n] of Object.entries(store.get(HOME_SAVE)?.mineLoot || {})) if (n > 0){ const got = game.inv.add(id, n, true); if (got < n) this.over[id] = n - got; }   /* a reload inside the mine: what was already staged for home is back in the bag, or the next stage() would drop it */
     if (!game.net.guest) for (const b of back){ const id = BLOCKS[b]?.id; if (id) game.inv.add(id, 1, true); }   /* lights from an older map: back in the bag, home on the way out */
     /* the lift (D5B): a battery in F1's panel powers it for the day */
     this.lift?.dispose(); this.lift = L.lift ? new MineLift(game, L, st, save, at, this.group) : null;
@@ -100,7 +101,7 @@ export default {
      takes the same cut, so calling this again changes nothing (review 2026-12-17: every visit copied crafted inputs and placed torches) */
   stage(game){ const save = store.get(HOME_SAVE); if (!save) return; const now = game.inv.save(), lost = mineLosses(this.startBag, now);
     if (lost.length){ if (!game.net?.guest) takeFrom(save.inv, lost); takeFrom(this.startBag, lost); }
-    save.mineLoot = Object.fromEntries(mineGains(this.startBag, now).map(g => [g.id, g.n])); store.set(HOME_SAVE, save); },
+    save.mineLoot = Object.fromEntries(mineGains(this.startBag, now).map(g => [g.id, g.n])); for (const [id, n] of Object.entries(this.over || {})) save.mineLoot[id] = (save.mineLoot[id] || 0) + n;   /* what a full bag could not take back after a reload is still on its way home */ store.set(HOME_SAVE, save); },
   leave(game){ this.stage(game); leadTravel(game, 'home'); },
   // where you come back after a fall: F1's entry, lit by the sculpted lantern hanging beside the ladder (ladder()); this adds only its glow
   lantern(p){ const light = new THREE.PointLight(C.glow, TUNING.mine.lanternLight, 9, 1.4); light.position.set(p.x, p.y + 2, p.z); this.group.add(light); },

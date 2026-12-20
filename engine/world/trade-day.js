@@ -48,3 +48,12 @@ export function applyDelivery(order, id, have){
 
 export const sellValue = (id, n, C = TUNING.crops) => CROPS.includes(id) ? Math.max(0, n | 0) * (C.sellPrice[id] || 0) : 0;
 export const canBuy = (coins, price) => coins >= price;
+// what a finished family order pays (economy fix, owner 2026-12-20): the boat's price for every crop it asked for, plus orderBonus, never under orderCoins.
+// Wild field corn handed in (order.wild) is worth nothing at the boat, so it adds no price. Before, a flat orderCoins could pay less than selling the same crops.
+export function orderPay(order, T = TUNING.tradeBoat, C = TUNING.crops){
+  if (!order || !order.need) return Math.max(0, T.orderCoins | 0);
+  const value = Object.entries(order.need).reduce((a, [id, n]) => a + sellValue(id, n, C), 0) - sellValue('corn', Math.max(0, order.wild | 0), C);
+  return Math.max(Math.max(0, T.orderCoins | 0), Math.max(0, value) + Math.max(0, T.orderBonus | 0));
+}
+// wild corn counts as corn for an order; the order takes it before planted corn, which the boat buys
+export const WILD = { corn: 'corn_wild' };
