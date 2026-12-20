@@ -406,6 +406,7 @@ export default {
   applySnapshot(game, m){
     game.world.load(m.world); game.deco.clearAll();
     this.hostBridge = m.bridge === 1;   /* Uncle Beaver's real bridge is the host's (quest-beaver.js syncBridge) */
+    this.hostFox = m.fox && typeof m.fox === 'object' ? m.fox : null; if (this.hostFox) this.fox?.hostState(this.hostFox);   /* Zoomy Fox's kart is the host's (co-op, owner 2026-12-20) */
     this.got = new Set(m.stars || []); this.meshes.forEach(s => s.visible = !this.got.has(s.userData.k)); game.hud.goal(this.total ? this.got.size + '/' + this.total : '');   /* no stars on this island: no '0/0' plate on the guest (bug 2026-12-17) */
     game.drops.clear(); for (const [uid, id, n, x, y, z, to] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false, ...(typeof to === 'string' && to && to.length <= 40 && { to }) });
     for (const c of [...game.farm.crops.values()]) game.farm.remove(c); game.farm.wet.clear(); game.farm.load(m.farm);

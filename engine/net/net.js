@@ -143,7 +143,8 @@ class Remote {        // another player as seen on this device
 }
 
 export class Net {
-  constructor(game){ this.g = game; this.id = rid(8); this.tx = null; this.code = ''; this.host = false; this.remotes = new Map(); this.sendT = 0; this.mobT = 0; this.dropN = 0; this.status = 'off'; this.listeners = []; }
+  constructor(game){ this.g = game;
+    try{ const full = sessionStorage.getItem('fc-room-full'); if (full){ sessionStorage.removeItem('fc-room-full'); setTimeout(() => { this.code = full; this.setStatus('full'); game.hud?.say(i18n.lang === 'th' ? 'ห้อง ' + full + ' เต็มแล้ว (' + TUNING.net.maxPlayers + ' เครื่อง) ลองใหม่ทีหลังนะ' : 'Room ' + full + ' is full (' + TUNING.net.maxPlayers + ' devices). Try again later', 6000); }, 4000); } }catch(e){} this.id = rid(8); this.tx = null; this.code = ''; this.host = false; this.remotes = new Map(); this.sendT = 0; this.mobT = 0; this.dropN = 0; this.status = 'off'; this.listeners = []; }
   get on(){ return !!this.tx; }
   get guest(){ return this.on && !this.host; }
   onStatus(f){ this.listeners.push(f); }
@@ -181,7 +182,7 @@ export class Net {
   }
 
   recv(m){
-    if (!this.tx || !m || m.f === this.id || typeof m.k !== 'string' || (!this.host && !this.shared && m.k !== 'snap' && m.k !== 'hello')) return; const g = this.g, W = g.world;
+    if (!this.tx || !m || m.f === this.id || typeof m.k !== 'string' || (!this.host && !this.shared && m.k !== 'snap' && m.k !== 'hello' && m.k !== 'full')) return; const g = this.g, W = g.world;
     const num = v => Number.isFinite(v) ? v : 0, int = v => Number.isInteger(v) ? v : -1;
     switch (m.k){
       case 'hello':
@@ -190,7 +191,11 @@ export class Net {
         if (!this.host && !this.hostId && !this.remotes.has(m.f) && SHARED.includes(g.room.id))
           this.send({ k: 'hello' });
         // Fall through to the existing greeting handler.
-      case 'hello': if (this.host) this.send(this.snapshot()); this.peer(m.f); this.sendT = 0; break;
+      case 'hello': if (this.host && !this.remotes.has(m.f) && this.remotes.size >= TUNING.net.maxPlayers - 1){ this.send({ k: 'full', to: m.f }); break; }   /* the room holds TUNING.net.maxPlayers devices (owner 2026-12-20) */
+        if (this.host) this.send(this.snapshot()); this.peer(m.f); this.sendT = 0; break;
+      case 'full': if (!this.host && !this.shared && m.to === this.id){   /* reload as myself (the bag was opened as a guest's), then say why (GPT review 2026-12-20) */
+          try{ sessionStorage.setItem('fc-room-full', this.code); }catch(e){} this.tainted = true; this.leave(); } break;
+      case 'fox': if (g.room.id === 'home'){ if (g.room.fox) g.room.fox.onCoop(m); else if (m.ev === 'st' && m.f === this.hostId) g.room.hostFox = m.s; } break;   /* Zoomy Fox's kart with friends (quest-fox.js) */
       case 'snap':
         if (g.room.id === 'home' && this.shared && m.f !== this.hostId) break;   /* only the original host can settle a reserved kit */
         if (!this.host){
@@ -384,7 +389,7 @@ export class Net {
     if (Number.isInteger(mv) && mv >= 0) d.hostMv = snap || !Number.isInteger(d.hostMv) ? mv : Math.max(d.hostMv, mv);   /* mv: the host's Fishy Cat move (2 x day + half), one-way: a late or old message never sends him back (final review 2, I2) */
     d.sync(((h % 24) + 24) % 24); }   /* dy: the host's island day (the Fishy Cat's stall stop); older hosts send neither dy nor mv */
   hostMove(){ const k = this.g.room && this.g.room.kradok; return this.host && k ? k.sched().m : null; }   /* the move the host's own clock gives now (sent with every 'st' and the snapshot) */
-  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), mine: g.room.mineSnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, bridge: g.room.beaver?.s.bridgeBuilt ? 1 : 0, ...g.room.boatWinner, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), lights: g.lights ? g.lights.save() : undefined, farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], fruit: g.room.fruitTrees ? g.room.fruitTrees.snapshot() : undefined, drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2), d.to || '']) }; }
+  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), mine: g.room.mineSnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, bridge: g.room.beaver?.s.bridgeBuilt ? 1 : 0, fox: g.room.fox?.coopState?.(), ...g.room.boatWinner, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), lights: g.lights ? g.lights.save() : undefined, farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], fruit: g.room.fruitTrees ? g.room.fruitTrees.snapshot() : undefined, drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2), d.to || '']) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */
