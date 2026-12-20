@@ -191,7 +191,7 @@ export const HunterMethods = {
 
   /* what a beaten mob leaves where it fell; a hunter rolls the night loot table, the night card goes to whoever beat it */
   dropLoot(m, pos, byGuest){ const g = this.g;
-    if (!m.hunter){ if (m.K.drop) g.drops.spawn(m.K.drop, pos.x, pos.y, pos.z); return; }
+    if (!m.hunter){ if (m.K.drop) g.drops.spawn(m.K.drop, pos.x, pos.y, pos.z, g.room.addressDrops && g.net?.on ? { to: byGuest || g.net.id } : {}); return; }
     for (const [id, n] of rollLoot(!!m.isBig, m.loot || 1, Math.random, TUNING.night)){
       if (id === 'card_nightbone'){ if (byGuest && g.net) g.net.send({ k: 'card', id: 'nightbone', to: byGuest }); else this.gotCard('nightbone', pos); }
       else if (id === 'bone_bundle') g.drops.spawn('bone_bundle', pos.x, pos.y, pos.z, { hop: TUNING.juice?.rareHop || 1.4 });

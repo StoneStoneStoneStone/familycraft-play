@@ -254,9 +254,15 @@ export class Mobs {
       if (m.flash > 0){ m.flash -= dt; m.g.scale.multiplyScalar(1.25); }
       if (m.kind === 'bonelet' && m.bossTarget?.id === (this.g.net.on ? this.g.net.id : 'me') && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.bite(m);
       if (((night > .5 && (guest || N.sight > 0)) || m.angry > 0) && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.bite(m);   /* calm critters do not bite */
+      if (!guest && m.angry > 0 && this.g.room.hostBites && this.g.net?.on) this.biteFriends(m);
     }
   }
   /* a critter bites the player: its attack voice and the fight readouts start when the bite really goes for them (not while the player is still blinking safe), even if it then misses */
+  /* the host's angry critter next to a friend: the friend's game is told, at most every TUNING.mine.biteEverySec per critter and friend (the friend's
+     own game never sees the anger, so it never bit: GPT review 2026-12-20) */
+  biteFriends(m){ const net = this.g.net, now = performance.now(), last = m.bitT ||= {};
+    for (const r of net.remotes.values()){ const q = r.pos; if (!q || Math.hypot(q.x - m.body.x, q.z - m.body.z) >= .8 || Math.abs(m.body.y - q.y) >= 1) continue;
+      if (now - (last[r.id] || 0) < TUNING.mine.biteEverySec * 1000) continue; last[r.id] = now; net.send({ k: 'bite', to: r.id, i: this.list.indexOf(m) }); } }
   bite(m){ const p = this.g.player; if (!(p.safe > 0) && this.g.rules.damage){ this.g.sound.mobCry(m.kind, 'attack'); this.g.readouts && this.g.readouts.fight(m, true); }
     const night = this.g.day && this.g.day.on && this.g.day.night > .5; p.hurt(m.stats.atk * (night && !m.hunter && !this.g.net?.guest ? nightNow().mobAtk || 1 : 1), 'critter', m.body); }
   hit(m, dmg, from, knock = 1, by){

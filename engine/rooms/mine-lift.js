@@ -14,15 +14,15 @@ import { powered, powerUp } from './mine-save.js';
 import { iconOf } from '../ui/hud.js';
 
 i18n.add({
-  th: { battery_small: 'แบตเตอรี่', lift_need: 'ลิฟต์ต้องใช้แบตเตอรี่ (เหล็ก 1 + ทองแดง 1)', lift_put: 'ใส่แบตเตอรี่', lift_on: 'ลิฟต์ติดแล้ว ใช้ได้ทั้งวัน', lift_off: 'ใส่แบตเตอรี่ที่แผงข้างลิฟต์ชั้น 1 ก่อน' },
-  en: { battery_small: 'Battery', lift_need: 'The lift needs a battery (1 iron + 1 copper)', lift_put: 'Put in the battery', lift_on: 'The lift is on for today', lift_off: 'Put a battery in the panel by the floor 1 lift first' }
+  th: { battery_small: 'แบตเตอรี่', lift_need: 'ลิฟต์ต้องใช้แบตเตอรี่ (เหล็ก 1 + ทองแดง 1)', lift_put: 'ใส่แบตเตอรี่', lift_on: 'ลิฟต์ติดแล้ว ใช้ได้ทั้งวัน', lift_off: 'ใส่แบตเตอรี่ที่แผงข้างลิฟต์ชั้น 1 ก่อน', lift_host: 'ให้เจ้าของเกาะใส่แบตเตอรี่ที่แผงก่อน ลิฟต์จะติดให้ทุกคน' },
+  en: { battery_small: 'Battery', lift_need: 'The lift needs a battery (1 iron + 1 copper)', lift_put: 'Put in the battery', lift_on: 'The lift is on for today', lift_off: 'Put a battery in the panel by the floor 1 lift first', lift_host: 'The host puts a battery in the panel, then the lift works for everyone' }
 });
 const C = { iron: '#5B5550', ironD: '#3E3934', sun: '#FFC94D', stripe: '#2E2A26', panel: '#8A8580', lampOff: '#6B5A3A' };
 
 export class MineLift {
   // L: the mine layout (L.lift), st/save: the family's mine save, at([x, z], y): cell -> world position, group: the room's scene group
-  constructor(game, L, st, save, at, group){
-    this.g = game; this.st = st; this.save = save; this.ride = null; this.hold = 0; this.say = 0;
+  constructor(game, L, st, save, at, group, guest = false){
+    this.g = game; this.st = st; this.guest = guest;   /* guest: rides on the host's power (st.power from the host), never puts a battery in (owner pick 2026-12-20) */ this.save = save; this.ride = null; this.hold = 0; this.say = 0;
     /* the battery goes in on a tap of this button, like the islanders' Fit button (owner picked the worded button, 2026-12-20: standing by the panel used to take the battery by itself, the same one Zoomy Fox and the robots ask for) */
     this.btn = document.createElement('button'); this.btn.className = 'npc-talk fit'; this.btn.hidden = true; this.btn.onclick = () => this.putBattery(); document.body.appendChild(this.btn);
     const { f1, f2 } = L.lift, mid = ([x, z], y) => at([x, z], y).add(new THREE.Vector3(.5, 0, .5));   /* a cage stands on 2 x 2 cells */
@@ -72,15 +72,18 @@ export class MineLift {
     /* the panel: stand at it with a battery and the Put in button comes up */
     let atPanel = false;
     if (Math.abs(P.y - this.panelP.y) < 1 && Math.hypot(P.x - this.panelP.x, P.z - this.panelP.z) < 1.4 && !this.on){
-      this.startBag = startBag; atPanel = g.inv.count('battery_small') > 0 && !g.talking;
-      if (!atPanel && !g.inv.count('battery_small')) this.toast('lift_need'); }
+      this.startBag = startBag; atPanel = !this.guest && g.inv.count('battery_small') > 0 && !g.talking;
+      if (this.guest) this.toast('lift_host'); else if (!atPanel && !g.inv.count('battery_small')) this.toast('lift_need'); }
     if (this.btn.hidden === atPanel){ this.btn.hidden = !atPanel; if (atPanel) this.btn.innerHTML = `<i class="it">${iconOf('battery_small')}</i><span>${g.t('lift_put')}</span>`; }
     /* a cage: stand in it a moment and it rides to the other landing */
     const i = this.cages.findIndex(c => Math.abs(P.y - c.p.y) < .6 && Math.abs(P.x - c.p.x) < .85 && Math.abs(P.z - c.p.z) < .85);
     if (i < 0){ this.hold = 0; return; } if (this.hold < 0) return;   /* just arrived: step out first */
-    if (!this.on){ this.toast('lift_off'); return; }
+    if (!this.on){ this.toast(this.guest ? 'lift_host' : 'lift_off'); return; }
     if ((this.hold += dt) > .6){ this.hold = 0; this.ride = { from: this.cages[i], to: this.cages[1 - i], t: 0, moved: false }; g.sound.play?.('click'); g.cam.shake = .12; }
   }
-  putBattery(){ const g = this.g; if (this.on || this.btn.hidden || !g.inv.count('battery_small')) return; this.btn.hidden = true; this.useBattery(this.startBag); powerUp(this.st, bangkokDate()); this.save(); this.light(); g.sound.play?.('star'); this.say = 0; this.toast('lift_on', 3500); }
+  putBattery(){ const g = this.g; if (this.guest || this.on || this.btn.hidden || !g.inv.count('battery_small')) return; this.btn.hidden = true; this.useBattery(this.startBag); powerUp(this.st, bangkokDate()); this.save(); this.light(); g.sound.play?.('star'); this.say = 0; this.toast('lift_on', 3500);
+    if (g.net?.on && g.net.host) g.net.send({ k: 'mine', ev: 'power', d: this.st.power }); }   /* the friends' lifts light up too */
+  // a guest: the host's lift power (from the snapshot, then live)
+  hostPower(d){ if (!this.guest || typeof d !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(d)) return; const was = this.on; this.st.power = d; this.light(); if (!was && this.on) this.toast('lift_on', 3500); }
   dispose(){ this.fade.remove(); this.btn.remove(); }
 }

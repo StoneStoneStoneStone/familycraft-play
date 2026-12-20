@@ -61,7 +61,7 @@ function cleanPull(m){
   return { id, x, y, z, age: m.age, zones, players, st: pid(m.st) };
 }
 
-const SHARED = ['home', 'skull', 'dungeon'];   /* rooms a family plays in together; the host leads between them */
+const SHARED = ['home', 'skull', 'dungeon', 'mine'];   /* rooms a family plays in together; the host leads between them (the mine: account 2 job 1, 2026-12-20) */
 const rid = n => { let s = ''; for (let i = 0; i < n; i++) s += 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]; return s; };
 function loadScript(src){ return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
 
@@ -166,10 +166,11 @@ export class Net {
     if (this.g.room.id === 'home'){ const R = this.g.room; R.boatPending = R.boatRefund = R.boatWinner = null; R.boatDecisions?.clear(); }
     clearTimeout(this.joinTimer);
     if (this.started) this.g.track('together_end', { sec: Math.round((Date.now() - this.started) / 1000) }); this.started = 0; this.setStatus('off');
-    if (this.shared || this.tainted){ const url = new URL(location.href); if (url.searchParams.has('join')){ url.searchParams.delete('join'); location.replace(url.href); } else location.reload(); }   // keep guest saving blocked through pagehide
+    if (this.shared || this.tainted || this.g.room.joining){ const url = new URL(location.href); if (url.searchParams.has('join')){ url.searchParams.delete('join'); location.replace(url.href); } else location.reload(); }   // keep guest saving blocked through pagehide
     else this.g.guest = false; }
   name(){ const a = this.g.player.avatar; return a ? a[i18n.lang] : ''; }
-  send(m){ if (!this.tx) return; m.f = this.id; try{ this.tx.send(m); }catch(e){} }
+  send(m){ if (!this.tx) return; m.f = this.id; if ((m.k === 'blk' || m.k === 'drop' || m.k === 'hit') && this.g.room) m.r = this.g.room.id;   /* a block, drop or hit is for one room: a late one from the room we just left is not put into the next (GPT review 2026-12-20) */
+    try{ this.tx.send(m); }catch(e){} }
   peer(id){ let r = this.remotes.get(id); if (!r){ r = new Remote(this, id); this.remotes.set(id, r); if (!this.started) this.started = Date.now(); this.setStatus('together'); this.g.sound.play('pop'); } return r; }
 
   followHome(role = 'join', room = 'home'){   /* a guest follows to another room; in the dungeon finish the local victory ceremony first */
@@ -197,6 +198,7 @@ export class Net {
             if (this.dungeonSnapshotHost === m.f) break;
             this.dungeonSnapshotHost = m.f;
           }
+          if (g.room.id === 'mine' && m.room === 'mine' && this.shared && this.hostId === m.f) break;   /* the mine: once per host; a later joiner's snapshot would roll back my own digs and pickups not yet at the host */
           this.hostId = m.f;
           if (SHARED.includes(m.room) && SHARED.includes(g.room.id) && m.room !== g.room.id && new URLSearchParams(location.search).get('from') !== m.room) travel(g, m.room, 'join');   /* joining a host who is on another island: go there */
         }
@@ -222,15 +224,16 @@ export class Net {
         let ok = false; try{ ok = g.applySnapshot(m); }catch(e){ console.warn('snapshot', e); }   /* a snapshot that breaks half way has already changed the world: tainted (game.js) makes leave() reload the child's own island instead of saving this one over it */
         if (!ok){ if (this.shared) break;   /* a bad repeat snapshot: keep the host's world we are in (leaving here un-guested the player with the host's world in memory, and the next save wrote it over their own island) */
           this.leave(); g.hud.say(g.t('together_bad_snapshot'), 5000); break; }
-        this.shared = true; clearTimeout(this.joinTimer); this.peer(m.f); this.hour(m.hr, m.dy, m.mv, true); } break;
+        this.shared = true; clearTimeout(this.joinTimer); this.peer(m.f); this.hour(m.hr, m.dy, m.mv, true);
+        { const u = new URL(location.href); if (u.searchParams.has('from')){ u.searchParams.delete('from'); history.replaceState(history.state, '', u.href); } } } break;   /* 'from' only guards the trip itself: after a reload it must not stop me following the host home */
       case 'st': if (!this.host && m.f === this.hostId) this.hour(m.hr, m.dy, m.mv);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
         this.peer(m.f).set({ sw: okSwing(m.sw) ? m.sw : null, x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till', 'reap', 'pick', 'lift'].includes(m.a) ? m.a : null, at: num(m.at), chair: m.a === 'sit' && m.chair === 1, lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16), lc: m.a === 'lift' && typeof m.lc === 'string' && Object.hasOwn(CROPS, m.lc) ? m.lc : null, lg: m.lg === 1, year: isSchoolYear(m.year) ? m.year : null });
         if (m.bq) this.bossAnswer(m.f, int(m.bq.seq), int(m.bq.choice));
         break;
       case 'bash': if (W.inside(int(m.x), int(m.y), int(m.z))) g.mobs.bash(null, { x: int(m.x), y: int(m.y), z: int(m.z) }, true, { x: +m.mx, z: +m.mz }, m.s === undefined ? undefined : int(m.s)); break;   /* a skeleton hit a wall in the host's game */
       case 'knock': if (W.inside(int(m.x), int(m.y), int(m.z))) g.mobs.knock(null, { x: int(m.x), y: int(m.y), z: int(m.z) }, true); break;   /* a skeleton knocked on a door in the host's game */
-      case 'blk': { const x = int(m.x), y = int(m.y), z = int(m.z), b = int(m.b); if (W.inside(x, y, z) && b >= 0 && b < BLOCKS.length && BLOCKS[b].id !== 'bedrock'){ const was = W.get(x, y, z); W.set(x, y, z, b); g.deco.clear(x, z); g.bus.emit(b ? 'block_place' : 'block_break', { x, y, z, b, was, remote: true, ...(Array.isArray(m.n) && { n: m.n.slice(0, 3).map(v => Math.sign(int(v))) }) }); } break; }
-      case 'drop': if (typeof m.id === 'string' && ITEMS[m.id] && typeof m.uid === 'string') g.drops.spawn(m.id, num(m.x), num(m.y), num(m.z), { uid: m.uid, n: Math.max(1, Math.min(64, int(m.n))), remote: true, ...(Number.isFinite(m.w) && { wait: m.w }), ...(Number.isFinite(m.kx) && Number.isFinite(m.kz) && { roll: [Math.max(-4, Math.min(4, m.kx)), Math.max(-4, Math.min(4, m.kz))] }), to: typeof m.to === 'string' ? m.to.slice(0, 16) : undefined }); break;
+      case 'blk': { if (m.r ? m.r !== g.room.id : g.room.id === 'mine') break; if (this.host && g.room.hostDigs && !m.b) break;   /* the mine: a friend's break is a dig request (onMineMsg), never a plain block change */ const x = int(m.x), y = int(m.y), z = int(m.z), b = int(m.b); if (W.inside(x, y, z) && b >= 0 && b < BLOCKS.length && BLOCKS[b].id !== 'bedrock'){ const was = W.get(x, y, z); W.set(x, y, z, b); g.deco.clear(x, z); g.bus.emit(b ? 'block_place' : 'block_break', { x, y, z, b, was, remote: true, ...(Array.isArray(m.n) && { n: m.n.slice(0, 3).map(v => Math.sign(int(v))) }) }); } break; }
+      case 'drop': if (m.r ? m.r !== g.room.id : g.room.id === 'mine') break; if (this.host && g.room.hostDigs) break;   /* finds in the mine come from the host only */ if (typeof m.id === 'string' && ITEMS[m.id] && typeof m.uid === 'string') g.drops.spawn(m.id, num(m.x), num(m.y), num(m.z), { uid: m.uid, n: Math.max(1, Math.min(64, int(m.n))), remote: true, ...(Number.isFinite(m.w) && { wait: m.w }), ...(Number.isFinite(m.kx) && Number.isFinite(m.kz) && { roll: [Math.max(-4, Math.min(4, m.kx)), Math.max(-4, Math.min(4, m.kz))] }), to: typeof m.to === 'string' ? m.to.slice(0, 16) : undefined }); break;
       case 'reap': if (this.host) g.reap({ kind: m.kind, cells: m.cells, tree: m.tree, by: m.f }); break;   /* only the host resolves; `by` is the sender, never a field it wrote */
       case 'fert': if (this.host){ const x = int(m.x), y = int(m.y), z = int(m.z), r = this.remotes.get(m.f); if (!W.inside(x, y, z) || !r?.pos || (W.lock && W.lock(x, z))) break;
         const c = W.center(x, y, z); if (Math.hypot(c.x - r.pos.x, c.z - r.pos.z) < 3.5 && Math.abs(c.y - r.pos.y) < 3) g.farm.fertilise(x, y, z, m.f); } break;   /* the guest stands by the plot; the sack goes only when the host's answer comes back */
@@ -258,7 +261,7 @@ export class Net {
         break;
       case 'coins': if (!this.host && m.f === this.hostId && m.to === this.id && typeof m.why === 'string' && m.why.startsWith('miniboss_') && typeof m.uid === 'string' && !(this.paidAwards ||= new Set()).has(m.uid) && this.paidAwards.add(m.uid)) g.coins.add(Math.max(0, Math.min(TUNING.zone.bossCoins, int(m.n))), m.why.slice(0, 24)); break;   /* the host paid me for helping beat a mini-boss (island-zones.js down) */
       case 'card': if (m.to === this.id && m.id === 'nightbone') g.mobs.gotCard('nightbone', g.player.body); break;   /* the host rolled the night card for a skeleton I beat */
-      case 'hit': if (this.host && num(m.dmg) > 0){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.max(0, Math.min(TUNING.gear.guestMobDamageCap, num(m.dmg))), { x: num(m.x), z: num(m.z) }, 1, m.f);
+      case 'hit': if (m.r ? m.r !== g.room.id : g.room.id === 'mine') break; if (this.host && num(m.dmg) > 0){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead){ const killed = g.mobs.hit(mob, Math.max(0, Math.min(TUNING.gear.guestMobDamageCap, num(m.dmg))), { x: num(m.x), z: num(m.z) }, 1, m.f);
         if (g.room.id === 'dungeon'){
           g.sound.mobHit(mob.kind);
           if (killed) g.sound.play('mob-die', { cue: 'critterDeath', rate: 1, vol: .5 });
@@ -357,7 +360,9 @@ export class Net {
       case 'dexit':
         if (this.host && g.room.canExit?.(this.remotes.get(m.f)?.s)) leadTravel(g, 'skull');
         break;
-      case 'fish': g.room.fishing?.recvRemote(m); break;   /* another player's cast, bite, catch pop or cheer: shown only, never decides a catch; older clients ignore the unknown k */
+      case 'fish': g.room.fishing?.recvRemote(m); break;
+      case 'mine': if (g.room.id === 'mine') g.room.onMineMsg?.(g, m); break;   /* the mine with friends: lift power, a guest's dig (mine.js) */
+      case 'bite': if (!this.host && m.f === this.hostId && m.to === this.id && g.room.hostBites){ const mob = g.mobs.list[int(m.i)]; if (mob && !mob.dead) g.mobs.bite(mob); } break;   /* an angry critter in the host's game bit me (mine: owner pick 2026-12-20) */   /* another player's cast, bite, catch pop or cheer: shown only, never decides a catch; older clients ignore the unknown k */
       case 'bye':
         if (!this.traveling && this.host) g.room.dropKey?.(this.remotes.get(m.f));
         if (!this.traveling && !this.host && SHARED.includes(g.room.id) && m.f === this.hostId && this.remotes.has(m.f)){
@@ -379,7 +384,7 @@ export class Net {
     if (Number.isInteger(mv) && mv >= 0) d.hostMv = snap || !Number.isInteger(d.hostMv) ? mv : Math.max(d.hostMv, mv);   /* mv: the host's Fishy Cat move (2 x day + half), one-way: a late or old message never sends him back (final review 2, I2) */
     d.sync(((h % 24) + 24) % 24); }   /* dy: the host's island day (the Fishy Cat's stall stop); older hosts send neither dy nor mv */
   hostMove(){ const k = this.g.room && this.g.room.kradok; return this.host && k ? k.sched().m : null; }   /* the move the host's own clock gives now (sent with every 'st' and the snapshot) */
-  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, bridge: g.room.beaver?.s.bridgeBuilt ? 1 : 0, ...g.room.boatWinner, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), lights: g.lights ? g.lights.save() : undefined, farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], fruit: g.room.fruitTrees ? g.room.fruitTrees.snapshot() : undefined, drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2), d.to || '']) }; }
+  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), mine: g.room.mineSnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, bridge: g.room.beaver?.s.bridgeBuilt ? 1 : 0, ...g.room.boatWinner, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), lights: g.lights ? g.lights.save() : undefined, farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], fruit: g.room.fruitTrees ? g.room.fruitTrees.snapshot() : undefined, drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2), d.to || '']) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */
