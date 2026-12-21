@@ -167,12 +167,12 @@ export class FoxQuest {
       g.track('fox_battery_made', {}); this.refresh(); g.saveSoon(); g.npcs.say(this.npc, [this.card('B5'), this.card('B6')]); });
     g.sound.play('no'); g.npcs.say(this.npc, [this.card('R1'), this.card(this.batHint())]);
   }
-  // the lamps come on (the host's own circuit or a friend's, already checked); every friend who fitted a part earns the same apples (owner 2026-12-20)
+  // the lamps come on (the host's own circuit or a friend's, already checked); every friend who fitted a part earns the same apples (owner 2026-12-20), and so does every family device on the island (FAMILY code, owner 2026-12-21)
   light(mine){ const g = this.g, s = this.s; s.lit = true; this.lampsOn(true); this.pop = .45; g.cam.shake = .15;
     g.particles.burst(this.kart.position.clone().add(new THREE.Vector3(0, .6, 0)), { color: '#ffc94d', shape: 'star', n: 18, speed: 3 }); g.sound.play('star'); g.track('fox_lamps_lit', { required: !!s.batReq });
     const cards = [this.card('B7')], n = TUNING.fox.rewardApples;
     if (s.batReq){ cards.push(this.card('F1'), this.card('F2')); if (!s.apples){ s.apples = true; g.inv.add('apple', n); g.bus.emit('inv', { gained: n }); cards[cards.length - 1].note = this.w('apples', { n }); }
-      const net = g.net; if (net?.on && net.host) for (const id of this.helpers || []) if (net.remotes.has(id)) net.send({ k: 'fox', ev: 'prize', to: id, n, c: net.code + ':' + (s.t0 || 0) }); }   /* c: this island's one kart job, so a later room with the same code still pays */
+      const net = g.net; if (net?.on && net.host) for (const id of new Set([...(this.helpers || []), ...[...net.remotes.keys()].filter(id => net.roleOf(id) === 'family')])) if (net.remotes.has(id)) net.send({ k: 'fox', ev: 'prize', to: id, n, c: net.code + ':' + (s.t0 || 0) }); }   /* c: this island's one kart job, so a later room with the same code still pays */
     this.factDue = true; this.refresh(); g.saveSoon(); g.save && g.save(); this.share();
     if (mine) g.npcs.say(this.npc, cards); else g.hud.say(this.w('helpedLamp'), 3500); }
   // ---- co-op (owner 2026-12-20): the host's kart is the one quest on its island; friends help from their own bags, the host checks and fits

@@ -32,7 +32,7 @@ function cast(code, text, skipId) {
 const server = http.createServer((req, res) => {
   let u;
   try { u = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); return res.end(); }
-  const room = u.pathname.match(/^\/fc\/room\/([A-Z]{4})$/);
+  const room = u.pathname.match(/^\/fc\/room\/([A-Z]{4,5})$/);
 
   if (u.pathname === '/fc/ping') {
     const ip = lanIp();

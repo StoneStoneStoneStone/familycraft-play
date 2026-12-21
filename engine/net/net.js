@@ -62,6 +62,8 @@ function cleanPull(m){
 }
 
 const SHARED = ['home', 'skull', 'dungeon', 'mine'];   /* rooms a family plays in together; the host leads between them (the mine: account 2 job 1, 2026-12-20) */
+/* a family device proves it holds its door pass without showing the pass to the room: everyone in a room sees every hello (GPT review 2026-12-21) */
+export const famProof = (tk, id) => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; const s = tk + ':' + id; for (let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909); return (h2 >>> 0).toString(36) + (h1 >>> 0).toString(36); };
 const rid = n => { let s = ''; for (let i = 0; i < n; i++) s += 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]; return s; };
 function loadScript(src){ return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
 
@@ -144,26 +146,64 @@ class Remote {        // another player as seen on this device
 
 export class Net {
   constructor(game){ this.g = game;
-    try{ const full = sessionStorage.getItem('fc-room-full'); if (full){ sessionStorage.removeItem('fc-room-full'); setTimeout(() => { this.code = full; this.setStatus('full'); game.hud?.say(i18n.lang === 'th' ? 'ห้อง ' + full + ' เต็มแล้ว (' + TUNING.net.maxPlayers + ' เครื่อง) ลองใหม่ทีหลังนะ' : 'Room ' + full + ' is full (' + TUNING.net.maxPlayers + ' devices). Try again later', 6000); }, 4000); } }catch(e){} this.id = rid(8); this.tx = null; this.code = ''; this.host = false; this.remotes = new Map(); this.sendT = 0; this.mobT = 0; this.dropN = 0; this.status = 'off'; this.listeners = []; }
+    try{ const full = sessionStorage.getItem('fc-room-full'); if (full){ sessionStorage.removeItem('fc-room-full'); setTimeout(() => { this.code = full; this.setStatus('full'); game.hud?.say(i18n.lang === 'th' ? 'ห้อง ' + full + ' เต็มแล้ว (' + TUNING.net.maxPlayers + ' เครื่อง) ลองใหม่ทีหลังนะ' : 'Room ' + full + ' is full (' + TUNING.net.maxPlayers + ' devices). Try again later', 6000); }, 4000); } }catch(e){} this.id = rid(8); this.tx = null; this.code = ''; this.host = false; this.remotes = new Map(); this.sendT = 0; this.mobT = 0; this.dropN = 0; this.status = 'off'; this.listeners = []; this.roles = new Map(); this.role = ''; }
   get on(){ return !!this.tx; }
   get guest(){ return this.on && !this.host; }
   onStatus(f){ this.listeners.push(f); }
   setStatus(s){ this.status = s; this.listeners.forEach(f => f(s)); }
-  async start(code, host){
-    this.leave(); if (this.shared) return false; const gen = this.gen = (this.gen || 0) + 1; this.code = code; this.host = host; this.setStatus('connecting');
+  async start(code, host, role = 'friend'){
+    this.leave(); if (this.shared) return false; const gen = this.gen = (this.gen || 0) + 1; this.code = code; this.host = host; this.role = host ? 'host' : role; if (host) this.fam = this.famCode(); this.setStatus('connecting');
     const tx = await openTransport(code, this.id, m => { if (gen === this.gen) this.recv(m); });
     if (gen !== this.gen){ try{ tx?.close(); }catch(e){} return false; }   /* a newer Join / Make started while this one was still connecting: this one is dropped whole (its 9 s timer used to close the newer room) */
     this.tx = tx; if (!this.tx){ this.setStatus('fail'); return false; }
     this.via = this.tx.via; this.lan = this.tx.lan || '';
     if (!host){ this.g.guest = true; this.joinTimer = setTimeout(() => { if (this.shared || gen !== this.gen) return; this.leave(); this.setStatus('nohost'); this.g.hud.say(i18n.lang === 'th' ? 'ไม่มีใครเปิดห้อง ' + code + ' อยู่ ลองกดเข้าห้องใหม่นะ' : 'No one is hosting ' + code + '. Try Join again', 5000); }, 9000); }   /* no host's world came in 9 s: stop being a guest altogether, so the child's own island saves, grows and fights as usual (it stayed a half-guest, unsaved, until Leave room); they can press Join again */
-    this.setStatus(host ? 'waiting' : 'joining'); this.send({ k: 'hello', av: this.g.player.avatar && this.g.player.avatar.id, nm: this.name() });
+    this.setStatus(host ? 'waiting' : 'joining'); this.send(this.hello());
+    if (host) this.openDoor();
     this.g.track('together_start', { role: host ? 'host' : 'guest', via: this.via });
     addEventListener('pagehide', this.byeFn = () => this.tx?.unload ? this.tx.unload() : this.send({ k: 'bye' }));
     return true;
   }
   make(){ return this.start(rid(4), true); }
-  join(code){ return this.start(code.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4), false); }
-  leave(){ if (!this.tx) return; removeEventListener('pagehide', this.byeFn); this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear(); this.g.room.fishing?.clearRemotes();
+  join(code, typed){ code = code.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);   /* typed: the child chose FRIEND on purpose, so no family pass is used */
+    let k = null; try{ k = JSON.parse(sessionStorage.getItem('fc-fam-pass') || 'null'); }catch(e){}   /* following the host to another room reloads this page: a family device stays family */
+    if (!typed && k && k.room === code && typeof k.tk === 'string'){ this.famTok = k.tk; this.fam = k.fam; return this.start(code, false, 'family'); }
+    return this.start(code, false); }
+  /* FAMILY and FRIEND codes (owner 2026-12-21, mockup option B). The FRIEND code is the room itself, new every time a room opens.
+     The FAMILY code never changes (until the owner changes it): it is a small 'door' the host listens on while a room is open.
+     A family device knocks there, and the host answers with this round's room code and a secret; the secret in the hello is
+     what makes the host count that device as family. A friend who only knows the room code joins as a friend. */
+  famCode(){ let c = ''; try{ c = localStorage.getItem('fc-family-code') || ''; }catch(e){} if (!/^[A-Z]{4}$/.test(c)){ c = rid(4); try{ localStorage.setItem('fc-family-code', c); }catch(e){} } return c; }
+  newFamCode(){ try{ localStorage.removeItem('fc-family-code'); sessionStorage.removeItem('fc-fam-passes'); }catch(e){} for (const id of this.roles.keys()) this.roles.set(id, 'friend');   /* a new code shuts out the old one: who came in by it is a friend from now on */
+    const c = this.famCode(); if (this.host && this.on) this.openDoor(); else this.fam = c; this.setStatus(this.status); return c; }
+  async openDoor(){ this.closeDoor(); const fam = this.fam = this.famCode(), gen = this.gen;
+    const tok = this.famTok = rid(8);   /* this door's own id: a stale door never answers */
+    const tx = await openTransport('D' + fam, this.id, m => { if (!(m && m.k === 'knock' && typeof m.f === 'string' && this.door === tx && this.host && this.tx)) return;
+      const K = this.knocks ||= new Map(); let pass = K.get(m.f); if (!pass){ pass = rid(10); K.set(m.f, pass); const P = this.passes(); P.push(pass); this.passes(P.slice(-TUNING.net.familyPasses)); }   /* a device knocks again until answered: same pass */   /* one pass per family device, kept through the host's trips between rooms (each reloads the page) */
+      try{ tx.send({ k: 'door', f: this.id, to: m.f, room: this.code, tk: pass }); }catch(e){} });
+    if (gen !== this.gen || !this.host || !this.tx || fam !== this.fam || tok !== this.famTok){ try{ tx?.close(); }catch(e){} return; }   /* the room closed, or the code changed, while the door was opening */
+    this.door = tx; }
+  closeDoor(){ try{ this.door?.close(); }catch(e){} this.door = null; }
+  async joinFamily(code){ const fam = code.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4); if (fam.length !== 4) return false;
+    this.leave(); if (this.shared) return false; const gen = this.gen = (this.gen || 0) + 1; this.code = fam; this.fam = fam; this.setStatus('knocking');
+    let done; const got = new Promise(ok => done = ok);
+    const tx = await openTransport('D' + fam, this.id, m => { if (m && m.k === 'door' && m.to === this.id && /^[A-Z]{4}$/.test(m.room) && typeof m.tk === 'string') done(m); });
+    if (gen !== this.gen){ try{ tx?.close(); }catch(e){} return false; }
+    if (!tx){ this.setStatus('fail'); return false; }
+    const knock = () => { try{ tx.send({ k: 'knock', f: this.id }); }catch(e){} }; knock(); const iv = setInterval(knock, TUNING.net.knockEverySec * 1000);
+    const m = await Promise.race([got, new Promise(ok => setTimeout(() => ok(null), TUNING.net.knockSec * 1000))]); clearInterval(iv); try{ tx.close(); }catch(e){}
+    if (gen !== this.gen) return false;
+    if (!m){ this.setStatus('nofamily'); this.g.hud.say(i18n.lang === 'th' ? 'เกาะบ้าน FAMILY ' + fam + ' ยังไม่ได้เปิดห้อง ให้เจ้าของเกาะกด "สร้างห้อง" ก่อนนะ' : 'Home island FAMILY ' + fam + ' has no room open. Ask the owner to press "Make a room"', 5000); return false; }
+    this.famTok = m.tk; try{ sessionStorage.setItem('fc-fam-pass', JSON.stringify({ room: m.room, tk: m.tk, fam })); }catch(e){} const ok = await this.start(m.room, false, 'family'); this.fam = fam; return ok; }
+  roleOf(id){ return this.roles.get(id) || 'friend'; }
+  passes(v){ try{ if (v) sessionStorage.setItem('fc-fam-passes', JSON.stringify(v)); const P = JSON.parse(sessionStorage.getItem('fc-fam-passes') || '[]'); return Array.isArray(P) ? P.filter(x => typeof x === 'string') : []; }catch(e){ return v || []; } }
+  hello(){ return { k: 'hello', av: this.g.player.avatar && this.g.player.avatar.id, nm: this.name(), ...(this.role === 'family' && this.famTok ? { fp: famProof(this.famTok, this.id) } : {}) }; }
+  /* the host decides a device's role from its hellos, whatever packet came first (a movement packet can make the player before its hello does) */
+  admit(m){ const fam = typeof m.fp === 'string' && this.passes().some(p => famProof(p, m.f) === m.fp), was = this.roles.get(m.f);
+    if (fam) this.roles.set(m.f, 'family'); else if (!was) this.roles.set(m.f, 'friend');
+    const now = this.roles.get(m.f), nm = typeof m.nm === 'string' ? m.nm.slice(0, 24) : '';
+    if (now !== was && nm) this.g.hud.say(i18n.lang === 'th' ? nm + (now === 'family' ? ' (ครอบครัว) เข้ามาในเกาะแล้ว' : ' (เพื่อน) มาช่วยเล่นแล้ว') : nm + (now === 'family' ? ' (family) is on the island' : ' (friend) came to play'), 3500); }
+  leave(){ this.closeDoor(); if (!this.tx) return; this.roles.clear(); removeEventListener('pagehide', this.byeFn); this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear(); this.g.room.fishing?.clearRemotes();
     if (this.g.room.id === 'home'){ const R = this.g.room; R.boatPending = R.boatRefund = R.boatWinner = null; R.boatDecisions?.clear(); }
     clearTimeout(this.joinTimer);
     if (this.started) this.g.track('together_end', { sec: Math.round((Date.now() - this.started) / 1000) }); this.started = 0; this.setStatus('off');
@@ -189,9 +229,10 @@ export class Net {
         if (this.leavingRoom) break;
         // The guest can finish loading before the host's new transport is ready.
         if (!this.host && !this.hostId && !this.remotes.has(m.f) && SHARED.includes(g.room.id))
-          this.send({ k: 'hello' });
+          this.send(this.hello());
         // Fall through to the existing greeting handler.
       case 'hello': if (this.host && !this.remotes.has(m.f) && this.remotes.size >= TUNING.net.maxPlayers - 1){ this.send({ k: 'full', to: m.f }); break; }   /* the room holds TUNING.net.maxPlayers devices (owner 2026-12-20) */
+        if (this.host) this.admit(m);   /* FAMILY / FRIEND codes (owner 2026-12-21) */
         if (this.host) this.send(this.snapshot()); this.peer(m.f); this.sendT = 0; break;
       case 'full': if (!this.host && !this.shared && m.to === this.id){   /* reload as myself (the bag was opened as a guest's), then say why (GPT review 2026-12-20) */
           try{ sessionStorage.setItem('fc-room-full', this.code); }catch(e){} this.tainted = true; this.leave(); } break;
@@ -230,6 +271,7 @@ export class Net {
         if (!ok){ if (this.shared) break;   /* a bad repeat snapshot: keep the host's world we are in (leaving here un-guested the player with the host's world in memory, and the next save wrote it over their own island) */
           this.leave(); g.hud.say(g.t('together_bad_snapshot'), 5000); break; }
         this.shared = true; clearTimeout(this.joinTimer); this.peer(m.f); this.hour(m.hr, m.dy, m.mv, true);
+        if (this.role === 'family' && this.fam) try{ localStorage.setItem('fc-family-join', this.fam); }catch(e){}   /* next time: one tap 'Go to the home island' */
         { const u = new URL(location.href); if (u.searchParams.has('from')){ u.searchParams.delete('from'); history.replaceState(history.state, '', u.href); } } } break;   /* 'from' only guards the trip itself: after a reload it must not stop me following the host home */
       case 'st': if (!this.host && m.f === this.hostId) this.hour(m.hr, m.dy, m.mv);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
         this.peer(m.f).set({ sw: okSwing(m.sw) ? m.sw : null, x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till', 'reap', 'pick', 'lift'].includes(m.a) ? m.a : null, at: num(m.at), chair: m.a === 'sit' && m.chair === 1, lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16), lc: m.a === 'lift' && typeof m.lc === 'string' && Object.hasOwn(CROPS, m.lc) ? m.lc : null, lg: m.lg === 1, year: isSchoolYear(m.year) ? m.year : null });
