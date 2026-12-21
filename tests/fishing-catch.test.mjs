@@ -62,8 +62,8 @@ try {
   await p.evaluate(() => { T.one = (spot, rnd, junk) => { const F = T.F(); F.reveal && F.reveal.clear(); F.debugRnd = () => rnd; F.debugJunk = junk; T.rod(30); T.place(spot); F.tapCast(); T.land(); const f = F.fish; T.toBite(); const w = F.window; F.tapCast(); F.reveal && F.reveal.clear(); return { id: f.id, junk: !!f.junk, size: F.shadows.size, w }; }; });
   /* in the game: the first 3 real bites are animals; without bait never two odd finds in a row (fix6, owner 2026-12-10: no bait = 25%, junkMinFishBitesBetweenNone 1),
      with bait never closer than 5 animal bites (debugJunk 0 = junk whenever allowed) */
-  const seqW = await p.evaluate(() => { const F = T.F(), I = window.__g.inv; T.reset(.99); I.add('bait_worm', 20, true); F.stats = { bites: 0, since: null }; F.oddData = {}; const keep = JSON.stringify(F.bookData), out = [];
-    for (let k = 0; k < 10; k++) out.push(T.one(1, .99, 0)); F.bookData = JSON.parse(keep); T.reset(.99); return out.map(o => o.junk ? 'J' : 'A').join(''); });
+  const seqW = await p.evaluate(() => { const F = T.F(), I = window.__g.inv; T.reset(.99); I.add('bait_worm', 20, true); localStorage.setItem('fc-bait', JSON.stringify('worm'));   /* the child picks the bait now (bait row, 2026-12-20): pick the worm */ F.stats = { bites: 0, since: null }; F.oddData = {}; const keep = JSON.stringify(F.bookData), out = [];
+    for (let k = 0; k < 10; k++) out.push(T.one(1, .99, 0)); F.bookData = JSON.parse(keep); localStorage.setItem('fc-bait', JSON.stringify('none')); T.reset(.99); return out.map(o => o.junk ? 'J' : 'A').join(''); });
   C.junkGapWithBait = seqW === 'AAAJAAAAAJ'; if (!C.junkGapWithBait) console.log('junk seq with bait', seqW);
   const seq = await p.evaluate(() => { const F = T.F(), I = window.__g.inv; T.reset(.99); F.stats = { bites: 0, since: null }; F.oddData = {}; const keep = JSON.stringify(F.bookData), out = [];
     for (let k = 0; k < 10; k++) out.push(T.one(1, .99, 0)); const r = { kinds: out.map(o => o.junk ? 'J' : 'A').join(''), out, stats: F.stats, odd: F.oddBook(), bookJunk: Object.keys(F.bookData).some(id => out.some(o => o.junk && o.id === id)),

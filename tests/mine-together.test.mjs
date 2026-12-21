@@ -36,7 +36,7 @@ try {
   await run(G, `I.add('battery_small', 1); g.room.lift.btn.hidden = false; g.room.lift.putBattery(); await wait(300)`);
   C.guestCannotSpendBattery = await run(G, `return (I.count('battery_small') === 1 && !g.room.lift.on) || { n: I.count('battery_small'), on: g.room.lift.on }`);
   await run(G, `I.remove('battery_small', 1)`);
-  await run(A, `I.add('battery_small', 1); const L = g.room.lift; L.startBag = g.room.startBag; L.btn.hidden = false; L.putBattery(); await wait(1500)`);
+  await run(A, `I.add('battery_small', 1); const L = g.room.lift; L.startBag = g.room.startBag; g.player.body.x = L.panelP.x; g.player.body.z = L.panelP.z; L.btn.hidden = false; L.putBattery();   /* the button only works standing at the panel */ await wait(1500)`);
   C.hostBatteryLightsGuestLift = await run(G, `return g.room.lift.on === true || g.room.lift.st`);
   // an angry bat next to the guest in the host's game bites the guest
   const bitten = await (async () => { const pos = await run(G, `return [B.x, B.y, B.z]`);

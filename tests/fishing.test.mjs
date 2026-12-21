@@ -297,10 +297,10 @@ try {
     await new Promise(r => setTimeout(r, 200)); const cs = getComputedStyle(b); return b.classList.contains('down') && /,\s*3\)$/.test(cs.transform) && !/ 5px 0px/.test(cs.boxShadow); });
   await W(200); await p.screenshot({ path: kOut('shop2-pressed.jpg'), type: 'jpeg', quality: 88 }); await p.evaluate(() => dispatchEvent(new PointerEvent('pointerup')));
   /* short of coins: Buy is grey with no lip but still answers a tap with a shake and the "not enough coins" line; nothing is bought */
-  await p.evaluate(() => { const g = window.__g; g.coins.n = 2; g.coins.save(); g.bus.emit('coins', { n: 2, delta: 0 }); }); await W(300);
+  await p.evaluate(() => { const g = window.__g; g.coins.n = 1; g.coins.save(); g.bus.emit('coins', { n: 1, delta: 0 }); }); await W(300);   /* 1 coin: only the worm (1) can be bought; shrimp is 2 and glow 3 since the bait row (2026-12-20) */
   C.poorButtons = await p.evaluate(() => { const g = window.__g, P = document.getElementById('kradokP'), B = [...P.querySelectorAll('.kBuy')], s0 = g.inv.count('bait_shrimp');
     const look = !B[0].classList.contains('poor') && B[1].classList.contains('poor') && B[2].classList.contains('poor') && !B[1].disabled && B[1].getAttribute('aria-disabled') === 'true' && getComputedStyle(B[1]).boxShadow.indexOf(' 5px 0px') < 0;
-    B[1].click(); return look && B[1].classList.contains('kNo') && /เหรียญไม่พอ/.test(P.querySelector('.kMsg').textContent) && g.coins.get() === 2 && g.inv.count('bait_shrimp') === s0; });
+    B[1].click(); return look && B[1].classList.contains('kNo') && /เหรียญไม่พอ/.test(P.querySelector('.kMsg').textContent) && g.coins.get() === 1 && g.inv.count('bait_shrimp') === s0; });
   await W(450); await p.screenshot({ path: kOut('shop2-poor.jpg'), type: 'jpeg', quality: 88 });
   await p.evaluate(() => { const g = window.__g; g.coins.n = 23; g.coins.save(); K.s().tab('sell'); }); await W(400);
   /* sell: 3 fish cards a page (5 kinds = 2 pages, book order), the render, the xN badge, the name, Sell-one with the price per fish; one Sell-all for every page */
