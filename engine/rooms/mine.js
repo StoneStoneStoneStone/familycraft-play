@@ -20,10 +20,12 @@ import { propInto } from '../world/props.js';
 
 const RING_BACK = 'mine-ladder-return', OLD_KEYS = ['fc-mine-mined-', 'fc-mine-lights-'], BAT = 'coalbat';
 const C = { oak: '#B57A4E', oakL: '#E0A86C', iron: '#4A4F55', sun: '#FFC94D', glow: '#FFB347', cave: '#2A211C' };
-const homeBag = () => { const inv = store.get(HOME_SAVE)?.inv; return Array.isArray(inv) && inv.some(s => s && s.n > 0) ? inv : { sword: 1, pickaxe: 1 }; };
+const homeBag = () => { const s = store.get(HOME_SAVE), inv = s?.inv; if (!(Array.isArray(inv) && inv.some(x => x && x.n > 0))) return { sword: 1, pickaxe: 1 };
+  /* crops already handed in to a friend's boat order (trade-shop.js guestTrade, settled at home) are not in the bag here either */
+  const take = s.guestTrade?.take; return take ? takeFrom(JSON.parse(JSON.stringify(inv)), Object.entries(take).map(([id, n]) => ({ id, n }))) : inv; };
 
 export default {
-  id: 'mine', persist: false, size: MINE.size, height: MINE.height,
+  id: 'mine', persist: false, addressDrops: true, hostDigs: true, hostBites: true,   /* co-op: a dug lump or a bat's coal flies to whoever earned it, so two players never both take it */ size: MINE.size, height: MINE.height,
   rules: { build: true, harvest: true, damage: true, place: 'light' },   /* dig anything; only lights (torch, lantern...) can be set down */
   words: {
     th: { mine_hint: 'ขุดหินกับถ่าน เดินตามทางลงไปชั้น 2', mine_lantern: 'ถึงตะเกียงแล้ว ถ้าล้มจะกลับมาที่นี่', mine_floor2: 'ชั้น 2', mine_back: 'กลับบ้าน' },
@@ -33,7 +35,7 @@ export default {
   spawn: [0, 0], spawnFace: 0,
 
   build(game){
-    const W = game.world, T = TUNING.mine, date = this.date = bangkokDate();
+    this.g = game; const W = game.world, T = TUNING.mine, date = this.date = bangkokDate();
     const L = this.layout = mineLayout(MINE.fixedKey, [1, 2], { coal: [T.coalF1, T.coalF2], bats: [T.batsF1, T.batsF2] });
     const ids = { stone: BLOCK.stone, coal_ore: BLOCK.coal_ore, pebble_bed: BLOCK.pebble_bed, bedrock: BLOCK.bedrock, mine_rock: BLOCK.mine_rock, mine_floor: BLOCK.mine_floor, rubble: BLOCK.rubble };
     let sig = 0;   /* the map's signature (FNV-style over every cell): saved cells only mean something on the same map */
@@ -41,19 +43,22 @@ export default {
       sig = Math.imul(sig ^ (c === 'air' ? 1 : ids[c] + 2), 16777619) >>> 0; }
     /* the family's mine: yesterday's per-date keys go (the map was new each day then); dug cells stay dug, coal pockets grow back */
     for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (k && OLD_KEYS.some(o => k.startsWith(o))) localStorage.removeItem(k); }
-    const st = this.st = loadMine(store.get(MINE_KEY)), save = () => { if (!game.net.guest) store.set(MINE_KEY, st); };
-    const back = rekey(st, String(sig));   /* the map changed since the last visit: the lights placed then come back to the bag (after the bag is built) */
+    /* a guest (joined through a host's link) plays in the host's mine: the room is built before the network joins, so the link says it, and nothing
+       of the guest's own mine is changed or saved this visit (its dug cells, lights and bats are replaced by the host's snapshot) */
+    const joining = this.joining = /^[A-Za-z]{4}$/.test(new URLSearchParams(location.search).get('join') || '');
+    const st = this.st = loadMine(store.get(MINE_KEY)), save = () => { if (!joining && !game.net.guest) store.set(MINE_KEY, st); };
+    const back = joining ? [] : rekey(st, String(sig));   /* the map changed since the last visit: the lights placed then come back to the bag (after the bag is built) */
     const litAt = new Set(st.lit.map(([x, y, z]) => x + ',' + y + ',' + z));
-    regrow(st, date, T.pocketNights ?? 1, k => litAt.has(k));
+    if (!joining) regrow(st, date, T.pocketNights ?? 1, k => litAt.has(k));
     for (const k of Object.keys(st.dug)){ const [x, y, z] = k.split(',').map(Number); const b = W.get(x, y, z); if (b === BLOCK.coal_ore || b === BLOCK.rubble) W.set(x, y, z, 0); }
     /* the lights the family set down stay where they were put (game.js builds them from these cells and faces) */
     this.lightFaces = {};
     for (const [x, y, z, b, n] of st.lit) if (!W.get(x, y, z)){ W.set(x, y, z, b); this.lightFaces[x + ',' + y + ',' + z] = n; }
     save();
-    this.off?.(); this.off = game.bus.on('block_break', e => { if (game.room !== this || game.net.guest) return; const k = e.x + ',' + e.y + ',' + e.z;
+    this.off?.(); this.off = game.bus.on('block_break', e => { if (game.room !== this || joining || game.net.guest) return; const k = e.x + ',' + e.y + ',' + e.z;
       if (e.was === BLOCK.coal_ore || e.was === BLOCK.rubble) recordDig(st, k, BLOCKS[e.was].id, bangkokDate());
       st.lit = st.lit.filter(([x, y, z]) => x !== e.x || y !== e.y || z !== e.z); save(); });
-    this.offPlace?.(); this.offPlace = game.bus.on('block_place', e => { if (game.room !== this || game.net.guest || !BLOCKS[e.b]?.light) return; st.lit.push([e.x, e.y, e.z, e.b, e.n || [0, 1, 0]]); save(); });
+    this.offPlace?.(); this.offPlace = game.bus.on('block_place', e => { if (game.room !== this || joining || game.net.guest || !BLOCKS[e.b]?.light) return; st.lit.push([e.x, e.y, e.z, e.b, e.n || [0, 1, 0]]); save(); });
     /* a cave: no sun, warm low fill, dark background; the lanterns carry the light */
     game.sun.visible = false; game.water.visible = false;
     game.hemi.color.set('#FFE2B8'); game.hemi.groundColor.set('#3A2A20'); game.hemi.intensity = T.mineFill;
@@ -85,13 +90,14 @@ export default {
     /* bats come back once a day, not on every visit (they drop coal; review 2026-12-17) */
     for (const f of L.floors){ const ids = f.bats.map((_, i) => f.n + ':' + i), left = new Set(batsLeft(st, ids, date));
       f.bats.forEach(([x, z], i) => { if (!left.has(ids[i])) return; const m = game.mobs.add(x, z, { kind: BAT, respawn: Infinity });
-        if (m) m.respawnFn = () => { batDown(st, ids[i], bangkokDate()); save(); return Infinity; }; }); }
+        if (m){ m.batId = ids[i]; m.respawnFn = () => { batDown(st, ids[i], bangkokDate()); save(); return Infinity; }; } }); }
     /* the bag: what we started with, and the gains staged for home a moment after each change and on the way out */
-    this.startBag = JSON.parse(JSON.stringify(homeBag()));
+    this.startBag = JSON.parse(JSON.stringify(game.inv.save()));   /* the bag as the game built it (old item names and wear already fixed), before staged gains go back in */
     this.over = {}; for (const [id, n] of Object.entries(store.get(HOME_SAVE)?.mineLoot || {})) if (n > 0){ const got = game.inv.add(id, n, true); if (got < n) this.over[id] = n - got; }   /* a reload inside the mine: what was already staged for home is back in the bag, or the next stage() would drop it */
-    if (!game.net.guest) for (const b of back){ const id = BLOCKS[b]?.id; if (id) game.inv.add(id, 1, true); }   /* lights from an older map: back in the bag, home on the way out */
+    if (!joining) for (const b of back){ const id = BLOCKS[b]?.id; if (id && !game.inv.add(id, 1, true)) this.over[id] = (this.over[id] || 0) + 1; }   /* (a full bag: on its way home all the same) lights from an older map: back in the bag, home on the way out */
     /* the lift (D5B): a battery in F1's panel powers it for the day */
-    this.lift?.dispose(); this.lift = L.lift ? new MineLift(game, L, st, save, at, this.group) : null;
+    this.liftArgs = [L, at, this.group];
+    this.lift?.dispose(); this.lift = L.lift ? (joining ? new MineLift(game, L, { power: null }, () => {}, at, this.group, true) : new MineLift(game, L, st, save, at, this.group)) : null;   /* a guest rides on the host's power and never spends a battery (owner pick 2026-12-20) */
     this.offInv?.(); this.offInv = game.bus.on('inv', () => { clearTimeout(this.stageT); this.stageT = setTimeout(() => this.stage(game), 1500); });
     this.onHide = () => this.stage(game); addEventListener('pagehide', this.onHide);
     game.hud.say(game.t('mine_hint'), 4000);
@@ -99,10 +105,36 @@ export default {
   // the gains so far replace the last staged gains (never added twice); the home adds them to the bag on its next load
   /* gains wait for the next home load; what was used up here (crafting, lights placed for good) comes off the home bag now, once: the start bag
      takes the same cut, so calling this again changes nothing (review 2026-12-17: every visit copied crafted inputs and placed torches) */
-  stage(game){ const save = store.get(HOME_SAVE); if (!save) return; const now = game.inv.save(), lost = mineLosses(this.startBag, now);
-    if (lost.length){ if (!game.net?.guest) takeFrom(save.inv, lost); takeFrom(this.startBag, lost); }
+  stage(game){ const save = store.get(HOME_SAVE) || {};   /* a first-time guest has no home save yet: a bare one with only this is kept (game.js reads a save with no world as no island) */ const now = game.inv.save(), lost = mineLosses(this.startBag, now);
+    if (lost.length){ if (Array.isArray(save.inv)) takeFrom(save.inv, lost); takeFrom(this.startBag, lost); }   /* a guest's bag here is a copy of its own home bag too: what it used comes off its own save (GPT ideas 2026-12-20: torches and crafting inputs were copied) */
     save.mineLoot = Object.fromEntries(mineGains(this.startBag, now).map(g => [g.id, g.n])); for (const [id, n] of Object.entries(this.over || {})) save.mineLoot[id] = (save.mineLoot[id] || 0) + n;   /* what a full bag could not take back after a reload is still on its way home */ store.set(HOME_SAVE, save); },
   leave(game){ this.stage(game); leadTravel(game, 'home'); },
+  /* co-op (net.js snapshot): the host sends which Coal Bats are still up, in its own order, so a guest's critter list lines up with the host's ('mobs' goes by index) */
+  mineSnapshot(){ return { bats: this.batRoster?.() || [], power: this.st?.power || null }; },
+  batRoster(){ return (this.g?.mobs.list || []).filter(m => m.kind === BAT && m.batId).map(m => [m.batId, m.spawn[0], m.spawn[1], m.dead ? 1 : 0]); },
+  /* co-op messages for the mine (net.js 'mine'): the host's lift power to guests; a guest's dig to the host, which breaks the block once and sends the
+     find to that guest (owner pick 2026-12-20: two players digging one coal at the same moment both got it) */
+  onMineMsg(game, m){ const net = game.net, W = game.world;
+    if (m.ev === 'power' && !net.host && m.f === net.hostId) return this.lift?.hostPower(m.d);
+    if (m.ev !== 'dig' || !net.host) return;
+    const x = m.x | 0, y = m.y | 0, z = m.z | 0, r = net.remotes.get(m.f); if (!W.inside(x, y, z) || !r?.pos) return;
+    const b = BLOCKS[W.get(x, y, z)]; if (!b || !b.solid && !b.light || b.id === 'bedrock' || !(b.hard < Infinity)) return;   /* gone already (someone else got it first) or not diggable */
+    const c = W.center(x, y, z); if (Math.hypot(r.pos.x - c.x, r.pos.z - c.z) > TUNING.mine.guestDigReach || Math.abs(r.pos.y - c.y) > TUNING.mine.guestDigReach) return;
+    W.set(x, y, z, 0); game.deco.clear(x, z); game.particles?.burst(c, { color: '#8a7a6a', n: 6, speed: 2.5 });
+    game.bus.emit('block_break', { x, y, z, b: 0, was: BLOCK[b.id] });   /* shared with everyone as 'blk' (game.js), remembered in the host's mine */
+    const item = m.d ? (typeof b.drop === 'function' ? b.drop() : b.drop) : null;
+    if (item) game.drops.spawn(item, c.x, c.y, c.z, { to: m.f, hop: /_ore$/.test(b.id) ? TUNING.juice.rareHop : 1 }); },
+  // a guest takes the host's mine: its world (dug cells, lights), the drops lying about, and the host's bats in the host's order
+  applySnapshot(game, m){
+    game.world.load(m.world);
+    game.drops.clear(); for (const [uid, id, n, x, y, z, to] of m.drops || []) game.drops.spawn(id, x, y, z, { uid, n, remote: true, pop: false, ...(typeof to === 'string' && to && to.length <= 40 && { to }) });
+    const bats = m.mine?.bats, ok = Array.isArray(bats) && bats.length <= 512 && bats.every(b => Array.isArray(b) && typeof b[0] === 'string' && Number.isInteger(b[1]) && Number.isInteger(b[2]));
+    if (this.lift && !this.lift.guest){ this.lift.dispose(); const [L, at, grp] = this.liftArgs; this.lift = new MineLift(game, L, { power: null }, () => {}, at, grp, true); }   /* joined from inside my own mine (Settings): the lift becomes the host's */
+    this.lift?.hostPower(m.mine?.power);
+    if (!ok) return;   /* a bad roster is not half used: the list must line up with the host's one for one */
+    for (const b of game.mobs.list) game.scene.remove(b.g); game.mobs.list = [];
+    for (const [id, x, z, dead] of bats){ const b = game.mobs.add(x, z, { kind: BAT, respawn: Infinity }) || game.mobs.add(...this.layout.floors[0].entry, { kind: BAT, respawn: Infinity }); if (!b) continue; b.batId = id; if (dead) game.mobs.kill(b); }
+  },
   // where you come back after a fall: F1's entry, lit by the sculpted lantern hanging beside the ladder (ladder()); this adds only its glow
   lantern(p){ const light = new THREE.PointLight(C.glow, TUNING.mine.lanternLight, 9, 1.4); light.position.set(p.x, p.y + 2, p.z); this.group.add(light); },
   // timber frames over tunnel mouths (mine-layout.js mineFrames, owner 2026-12-17: fewer, spaced out, posts against the rock): one marks each rubble plug

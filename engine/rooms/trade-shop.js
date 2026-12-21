@@ -21,8 +21,11 @@ const nameOf = id => { const s = i18n.t(id); return s && s !== id ? s : (UI[i18n
 const line = key => { const L = NPCS.otter.say[i18n.lang][key], i = Math.floor(Math.random() * L.length); return [L[i][0], L[i][1], key + '-' + i]; };   /* [pose, text, recording] */
 /* a guest's bag on a friend's island is not saved, so what the friend's boat order really took from it and gave to it is written into the guest's own
    home save (guestTrade) and settled the next time the child is home alone (home.js): the seeds stay, and the crops handed in are gone there too */
-function guestLedger(kind, id, n){ if (!(n > 0)) return; const s = store.get(HOME_SAVE) || {};   /* no home save yet: a bare one with only this is read by home.js and ignored as an island (game.js: no world) */ const L = s.guestTrade ||= { add: {}, take: {} };
-  L[kind][id] = (L[kind][id] || 0) + n; store.set(HOME_SAVE, s); }
+export function guestLedger(kind, id, n){ if (!(n > 0)) return; const s = store.get(HOME_SAVE) || {};   /* no home save yet: a bare one with only this is read by home.js and ignored as an island (game.js: no world) */ const L = s.guestTrade ||= { add: {}, take: {} };
+  /* one net count per item: a battery made here (add) and then fitted (take) cancels out, so home never takes before it adds and keeps one (GPT review 2026-12-20) */
+  L.add ||= {}; L.take ||= {}; const net = (L.add[id] || 0) - (L.take[id] || 0) + (kind === 'add' ? n : -n);
+  if (net > 0){ L.add[id] = net; delete L.take[id]; } else if (net < 0){ L.take[id] = -net; delete L.add[id]; } else { delete L.add[id]; delete L.take[id]; }
+  store.set(HOME_SAVE, s); }
 i18n.add({ th: { trade_seeds_home: 'ได้{s} {n} เม็ด รออยู่ที่เกาะของเรา กลับบ้านแล้วจะได้เลย' }, en: { trade_seeds_home: '{n} {s} are waiting on your own island. You get them when you go home.' } });
 const tick = '<svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10" fill="none" stroke="#2f9a3c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 

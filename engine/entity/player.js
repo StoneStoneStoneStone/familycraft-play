@@ -310,13 +310,15 @@ export class Player {
   breakBlock(t, b, drops){
     const g = this.g, W = g.world, p = W.center(t.x, t.y, t.z), J = TUNING.juice, rare = /_ore$|^gold$/.test(b.id);
     if (g.farm.guarded(t.x, t.y, t.z)) return;   /* a giant plot stays whatever hits it (crop harvest spec 3) */
+    if (g.room.hostDigs && g.net?.guest){   /* the mine with friends: the host breaks it and sends the find (mine.js onMineMsg); here only the crunch */
+      g.net.send({ k: 'mine', ev: 'dig', x: t.x, y: t.y, z: t.z, d: drops ? 1 : 0 }); g.particles.burst(p, { color: tint(b.id), n: 6, speed: 2.5 }); g.sound.crumble(b.id, rare); return; }
     if (this.proxy) this.dropProxy(); W.set(t.x, t.y, t.z, 0);
     if (b.piece && b.piece.kind === 'door'){ const oy = b.piece.upper ? t.y - 1 : t.y + 1; const was = W.get(t.x, oy, t.z); if (BLOCKS[was]?.piece?.kind === 'door'){ W.set(t.x, oy, t.z, 0); g.bus.emit('block_break', { x: t.x, y: oy, z: t.z, b: 0, was }); } } g.deco.clear(t.x, t.z); if (this.tapped && this.tapped.x === t.x && this.tapped.y === t.y && this.tapped.z === t.z) this.tapped = null;
     // the break (mining juice steps 4-5): a freeze frame, big chunks, a ring along the ground, a material crunch; rare blocks sparkle and throw their loot higher
     g.particles.bigChunks(p, tint(b.id), Math.round(J.chunks), J.chunkSize); g.particles.burst(p, { color: tint(b.id), n: 6, speed: 2.5 }); g.particles.ring(p, '#fff6dc', J.ring);
     if (rare) g.particles.burst(p, { color: GLOW[b.id] || '#ffd84a', shape: 'star', n: 10, speed: 3, up: 3 });
     g.sound.crumble(b.id, rare); g.cam.shake = Math.max(g.cam.shake, J.breakShake); g.hitStop(J.breakStopMs);
-    const item = drops ? (typeof b.drop === 'function' ? b.drop() : b.drop) : null; if (item) g.drops.spawn(item, p.x, p.y, p.z, { hop: rare ? J.rareHop : 1 });
+    const item = drops ? (typeof b.drop === 'function' ? b.drop() : b.drop) : null; if (item) g.drops.spawn(item, p.x, p.y, p.z, { hop: rare ? J.rareHop : 1, ...(g.room.addressDrops && g.net?.on && { to: g.net.id }) });
     if (b.id === 'grass' && Math.random() < .3) g.drops.spawn('seeds', p.x, p.y, p.z);
     if (b.id === 'leaves' && drops && !item && Math.random() < (TUNING.leaves?.drop ?? .6)) g.drops.spawn('leaves', p.x, p.y, p.z);   /* leaves give leaves (unless an apple fell), so rope can be twisted as Uncle Beaver teaches (2026-12-17: they never did) */
     const crop = g.farm.at(t.x, t.y, t.z); if (crop){ g.drops.spawn((g.farm.CROPS[crop.type] || {}).seeds || 'seeds', p.x, p.y + .5, p.z); g.farm.remove(crop); g.farm.clearFert(t.x, t.y, t.z); }

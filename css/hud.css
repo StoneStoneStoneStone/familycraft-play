@@ -181,9 +181,15 @@ body:not(.skin-c) .slot b.n{border-color:var(--ink);color:var(--ink)}
 
 /* play together */
 #set .card{max-height:calc(100vh - 24px);overflow:auto}
-#togInput{flex:1.2;min-width:0;font:700 22px Prompt,sans-serif;letter-spacing:6px;text-align:center;text-transform:uppercase;border:2px solid #5a3414;border-radius:14px;padding:8px;background:#fffaf0;color:#5a3414}
+#togInput{flex:1.6;min-width:0;font:700 17px Prompt,sans-serif;letter-spacing:1px;text-align:center;text-transform:uppercase;border:2px solid #5a3414;border-radius:14px;padding:8px;background:#fffaf0;color:#5a3414}
 #togCodeBig{font:700 40px Prompt,sans-serif;letter-spacing:10px;text-align:center;color:#5a3414;margin:2px 0}
 .tstate{text-align:center;font-weight:700;color:#5a3414;font-size:15px}.tvia{text-align:center;font-size:12px;color:#7a4a22;margin:4px 0 8px}
+#togCodes{display:flex;gap:8px;margin:4px 0}#togCodes[hidden],#togFamBtn[hidden],#togNewFam[hidden]{display:none!important}
+.tcode{flex:1;min-width:0;border:2px solid #5a3414;border-radius:14px;background:#fffaf0;padding:6px 4px;text-align:center;color:#5a3414}
+.tcode .tl{display:block;font-size:12px;font-weight:700}.tcode b{display:block;font:700 24px Prompt,sans-serif;letter-spacing:3px;white-space:nowrap;line-height:1.1}.tcode i{display:block;font:700 12px Prompt,sans-serif;font-style:normal;letter-spacing:2px;opacity:.8}
+.tcode.fam{box-shadow:inset 0 -5px 0 #e9a13b}.tcode.fam .tl{color:#b0561f}.tcode.fri{box-shadow:inset 0 -5px 0 #6fc7b9}.tcode.fri .tl{color:#1f7e72}
+.tsmall{display:block;margin:2px auto 4px;font:700 12px Prompt,sans-serif;padding:4px 12px;border:2px solid #5a3414;border-radius:12px;background:#fffaf0;color:#5a3414;cursor:pointer}
+#togHint{font-size:13px;min-height:18px;margin-top:4px}
 #togQr{display:flex;justify-content:center;margin-top:8px}#togQr img{border-radius:10px;border:3px solid #5a3414;width:132px;height:132px;image-rendering:pixelated}
 .wide.hot{background:linear-gradient(#6fe0cf,#1f9e8e)!important;color:#fff!important;text-shadow:0 2px 0 #0f5a50}
 #togChip{left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top));padding:6px 14px;font-size:13px;font-weight:700;gap:8px;cursor:pointer}
