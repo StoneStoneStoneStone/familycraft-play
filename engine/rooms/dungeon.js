@@ -398,10 +398,7 @@ export default {
     }
     if (!net.host) return;
     if (changed) this.explore.publish();
-    if ((last.bossIn = (last.bossIn ?? 0) - dt) <= 0){
-      last.bossIn = .1;
-      net.send(this.boss.pose());
-    }
+    if (net.beat && net.remotes.size) net.send(this.boss.pose());   /* in the same message as the player state (net.js beat); nobody to tell = not sent */
     if (!net.remotes.has(this.key.carrier) && this.key.carrier !== net.id && this.key.carrier !== null){
       this.receiveKey(null, last.carrierPos?.x ?? this.key.x, last.carrierPos?.z ?? this.key.z);
     }

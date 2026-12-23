@@ -82,7 +82,6 @@ export class DungeonWaves {
     }));
     this.slots = Object.values(this.rooms).flatMap(state => state.roster.flat());
     this.cueTime = 0;
-    this.sendTime = 0;
     this.damageID = 0;
     // Keep the normal list and indexed damage/pose protocol. Only replace wave AI in this room.
     const update = mobs.update.bind(mobs);
@@ -169,8 +168,7 @@ export class DungeonWaves {
       }
       for (const slot of state.active) if (!slot.mob.dead) this.move(slot, inside, dt);
     }
-    if (net.host && net.remotes.size && (this.sendTime -= dt) <= 0){
-      this.sendTime = .1;
+    if (net.host && net.remotes.size && net.beat){
       net.send({ k: 'dWaves', cues: this.slots.map(s => [s.cue, s.event, s.phase, s.line]),
         rests: Object.values(this.rooms).map(s => [s.rest, s.rest > 0 ? this.selected(s, s.wave + 1).length : 0, s.wave]) });
     }

@@ -14,6 +14,7 @@ function setup(ms = 1000){
   const timers = [], closed = [], reloads = [];
   const env = {
     URL, console: { warn(){} },
+    netSaver: ({ onMsg, raw }) => ({ send: raw, receive: onMsg, close(){} }),   // Net alone here; the saver has its own tests (net-saver.test.mjs)
     MAX_IDLE_REFRESH_MS: 1000, TUNING: tuning, ITEMS: { hand: {} }, i18n: { lang: 'en' }, isSchoolYear: () => false,
     location: { href: 'http://localhost:8787/game.html?join=TEST', replace: url => reloads.push(url), origin: 'http://localhost:8787', hostname: 'localhost', pathname: '/game.html', search: '' },
     window: { FC_CONFIG: { supabaseUrl: 'mock', supabaseAnonKey: 'mock' },
@@ -193,18 +194,18 @@ test('moving at 60 fps preserves the original sampled positions and clock', asyn
   assert.deepEqual((await run(1000, 'play', 60)).samples, (await run(0, 'play', 60)).samples);
 });
 
-test('a swing between scheduled frames never delays a mob update to wait for pairing', async () => {
+test('a swing brings the mobs along at once, and the next mob update is never more than 0.1 s later', async () => {
   const s = setup(), [h,g] = await s.pair();
   g.update(.01); h.recv(s.drain()[0]);
   h.update(.01); s.drain();
   h.g.player.action = { id: 8, type: 'slash', phase: .1, t: .01 };
   h.update(.05);
-  assert.deepEqual(s.drain().map(m => m.k), ['st']);
+  const [swing] = s.drain();
+  assert.equal(swing.k, 'st'); assert.equal(swing.mobList[0][6], 1);
   h.g.mobs.list[0].hp = 1;
-  h.update(.05);
-  const [mob] = s.drain();
-  assert.equal(mob.k, 'mobs');
-  assert.equal(mob.l[0][6], .5);
+  h.update(.05); h.update(.05);
+  const [next] = s.drain();
+  assert.equal(next.mobList[0][6], .5);
 });
 
 test('a lost stop is repaired next tick, then a changed held item is sent on its first sample', async () => {
