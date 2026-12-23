@@ -411,8 +411,8 @@ export default {
     const spot = this.keySpot.state;
     const phase = spot.ready ? 'arrived' : spot.elapsed === null ? 'sealed' : 'opening';
     const key = JSON.stringify([c, x, z, phase]);
-    if (changed || key !== last.key){
-      last.key = key;
+    if (changed || key !== last.keySent){   /* not last.key: the loop below keeps the key ROOM's door there, so the key went out again every frame */
+      last.keySent = key;
       net.send({ k: 'key', c, x, z, reveal });
     }
     for (const id of ['m1', 'm2', 'key', 'bigDoor']){
