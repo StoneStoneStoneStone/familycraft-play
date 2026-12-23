@@ -11,7 +11,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const PORT = +(process.env.PORT || 8787);
+const PORT = +(process.env.PORT || 8788);
 const HOST = process.env.HOST || '0.0.0.0';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml',
@@ -31,6 +31,11 @@ function cast(code, text, skipId) {
 const server = http.createServer((req, res) => {
   let u;
   try { u = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); return res.end(); }
+  // 0002 phone preview only. Never serve production configuration to the game.
+  res.setHeader('Content-Security-Policy', "connect-src 'self' data: blob: https://cdn.jsdelivr.net https://fonts.gstatic.com");
+  if (u.pathname === '/') { res.writeHead(302, { location: '/game.html?debug' }); return res.end(); }
+  if (u.pathname.startsWith('/rest/')) { res.writeHead(200, {'content-type':'application/json'}); return res.end('[]'); }
+  if (u.pathname === '/fc/data' || u.pathname.startsWith('/home/')) { res.writeHead(403); return res.end(); }
   const room = u.pathname.match(/^\/fc\/room\/([A-Z]{4})$/);
 
   if (u.pathname === '/fc/ping') {
@@ -89,7 +94,7 @@ const server = http.createServer((req, res) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   let rel;
   try { rel = decodeURIComponent(u.pathname); } catch (e) { res.writeHead(400); return res.end(); }
-  if (rel === '/') rel = '/index.html';
+  if (path.posix.normalize(rel) === '/fc-config.js') rel = '/tests/phone-preview.js';
   // the hosts' mini-games (race etc.) live in the sibling folder; mounted read-only at /home/ so they share this origin
   let base = ROOT; if (rel.startsWith('/home/')){ base = path.join(ROOT, '..', 'familycraft-home'); rel = rel.slice(5); }
   const file = path.normalize(path.join(base, rel));
@@ -104,7 +109,7 @@ const server = http.createServer((req, res) => {
 
 server.listen(PORT, HOST, () => {
   const ip = lanIp();
-  console.log('\nFamilyCraft is ready');
+  console.log('\nFamilyCraft 0002 • LOCAL PREVIEW ONLY');
   console.log('  This computer:          http://localhost:' + PORT + '/');
   if (ip && HOST !== '127.0.0.1') console.log('  Other devices (same Wi-Fi): http://' + ip + ':' + PORT + '/');
   console.log('  Stop with Ctrl+C\n');

@@ -5,10 +5,10 @@ import { i18n } from '../core/i18n.js';
 i18n.add({
   th: { tog: 'เล่นด้วยกัน', togMake: 'สร้างห้อง', togJoin: 'เข้าห้อง', togCode: 'รหัส 4 ตัว', togLeave: 'ออกจากห้อง', togCopy: 'คัดลอกลิงก์', togCopied: 'คัดลอกแล้ว',
         st_off: '', st_connecting: 'กำลังเชื่อมต่อ…', st_waiting: 'รอคนเข้าห้อง {code}', st_joining: 'กำลังเข้าห้อง {code}…', st_together: 'เล่นด้วยกันในห้อง {code}', st_nohost: 'ไม่พบเจ้าของห้อง {code}', st_fail: 'เชื่อมต่อไม่ได้',
-        via_supabase: 'ผ่านอินเทอร์เน็ต เล่นจากที่ไหนก็ได้', via_wifi: 'ผ่าน Wi-Fi บ้าน อีกเครื่องต้องอยู่ Wi-Fi เดียวกัน', via_window: 'ทดลองในเครื่องนี้: เปิดลิงก์ในอีกหน้าต่าง', together_in: 'เข้ามาบนเกาะของเพื่อนแล้ว' },
+        via_supabase: 'ทดสอบ 0002 • ใช้ Wi-Fi เดียวกัน', via_wifi: 'ผ่าน Wi-Fi บ้าน อีกเครื่องต้องอยู่ Wi-Fi เดียวกัน', via_window: 'ทดลองในเครื่องนี้: เปิดลิงก์ในอีกหน้าต่าง', together_in: 'เข้ามาบนเกาะของเพื่อนแล้ว' },
   en: { tog: 'Play together', togMake: 'Make a room', togJoin: 'Join', togCode: '4-letter code', togLeave: 'Leave room', togCopy: 'Copy link', togCopied: 'Copied',
         st_off: '', st_connecting: 'Connecting…', st_waiting: 'Waiting in room {code}', st_joining: 'Joining room {code}…', st_together: 'Playing together in {code}', st_nohost: 'No one is hosting {code}', st_fail: 'Could not connect',
-        via_supabase: 'Over the internet. Play from anywhere.', via_wifi: 'Over home Wi-Fi. The other device must be on the same Wi-Fi.', via_window: 'Try-out on this device: open the link in another window.', together_in: 'You are on your partner\'s island' }
+        via_supabase: '0002 preview • Use the same Wi-Fi.', via_wifi: 'Over home Wi-Fi. The other device must be on the same Wi-Fi.', via_window: 'Try-out on this device: open the link in another window.', together_in: 'You are on your partner\'s island' }
 });
 const $ = id => document.getElementById(id);
 
