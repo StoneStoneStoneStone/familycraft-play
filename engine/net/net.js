@@ -8,7 +8,8 @@ import { receiveReward } from '../ui/reward.js';
 // Messages (all small JSON, `f` = sender id):
 //   hello {name, av}            a device arrived (host answers with snap)
 //   snap  {world, farm, stars, drops, room, saveVer, N, hr, dy, boat, fruit}   the host's island (checked by the guest before use), hour of day, island day (dy) and whether its family boat is built, for a newcomer
-//   st    {x,y,z,fa,sp,ph,g,vy,a,at,chair,h,av,nm,hr}  player state, 10 per second (hr: host's hour of day)
+//   st    {x,y,z,fa,sp,ph,g,vy,a,at,chair,h,av,nm,hr}  player state, up to ~10/s plus action starts (hr: host's hour of day)
+//   pairMobs: true on guest st accepts a same-tick mobList on host st. Legacy rooms keep separate packets.
 //   blk   {x,y,z,b}             a block changed (b = 0 dug)
 //   drop  {id,i,x,y,z,to,w,kx,kz}  an item fell (to: the only player who may take it, it flies to them; w: seconds it lies free first; kx/kz: the roll after its first bounce) | took {id}  someone picked it up
 //   reap  {kind,cells,tree}     a guest asks the host to harvest (crop harvest 2026-12-16); the host resolves each cell once; kind 'shake' + tree = a fruit trunk cell
@@ -40,7 +41,7 @@ import { CHARACTERS, OLD_AVATAR, loadCharacter, Animator } from '../entity/chara
 import { i18n } from '../core/i18n.js';
 import { ITEMS } from '../items/items.js';
 import { BLOCKS } from '../world/voxel.js';
-import { TUNING } from '../data/tuning.js';
+import { TUNING, MAX_IDLE_REFRESH_MS } from '../data/tuning.js';
 import { CROPS, liftCrop, placeLift } from '../world/farm.js';
 import { wifiQueue } from './wifi-queue.js';
 import { swingFlags } from '../fx/slash-logic.js';
@@ -68,20 +69,27 @@ function loadScript(src){ return new Promise((ok, no) => { const s = document.cr
 export async function openTransport(code, id, onMsg){
   const cfg = window.FC_CONFIG || {}, want = (location.search.match(/net=(\w+)/) || [])[1];
   if ((!want || want === 'supabase') && cfg.supabaseUrl && cfg.supabaseAnonKey){
+    let sb, ch, active = true;
+    const close = () => {
+      if (!active) return;
+      active = false;
+      try{ if (ch) Promise.resolve(sb.removeChannel(ch)).catch(() => {}); }catch(e){}
+    };
     try{
       if (!window.supabase) await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js');
-      const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false }, realtime: { params: { eventsPerSecond: 20 } } });
-      const ch = sb.channel('familycraft-' + code, { config: { broadcast: { self: false } } });
-      ch.on('broadcast', { event: 'm' }, e => onMsg(e.payload));
+      sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, { auth: { persistSession: false, autoRefreshToken: false }, realtime: { params: { eventsPerSecond: 20 } } });
+      ch = sb.channel('familycraft-' + code, { config: { broadcast: { self: false } } });
+      ch.on('broadcast', { event: 'm' }, e => { if (active) onMsg(e.payload); });
       await new Promise((ok, no) => { const to = setTimeout(() => no(new Error('timeout')), 8000);
         ch.subscribe(s => { if (s === 'SUBSCRIBED'){ clearTimeout(to); ok(); } else if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT'){ clearTimeout(to); no(new Error(s)); } }); });
-      return { via: 'supabase', send: m => ch.send({ type: 'broadcast', event: 'm', payload: m }), close: () => sb.removeChannel(ch) };
-    }catch(e){ console.warn('FamilyCraft: Supabase failed, trying home Wi-Fi', e && e.message); }
+      return { via: 'supabase', send: m => ch.send({ type: 'broadcast', event: 'm', payload: m }), close };
+    }catch(e){ close(); console.warn('FamilyCraft: Supabase failed, trying home Wi-Fi', e && e.message); }
   }
   if (want !== 'bc' && /^https?:$/.test(location.protocol)){
+    let es;
     try{
       const r = await fetch('fc/ping', { cache: 'no-store' }), j = r.ok ? await r.json() : null;
-      if (j && j.fc){ const url = 'fc/room/' + code, es = new EventSource(url + '?id=' + id);
+      if (j && j.fc){ const url = 'fc/room/' + code; es = new EventSource(url + '?id=' + id);
         es.onmessage = e => {
           try {
             const message = JSON.parse(e.data);
@@ -92,7 +100,12 @@ export async function openTransport(code, id, onMsg){
             } else onMsg(message);
           } catch (_) {}
         };
-        await new Promise((ok, no) => { es.onopen = ok; es.onerror = no; setTimeout(no, 5000); }); es.onerror = null;
+        await new Promise((ok, no) => {
+          const timer = setTimeout(no, 5000);
+          es.onopen = () => { clearTimeout(timer); ok(); };
+          es.onerror = () => { clearTimeout(timer); no(); };
+        });
+        es.onerror = null;
         const post = (message, keepalive) => fetch(url, {
           method: 'POST', body: JSON.stringify(message), keepalive
         });
@@ -101,7 +114,7 @@ export async function openTransport(code, id, onMsg){
         return { via: 'wifi', lan: j.lan || '', send: queue.send,
           unload: () => queue.unload({ k: 'bye', f: id }),
           close: () => es.close() }; }
-    }catch(e){}
+    }catch(e){ if (es){ es.onmessage = null; es.close(); } }
   }
   if (window.BroadcastChannel){ const bc = new BroadcastChannel('familycraft-' + code); bc.onmessage = e => onMsg(e.data); return { via: 'window', send: m => bc.postMessage(m), close: () => bc.close() }; }
   return null;
@@ -140,6 +153,13 @@ class Remote {        // another player as seen on this device
   remove(){ this.anim.disposeSlash(); if (this.lift) this.lift.mesh.removeFromParent(); this.net.g.scene.remove(this.root); this.tag.remove(); Object.values(this.anim.held).forEach(m => this.net.g.scene.remove(m)); }
 }
 
+// Use a wall-clock bound even if hit-stop slows the simulation. Leave the
+// existing 12 s peer timeout, cadence, precision and game clocks alone.
+function refreshMs(net){
+  const ms = TUNING.realtime?.idleRefreshMs;
+  return net.tx?.via === 'supabase' && Number.isFinite(ms) && ms > 0 ? Math.min(ms, MAX_IDLE_REFRESH_MS) : 0;
+}
+
 export class Net {
   constructor(game){ this.g = game; this.id = rid(8); this.tx = null; this.code = ''; this.host = false; this.remotes = new Map(); this.sendT = 0; this.mobT = 0; this.dropN = 0; this.status = 'off'; this.listeners = []; }
   get on(){ return !!this.tx; }
@@ -147,11 +167,29 @@ export class Net {
   onStatus(f){ this.listeners.push(f); }
   setStatus(s){ this.status = s; this.listeners.forEach(f => f(s)); }
   async start(code, host){
-    this.leave(); if (this.shared) return false; this.code = code; this.host = host; this.setStatus('connecting');
-    this.tx = await openTransport(code, this.id, m => this.recv(m));
-    if (!this.tx){ this.setStatus('fail'); return false; }
+    this.leave();
+    if (this.shared || this.restoreLocal) return false;
+    const attempt = this.attempt = {};
+    this.code = code; this.host = host; this.hostId = null; this.setStatus('connecting');
+    const tx = await openTransport(code, this.id, m => {
+      if (this.attempt === attempt) this.recv(m);
+    });
+    if (this.attempt !== attempt){ tx?.close(); return false; }
+    if (!tx){ this.setStatus('fail'); return false; }
+    this.tx = tx;
+    if (refreshMs(this)) this.resetFrames();
     this.via = this.tx.via; this.lan = this.tx.lan || '';
-    if (!host){ this.g.guest = true; this.joinTimer = setTimeout(() => { if (this.status === 'joining') this.setStatus('nohost'); }, 9000); }
+    if (!host){
+      this.g.guest = true;
+      this.joinTimer = setTimeout(() => {
+        // Another guest's hello is not a host snapshot. End the attempt even
+        // if that hello changed the visible status to 'together'.
+        if (this.attempt !== attempt || this.shared || this.traveling) return;
+        this.leave();
+        this.setStatus('nohost');
+        this.g.hud?.say(i18n.t('st_nohost', { code }), 2300);
+      }, 9000);
+    }
     this.setStatus(host ? 'waiting' : 'joining'); this.send({ k: 'hello', av: this.g.player.avatar && this.g.player.avatar.id, nm: this.name() });
     this.g.track('together_start', { role: host ? 'host' : 'guest', via: this.via });
     addEventListener('pagehide', this.byeFn = () => this.tx?.unload ? this.tx.unload() : this.send({ k: 'bye' }));
@@ -159,15 +197,62 @@ export class Net {
   }
   make(){ return this.start(rid(4), true); }
   join(code){ return this.start(code.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4), false); }
-  leave(){ if (!this.tx) return; removeEventListener('pagehide', this.byeFn); this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear(); this.g.room.fishing?.clearRemotes();
-    if (this.g.room.id === 'home'){ const R = this.g.room; R.boatPending = R.boatRefund = R.boatWinner = null; R.boatDecisions?.clear(); }
+  leave(){
+    this.attempt = null;
     clearTimeout(this.joinTimer);
+    if (!this.tx) return;
+    removeEventListener('pagehide', this.byeFn); this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear(); this.g.room.fishing?.clearRemotes();
+    if (this.g.room.id === 'home'){ const R = this.g.room; R.boatPending = R.boatRefund = R.boatWinner = null; R.boatDecisions?.clear(); }
     if (this.started) this.g.track('together_end', { sec: Math.round((Date.now() - this.started) / 1000) }); this.started = 0; this.setStatus('off');
-    if (this.shared){ const url = new URL(location.href); if (url.searchParams.has('join')){ url.searchParams.delete('join'); location.replace(url.href); } else location.reload(); }   // keep guest saving blocked through pagehide
+    if (this.shared || this.restoreLocal){ const url = new URL(location.href); if (url.searchParams.has('join')){ url.searchParams.delete('join'); location.replace(url.href); } else location.reload(); }   // keep guest saving blocked through pagehide
     else this.g.guest = false; }
   name(){ const a = this.g.player.avatar; return a ? a[i18n.lang] : ''; }
-  send(m){ if (!this.tx) return; m.f = this.id; try{ this.tx.send(m); }catch(e){} }
-  peer(id){ let r = this.remotes.get(id); if (!r){ r = new Remote(this, id); this.remotes.set(id, r); if (!this.started) this.started = Date.now(); this.setStatus('together'); this.g.sound.play('pop'); } return r; }
+  resetFrames(){
+    this.frames = new Map();
+    this.sendT = this.mobT = 0;
+  }
+  due(m, ms, now){
+    // Compare the complete wire state, including hour, day, swing, held item,
+    // targeting and HP. Repeat the first stable frame once after a transition.
+    const key = JSON.stringify(m), prev = this.frames.get(m.k);
+    const changed = key !== prev?.key;
+    if (!changed && !prev.repeat && now - prev.at < ms) return false;
+    this.frames.set(m.k, { key, at: now, repeat: changed });
+    return true;
+  }
+  sendFrames(st, mobs){
+    const ms = refreshMs(this);
+    if (ms){
+      if (this.host ? !this.remotes.size : !this.shared) return;
+      const now = performance.now();
+      if (st){
+        // Do not thin animation samples, jumps or repeated quiz replies.
+        if (st.a || st.bq || st.sp || st.vy || !st.g) this.frames.delete('st');
+        else if (!this.due(st, ms, now)) st = null;
+      }
+      if (mobs && !this.due(mobs, ms, now)) mobs = null;
+      if (st && !this.host) st.pairMobs = true;
+      // No queue or wait. An unknown or old client vetoes pairing.
+      if (st && mobs && [...this.remotes.values()].every(r => r.pairMobs)){
+        st.mobList = mobs.l;
+        mobs = null;
+      }
+    }
+    if (st) this.send(st);
+    if (mobs) this.send(mobs);
+  }
+  send(m){
+    if (!this.tx) return;
+    const ms = m.k === 'boss' && this.host && refreshMs(this);
+    if (ms){
+      if (!this.remotes.size) return;
+      if (m.st !== 'wait') this.frames.delete('boss');
+      else if (!this.due(m, ms, performance.now())) return;
+    }
+    m.f = this.id;
+    try{ this.tx.send(m); }catch(e){}
+  }
+  peer(id){ let r = this.remotes.get(id); if (!r){ r = new Remote(this, id); this.remotes.set(id, r); if (refreshMs(this)) this.resetFrames(); if (!this.started) this.started = Date.now(); if (this.host || this.shared) this.setStatus('together'); this.g.sound.play('pop'); } return r; }
 
   followHome(role = 'join', room = 'home'){   /* a guest follows to another room; in the dungeon finish the local victory ceremony first */
     const g = this.g;
@@ -186,7 +271,14 @@ export class Net {
         if (!this.host && !this.hostId && !this.remotes.has(m.f) && SHARED.includes(g.room.id))
           this.send({ k: 'hello' });
         // Fall through to the existing greeting handler.
-      case 'hello': if (this.host) this.send(this.snapshot()); this.peer(m.f); this.sendT = 0; break;
+      case 'hello': {
+        if (this.host) this.send(this.snapshot());
+        const remote = this.peer(m.f);
+        remote.pairMobs = false;
+        if (refreshMs(this)) this.resetFrames();
+        this.sendT = 0;
+        break;
+      }
       case 'snap':
         if (g.room.id === 'home' && this.shared && m.f !== this.hostId) break;   /* only the original host can settle a reserved kit */
         if (!this.host){
@@ -216,10 +308,26 @@ export class Net {
           }
         }
       case 'snap': if (!this.host && m.room === g.room.id){
-        if (!g.applySnapshot(m)){ this.shared = false; this.leave(); g.hud.say(g.t('together_bad_snapshot'), 5000); break; }
-        this.shared = true; clearTimeout(this.joinTimer); this.peer(m.f); this.hour(m.hr, m.dy, m.mv, true); } break;
+        // Never enable saving a partially loaded host world into the local slot.
+        let applied = false;
+        try{ applied = g.applySnapshot(m); }
+        catch(e){ this.restoreLocal = true; }
+        if (!applied){
+          if (this.shared && !this.restoreLocal) break;
+          this.leave(); g.hud.say(g.t('together_bad_snapshot'), 5000); break;
+        }
+        this.shared = true;
+        if (refreshMs(this)) this.resetFrames();
+        clearTimeout(this.joinTimer); this.peer(m.f);
+        if (this.status !== 'together') this.setStatus('together');
+        this.hour(m.hr, m.dy, m.mv, true); } break;
       case 'st': if (!this.host && m.f === this.hostId) this.hour(m.hr, m.dy, m.mv);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
         this.peer(m.f).set({ sw: okSwing(m.sw) ? m.sw : null, x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till', 'reap', 'pick', 'lift'].includes(m.a) ? m.a : null, at: num(m.at), chair: m.a === 'sit' && m.chair === 1, lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16), lc: m.a === 'lift' && typeof m.lc === 'string' && Object.hasOwn(CROPS, m.lc) ? m.lc : null, lg: m.lg === 1, year: isSchoolYear(m.year) ? m.year : null });
+        if (this.tx.via === 'supabase'){
+          if (this.host) this.remotes.get(m.f).pairMobs = m.pairMobs === true;
+          else if (m.f === this.hostId && Array.isArray(m.mobList))
+            this.recv({ k: 'mobs', f: m.f, l: m.mobList });
+        }
         if (m.bq) this.bossAnswer(m.f, int(m.bq.seq), int(m.bq.choice));
         break;
       case 'bash': if (W.inside(int(m.x), int(m.y), int(m.z))) g.mobs.bash(null, { x: int(m.x), y: int(m.y), z: int(m.z) }, true, { x: +m.mx, z: +m.mz }, m.s === undefined ? undefined : int(m.s)); break;   /* a skeleton hit a wall in the host's game */
@@ -377,13 +485,15 @@ export class Net {
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */
+    let st, mobs;
     if ((this.sendT -= dt) <= 0){ this.sendT = .1; const a = P.seatSpot ? P.sitPose : P.action || P.sitPose;   // (owner 2026-12-09)
-      this.send({ k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, ...(a?.chair ? { chair: 1 } : {}), ...(a?.type === 'lift' && a.crop ? { lc: a.crop, lg: a.giant ? 1 : 0 } : {}), at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, ...(a && a.id ? { sw: { combat: a.effect === 'combat', crit: a.crit === true, i: a.id, c: a.clip, p: a.pose, tl: a.tool, ph: +a.phase.toFixed(3), d: a.dur, cp: a.contactPhase, s0: a.clipStart, sc: a.clipContact, se: a.clipEnd } } : {}), h: a && a.id ? a.itemId : this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name(), year: this.g.profile?.year, bq: this.g.room.boss?.talk?.pendingAnswer, ...(this.host && this.g.day ? { hr: +this.g.day.h.toFixed(3), dy: this.g.day.d, ...(Number.isInteger(this.hostMove()) ? { mv: this.hostMove() } : {}) } : {}) }); }
-    if (this.host && this.remotes.size && (this.mobT -= dt) <= 0){ this.mobT = .1; this.send({ k: 'mobs', l: this.g.mobs.list.map(m => [+m.body.x.toFixed(2), +m.body.y.toFixed(2), +m.body.z.toFixed(2), +m.g.rotation.y.toFixed(2), m.dead ? 1 : 0, m.raider || m.hunter ? m.kind : 0, +((m.hp ?? 1) / (m.maxHp || 1)).toFixed(2), +(m.fightT || 0).toFixed(1), m.hunter ? (m.isBig ? 2 : 1) + (m.leaving ? 4 : 0) : 0, m.hunter ? m.target : 0]) }); }   /* 6th: a night raider's or hunter's kind (0 = neither); 9th: a night hunter (1, 2 = big, +4 = crumbling at dawn), 10th: whom it hunts, 7th: HP left 0-1 and 8th: seconds the fight readout still shows (engine/ui/readouts.js), so both children see one gauge */
+      st = { k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, ...(a?.chair ? { chair: 1 } : {}), ...(a?.type === 'lift' && a.crop ? { lc: a.crop, lg: a.giant ? 1 : 0 } : {}), at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, ...(a && a.id ? { sw: { combat: a.effect === 'combat', crit: a.crit === true, i: a.id, c: a.clip, p: a.pose, tl: a.tool, ph: +a.phase.toFixed(3), d: a.dur, cp: a.contactPhase, s0: a.clipStart, sc: a.clipContact, se: a.clipEnd } } : {}), h: a && a.id ? a.itemId : this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name(), year: this.g.profile?.year, bq: this.g.room.boss?.talk?.pendingAnswer, ...(this.host && this.g.day ? { hr: +this.g.day.h.toFixed(3), dy: this.g.day.d, ...(Number.isInteger(this.hostMove()) ? { mv: this.hostMove() } : {}) } : {}) }; }
+    if (this.host && this.remotes.size && (this.mobT -= dt) <= 0){ this.mobT = .1; mobs = { k: 'mobs', l: this.g.mobs.list.map(m => [+m.body.x.toFixed(2), +m.body.y.toFixed(2), +m.body.z.toFixed(2), +m.g.rotation.y.toFixed(2), m.dead ? 1 : 0, m.raider || m.hunter ? m.kind : 0, +((m.hp ?? 1) / (m.maxHp || 1)).toFixed(2), +(m.fightT || 0).toFixed(1), m.hunter ? (m.isBig ? 2 : 1) + (m.leaving ? 4 : 0) : 0, m.hunter ? m.target : 0]) }; }   /* 6th: a night raider's or hunter's kind (0 = neither); 9th: a night hunter (1, 2 = big, +4 = crumbling at dawn), 10th: whom it hunts, 7th: HP left 0-1 and 8th: seconds the fight readout still shows (engine/ui/readouts.js), so both children see one gauge */
+    if (st || mobs) this.sendFrames(st, mobs);
     for (const [id, r] of this.remotes){
       r.update(dt, t);
       if (performance.now() - r.seen > 12000) this.recv({ k: 'bye', f: id });
     }
   }
-  joinUrl(){ const base = (this.lan && /localhost|127\.0\.0\.1/.test(location.hostname)) ? this.lan + location.pathname.replace(/^.*\//, '/') : location.origin + location.pathname; return base + '?join=' + this.code; }
+  joinUrl(){ const base = (this.lan && /localhost|127\.0\.0\.1/.test(location.hostname)) ? this.lan + location.pathname.replace(/^.*\//, '/') : location.origin + location.pathname; return base + '?join=' + this.code + (this.via === 'wifi' ? '&net=wifi' : ''); }
 }

@@ -1,3 +1,4 @@
+import { useLocalRelay } from './use-local-relay.mjs';
 // Watering-can water in co-op (owner 2026-12-16): each player's can holds its own water; soil a friend waters turns wet for everyone.
 // Two devices through the home Wi-Fi relay in serve.mjs. Run: BASE=http://127.0.0.1:8901/ node tests/water-can-coop.test.mjs
 import puppeteer from '/Users/familyjourney/.claude/skills/style-atlas/scripts/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
@@ -5,6 +6,7 @@ const BASE = process.env.BASE || 'http://localhost:8787/';
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] });
 const errs = [];
 async function open(url){ const ctx = await b.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 1 });
+  await useLocalRelay(p);
   p.on('pageerror', e => errs.push(String(e))); await p.goto(url, { waitUntil: 'networkidle0', timeout: 90000 }); await new Promise(r => setTimeout(r, 3500)); return p; }
 const Wt = ms => new Promise(r => setTimeout(r, ms));
 const run = (p, code) => p.evaluate(new Function('return (async()=>{const g=window.__g, P=g.player, B=P.body, W=g.world, I=g.inv, N=g.net, F=g.farm; const V=await import("./engine/world/voxel.js"); const L=await import("./engine/rooms/island-layout.js"); ' + code + '})()')).catch(e => 'ERR ' + String(e).slice(0, 160));

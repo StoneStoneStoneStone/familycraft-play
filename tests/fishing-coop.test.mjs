@@ -1,3 +1,4 @@
+import { useLocalRelay } from './use-local-relay.mjs';
 // Fishing co-op (Task 7): two pages (host + guest) like tests/together.test.mjs. Each player rolls locally; the net only shows cast, bobber, catch pop and a cheer for hard catches.
 // Run: BASE=http://192.168.1.179:8790/ node tests/fishing-coop.test.mjs [shot.jpg]
 import puppeteer from '/Users/familyjourney/.claude/skills/style-atlas/scripts/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
@@ -5,6 +6,7 @@ const BASE = process.env.BASE || 'http://192.168.1.179:8790/', SHOT = process.ar
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] });
 const errs = [], W = ms => new Promise(r => setTimeout(r, ms));
 async function open(url){ const ctx = await b.createBrowserContext(), p = await ctx.newPage(); await p.setViewport({ width: 900, height: 560, deviceScaleFactor: 1 });
+  await useLocalRelay(p);
   p.on('pageerror', e => errs.push(String(e))); p.on('response', r => { if (r.status() >= 400 && !/favicon|audio\/bgm|img\/items\/(rod|bait|fish)_/.test(r.url())) errs.push(r.status() + ' ' + r.url()); });
   await p.goto(url, { waitUntil: 'networkidle0', timeout: 90000 });
   await p.waitForFunction(() => window.__g && window.__g.room && window.__g.room.fishing && window.__g.player.model, { timeout: 60000 }); await W(2000); return p; }

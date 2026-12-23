@@ -16,7 +16,9 @@ export function gearMobDefaults(kind){
   return { hp, speed };
 }
 
+export const MAX_IDLE_REFRESH_MS = 1000;
 export const TUNING = {
+  realtime: { idleRefreshMs: MAX_IDLE_REFRESH_MS },   // Supabase only. Zero restores legacy sending.
   victory: { cameraMs: 600, bannerDelayMs: 1200, bannerRiseMs: 240, bannerMs: 1400, chestDropMs: 420, lidMs: 300, lootMs: 500, cardBackMs: 900, flipMs: 600, victoryCheerMs: 1667 },
   bossMotion: { coilMs: 1100, spinLeadMs: 200, drawMs: 1300, crouchMs: 600, landMs: 500, sitMs: 400, standMs: 433, recoilMs: 260, backHitMs: 380, blendMs: 120, recoilInMs: 60, recoilOutMs: 90, landBlendMs: 80, recoverMs: 150, poseBlendMs: 160 },
   dungeonLoot: { propHits: 2, emptyChance: .45, coinChance: .35, appleChance: .12, coinMin: 1, coinMax: 3, gelShare: .5, creamMix: .15, stoneMix: .20, woodGlow: .035, rimRange: 2.4, rimGlow: .12, propReach: 1.65, propHitHeight: 1.35, remoteReachPad: .5, wobbleSec: .24, wobbleSize: .16, chunkCount: 8, chunkSize: .65, chunkSec: .8, lootLift: .5 },

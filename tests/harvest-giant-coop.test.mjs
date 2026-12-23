@@ -1,3 +1,4 @@
+import { useLocalRelay } from './use-local-relay.mjs';
 // Crop harvest Task 3 (co-op): two pages (host A + guest B) pull one giant carrot together. The host owns the pull session: the gold grows
 // with the players (1 = 1-2 zones of 10-25%, 2 = 40% in total), a hit resolves once, leaving shrinks it back.
 // Start with `PORT=8817 HOST=127.0.0.1 node serve.mjs`, then run BASE=http://127.0.0.1:8817/ node tests/harvest-giant-coop.test.mjs
@@ -8,6 +9,7 @@ const BASE = process.env.BASE || 'http://127.0.0.1:8817/';
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] });
 const errs = [], W = ms => new Promise(r => setTimeout(r, ms));
 async function open(url){ const ctx = await b.createBrowserContext(), p = await ctx.newPage(); await p.setViewport({ width: 844, height: 390, deviceScaleFactor: 1 });
+  await useLocalRelay(p);
   p.on('pageerror', e => errs.push(String(e)));
   await p.goto(url, { waitUntil: 'load', timeout: 90000 });
   await p.waitForFunction(() => window.__g?.player?.model && window.__g?.roomTime > 0, { timeout: 90000 }); await W(1500); return p; }
