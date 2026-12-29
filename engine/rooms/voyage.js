@@ -1,0 +1,85 @@
+// Both islands use world positions. The voxel edge stops walkers, never boats.
+import { angDiff, clamp } from '../core/core.js';
+import { TUNING } from '../data/tuning.js';
+import { SEA } from '../physics/body.js';
+import { buildPocketTug, tugColour } from '../world/pocket-tug.js';
+
+const H = TUNING.harbour;
+
+/* Sweep one axis at a time like Body.step, so pushing along a beach slides past it.
+   A cell corner only blocks the part of the round hull that actually reaches it. */
+function sweep(W, b, axis, delta){
+  if (!delta) return;
+  const alongX = axis === 'x', a = b[axis], side = alongX ? b.z : b.x, r = H.hullRadius;
+  const limit = Math.sqrt(Math.max(0, H.seaLimit ** 2 - side ** 2));
+  let end = clamp(a + delta, -limit, limit);
+  const lo = Math.max(0, Math.round(Math.min(a, end) - r + W.H0)), hi = Math.min(W.N - 1, Math.round(Math.max(a, end) + r + W.H0));
+  const top = SEA + H.deckY + H.cabinH + H.stackLift + H.stackH + H.stripeH * 2 + H.bandH;
+  for (let j = Math.max(0, Math.round(side - r + W.H0)); j <= Math.min(W.N - 1, Math.round(side + r + W.H0)); j++){
+    const d = Math.max(0, Math.abs(side - W.wx(j)) - 1 / 2);
+    if (d >= r) continue;
+    const reach = 1 / 2 + Math.sqrt(r * r - d * d);
+    for (let i = lo; i <= hi; i++){
+      const c = W.wx(i);
+      if ((c - a) * delta <= 0) continue;
+      for (let y = Math.floor(SEA); y < top; y++) if (W.solid(alongX ? i : j, y, alongX ? j : i)){
+        end = delta > 0 ? clamp(c - reach, a, end) : clamp(c + reach, end, a); break;
+      }
+    }
+  }
+  b[axis] = end;
+}
+
+export class Voyage {
+  constructor(game, { dock, target }){
+    this.g = game; this.dock = { x: dock.x, y: dock.y, z: dock.z }; this.target = target; this.tug = null;
+    game.room.voyage = this;
+  }
+  board(){
+    const g = this.g, P = g.player, cam = g.cam;
+    if (this.tug || g.room.voyage !== this || P.mode !== 'walk') return false;
+    this.tug = buildPocketTug(tugColour(P.avatar?.id)); g.scene.add(this.tug);
+    this.camera = { dist: cam.dist, yaw: cam.yaw }; cam.dist = H.camBack; cam.yaw = P.face;
+    /* A held charge must vanish without a release strike or fishing cast. */
+    P.stand(); P.stopDig(); P.guide.hide(); P.mining = P.running = false;
+    P.action = P.chg = P.target = P.tapped = null; P.liftFollow(); P.swing = P.speed = P.wetT = 0;
+    P.root.visible = P.cursor.visible = P.shadow.visible = false; g.anim.disposeSlash();
+    for (const m of Object.values(g.anim.held)) m.visible = false;
+    P.mode = 'boat';
+    Object.assign(P.body, { x: this.dock.x, z: this.dock.z, y: SEA, peak: SEA, wet: false, ground: false, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0 });
+    this.drive(0, 0); return true;
+  }
+  drive(dt, t){
+    const g = this.g, P = g.player, b = P.body, m = g.input.move, mag = Math.min(1, Math.hypot(m.x, m.y));
+    const moving = mag > H.boatDead, turn = H.boatTurn * dt, accel = H.boatAccel * dt;
+    if (moving) P.face += clamp(angDiff(P.face, g.cam.yaw + Math.atan2(-m.x, -m.y)), -turn, turn);
+    P.speed += clamp((moving ? H.boatSpeed * mag : 0) - P.speed, -accel, accel);
+    sweep(g.world, b, 'x', Math.sin(P.face) * P.speed * dt);
+    sweep(g.world, b, 'z', Math.cos(P.face) * P.speed * dt);
+    b.y = SEA; this.tug.position.set(b.x, SEA, b.z); this.tug.rotation.y = P.face - Math.PI / 2;
+    this.tug.userData.update(t, P.speed / (H.boatSpeed || 1), 0);
+    this.tug.userData.setNight(g.day.on ? g.day.night : 0);
+  }
+  ashore(){
+    const b = this.g.player.body, { x, z } = this.dock;
+    if (!this.tug || Math.hypot(b.x - x, b.z - z) > H.dockReach) return false;
+    this.leave(); return true;
+  }
+  leave(){
+    const g = this.g, P = g.player, W = g.world, { x, z } = this.dock;
+    this.tug.userData.dispose(); this.tug = null; Object.assign(g.cam, this.camera);
+    P.mode = 'walk'; P.speed = 0; P.root.visible = true;
+    /* A berth is water. Put feet on the nearest dock cell, or recover at spawn if the dock is gone. */
+    let land = g.room.spawn, best = Infinity;
+    const [cx,,cz] = W.cellOf(x, SEA, z), n = Math.ceil(H.dockReach);
+    for (let i = cx - n; i <= cx + n; i++) for (let j = cz - n; j <= cz + n; j++){
+      const d = Math.hypot(W.wx(i) - x, W.wx(j) - z);
+      if (d <= H.dockReach && d < best && W.top(i, j) > SEA){ best = d; land = [W.wx(i), W.wx(j)]; }
+    }
+    P.spawn(...land); P.root.position.set(P.body.x, P.body.y, P.body.z);
+  }
+  dispose(){
+    if (this.tug) this.leave();
+    if (this.g.room.voyage === this) this.g.room.voyage = null;
+  }
+}
