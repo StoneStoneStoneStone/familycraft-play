@@ -152,6 +152,9 @@ export const TUNING = {
     lineSag: .22, lineR: .02, flags: 7, flagW: .59, flagH: .48, facets: 6,
     ringSides: 8, legs: 3,
     /* Pocket Tug: steering, cabin light, hull and fittings, smoke and motion */
+    slowPx: 64, boostPx: 84, hornPx: 52, buttonGap: 12, boostMul: 1.8, boostSec: .4, slowMul: .4,
+    tugLabelPx: 12, tugStrokePx: 3, tugIconPct: 60, tugPressPct: 80, tugCuePx: 16, tugArrowPx: 32, gateDistance: 28,
+    hornHz: 220, hornEndHz: 196, hornSec: .36, hornVol: .32,
     boatSpeed: 5, boatTurn: 3, boatAccel: 8, boatDead: .12, camBack: 10, hullRadius: 1.6,
     seaLimit: 82, dockReach: 3, cabinLight: 14, cabinRange: 8, cabinDecay: 1.4, cabinLightY: 3.2,
     tugRough: .38, tugBump: .004, tugCorners: 3, tugSphereRatio: .75, tugLength: 3.1, tugBeam: .95,

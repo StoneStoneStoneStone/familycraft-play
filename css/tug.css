@@ -1,0 +1,18 @@
+/* Keep the walking controls measurable for Settings while the same stick steers the tug. */
+body.tugging :is(#act,#bar){opacity:0!important;pointer-events:none!important}
+#tugAct,#tugCue{position:fixed;z-index:6;display:grid;align-items:end;gap:var(--buttonGap);pointer-events:none}
+#tugAct{right:calc(env(safe-area-inset-right) + var(--buttonGap));bottom:calc(env(safe-area-inset-bottom) + var(--buttonGap));
+  scale:var(--actS,1);transform-origin:bottom right;grid-template-areas:"horn ." "slow boost";justify-items:center}
+#tugAct button{position:relative;width:var(--size);height:var(--size);margin-bottom:calc(var(--tugLabelPx) + var(--buttonGap));
+  background:transparent center/contain no-repeat;border:0;padding:0;display:grid;grid-template-columns:100%;place-items:center;pointer-events:auto;touch-action:none;cursor:pointer}
+#tugAct [data-tug=slow]{grid-area:slow;--size:var(--slowPx);background-image:url(../img/ui/btn-teal.png)}
+#tugAct [data-tug=boost]{grid-area:boost;--size:var(--boostPx);background-image:url(../img/ui/btn-yellow.png)}
+#tugAct [data-tug=horn]{grid-area:horn;--size:var(--hornPx);background-image:url(../img/ui/btn-red.png)}
+#tugAct img{width:var(--tugIconPct);pointer-events:none}
+#tugAct button.down{filter:brightness(var(--tugPressPct))}
+#tugAct span{position:absolute;top:100%;white-space:nowrap;font:bold var(--tugLabelPx) var(--fc-font-head);color:white;
+  -webkit-text-stroke:var(--tugStrokePx) #3a1f08;paint-order:stroke fill}
+#tugCue{top:calc(env(safe-area-inset-top) + var(--buttonGap));left:50%;transform:translateX(-50%);grid-auto-flow:column;align-items:center;
+  padding:0 var(--buttonGap);background:url(../img/ui/hud/coin-plaque.png) center/100% 100% no-repeat;color:#3a1f08;font:bold var(--tugCuePx) var(--fc-font-head)}
+#tugCue img{width:var(--tugArrowPx)}
+@media (orientation:portrait){#tugHud{display:none}}

@@ -246,6 +246,7 @@ export class Sound {
     if (rare) [1320, 1660, 1980, 2640].forEach((f, i) => this.tone(f, f, .1, 'triangle', .16, .08 + i * .06)); }
   play(name, o = {}){
     if (!this.on || !this.ctx) return; const H = TUNING.hitSfx, r = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * H.pitchVar), at = (n, rate, vol, delay = 0) => this.sample(n, { rate: rate * r, vol, delay });   /* r: the hit pitch with a little random wobble so repeated hits never sound the same */
+    if (name === 'horn'){ const h = TUNING.harbour; return this.tone(h.hornHz, h.hornEndHz, h.hornSec, 'triangle', h.hornVol); }
     if (this.dungeon && name === 'hurt' && this.one('hurt', TUNING.bossPunch.hurtTakeVol)) return;
     if (this.dungeon && (name === 'mob-hurt' || name === 'mob-die')){
       const now = performance.now();

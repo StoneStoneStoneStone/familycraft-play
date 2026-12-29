@@ -1,6 +1,7 @@
 // Both islands use world positions. The voxel edge stops walkers, never boats.
 import { angDiff, clamp } from '../core/core.js';
 import { TUNING } from '../data/tuning.js';
+import { createTugHud } from '../ui/tug-hud.js';
 import { SEA } from '../physics/body.js';
 import { buildPocketTug, tugColour } from '../world/pocket-tug.js';
 
@@ -35,7 +36,7 @@ export class Voyage {
     this.g = game; this.dock = { x: dock.x, y: dock.y, z: dock.z }; this.target = target; this.tug = null;
     game.room.voyage = this;
   }
-  board(){
+  board(inbound = false){
     const g = this.g, P = g.player, cam = g.cam;
     if (this.tug || g.room.voyage !== this || P.mode !== 'walk') return false;
     this.tug = buildPocketTug(tugColour(P.avatar?.id)); g.scene.add(this.tug);
@@ -45,7 +46,9 @@ export class Voyage {
     P.action = P.chg = P.target = P.tapped = null; P.liftFollow(); P.swing = P.speed = P.wetT = 0;
     P.root.visible = P.cursor.visible = P.shadow.visible = false; g.anim.disposeSlash();
     for (const m of Object.values(g.anim.held)) m.visible = false;
-    P.mode = 'boat';
+    P.mode = 'boat'; this.inbound = inbound; this.boost = 0;
+    this.gatePos = { x: this.dock.x + H.gateDistance, z: this.dock.z };
+    this.hud = createTugHud(g); this.hud.show(true);
     Object.assign(P.body, { x: this.dock.x, z: this.dock.z, y: SEA, peak: SEA, wet: false, ground: false, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0 });
     this.drive(0, 0); return true;
   }
@@ -53,11 +56,18 @@ export class Voyage {
     const g = this.g, P = g.player, b = P.body, m = g.input.move, mag = Math.min(1, Math.hypot(m.x, m.y));
     const moving = mag > H.boatDead, turn = H.boatTurn * dt, accel = H.boatAccel * dt;
     if (moving) P.face += clamp(angDiff(P.face, g.cam.yaw + Math.atan2(-m.x, -m.y)), -turn, turn);
-    P.speed += clamp((moving ? H.boatSpeed * mag : 0) - P.speed, -accel, accel);
+    const slow = this.hud.slow, boost = moving && !slow && this.hud.boost;
+    this.boost = boost ? (H.boostSec > 0 ? Math.min(1, this.boost + dt / H.boostSec) : 1) : 0;
+    const cruise = H.boatSpeed * mag, speed = slow ? cruise * H.slowMul : cruise;
+    // Keep the normal launch and coast. From cruise, reach full boost in exactly boostSec.
+    const extra = cruise * (H.boostMul - 1);
+    const rise = boost && H.boostSec > 0 ? Math.max(accel, extra * dt / H.boostSec) : accel;
+    P.speed += clamp((moving ? speed + extra * this.boost : 0) - P.speed, -accel, rise);
     sweep(g.world, b, 'x', Math.sin(P.face) * P.speed * dt);
     sweep(g.world, b, 'z', Math.cos(P.face) * P.speed * dt);
     b.y = SEA; this.tug.position.set(b.x, SEA, b.z); this.tug.rotation.y = P.face - Math.PI / 2;
-    this.tug.userData.update(t, P.speed / (H.boatSpeed || 1), 0);
+    this.tug.userData.update(t, Math.min(1, P.speed / (H.boatSpeed || 1)), this.boost);
+    this.hud.point(this.inbound ? this.dock : this.gate?.position || this.gatePos, this.inbound);
     this.tug.userData.setNight(g.day.on ? g.day.night : 0);
   }
   ashore(){
@@ -67,6 +77,7 @@ export class Voyage {
   }
   leave(){
     const g = this.g, P = g.player, W = g.world, { x, z } = this.dock;
+    this.hud.dispose(); this.hud = null; this.boost = 0;
     this.tug.userData.dispose(); this.tug = null; Object.assign(g.cam, this.camera);
     P.mode = 'walk'; P.speed = 0; P.root.visible = true;
     /* A berth is water. Put feet on the nearest dock cell, or recover at spawn if the dock is gone. */

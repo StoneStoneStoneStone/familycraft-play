@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="css/wood.css">
 <link rel="stylesheet" href="css/code-room.css">
 <link rel="stylesheet" href="css/result-card.css">
+<link rel="stylesheet" href="css/tug.css">
 <link rel="stylesheet" href="css/btn-size.css">
 <link rel="stylesheet" href="css/npc.css">
 <link rel="stylesheet" href="css/battery.css">
@@ -159,6 +160,14 @@
   <a class="wide hot" id="backFJ" hidden data-t="backFJ">กลับ Family Journey</a><a class="wide" href="game.html?room=home" data-t="goHome">เกาะบ้าน</a><a class="wide" href="game.html?room=tower" data-t="goTower">ภารกิจหอคอย</a><a class="wide" href="index.html" data-t="mission">ไปภารกิจกันน้ำท่วม</a><a class="wide" href="wardrobe.html" data-t="wardrobe">ร้านแต่งตัว</a><a class="wide" href="parent.html" data-t="parent">หน้าพ่อแม่</a><button class="wide" id="setX" data-t="close">กลับไปเล่น</button></div></div>
 <div id="bar" class="hud clay"></div>
 <div id="joy"><div id="knob"></div></div>
+<div id="tugHud" hidden>
+  <div id="tugCue"><span></span><img src="img/ui/shop-arrow.svg" alt=""></div>
+  <div id="tugAct">
+    <button data-tug="horn"><img src="img/ui/ic-horn.png" alt=""><span>แตร / Horn</span></button>
+    <button data-tug="slow"><img src="img/ui/ic-slow.png" alt=""><span>ชะลอ / Slow</span></button>
+    <button data-tug="boost"><img src="img/ui/ic-boost.png" alt=""><span>เร่ง / Boost</span></button>
+  </div>
+</div>
 <div id="act">
   <button class="btn" id="bJump" aria-label="jump"><svg class="ic" viewBox="0 0 32 32"><path d="M16 3 28.5 16.5H21V28.5H11V16.5H3.5Z"/></svg></button>
   <button class="btn" id="bMine" aria-label="use what you hold"></button>
