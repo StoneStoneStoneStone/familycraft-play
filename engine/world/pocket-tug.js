@@ -108,12 +108,16 @@ export function buildPocketTug(spot = paint.boy){
   const setNight = night => { lamp.intensity = H.cabinLight * night; };
 
   const puff = smoke(g, V(fx, mouth + H.puffLift, 0));
+  let hit = -Infinity;
+  const bump = t => { hit = t; };
   const update = (t, speed = 0, boost = 0) => {
+    const phase = (t - hit) / H.bumpSec, squash = phase > 0 && phase < 1 ? H.bumpSquash * Math.sin(Math.PI * phase) : 0;
+    g.scale.set(1 - squash, 1 + squash, 1 + squash);
     g.position.y = Math.sin(t * H.bobRate) * H.bobY; g.rotation.x = Math.sin(t * H.rollRate + H.rollPhase) * H.rollAngle;
     g.rotation.z = Math.sin(t * H.pitchRate) * H.pitchAngle + speed * H.speedPitch + boost * H.boostPitch; puff(t * (1 + speed), boost);
   };
   /* Clay and its bump map are shared. Only the hull and fading puffs own their materials. */
   const dispose = () => { root.removeFromParent(); g.traverse(o => { o.geometry?.dispose(); if (o === hull || o.material?.transparent) o.material.dispose(); }); lamp.dispose(); };
-  root.userData = { body: g, hull, lamp, update, setNight, dispose };
+  root.userData = { body: g, hull, lamp, bump, update, setNight, dispose };
   update(0); return root;
 }

@@ -6,6 +6,8 @@ import { SEA } from '../physics/body.js';
 import { buildPocketTug, tugColour } from '../world/pocket-tug.js';
 
 const H = TUNING.harbour;
+const tugTop = () => SEA + H.deckY + H.cabinH + H.stackLift + H.stackH + H.stripeH * 2 + H.bandH;
+const radius = (s, b) => s.mode === 'walk' ? b.r : s.mode === 'rock' ? s.radius : H.hullRadius;
 
 /* Sweep one axis at a time like Body.step, so pushing along a beach slides past it.
    A cell corner only blocks the part of the round hull that actually reaches it. */
@@ -15,7 +17,7 @@ function sweep(W, b, axis, delta){
   const limit = Math.sqrt(Math.max(0, H.seaLimit ** 2 - side ** 2));
   let end = clamp(a + delta, -limit, limit);
   const lo = Math.max(0, Math.round(Math.min(a, end) - r + W.H0)), hi = Math.min(W.N - 1, Math.round(Math.max(a, end) + r + W.H0));
-  const top = SEA + H.deckY + H.cabinH + H.stackLift + H.stackH + H.stripeH * 2 + H.bandH;
+  const top = tugTop();
   for (let j = Math.max(0, Math.round(side - r + W.H0)); j <= Math.min(W.N - 1, Math.round(side + r + W.H0)); j++){
     const d = Math.max(0, Math.abs(side - W.wx(j)) - 1 / 2);
     if (d >= r) continue;
@@ -34,11 +36,44 @@ function sweep(W, b, axis, delta){
 export class Voyage {
   constructor(game, { dock, target }){
     this.g = game; this.dock = { x: dock.x, y: dock.y, z: dock.z }; this.target = target; this.tug = null;
-    game.room.voyage = this;
+    this.contacts = new Set(); game.room.voyage = this;
+  }
+  freeBerth(){
+    const { world, net, player } = this.g, r = H.hullRadius, peers = [...net.remotes.values()];
+    // Try the dock first, then the nearest clear slot on a hull-diameter grid.
+    const rows = Math.floor(H.berthRows); let slot = null, best = Infinity;
+    for (let i = -rows; i <= rows; i++) for (let j = -rows; j <= rows; j++){
+      const d = i * i + j * j, x = this.dock.x + i * r * 2, z = this.dock.z + j * r * 2;
+      if (d >= best || Math.hypot(x, z) > H.seaLimit || world.boxHits(x - r, SEA, z - r, x + r, tugTop(), z + r)) continue;
+      if (peers.some(({ s }) => s && Math.hypot(x - s.x, z - s.z) < r + radius(s, player.body))) continue;
+      slot = { x, z }; best = d;
+    }
+    return slot;
+  }
+  bump(otherId, s, dt){
+    const g = this.g, P = g.player, b = P.body, dx = b.x - s.x, dz = b.z - s.z, d = Math.hypot(dx, dz);
+    const overlap = H.hullRadius + radius(s, b) - d;
+    if (!(overlap > 0) || !this.tug){ if (overlap < 0) this.contacts.delete(otherId); return false; }
+    // Each driver moves only their half. A swimmer never has to move out of our way.
+    const nx = d ? dx / d : (g.net.id < otherId ? -1 : 1), nz = d ? dz / d : 0;
+    const push = s.mode === 'boat' ? overlap / 2 : overlap;
+    sweep(g.world, b, 'x', nx * push); sweep(g.world, b, 'z', nz * push);
+    const vx = Math.sin(P.face) * P.speed, vz = Math.cos(P.face) * P.speed, normal = vx * nx + vz * nz;
+    if (normal < 0){
+      const impulse = (1 + H.bumpBounce) * normal, x = vx - impulse * nx, z = vz - impulse * nz;
+      P.speed = Math.hypot(x, z); P.face = Math.atan2(x, z);
+    }
+    if (!this.contacts.has(otherId)){
+      this.contacts.add(otherId); this.tug.userData.bump(g.clock.elapsedTime); g.sound.play('boing');
+      g.particles.tugBump(b.x - nx * H.hullRadius, SEA, b.z - nz * H.hullRadius);
+    }
+    return true;
   }
   board(inbound = false){
     const g = this.g, P = g.player, cam = g.cam;
     if (this.tug || g.room.voyage !== this || P.mode !== 'walk') return false;
+    const slot = this.freeBerth();
+    if (!slot){ g.hud.say('ท่าเรือเต็ม ลองอีกครั้ง / Dock busy, try again'); return false; }
     this.tug = buildPocketTug(tugColour(P.avatar?.id)); g.scene.add(this.tug);
     this.camera = { dist: cam.dist, yaw: cam.yaw }; cam.dist = H.camBack; cam.yaw = P.face;
     /* A held charge must vanish without a release strike or fishing cast. */
@@ -49,7 +84,7 @@ export class Voyage {
     P.mode = 'boat'; this.inbound = inbound; this.boost = 0;
     this.gatePos = { x: this.dock.x + H.gateDistance, z: this.dock.z };
     this.hud = createTugHud(g); this.hud.show(true);
-    Object.assign(P.body, { x: this.dock.x, z: this.dock.z, y: SEA, peak: SEA, wet: false, ground: false, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0 });
+    Object.assign(P.body, { ...slot, y: SEA, peak: SEA, wet: false, ground: false, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0 });
     this.drive(0, 0); return true;
   }
   drive(dt, t){
@@ -65,6 +100,7 @@ export class Voyage {
     P.speed += clamp((moving ? speed + extra * this.boost : 0) - P.speed, -accel, rise);
     sweep(g.world, b, 'x', Math.sin(P.face) * P.speed * dt);
     sweep(g.world, b, 'z', Math.cos(P.face) * P.speed * dt);
+    for (const [id, peer] of g.net.remotes) if (peer.s) this.bump(id, peer.s, dt);
     b.y = SEA; this.tug.position.set(b.x, SEA, b.z); this.tug.rotation.y = P.face - Math.PI / 2;
     this.tug.userData.update(t, Math.min(1, P.speed / (H.boatSpeed || 1)), this.boost);
     this.hud.point(this.inbound ? this.dock : this.gate?.position || this.gatePos, this.inbound);
@@ -77,7 +113,7 @@ export class Voyage {
   }
   leave(){
     const g = this.g, P = g.player, W = g.world, { x, z } = this.dock;
-    this.hud.dispose(); this.hud = null; this.boost = 0;
+    this.contacts.clear(); this.hud.dispose(); this.hud = null; this.boost = 0;
     this.tug.userData.dispose(); this.tug = null; Object.assign(g.cam, this.camera);
     P.mode = 'walk'; P.speed = 0; P.root.visible = true;
     /* A berth is water. Put feet on the nearest dock cell, or recover at spawn if the dock is gone. */

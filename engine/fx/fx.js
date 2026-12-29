@@ -19,6 +19,11 @@ export class Particles {
       m.castShadow = false; this.scene.add(m); this.live.push(m);
     }
   }
+  tugBump(x, y, z){
+    const H = TUNING.harbour, at = new THREE.Vector3(x, y, z);
+    this.burst(at, { color: '#dff6ff', n: H.bumpSpray });
+    at.y += H.tugRailY; this.burst(at, { color: '#ffc94d', n: H.bumpStars, shape: 'star' });
+  }
   // a tool hitting a block: small cube chips in two or three shades fly off the face, plus a soft dust puff that grows and fades
   chips(pos, n, color, kind){ const c = new THREE.Color(color), sh = [c.clone().offsetHSL(0, 0, .08), c, c.clone().offsetHSL(0, -.05, -.12)];
     if (!this.cube) this.cube = new THREE.BoxGeometry(.11, .11, .11);

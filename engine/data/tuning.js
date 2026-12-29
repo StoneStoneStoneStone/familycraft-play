@@ -156,6 +156,7 @@ export const TUNING = {
     tugLabelPx: 12, tugStrokePx: 3, tugIconPct: 60, tugPressPct: 80, tugCuePx: 16, tugArrowPx: 32, gateDistance: 28,
     hornHz: 220, hornEndHz: 196, hornSec: .36, hornVol: .32,
     boatSpeed: 5, boatTurn: 3, boatAccel: 8, boatDead: .12, camBack: 10, hullRadius: 1.6,
+    bumpBounce: .65, bumpSquash: .14, bumpSec: .25, bumpStars: 6, bumpSpray: 10, berthRows: 2,
     seaLimit: 82, dockReach: 3, cabinLight: 14, cabinRange: 8, cabinDecay: 1.4, cabinLightY: 3.2,
     tugRough: .38, tugBump: .004, tugCorners: 3, tugSphereRatio: .75, tugLength: 3.1, tugBeam: .95,
     tugCurve: 2.6, tugRailY: .74, tugRise: .3, tugBow: .1, tugDraft: .5, keelRise: .82,
