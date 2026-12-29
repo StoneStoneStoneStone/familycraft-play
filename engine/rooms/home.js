@@ -144,6 +144,7 @@ export default {
     this.trade = new TradeBoatDay(game, this.pier, saved && saved.trade);   /* the daily trading boat comes at dawn, leaves at dusk */
     this.shop = new TradeShop(game, this);   /* Boss Otter and his shop on it */
     const progress = store.get(HOME_SAVE) || {};
+    this.roomPouches = progress.roomPouches;
     this.bonebudWon = progress.bonebud_won === true;
     this.dungeonChestOpened = progress.dungeonChestOpened === true;
     this.caveBest = progress.bonebud_best || Number(localStorage.getItem('bonebud_best')) || 0;
@@ -316,7 +317,7 @@ export default {
   setSail(game, lead){
     if (this.sail || !this.boatBuilt || !this.boat || !this.boatRing) return; const W = game.world, [cx, cz] = this.dock, P = game.player.body, net = game.net;
     if (lead && net.on && net.host) net.send({ k: 'sail' });
-    const rider = this.boatRing.inside(P);
+    const rider = !game.player.down && this.boatRing.inside(P);
     this.sail = { t: 0, d: 0, lead, rider, ox: P.x - this.boat.position.x, oz: P.z - this.boat.position.z, dir: new THREE.Vector2(1, .4).normalize() };
     const lk = W.lock; W.lock = null; for (const [x, z] of boatCells(cx, cz)) for (let h = 0; h < this.boatY; h++) W.set(x, h, z, 0); W.lock = lk;   /* the deck blocks stay behind; the boat's own mesh carries the riders */
     this.boatRing.first.hidden = true; if (this.boatRing.mesh) this.boatRing.mesh.visible = false;
@@ -326,7 +327,7 @@ export default {
     const s = this.sail; if (!s) return; const T = TUNING.boat, m = this.boat, P = game.player.body, step = T.speed * dt;
     const far = Math.min(T.sail, T.offshore), mv = Math.max(0, Math.min(step, far - s.d));   /* the boat stops at its far point if the trip has not started yet */
     s.t += dt; s.d += mv; m.position.x += s.dir.x * mv; m.position.z += s.dir.y * mv; m.rotation.z = Math.sin(s.t * 2.2) * .03;
-    if (s.rider){ P.x = m.position.x + s.ox; P.z = m.position.z + s.oz; P.y = this.boatY + .01; P.vy = 0; }
+    if (s.rider && !game.player.down){ P.x = m.position.x + s.ox; P.z = m.position.z + s.oz; P.y = this.boatY + .01; P.vy = 0; }
     const net = game.net; if (net.traveling) return;
     if (s.lead && !s.gone && (s.d >= far || s.t >= 6)){ s.gone = true; leadTravel(game, 'skull').then(() => { if (!net.traveling) setTimeout(() => { s.gone = false; }, 1500); }); }   /* a failed hand-off is tried again */
     if (s.t >= T.giveUp) this.dockBoat(game);
@@ -367,15 +368,23 @@ export default {
   },
   update(game, dt, t){
     this.updateRegrow(game, dt); this.fruitTrees?.update(dt); this.zones && this.zones.update(dt, t);
-    this.mineRing && this.mineRing.update(dt);
-    if (this.boatRing && !this.sail) this.boatRing.update(dt); this.updateSail(game, dt); this.trade && this.trade.update(dt);
+    if (game.player.down){
+      if (this.mineRing) this.mineRing.first.hidden = true;
+      if (this.boatRing) this.boatRing.first.hidden = true;
+    } else this.mineRing?.update(dt);
+    if (!game.player.down && this.boatRing && !this.sail) this.boatRing.update(dt); this.updateSail(game, dt); this.trade && this.trade.update(dt);
     const pending = this.boatPending;
     if (pending && (pending.retry -= dt) <= 0){ pending.retry = TUNING.boat.buildRetrySec; game.net.send({ ...pending.request }); }
     if (this.boatRefund) this.refundBoat(game);
     if (this.buildBtn){ this.buildBtn.disabled = !!(this.boatPending || this.boatRefund);
-      const Q = game.player.body, near = !this.boatBuilt && (!game.net.guest || game.net.shared) && Math.hypot(Q.x - this.boardAt.x, Q.z - this.boardAt.z) < 2.6 && Math.abs(Q.y - this.boardAt.y) < 1.5; this.buildBtn.hidden = !near; if (near) this.drawBoard(game); }
+      const Q = game.player.body, near = !game.player.down && !this.boatBuilt && (!game.net.guest || game.net.shared) && Math.hypot(Q.x - this.boardAt.x, Q.z - this.boardAt.z) < 2.6 && Math.abs(Q.y - this.boardAt.y) < 1.5; this.buildBtn.hidden = !near; if (near) this.drawBoard(game); }
     const P = game.player.body; this.fox && this.fox.update(dt, t); this.beaver && this.beaver.update(dt, t); this.fishing && this.fishing.update(dt, t); this.kradok && this.kradok.update(dt); this.robots && this.robots.update(dt, t); if (this.robotYard){ this.robotYard.update(dt, t); const B = game.player.body, Y = this.robotYard.center; this.yardSound.update(dt, Math.hypot(B.x - Y.x, B.z - Y.z)); }
     if (this.walrus){ this.walrus.update(dt, t); this.walrus.updateNudge(t); }
+    if (game.player.down){
+      // Zone hazards and deck rails must not displace the sitting player.
+      Object.assign(P, game.recovery.pos, { vx:0, vy:0, vz:0 });
+      return;
+    }
     // the pier's rope rails hold: on the deck you cannot step off the sides (the open south end, the boardwalk and the trading boat's gangplank stay free)
     const W = game.world, pz = P.z + W.H0, [qx0, qx1, qz0, qz1] = ISLAND.pier; if (pz > qz0 - .4 && pz < qz1 + .6 && P.y > 2.6){ const gap = !!(this.trade && this.trade.deck) && Math.abs(pz - TRADE_BOAT.plankZ) < .32, a = W.wx(qx0) - .22, b = W.wx(qx1) + .22; if (P.x > a - .5 && P.x < b + .5) P.x = gap ? Math.min(b, P.x) : Math.max(a, Math.min(b, P.x)); }
     /* the fishing jetty's rope rails hold too: on its deck you stay on the boards (the north edge to the plaza is open) */
@@ -409,6 +418,6 @@ export default {
   },
   jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 4), z: W.wx(ez) + .5 }; },   /* the yard shore beside the boat */
   save(game){ const P = game.player;
-    return { ...(this.sail && { player: { ...this.jetty(game), hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: -Math.PI / 2 } }), boat: !!this.boatBuilt, walrus: this.walrus?.save() ?? this.saved?.walrus, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
+    return { roomPouches: this.roomPouches, ...(this.sail && { player: { ...this.jetty(game), hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: -Math.PI / 2 } }), boat: !!this.boatBuilt, walrus: this.walrus?.save() ?? this.saved?.walrus, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
     dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, day: game.day.d, regrow: this.regrow ? this.regrow.save() : undefined, fruitTrees: this.fruitTrees ? this.fruitTrees.save() : undefined, fruitTreesV1: 1, oreRegrow: this.oreRegrow ? this.oreRegrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, slip3: 1, field3: 1, beach2: 1, minePad: 1, mineRoad: 1, banks1: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), robots: this.robots ? this.robots.save() : (this.saved && this.saved.robots), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade), fishing: this.fishing ? this.fishing.save() : (this.saved && this.saved.fishing) }; }
 };

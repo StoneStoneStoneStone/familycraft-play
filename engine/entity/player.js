@@ -27,7 +27,7 @@ const REACH = 4.5, ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
 export class Player {
   constructor(game){
     this.g = game; this.body = new Body({ r: .28, h: 1.2 }); this.face = 0; this.phase = 0; this.speed = 0; this.action = null;
-    this.hp = this.maxHp = TUNING.player.hp; this.sp = this.maxSp = maxStamina(TUNING.player.stamina, playerStats().sta); this.sitting = false; this.restT = 0; this.safe = 0; this.wetT = 0; this.buff = null; this.guardCarry = 0; this.lastSafe = null; this.stepT = 0;   /* lastSafe null: a fall in the water before any safe step goes back to the room's spawn */
+    this.down = this.bed = null; this.hp = this.maxHp = TUNING.player.hp; this.sp = this.maxSp = maxStamina(TUNING.player.stamina, playerStats().sta); this.sitting = false; this.restT = 0; this.safe = 0; this.wetT = 0; this.buff = null; this.guardCarry = 0; this.lastSafe = null; this.stepT = 0;   /* lastSafe null: a fall in the water before any safe step goes back to the room's spawn */
     this.target = null; this.tapped = null; this.mining = false; this.mineT = 0; this.mineKey = ''; this.swingT = 0; this.swing = 0; this.swingTime = 0; this.swingN = 0;
     this.root = new THREE.Group(); game.scene.add(this.root); this.model = null; this.avatar = null;
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(.42, 20), new THREE.MeshBasicMaterial({ color: '#3a2a1a', transparent: true, opacity: .22, depthWrite: false })); this.shadow.rotation.x = -Math.PI / 2; game.scene.add(this.shadow);
@@ -74,7 +74,7 @@ export class Player {
     const bx = W.wx(x), bz = W.wx(z);
     for (const m of g.mobs.list) if (!m.dead && Math.abs(m.body.x - bx) < .5 + m.body.r && Math.abs(m.body.z - bz) < .5 + m.body.r && y < m.body.y + m.body.h && y + 1 > m.body.y) return { x, y, z, ok: false };
     return { x, y, z, ok: true }; }
-  tap(sx, sy){ const g = this.g; ray.setFromCamera(v2.set(sx / innerWidth * 2 - 1, -sy / innerHeight * 2 + 1), g.camera); const t = g.world.raycast(ray.ray.origin, ray.ray.direction, 40); if (t && this.swingable(t) && this.nearPiece(t)){ this.toggle(t); this.tapped = null; return; } this.tapped = t && this.inReach(t) ? t : null; }
+  tap(sx, sy){ if (this.down) return; const g = this.g; ray.setFromCamera(v2.set(sx / innerWidth * 2 - 1, -sy / innerHeight * 2 + 1), g.camera); const t = g.world.raycast(ray.ray.origin, ray.ray.direction, 40); if (t && this.swingable(t) && this.nearPiece(t)){ this.toggle(t); this.tapped = null; return; } this.tapped = t && this.inReach(t) ? t : null; }
   /* door / gate pieces (night hunters Part 2): a tap on either face, or the main button aimed at one, opens or shuts it; an axe digs it out instead */
   swingable(t){ const P = t && BLOCKS[this.g.world.get(t.x, t.y, t.z)]?.piece; return !!P && (P.kind === 'door' || P.kind === 'gate'); }
   nearPiece(t){ const W = this.g.world, b = this.body; return Math.hypot(W.wx(t.x) - b.x, W.wx(t.z) - b.z) <= TUNING.night.doorReach && Math.abs(t.y - b.y) < 2.5; }
@@ -97,10 +97,10 @@ export class Player {
     g.particles.burst(W.center(x, y, z), { color: '#EFA043', n: 8, speed: 1.5, up: 1.5 }); g.sound.piece ? g.sound.piece('place', W.center(x, y, z)) : g.sound.play('place'); this.swing = .25;
     g.track('block_place', { block: it.piece, x, y, z }); }
 
-  jump(){ if (this.body.ground){ this.stand(); this.body.vy = this.sp > 0 ? TUNING.player.jump : TUNING.player.tiredJump; this.body.ground = false; this.tire(TUNING.stamina.jump); this.g.sound.play('jump'); } }
+  jump(){ if (this.down) return; if (this.body.ground){ this.stand(); this.body.vy = this.sp > 0 ? TUNING.player.jump : TUNING.player.tiredJump; this.body.ground = false; this.tire(TUNING.stamina.jump); this.g.sound.play('jump'); } }
   // stamina: running uses a little, digging and fighting more; at zero you walk slowly until you rest
   tire(n){ if (this.g.rules.damage === false) return; if (this.wading) n *= TUNING.wade.tire; const was = this.sp; this.sp = Math.max(0, this.sp - n); if (was > 0 && this.sp === 0){ this.g.hud.say(this.g.t('tired'), 2500); this.g.sound.play('no'); } }
-  sit(){ if (this.sitting){ this.stand(); return; } const b = this.body; if (!b.ground) return; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play('pop');
+  sit(){ if (this.down) return; if (this.sitting){ this.stand(); return; } const b = this.body; if (!b.ground) return; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play('pop');
     // Reserve the nearest known-free anchor (owner 2026-12-09).
     const seats = this.g.room.pier?.userData.seats; if (!seats) return;
     const peers = Array.from(this.g.net?.remotes.values() ?? [], r => r.s).filter(s => s?.a === 'sit' && s.chair);
@@ -120,12 +120,12 @@ export class Player {
   hayRest(t){ const W = this.g.world, c = W.center(t.x, t.y, t.z);
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => W.get(t.x + dx, t.y, t.z + dz) === BLOCK.hay && !W.get(t.x + dx, t.y + 1, t.z + dz))) return this.sleep();
     this.stand(); const b = this.body; b.x = c.x; b.z = c.z; b.y = c.y + .5; b.vy = 0; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play("pop"); }
-  sleep(){ const g = this.g; this.stand(); this.setBuff(null); g.hud.fade(() => { this.sp = this.maxSp; this.hp = Math.min(this.maxHp, this.hp + 4); g.hud.hearts(this.hp, this.maxHp); g.hud.stamina(this.sp, this.maxSp); g.room.spawn = [this.body.x, this.body.z]; g.hud.say(g.t('slept'), 2500); g.track('rest', { kind: 'sleep', sec: 0 }); }); }
+  sleep(){ if (this.down) return; const g = this.g; this.stand(); this.setBuff(null); g.hud.fade(() => { if (this.down) return; this.sp = this.maxSp; this.hp = Math.min(this.maxHp, this.hp + 4); g.hud.hearts(this.hp, this.maxHp); g.hud.stamina(this.sp, this.maxSp); g.room.spawn = [this.body.x, this.body.z]; this.bed = { room:g.room.id, at:[...g.room.spawn] }; g.save(); g.hud.say(g.t('slept'), 2500); g.track('rest', { kind: 'sleep', sec: 0 }); }); }
   // mine button / left mouse: hit a critter in front if there is one, otherwise dig the aimed block while held
-  mineDown(){ this.stand(); const it = this.g.inv.item; if (this.target && this.swingable(this.target) && it.tool !== 'axe' && !this.g.mobs.list.some(m => !m.dead && m.hunter && Math.hypot(m.body.x - this.body.x, m.body.z - this.body.z) < 1.6)) return this.toggle(this.target);
+  mineDown(){ if (this.down) return; this.stand(); const it = this.g.inv.item; if (this.target && this.swingable(this.target) && it.tool !== 'axe' && !this.g.mobs.list.some(m => !m.dead && m.hunter && Math.hypot(m.body.x - this.body.x, m.body.z - this.body.z) < 1.6)) return this.toggle(this.target);
     if (it.farm && !(CHARGE_ON && (it.farm === 'till' || it.farm === 'water'))){ this.use(); return; }
     if (CHARGE_ON){ this.chg = { t: 0, level: 0, max: maxLevelFor(it), item: it }; return; } this.mining = true; this.strikeMob(); }
-  mineUp(){ const FR = this.g.room && this.g.room.fishing; if (FR && FR.release && FR.release()) return;   /* lifting the rod button casts at the aim ring (fishing.js) */
+  mineUp(){ if (this.down) return; const FR = this.g.room && this.g.room.fishing; if (FR && FR.release && FR.release()) return;   /* lifting the rod button casts at the aim ring (fishing.js) */
     if (this.chg){ const c = this.chg; this.chg = null; const it = this.g.inv.item;
       if (c.item !== it && (c.item.farm === 'water' || it.farm === 'water')){ if (this.action?.type === 'charge') this.action = null; return; }
       this.release(c.t < TUNING.charge.dead ? 0 : c.level); return; }
@@ -311,7 +311,7 @@ export class Player {
     g.track('block_break', { block: b.id, x: t.x, y: t.y, z: t.z, tool: g.inv.item.id, dropped: !!item }); g.bus.emit('block_break', { x: t.x, y: t.y, z: t.z, b: 0, was: BLOCK[b.id] });
   }
   // use button / right mouse: place the held block on the aimed face, or eat
-  use(){
+  use(){ if (this.down) return;
     const g = this.g, it = g.inv.item, t0 = this.target;
     const rod = it.kind === 'rod', F = rod && g.room.fishing; if (F && F.press()) return;   /* a rod casts at a fishing spot (fishing.js) first; away from one, beds and ripe crops still work */
     if (t0 && this.swingable(t0) && !it.piece) return this.toggle(t0);
@@ -519,13 +519,18 @@ export class Player {
     g.hud.stamina(this.sp, this.maxSp); g.hud.buff();
   }
   hurt(n, cause, from){
-    const g = this.g; if (this.safe > 0 || !g.rules.damage || (cause === 'water' && this.buff?.id === 'swim')) return; this.safe = TUNING.gear.hurtCooldownSec;
+    const g = this.g; if (this.down || this.safe > 0 || !g.rules.damage || (cause === 'water' && this.buff?.id === 'swim')) return; this.safe = TUNING.gear.hurtCooldownSec;
     if (cause === 'critter' || cause?.startsWith('boss_')){ const stats = playerStats(); if (rollDodge(stats.dodge)) return; n = applyDef(n, stats.def); }
     if (this.buff?.id === 'guard'){
       this.guardCarry += n * Math.min(1, TUNING.crops.buff.guardReduction);
       const blocked = Math.floor(this.guardCarry);
       this.guardCarry -= blocked; n -= blocked;
       if (n <= 0) return;
+    }
+    if (!g.rules.balloon && this.hp <= n){
+      g.track('hurt', { cause, amount:n, hp:0 });
+      g.recovery.begin(cause);
+      return true; // includes immediate recovery when there is no bank
     }
     if (g.room.id === 'dungeon' && Math.ceil(this.hp / 2) > Math.ceil(Math.max(0, this.hp - n) / 2))
       vibrate(g, TUNING.dungeonFx.hurtVibrateMs);
@@ -538,7 +543,7 @@ export class Player {
       g.track('respawn', { cause }); this.hp = this.maxHp; this.spawn(...g.room.spawn); this.shieldT = TUNING.night.respawnShield; this.safe = Math.max(this.safe || 0, TUNING.night.respawnShield);   /* night hunters: a few seconds' peace after getting up (owner 2026-12-16) */ g.hud.say(g.t('rest'), 3000); }
     g.hud.hearts(this.hp, this.maxHp);
   }
-  heal(n){ this.hp = Math.min(this.maxHp, this.hp + n); this.g.hud.hearts(this.hp, this.maxHp); this.g.floaters.add(new THREE.Vector3(this.body.x, this.body.y + 1.6, this.body.z), '+' + n, 'heal', 1 + Math.min(n, 6) * .1); this.g.sound.tone(660, 990, .18, 'sine', .3); }
+  heal(n){ if (this.down) return; this.hp = Math.min(this.maxHp, this.hp + n); this.g.hud.hearts(this.hp, this.maxHp); this.g.floaters.add(new THREE.Vector3(this.body.x, this.body.y + 1.6, this.body.z), '+' + n, 'heal', 1 + Math.min(n, 6) * .1); this.g.sound.tone(660, 990, .18, 'sine', .3); }
   /* the tool bounces off something it can't dig (bedrock, paths, boat deck, locked ground): a clear clang, a few sparks, a small shake (owner 2026-12-09) */
   bonk(t, b){ const g = this.g, B = TUNING.blockedSfx, now = performance.now(); if (this.bonkT && now - this.bonkT < B.everyMs) return; this.bonkT = now;
     const id = b ? b.id : g.world.get(t.x, t.y, t.z), bb = b || BLOCKS[id], it = g.inv.item; g.sound.blocked(bb ? bb.id : 'stone', it.tool || it.melee ? toolTier(it) : '');
@@ -552,6 +557,11 @@ export class Player {
   update(dt, t, impactPaused = false){
     if (this.g.room.boss?.talk?.paused) return;
     const g = this.g, inp = g.input, b = this.body, first = g.cam.mode === 'first';
+    if (this.down){
+      this.root.visible = !first; this.root.position.set(b.x,b.y,b.z); this.root.rotation.y = this.face;
+      g.anim.update(dt, { model:this.model, speed:0, phase:this.phase, ground:true, vy:0, action:null, hold:g.holding(), face:this.face, t, hideHeld:true });
+      this.cutFollow(dt); return;
+    }
     g.hud.mainButton();   /* the main button follows the aim too: a hand at a ripe carrot, a sickle at ripe corn (first, so a picture change never hides the Fill tag for a frame) */
     { const w = g.inv.water(); g.hud.fillChip(!!w && w.w < w.cap && this.nearWater()); }   /* facing water with a can that is not full: the main button says Fill */
     const stats = playerStats(), maxSp = maxStamina(TUNING.player.stamina, stats.sta) + (this.buff?.id === 'energy' ? TUNING.crops.buff.energyStamina : 0);
@@ -570,7 +580,7 @@ export class Player {
       if (st.d > 0 && st.s < st.d){ const u = Math.min(1, (this.action.t + dt) / Math.max(.01, TUNING.harvest.stepSec ?? .12)), want = st.d * (u * u * (3 - 2 * u)) - st.s; b.vx = st.ux * want / dt; b.vz = st.uz * want / dt; } }
     const wasGround = b.ground, vy0 = b.vy, r = this.seatSpot ? null : b.step(g.world, dt);
     if (st && st.d > 0){ const moved = (b.x - x0) * st.ux + (b.z - z0) * st.uz; st.s += moved; if (r?.bumped) st.d = st.s; b.vx = b.vz = 0; }   // Chair anchors support the body (owner 2026-12-09).
-    if (r?.landed > 3.4) this.hurt(Math.min(6, Math.floor(r.landed - 2.4)), 'fall');
+    if (r?.landed > 3.4 && this.hurt(Math.min(6, Math.floor(r.landed - 2.4)), 'fall')) return;
     const wasWade = this.wading; this.waterCheck();
     /* into the water (owner 2026-12-16): a splash when the feet go through the surface from the air, sized by how fast they came down; landing in the water splashes, never thuds */
     if (this.wading && !wasWade && !wasGround){ this.splashT = t; g.sound.splash(.6 + Math.min(1.2, -vy0 * .09)); this.splashFx(1 + Math.min(1, -vy0 * .08)); }
@@ -581,7 +591,7 @@ export class Player {
     if (b.ground){
       if (water && !g.room.wades?.(cx, cz) && b.y < (g.room.waterHeight?.(cx, cz) ?? SEA) + .1){
         if (this.buff?.id === 'swim') this.wetT = 0;
-        else { this.wetT += dt; if (this.wetT > .7){ this.wetT = 0; this.hurt(1, 'water'); this.spawn(...(this.lastSafe ?? g.room.spawn)); } }
+        else { this.wetT += dt; if (this.wetT > .7){ this.wetT = 0; if (this.hurt(1, 'water')) return; this.spawn(...(this.lastSafe ?? g.room.spawn)); } }
       }
       else { this.wetT = 0; if (!water) this.lastSafe = [b.x, b.z]; }
     }

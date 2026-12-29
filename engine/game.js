@@ -21,6 +21,7 @@ import { SoftGrass } from './fx/softgrass.js';
 import { Inventory, ITEMS, HOTBAR } from './items/items.js';
 import { CHARACTERS, OLD_AVATAR, loadCharacter, Animator } from './entity/character.js';
 import { SwordFx } from './fx/sword-fx.js';
+import { Recovery } from './entity/recovery.js';
 import { Player } from './entity/player.js';
 import { Drops, Mobs, Deco } from './entity/things.js';
 import { Farm, CROPS } from './world/farm.js';
@@ -74,7 +75,8 @@ export class Game {
     this.learnedCrops = new Set(saved?.learnedCrops || []);
     const cardsMigrated = !saved || !!saved.cardsMigrated;   /* the legacy card step runs once per save (crop harvest 2026-12-16): a find still waiting for its card is never owned quietly on a reload */
     // A dungeon visit can record progress before the home world has ever been created.
-    if (room.id === 'home' && saved && !saved.world && !saved.rv) saved = null;
+    if (room.id === 'home' && saved && !saved.world && !saved.rv)
+      saved = saved.inv ? { inv:saved.inv, rv:room.saveVer, cropSeedsGift:true, gotSickle:true } : null;
     if (saved && room.migrate){ const m = room.migrate(saved); if (m !== saved){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); saved = m; } }   /* a room that can carry an old save forward (home v5 -> v6 keeps what the family built) */
     if (saved && (saved.rv || 1) !== (room.saveVer || 1)){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); const kept = { inv: saved.inv === undefined ? room.start : saved.inv }; for (const k of room.carry || []) if (saved[k] !== undefined) kept[k] = saved[k]; saved = kept; }   // the room was rebuilt bigger: keep the old save aside, start a fresh world, but carry the inventory and the room's carry keys (no world, player, drops, farm or clock, so the player spawns on the pier)
     this.inv = new Inventory(this.bus, saved ? saved.inv : room.start);
@@ -83,7 +85,7 @@ export class Game {
     this.telemetry = new Telemetry({ profile: store.get('fc-profile', 'child'), room: room.id });
     setCardTracker((type, data) => this.track(type, data));
     boot.progress(.5, 'island'); room.build(this, saved); if (saved) this.farm.load(saved.farm); this.lights?.dispose(); this.lights = new Lights(this, saved?.lights || room.lightFaces || {}); this.world.rebuild(); this.minimap = new Minimap(this); boot.progress(.62, 'hero');
-    if (saved && saved.player){ this.player.spawn(saved.player.x, saved.player.z); this.player.hp = saved.player.hp; this.player.sp = Math.min(this.player.maxSp, saved.player.sp ?? this.player.maxSp); this.player.face = saved.player.face || 0; }
+    if (saved && saved.player){ this.player.spawn(saved.player.x, saved.player.z); this.player.hp = saved.player.hp ?? this.player.maxHp; this.player.sp = Math.min(this.player.maxSp, saved.player.sp ?? this.player.maxSp); this.player.face = saved.player.face || 0; }
     else { this.player.spawn(...room.spawn); if (room.spawnFace !== undefined) this.player.face = room.spawnFace; }
     if (room.id === 'home' && saved && !saved.cropSeedsGift){
       const { x, y, z } = this.player.body;
@@ -101,8 +103,10 @@ export class Game {
     this.cardPopup = this.cardPopup || new CardPopup(this);   /* the first-find lift + teaching card (crop harvest 2026-12-16) */
     this.pulls = new Pulls(this); this.pullBar = this.pullBar || new PullBar(this); this.pullBar.close();   /* the giant pull: host-run sessions + this device's bar (crop harvest Task 3) */
     if (!cardsMigrated){ for (const id of this.learnedCrops) if (CROPS[id] && !cards.has('crop_' + id)) cards.own('crop_' + id); this.saveSoon(); }   /* crops learned before the cards existed are owned quietly, no popup; once (the save then carries cardsMigrated) */
+    this.recovery = new Recovery(this);
+    this.recovery.load(saved);
     this.hud.hearts(this.player.hp, this.player.maxHp);
-    const inp = this.input;
+    const inp = this.input; inp.locked = () => !!this.player.down;
     inp.on('jump', () => this.talking || this.held() || this.player.jump()); inp.on('use', () => this.talking || this.cardHeld() || this.pullBar.press() || this.player.use()); inp.on('mineDown', () => this.talking || this.cardHeld() || this.pullBar.press() || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
     inp.on('mainDown', () => { if (this.talking || this.cardHeld() || this.pullBar.press()) return; this.hud.mainUses ? this.player.use() : this.player.mineDown(); }); inp.on('mainUp', () => this.player.mineUp());   // the on-screen main button: use what is held, or dig / hit
     inp.on('tap', p => this.cardHeld() || this.player.tap(p.x, p.y)); inp.on('slot', i => this.inv.select(i)); inp.on('view', () => this.cardHeld() || this.toggleView()); inp.on('sit', () => this.cardHeld() || this.player.sit()); inp.on('craft', () => this.cardHeld() || this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); inp.on('bag', () => this.cardHeld() || this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
@@ -151,18 +155,23 @@ export class Game {
   applySnapshot(m){
     const W = this.world, rle = m.world, size = W.N * W.N * W.H;
     if (m.room !== this.room.id) return false;
-    if (!this.room.applySnapshot){ this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); return true; }   // rooms that share no world (skull island, dungeon) only need the right room
+    const arrive = () => {
+      if (!this.net.shared && !this.rules.balloon) this.pouches.list = []; // never collect local-world rows on a visit
+      if (!this.player.down) this.player.spawn(...this.room.spawn);
+      this.hud.say(this.t('together_in'), 3000); return true;
+    };
+    if (!this.room.applySnapshot) return arrive();   // rooms that share no world (skull island, dungeon) only need the right room
     if (m.saveVer !== this.room.saveVer || m.N !== W.N || !Array.isArray(rle) || rle.length % 2 || rle.length > 2 * size) return false;
     let total = 0;
     for (let i = 0; i < rle.length; i += 2){ const b = rle[i], n = rle[i + 1];
       if (!Number.isInteger(b) || b < 0 || b >= BLOCKS.length || !Number.isSafeInteger(n) || n <= 0 || (total += n) > size) return false; }
     if (total !== size) return false;
-    this.room.applySnapshot(this, m); this.world.dirty = true; this.player.spawn(...this.room.spawn); this.hud.say(this.t('together_in'), 3000); return true;
+    this.room.applySnapshot(this, m); this.world.dirty = true; return arrive();
   }
   save(){
     if (!this.room.persist) return;
     const key = SAVE + this.room.id, learnedCrops = [...this.learnedCrops];
-    if (this.guest){
+    if (this.guest || this.net.guest){
       if (learnedCrops.length){
         const local = store.get(key) || {};
         const learned = new Set([...(local.learnedCrops || []), ...learnedCrops]);
@@ -173,11 +182,14 @@ export class Game {
     const P = this.player;
     store.set(key, { v: 2, rv: this.room.saveVer || 1, world: this.world.save(), inv: this.inv.save(), drops: this.drops.save(),
       player: { x: P.seatSpot?.standX ?? P.body.x, z: P.body.z, hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: P.face },
+      pouches: this.pouches.save(), bed: P.bed,
+      down: P.down && { pos: this.recovery.pos, cause: this.recovery.cause, elapsed: P.down.elapsed, left: P.down.left, hadCompany: P.down.hadCompany },
       farm: this.farm.save(), lights: this.lights.save(), learnedCrops, cardsMigrated: true, ...(this.room.id === 'home' && { cropSeedsGift: true, gotSickle: true }), ...this.room.save(this) });
   }
   loop(){
     if (this.dressing){ this.clock.getDelta(); requestAnimationFrame(() => this.loop()); return; }   /* start screen or dressing room is up: the island holds still and is not drawn */
     let dt = Math.min(this.clock.getDelta(), .05); const t = this.clock.elapsedTime, impactPaused = this.stopT > 0; if (this.stopT > 0){ this.stopT -= dt; dt *= .03; } this.roomTime += dt;   // stopT: a freeze frame when a hit lands (hitStop)
+    this.recovery.update(dt);
     this.input.update(); const look = this.input.takeLook(); if (this.talking || this.held()){ this.input.move.x = this.input.move.y = 0; look.dx = look.dy = look.zoom = 0; }
     const FA = this.room && this.room.fishing; if (FA){ FA.stick = FA.state === 'aim' ? { x: this.input.move.x, y: this.input.move.y } : null; if (FA.stick) this.input.move.x = this.input.move.y = 0; }   /* aiming a cast: the stick turns the child, the feet stay put */
     this.player.update(dt, t, impactPaused);   /* a swing that has landed holds its contact pose through the freeze frame */ this.net.update(dt, t); this.drops.update(dt, t); this.mobs.update(dt); this.farm.update(dt, t);

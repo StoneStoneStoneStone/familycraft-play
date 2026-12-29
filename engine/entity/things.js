@@ -30,7 +30,7 @@ export class Drops {
     const d = { uid, id, n, m, body: new Body({ x, y, z, r: .15, h: .3 }), age: 0, bob: Math.random() * 6, to: typeof to === 'string' && to ? to : null, wait: Number.isFinite(wait) ? Math.max(0, Math.min(3, wait)) : .35 };
     if (pop && !remote){ d.body.vy = 4 * hop; d.body.kx = (Math.random() - .5) * 2; d.body.kz = (Math.random() - .5) * 2; }
     if (roll) d.roll = roll;
-    const hold = d.to && d.to === net?.id && this.g.player?.pickHoldsAt?.(x, z); if (hold){ d.holdT = hold; m.visible = false; }   /* produce from my own hand pull: unseen while the plant is in his hands, then it goes in from there (player.pickHold) */
+    const hold = d.to && !this.g.player?.down && d.to === net?.id && this.g.player?.pickHoldsAt?.(x, z); if (hold){ d.holdT = hold; m.visible = false; }   /* produce from my own hand pull: unseen while the plant is in his hands, then it goes in from there (player.pickHold) */
     this.list.push(d); if (!remote && net && net.on) net.send({ k: 'drop', uid, id, n, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), ...(d.to && { to: d.to }), ...(d.wait !== .35 && { w: d.wait }), ...(roll && { kx: +roll[0].toFixed(2), kz: +roll[1].toFixed(2) }) }); return d;
   }
   remove(uid){ const k = this.list.findIndex(d => d.uid === uid); if (k >= 0){ this.g.scene.remove(this.list[k].m); this.list.splice(k, 1); } }
@@ -41,13 +41,14 @@ export class Drops {
     const P = this.g.player.body, net = this.g.net, me = net ? net.id : '';
     for (let k = this.list.length - 1; k >= 0; k--){
       const d = this.list[k];
+      if (this.g.player.down && d.holdT > 0){ d.holdT = 0; d.m.visible = true; }
       if (d.holdT > 0){ d.holdT -= dt; const h = this.g.player.handsMid(new THREE.Vector3()); d.body.x = h.x; d.body.y = h.y - .2; d.body.z = h.z; d.body.vx = d.body.vy = d.body.vz = d.body.kx = d.body.kz = 0;
         if (d.holdT > 0) continue; d.m.visible = true; d.age = Math.max(d.age, d.wait); }
       d.age += dt; const vy0 = d.body.vy; d.body.step(this.g.world, dt, 14);
       if (d.roll && d.body.ground && !d.pull){ d.body.vy = Math.max(1.5, -vy0 * .4); d.body.kx = d.roll[0]; d.body.kz = d.roll[1]; d.roll = null; d.landT = d.age; }   /* the first landing: one bounce, then it rolls */
-      const other = d.to && d.to !== me, far = other ? net?.remotes.get(d.to)?.pos : null; if (other && !far && d.age > 3) d.to = null;
+      const other = d.to && d.to !== me, recipient = other ? net?.remotes.get(d.to) : this.g.player, far = other ? recipient?.pos : null; if (other && !far && d.age > 3) d.to = null;
       const T = far || P, dx = T.x - d.body.x, dz = T.z - d.body.z, dist = Math.hypot(dx, dz) || 1e-6, dy = d.body.y - T.y, sent = !!d.to && (!other || !!far);
-      if (d.age > d.wait && (sent || (!d.to && dist < TUNING.pickup.magnet && dy > -1 && dy < 1.9))){ d.pull = (d.pull || 0) + dt; const sp = 5 + d.pull * 22;
+      if (!(far ? recipient.down : this.g.player.down) && d.age > d.wait && (sent || (!d.to && dist < TUNING.pickup.magnet && dy > -1 && dy < 1.9))){ d.pull = (d.pull || 0) + dt; const sp = 5 + d.pull * 22;
         const step = d.to ? Math.min(sp * dt, dist) : sp * dt;   /* an addressed one stops at its owner (another player's device takes it; mine waits there if my bag is full) */
         d.body.x += dx / dist * step; d.body.z += dz / dist * step; d.m.scale.setScalar((d.base = d.base || d.m.scale.x) * (d.pull < .09 ? 1 + d.pull / .09 * .45 : Math.max(.45, 1.45 - (d.pull - .09) * 3.2)));
         if (sent){ d.body.y += (T.y + .4 - d.body.y) * Math.min(1, dt * 6); d.body.vy = Math.max(d.body.vy, 0); }   /* addressed: rise to the player's height so walls and steps do not stop it */
@@ -215,14 +216,15 @@ export class Mobs {
       if (guest){ eyes(m, night > .5); if (m.net){ m.body.x += (m.net[0] - m.body.x) * Math.min(1, dt * 10); m.body.y += (m.net[1] - m.body.y) * Math.min(1, dt * 10); m.body.z += (m.net[2] - m.body.z) * Math.min(1, dt * 10); m.g.rotation.y = m.net[3]; }
         { const up = m.body.y - (m.lastY ?? m.body.y); if (up > .03 && !m.rising) this.g.sound.mobCry(m.kind, 'move', Math.hypot(P.x - m.body.x, P.z - m.body.z)); m.rising = up > .005; m.lastY = m.body.y; } }   /* a friend's game: the host moves the critters, a hop is the body starting to rise */
       else {
-        if (m.raider){ m.home[0] = P.x; m.home[1] = P.z; }   /* a raider's home is wherever the player is: it never gives up */
-        const Q = nearest(m.body, ps).p || P, dx = Q.x - m.body.x, dz = Q.z - m.body.z, d = Math.hypot(dx, dz), home = Math.hypot(m.body.x - m.home[0], m.body.z - m.home[1]);
+        const { p:Q, d } = nearest(m.body, ps);
+        if (m.raider){ m.home[0] = Q?.x ?? m.body.x; m.home[1] = Q?.z ?? m.body.z; }
+        const dx = Q ? Q.x - m.body.x : 0, dz = Q ? Q.z - m.body.z : 0, home = Math.hypot(m.body.x - m.home[0], m.body.z - m.home[1]);
         let vx = 0, vz = 0, sp = m.stats.spd * (m.speedK || 1);
         // owner 2026-11-27: by day critters leave you alone unless you hit one (then its own kind nearby joins in);
         // at night every critter turns hostile: glowing red eyes, sees further, runs a little faster and comes for you
         m.angry = Math.max(0, (m.angry || 0) - dt); const dark = night > .5, hostile = (dark && N.sight > 0) || m.angry > 0; eyes(m, dark || m.angry > 0);   /* red eyes every night; Night monsters Off keeps them calm */
         const sight = (m.K.sight || 5) * (dark && N.sight > 0 ? N.sight : 1); if (dark && N.sight > 0) sp *= N.mobSpeed;
-        const sees = hostile && (m.raider || d < sight || (m.chasing && d < sight + 2));   // notices you inside its sight, loses you a bit further out
+        const sees = !!Q && hostile && (m.raider || d < sight || (m.chasing && d < sight + 2));   // notices you inside its sight, loses you a bit further out
         if (sees && !m.chasing && this.g.floaters) this.g.floaters.add(m.g.position.clone().add(new THREE.Vector3(0, m.K.h + .4, 0)), '!', 'dmg'); m.chasing = sees;
         if (sees && d > .5 && !m.body.kx && (m.raider || home < m.roam * (dark ? TUNING.night.mobLeash : 1))){ vx = dx / d * sp; vz = dz / d * sp; m.g.rotation.y = Math.atan2(dx, dz); }
         else if (home > 3){ vx = -(m.body.x - m.home[0]) / home * sp * .7; vz = -(m.body.z - m.home[1]) / home * sp * .7; m.g.rotation.y = Math.atan2(vx, vz); }
@@ -251,7 +253,7 @@ export class Mobs {
     }
   }
   /* a critter bites the player: its attack voice and the fight readouts start when the bite really goes for them (not while the player is still blinking safe), even if it then misses */
-  bite(m){ const p = this.g.player; if (!(p.safe > 0) && this.g.rules.damage){ this.g.sound.mobCry(m.kind, 'attack'); this.g.readouts && this.g.readouts.fight(m, true); }
+  bite(m){ const p = this.g.player; if (p.down) return; if (!(p.safe > 0) && this.g.rules.damage){ this.g.sound.mobCry(m.kind, 'attack'); this.g.readouts && this.g.readouts.fight(m, true); }
     const night = this.g.day && this.g.day.on && this.g.day.night > .5; p.hurt(m.stats.atk * (night && !m.hunter && !this.g.net?.guest ? nightNow().mobAtk || 1 : 1), 'critter', m.body); }
   hit(m, dmg, from, knock = 1){
     if (m.K.dummy){ m.hits++; m.flash = .2; m.glowT = TUNING.readout.dummyGlowMs / 1000; const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz) || 1; m.wv = Math.max(-4, Math.min(4, (m.wv || 0) + (dx / d) * 1.3 * knock * Math.min(2, .6 + dmg * .2)));

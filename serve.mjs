@@ -28,7 +28,7 @@ function cast(code, text, skipId) {
   for (const c of rooms.get(code) || []) if (!skipId || c.id !== skipId) c.res.write('data: ' + text + '\n\n');
 }
 
-const server = http.createServer((req, res) => {
+export const server = http.createServer((req, res) => {
   let u;
   try { u = new URL(req.url, 'http://x'); } catch (e) { res.writeHead(400); return res.end(); }
   const room = u.pathname.match(/^\/fc\/room\/([A-Z]{4})$/);
@@ -102,7 +102,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, HOST, () => {
+if (process.argv[1] === fileURLToPath(import.meta.url)) server.listen(PORT, HOST, () => {
   const ip = lanIp();
   console.log('\nFamilyCraft is ready');
   console.log('  This computer:          http://localhost:' + PORT + '/');

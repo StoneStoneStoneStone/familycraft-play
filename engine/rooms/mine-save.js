@@ -5,7 +5,7 @@ export const MINE_KEY = 'fc-mine-v1';
 export const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
 export function loadMine(raw){ const s = raw && typeof raw === 'object' ? raw : {};
-  return { dug: s.dug && typeof s.dug === 'object' ? { ...s.dug } : {}, lit: Array.isArray(s.lit) ? s.lit.slice() : [], power: typeof s.power === 'string' ? s.power : null,
+  return { ...(Array.isArray(s.pouches) && { pouches: s.pouches }), dug: s.dug && typeof s.dug === 'object' ? { ...s.dug } : {}, lit: Array.isArray(s.lit) ? s.lit.slice() : [], power: typeof s.power === 'string' ? s.power : null,
     sig: typeof s.sig === 'string' ? s.sig : null, bats: s.bats && typeof s.bats.date === 'string' && Array.isArray(s.bats.k) ? { date: s.bats.date, k: s.bats.k.slice() } : null }; }
 
 // the map's signature: if the map changed (generator code or admin numbers), saved cells point at the wrong blocks, so dug cells reset and every

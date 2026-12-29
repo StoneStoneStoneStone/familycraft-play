@@ -1,5 +1,5 @@
 // Room: the mine under Uncle Buffy's forge (owner picks 2026-12-10, design/mine/MINE-SPEC.md). Reached through the timber portal beside his lot.
-// Floors 1-2 so far: stone and coal to dig, Coal Bats, lanterns where you come back after a fall, and a ladder home at F1's entry.
+// Floors 1-2 so far: stone and coal to dig, Coal Bats, lantern checkpoints, and a ladder home at F1's entry.
 // Dig zone A (owner 2026-12-16, "Fixed, keep it"): one fixed map (mine-layout.js, MINE.fixedKey) of hard rock; only coal pockets and rubble dig.
 // The room is rebuilt every visit (persist: false) but the family's mine is kept for good (mine-save.js, this device): dug rubble stays open, the
 // lights stay where they were set, and a dug coal pocket grows back at the first sunrise (00:00 Bangkok) after TUNING.mine.pocketNights nights.
@@ -26,8 +26,8 @@ export default {
   id: 'mine', persist: false, size: MINE.size, height: MINE.height,
   rules: { build: true, harvest: true, damage: true, place: 'light' },   /* dig anything; only lights (torch, lantern...) can be set down */
   words: {
-    th: { mine_hint: 'ขุดหินกับถ่าน เดินตามทางลงไปชั้น 2', mine_lantern: 'ถึงตะเกียงแล้ว ถ้าล้มจะกลับมาที่นี่', mine_floor2: 'ชั้น 2', mine_back: 'กลับบ้าน' },
-    en: { mine_hint: 'Dig stone and coal. Follow the way down to floor 2', mine_lantern: 'Lantern reached. If you fall, you come back here', mine_floor2: 'Floor 2', mine_back: 'Back home' }
+    th: { mine_hint: 'ขุดหินกับถ่าน เดินตามทางลงไปชั้น 2', mine_lantern: 'ถึงตะเกียงแล้ว', mine_floor2: 'ชั้น 2', mine_back: 'กลับบ้าน' },
+    en: { mine_hint: 'Dig stone and coal. Follow the way down to floor 2', mine_lantern: 'Lantern reached', mine_floor2: 'Floor 2', mine_back: 'Back home' }
   },
   get start(){ return homeBag(); },
   spawn: [0, 0], spawnFace: 0,
@@ -79,7 +79,7 @@ export default {
     const room0 = F1.rooms[0], sp = at([Math.floor((room0[0] + room0[1]) / 2), Math.floor((room0[2] + room0[3]) / 2) + 1], F1.y);
     /* face the way that leaves the most open floor behind us, so the camera has room; and look down steeply over the open-top tunnels */
     const sc = [Math.round(sp.x + W.H0), Math.round(sp.z + W.H0)], run = yaw => { const dx = -Math.round(Math.sin(yaw)), dz = -Math.round(Math.cos(yaw)); let n = 0; while (n < 8 && L.surface(sc[0] + dx * (n + 1), sc[1] + dz * (n + 1)) === F1.y) n++; return n; };
-    this.spawn = [sp.x, sp.z]; this.spawnFace = [0, Math.PI / 2, Math.PI, -Math.PI / 2].reduce((a, b) => run(b) > run(a) ? b : a);
+    this.spawn = [sp.x, sp.z]; this.entrance = [...this.spawn]; this.spawnFace = [0, Math.PI / 2, Math.PI, -Math.PI / 2].reduce((a, b) => run(b) > run(a) ? b : a);
     Object.assign(game.cam, { yaw: this.spawnFace, pitch: 1, dist: 10, cur: 10 });
     /* Coal Bats (sculpted from design/mine/img/critters.jpg) */
     /* bats come back once a day, not on every visit (they drop coal; review 2026-12-17) */
@@ -87,7 +87,8 @@ export default {
       f.bats.forEach(([x, z], i) => { if (!left.has(ids[i])) return; const m = game.mobs.add(x, z, { kind: BAT, respawn: Infinity });
         if (m) m.respawnFn = () => { batDown(st, ids[i], bangkokDate()); save(); return Infinity; }; }); }
     /* the bag: what we started with, and the gains staged for home a moment after each change and on the way out */
-    this.startBag = JSON.parse(JSON.stringify(homeBag()));
+    this.startBag = game.inv.save();
+    this.priorLoot = store.get(HOME_SAVE)?.mineLoot; // a reload before going home
     if (!game.net.guest) for (const b of back){ const id = BLOCKS[b]?.id; if (id) game.inv.add(id, 1, true); }   /* lights from an older map: back in the bag, home on the way out */
     /* the lift (D5B): a battery in F1's panel powers it for the day */
     this.lift?.dispose(); this.lift = L.lift ? new MineLift(game, L, st, save, at, this.group) : null;
@@ -98,9 +99,11 @@ export default {
   // the gains so far replace the last staged gains (never added twice); the home adds them to the bag on its next load
   /* gains wait for the next home load; what was used up here (crafting, lights placed for good) comes off the home bag now, once: the start bag
      takes the same cut, so calling this again changes nothing (review 2026-12-17: every visit copied crafted inputs and placed torches) */
-  stage(game){ const save = store.get(HOME_SAVE); if (!save) return; const now = game.inv.save(), lost = mineLosses(this.startBag, now);
+  stage(game){ const save = store.get(HOME_SAVE) || {}; const now = game.inv.save(), lost = mineLosses(this.startBag, now);
     if (lost.length){ if (!game.net?.guest) takeFrom(save.inv, lost); takeFrom(this.startBag, lost); }
-    save.mineLoot = Object.fromEntries(mineGains(this.startBag, now).map(g => [g.id, g.n])); store.set(HOME_SAVE, save); },
+    save.mineLoot = { ...this.priorLoot };
+    for (const { id, n } of mineGains(this.startBag, now)) save.mineLoot[id] = (save.mineLoot[id] || 0) + n;
+    store.set(HOME_SAVE, save); },
   leave(game){ this.stage(game); leadTravel(game, 'home'); },
   // where you come back after a fall: F1's entry, lit by the sculpted lantern hanging beside the ladder (ladder()); this adds only its glow
   lantern(p){ const light = new THREE.PointLight(C.glow, TUNING.mine.lanternLight, 9, 1.4); light.position.set(p.x, p.y + 2, p.z); this.group.add(light); },
@@ -122,6 +125,15 @@ export default {
     const hole = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .9), new THREE.MeshBasicMaterial({ color: '#FFE2B8' })); hole.position.set(0, 4.3, -.45); g.add(hole);   /* daylight at the top */
   },
   update(game, dt){
+    if (game.player.down){
+      this.ring.first.hidden = true;
+      if (this.lift?.ride){
+        const { from, to } = this.lift.ride;
+        from.g.position.y = from.p.y; to.g.position.y = to.p.y;
+        this.lift.fade.style.opacity = 0; this.lift.ride = null; this.lift.hold = -1;
+      }
+      return;
+    }
     this.ring.update(dt); this.lift?.update(dt, this.startBag);
     const P = game.player.body;
     for (const l of this.lanterns){ if (Math.abs(P.y - l.p.y) > 1.5 || Math.hypot(P.x - l.p.x, P.z - l.p.z) > 1.6) continue;

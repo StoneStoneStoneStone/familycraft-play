@@ -25,19 +25,22 @@ export const nightNow = () => modeOf(nightMode(), TUNING.night);
 
 export const HunterMethods = {
   /* everyone playing in this room: me + friends (net.js remotes), as { id, x, y, z } */
-  players(){ const g = this.g, P = g.player.body, me = { id: g.net && g.net.on ? g.net.id : 'me', x: P.x, y: P.y, z: P.z }, out = [me];
-    for (const r of g.net && g.net.on ? g.net.remotes.values() : []) if (r.s && (!r.s.rm || r.s.rm === g.room.id)) out.push({ id: r.id, x: r.pos.x, y: r.pos.y, z: r.pos.z });
+  players(){ const g = this.g, P = g.player.body, me = { id: g.net && g.net.on ? g.net.id : 'me', x: P.x, y: P.y, z: P.z }, out = g.player.down ? [] : [me];
+    for (const r of g.net && g.net.on ? g.net.remotes.values() : []) if (!r.down && r.s && (!r.s.rm || r.s.rm === g.room.id)) out.push({ id: r.id, x: r.pos.x, y: r.pos.y, z: r.pos.z });
     return out; },
 
   /* host, every frame on the island: start hunters for players still short of theirs, send them home at dawn */
   hunt(dt){ const g = this.g, T = TUNING.night, mode = nightNow(), on = !!(g.day && g.day.on) && huntHour(g.day.h, T.from, T.to) && mode.per > 0;
     const live = this.list.filter(m => m.hunter && !m.dead && !m.leaving);
     if (!on){ live.forEach(m => this.leave(m)); this.huntT = 3; return; }
-    if (g.talking) return;
-    const ps = this.players(); for (const m of live) if (!ps.some(p => p.id === m.target)){ const n = nearest(m.body, ps).p; if (n) m.target = n.id; }   /* a friend left: hunt someone else */
+    const ps = this.players();
+    for (const m of live) if (!ps.some(p => p.id === m.target)){
+      m.target = nearest(m.body, ps).p?.id ?? null; m.nav = null; m.swingT = 0;
+    }
+    if (g.talking || !ps.length) return;
     this.huntT = (this.huntT ?? 3) - dt; if (this.huntT > 0) return; this.huntT = Math.max(2, mode.every / Math.max(1, ps.length));
     const pid = needHunter(ps, live, mode); if (!pid) return; const p = ps.find(q => q.id === pid);
-    if (p.id === ps[0].id && (g.player.shieldT || 0) > 0) return;   /* just got up after a knock-out: a moment's peace */
+    if (p.id === (g.net?.on ? g.net.id : 'me') && (g.player.shieldT || 0) > 0) return;   /* just got up after a knock-out: a moment's peace */
     this.rise(p, mode); },
 
   /* one hunter rises near player p (a spot on dry land, near..far cells away, not by home or an islander) */
@@ -92,7 +95,8 @@ export const HunterMethods = {
     if (m.flash > 0) m.flash -= dt;
     /* a swing hits whoever is right next to it, on their own device (so a friend gets hurt in their own game) */
     m.biteT = Math.max(0, (m.biteT || 0) - dt);
-    if (!m.riseT && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .9 * (m.big || 1) && Math.abs(m.body.y - P.y) < 1.4){
+    if (g.player.down) m.swingT = 0;
+    else if (!m.riseT && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .9 * (m.big || 1) && Math.abs(m.body.y - P.y) < 1.4){
       if (!m.biteT){ m.biteT = m.atkEvery || 1.5; U.want = 'attack'; U.play('attack'); m.swingT = .35; } }
     if (m.swingT > 0 && (m.swingT -= dt) <= 0 && Math.hypot(P.x - m.body.x, P.z - m.body.z) < 1.1 * (m.big || 1)) this.bite(m);   /* the club lands a moment into the swing */
     if (!m.riseT && !(m.swingT > 0) && U.want !== 'attack' || (U.want === 'attack' && m.biteT < (m.atkEvery || 1.5) - .9)){ const w = moving ? 'walk' : 'idle'; if (U.want !== w){ U.want = w; U.play(w); } }

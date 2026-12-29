@@ -1,6 +1,6 @@
 // Room: the skull island (owner 2026-12-05: the dungeon belongs here). A small 32 x 32 island shaped like a skull, reached by the family boat.
 // The family lands on the beach under the teeth, climbs jaw, cheek and cranium, and walks into a stone arch that leads into the dungeon.
-// Nothing here is saved (persist: false): the island is rebuilt the same every visit from skull-layout.js. No critters live here.
+// The terrain is not saved (persist: false): the island is rebuilt the same every visit from skull-layout.js. No critters live here.
 import * as THREE from 'three';
 import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
@@ -105,6 +105,7 @@ export default {
   update(game, dt, t){
     const { net } = game, P = game.player.body;
     if (net.host && net.on){ const peers = [...net.remotes.keys()].join(','); if (peers !== this.peers){ this.peers = peers; net.send({ k: 'dbest', sec: this.caveBest }); } }
+    if (game.player.down){ this.boatRing.first.hidden = this.archRing.first.hidden = true; return; }
     this.boatRing.update(dt); this.archRing.update(dt);
     if (this.boat) this.boat.position.y = 1 + Math.sin(t * 1.3) * .03;
     for (const m of this.finds){ m.rotation.y = t * 1.6; m.position.y += Math.sin(t * 3) * .002;
