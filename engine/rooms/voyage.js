@@ -2,12 +2,15 @@
 import { angDiff, clamp } from '../core/core.js';
 import { TUNING } from '../data/tuning.js';
 import { createTugHud } from '../ui/tug-hud.js';
+import { partyRing } from './party-ring.js';
+import { leadTravel } from './dungeon/travel.js';
 import { SEA } from '../physics/body.js';
 import { buildSeaGate } from '../world/sea-gate.js';
 import * as THREE from 'three';
 import { buildPocketTug, tugColour } from '../world/pocket-tug.js';
 
 const H = TUNING.harbour;
+const afloat = (p, mode) => mode === 'boat' && p?.y === SEA;
 const tugTop = () => SEA + H.deckY + H.cabinH + H.stackLift + H.stackH + H.stripeH * 2 + H.bandH;
 const radius = (s, b) => s.mode === 'walk' ? b.r : s.mode === 'rock' ? s.radius : H.hullRadius;
 
@@ -68,11 +71,18 @@ export class Voyage {
       : H.buoyOffset + (d - H.buoyStart) / H.buoySpacing * H.buoyFlare;
     return Math.abs(W.wx(z) - p.z) <= H.gateHalfWidth + flare + 1 / 2;
   }
+  startGate(){
+    const { x, z } = this.gate.position;
+    this.gateRing ??= partyRing(this.g, { x, y: SEA, z, radius: this.gate.userData.radius, ring: false,
+      label: 'ออกเรือก่อน / Sail first', eligible: afloat,
+      onGo: () => leadTravel(this.g, this.target) });
+  }
   insideGate(p, mode){
     const { position, userData } = this.gate;
-    return mode === 'boat' && !!p && Math.hypot(p.x - position.x, p.z - position.z) <= userData.radius;
+    return afloat(p, mode) && Number.isFinite(p.x) && Number.isFinite(p.z) && Math.hypot(p.x - position.x, p.z - position.z) <= userData.radius;
   }
   update(dt, t){
+    this.gateRing?.update(dt);
     const day = this.g.day, night = day.on ? day.night : 0;
     this.gate.userData.setNight(night); this.gate.userData.update(t);
     for (const m of this.walls) m.emissiveIntensity = night * H.towerWash;
@@ -99,12 +109,13 @@ export class Voyage {
   freeBerth(inbound = false){
     const { world, net, player } = this.g, r = H.hullRadius, peers = [...net.remotes.values()];
     // Inbound boats start on the island side of the pool, facing the dock. Leave room for the Skull step.
-    const origin = inbound ? this.gate.position.x - H.arrivalOffset : this.dock.x + (this.g.room.id === 'skull' ? H.skullLaunchDx : 0);
+    // A joiner can arrive before either pose is on the wire. Start a hull ahead to avoid bouncing back into the gate.
+    const origin = inbound ? this.gate.position.x - H.arrivalOffset - (net.guest ? r * 2 : 0) : this.dock.x + (this.g.room.id === 'skull' ? H.skullLaunchDx : 0);
     const rows = Math.floor(H.berthRows); let slot = null, best = Infinity;
     for (let i = -rows; i <= rows; i++) for (let j = -rows; j <= rows; j++){
       const d = i * i + j * j, x = origin + i * r * 2, z = this.dock.z + j * r * 2;
       if (d >= best || Math.hypot(x, z) > H.seaLimit || world.boxHits(x - r, SEA, z - r, x + r, tugTop(), z + r)) continue;
-      if (inbound && (x <= world.H0 || this.insideGate({ x, z }, 'boat'))) continue;
+      if (inbound && (x <= world.H0 || this.insideGate({ x, y: SEA, z }, 'boat'))) continue;
       if (peers.some(({ s }) => s && Math.hypot(x - s.x, z - s.z) < r + radius(s, player.body))) continue;
       slot = { x, z }; best = d;
     }
@@ -180,7 +191,7 @@ export class Voyage {
   dispose(){
     if (this.tug) this.leave();
     this.button.remove(); this.pad.removeFromParent(); this.pad.geometry.dispose(); this.pad.material.dispose();
-    this.gate.userData.dispose();
+    this.gateRing?.dispose(); this.gate.userData.dispose();
     if (this.g.world.lock === this.lock) this.g.world.lock = this.oldLock;
     if (this.g.room.voyage === this) this.g.room.voyage = null;
   }

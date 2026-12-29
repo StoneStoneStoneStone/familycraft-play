@@ -128,6 +128,7 @@ export default {
     W.lock = (x, z, y) => lockedBase(x, z) || (bankLocked(x, z, y) && W.solid(x, topAt(x, z) - 1, z) && (y != null || !W.solid(x, topAt(x, z), z))) ||   /* a bank locks while its ground is intact: an older save's own hole or block on it stays free to undo */ deckLocked(W, x, z) || this.ringLocked(W, x, z) || !!(this.kradok && this.kradok.routeLocked(x, z, y));   /* the Fishy Cat's walk between stops (kradok.js lockRoutes) */   /* the fishing decks lock cell by cell (home-island.js deckLocked); the ring round each fishing stop the same way (fix6, stop-ring.js) */   /* islanders' plots, the pier and the green cannot be dug or built on (owner, 2026-11-26) */
     const [bx, bz] = this.dock;
     new Voyage(game, { dock: { x: W.wx(bx), y: SEA, z: W.wx(bz) + 1 / 2 }, target: 'skull' });
+    this.voyage.startGate();
     this.spawners.forEach(s => game.mobs.add(s.x, s.z, s));
     this.zones = new Zones(game);   /* monster zones, the corn field, the scarecrow and the lava (island-zones.js) */
     /* felled trees grow back (owner 2026-12-08): a sapling at the sunrise after a night, the full tree a night later (engine/world/regrow.js) */

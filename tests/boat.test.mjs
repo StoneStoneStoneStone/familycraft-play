@@ -45,7 +45,7 @@ try {
     const btn = g.npcs.dlg.querySelector('.next'); if (g.npcs.tw) btn.click(); btn.click();
     return g.player.mode === 'boat' && !g.room.voyage.inbound;
   });
-  // Task 9 exercises steering and the room handoff separately. Gate gathering follows in Task 10.
+  // Only the mounted gate can start a crossing. Leave the next voyage facing its berth.
   const drive = inbound => p.evaluate(inbound => {
     const g = __g, V = g.room.voyage, P = g.player, stick = g.input.move;
     if (!V.tug || V.inbound !== inbound) return false;
@@ -57,13 +57,12 @@ try {
     if (inbound) V.button.click();
     return !inbound || P.mode === 'walk';
   },inbound);
-  const cross = () => p.evaluate(async () => (await import('./engine/rooms/dungeon/travel.js')).leadTravel(__g,__g.room.voyage.target));
-  C.steers = await drive(false);
   if (process.argv[3]) await p.screenshot({ path: process.argv[3], type: 'jpeg', quality: 85 });
-  await cross(); C.reachesSkull = await roomIs('skull');
+  C.steers = await drive(false);
+  C.reachesSkull = await roomIs('skull');
   C.lands = await drive(true);
   C.reboards = await p.evaluate(() => { const V = __g.room.voyage; V.update(0,0); if (!V.button.hidden) V.button.click(); return !!V.tug; });
-  C.steersBack = await drive(false); await cross(); C.backHome = await roomIs('home');
+  C.steersBack = await drive(false); C.backHome = await roomIs('home');
   C.besideDock = await drive(true);
 } finally {
   console.log(JSON.stringify(C, null, 1)); console.log('errors', errs.slice(0, 5)); await b.close();

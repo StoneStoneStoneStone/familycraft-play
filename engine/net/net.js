@@ -310,7 +310,7 @@ export class Net {
             this.dungeonSnapshotHost = m.f;
           }
           this.hostId = m.f;
-          if (SHARED.includes(m.room) && SHARED.includes(g.room.id) && m.room !== g.room.id && new URLSearchParams(location.search).get('from') !== m.room) travel(g, m.room, 'join');   /* joining a host who is on another island: go there */
+          if (SHARED.includes(m.room) && SHARED.includes(g.room.id) && m.room !== g.room.id && new URLSearchParams(location.search).get('from') !== m.room) travel(g, m.room, 'join', true);   /* joining a host who is on another island: go there */
         }
         // Fall through to the existing snapshot handler.
         if (!this.host && m.f === this.hostId && m.room === g.room.id){

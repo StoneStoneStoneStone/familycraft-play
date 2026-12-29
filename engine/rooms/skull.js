@@ -41,6 +41,7 @@ export default {
     for (let x = edge + 1; x < bx - 1; x++) for (const z of [bz, bz + 1]) W.set(x, 0, z, BLOCK.planks);
     this.step = { x: wx(edge + 1), z: wx(bz) + 1 / 2 };
     new Voyage(game, { dock: { x: wx(bx), y: SEA, z: wx(bz) + 1 / 2 }, target: 'home' });
+    this.voyage.startGate();
     /* the arch into the dungeon, backed by the brow; its ring lies just in front of the opening */
     const arrive = this.arrival = sessionStorage.getItem('fc-arrive'); sessionStorage.removeItem('fc-arrive');
     if (arrive === 'dungeon') sessionStorage.setItem(ARCH_BACK, '1');
