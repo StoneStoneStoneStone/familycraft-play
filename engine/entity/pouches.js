@@ -25,5 +25,18 @@ export class Pouches {
     }
     return count;
   }
+  applyChange({ k, uid, owner, x, y, z, items }){
+    if (!uid || typeof uid !== 'string' || !Array.isArray(items) ||
+        items.some(s => !this.items[s?.id] || !Number.isSafeInteger(s.n) || s.n <= 0)) return false;
+    const i = this.list.findIndex(r => r.uid === uid);
+    if (k === 'pouchPut'){
+      if (i >= 0 || !items.length || typeof owner !== 'string' || ![x,y,z].every(Number.isFinite)) return false;
+      this.list.push({ uid, owner, x, y, z, items:items.map(s => ({...s})) });
+    } else if (k === 'pouchTake' && i >= 0){
+      if (items.length) this.list[i].items = items.map(s => ({...s}));
+      else this.list.splice(i,1);
+    } else return false;
+    return true;
+  }
   save(){ return copyRows(this.list); }
 }

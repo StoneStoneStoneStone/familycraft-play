@@ -5,17 +5,19 @@ import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
 
 const v = new THREE.Vector3();
+export function edgePoint(cam, p, W, H, pad){ v.set(p.x, p.y + 1, p.z).project(cam);
+    let x = v.x, y = -v.y; const behind = v.z > 1; if (behind){ x = -x; y = -y; }
+    if (!behind && Math.abs(x) < 1 && Math.abs(y) < 1) return null;
+    const a = Math.atan2(y * H, x * W), hw = W / 2 - pad, hh = H / 2 - pad, c = Math.cos(a), s = Math.sin(a), k = Math.min(hw / Math.max(1e-6, Math.abs(c)), hh / Math.max(1e-6, Math.abs(s)));
+    return { x: W / 2 + c * k, y: H / 2 + s * k, a }; }
+
 export class NightCue {
   constructor(g){ this.g = g; this.root = document.createElement('div'); this.root.id = 'nightCue'; document.body.appendChild(this.root); this.els = []; }
   el(i){ while (this.els.length <= i){ const e = document.createElement('div'); e.className = 'nightChip';
       e.innerHTML = `<img class="tip" src="${new URL('../../img/ui/night-tip.png', import.meta.url).href}" alt=""><img class="chip" src="${new URL('../../img/ui/night-chip.png', import.meta.url).href}" alt="">`;
       this.root.appendChild(e); this.els.push(e); } return this.els[i]; }
   /* where the chip goes for world point p: null when p is on screen, else { x, y, a } in CSS px with a = the pointer's angle (radians, 0 = right) */
-  place(p, W, H, pad){ const cam = this.g.camera; v.set(p.x, p.y + 1, p.z).project(cam);
-    let x = v.x, y = -v.y; const behind = v.z > 1; if (behind){ x = -x; y = -y; }
-    if (!behind && Math.abs(x) < 1 && Math.abs(y) < 1) return null;
-    const a = Math.atan2(y * H, x * W), hw = W / 2 - pad, hh = H / 2 - pad, c = Math.cos(a), s = Math.sin(a), k = Math.min(hw / Math.max(1e-6, Math.abs(c)), hh / Math.max(1e-6, Math.abs(s)));
-    return { x: W / 2 + c * k, y: H / 2 + s * k, a }; }
+  place(p, W, H, pad){ return edgePoint(this.g.camera,p,W,H,pad); }
   update(){ const g = this.g, T = TUNING.night, me = g.net && g.net.on ? g.net.id : 'me', P = g.player.body, W = innerWidth, H = innerHeight, pad = Math.max(34, Math.min(W, H) * .1);
     let n = 0;
     for (const m of g.mobs ? g.mobs.list : []){ if (!m.hunter || m.dead || m.leaving || m.target !== me) continue;

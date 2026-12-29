@@ -120,12 +120,12 @@ export class Player {
   hayRest(t){ const W = this.g.world, c = W.center(t.x, t.y, t.z);
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => W.get(t.x + dx, t.y, t.z + dz) === BLOCK.hay && !W.get(t.x + dx, t.y + 1, t.z + dz))) return this.sleep();
     this.stand(); const b = this.body; b.x = c.x; b.z = c.z; b.y = c.y + .5; b.vy = 0; this.sitting = true; this.restT = 0; this.mineUp(); this.g.sound.play("pop"); }
-  sleep(){ if (this.down) return; const g = this.g; this.stand(); this.setBuff(null); g.hud.fade(() => { if (this.down) return; this.sp = this.maxSp; this.hp = Math.min(this.maxHp, this.hp + 4); g.hud.hearts(this.hp, this.maxHp); g.hud.stamina(this.sp, this.maxSp); g.room.spawn = [this.body.x, this.body.z]; this.bed = { room:g.room.id, at:[...g.room.spawn] }; g.save(); g.hud.say(g.t('slept'), 2500); g.track('rest', { kind: 'sleep', sec: 0 }); }); }
+  sleep(){ if (this.down) return; const g = this.g; this.stand(); this.setBuff(null); g.hud.fade(() => { if (this.down) return; this.sp = this.maxSp; this.hp = Math.min(this.maxHp, this.hp + 4); g.hud.hearts(this.hp, this.maxHp); g.hud.stamina(this.sp, this.maxSp); g.room.spawn = [this.body.x, this.body.z]; this.bed = { room:g.room.id, at:[...g.room.spawn] }; g.save(); g.downedUI.feedback('bed',this.body); g.track('rest', { kind: 'sleep', sec: 0 }); }); }
   // mine button / left mouse: hit a critter in front if there is one, otherwise dig the aimed block while held
-  mineDown(){ if (this.down) return; this.stand(); const it = this.g.inv.item; if (this.target && this.swingable(this.target) && it.tool !== 'axe' && !this.g.mobs.list.some(m => !m.dead && m.hunter && Math.hypot(m.body.x - this.body.x, m.body.z - this.body.z) < 1.6)) return this.toggle(this.target);
+  mineDown(){ if (this.down || this.g.recovery?.press()) return; this.stand(); const it = this.g.inv.item; if (this.target && this.swingable(this.target) && it.tool !== 'axe' && !this.g.mobs.list.some(m => !m.dead && m.hunter && Math.hypot(m.body.x - this.body.x, m.body.z - this.body.z) < 1.6)) return this.toggle(this.target);
     if (it.farm && !(CHARGE_ON && (it.farm === 'till' || it.farm === 'water'))){ this.use(); return; }
     if (CHARGE_ON){ this.chg = { t: 0, level: 0, max: maxLevelFor(it), item: it }; return; } this.mining = true; this.strikeMob(); }
-  mineUp(){ if (this.down) return; const FR = this.g.room && this.g.room.fishing; if (FR && FR.release && FR.release()) return;   /* lifting the rod button casts at the aim ring (fishing.js) */
+  mineUp(){ if (this.g.recovery?.release() || this.down) return; const FR = this.g.room && this.g.room.fishing; if (FR && FR.release && FR.release()) return;   /* lifting the rod button casts at the aim ring (fishing.js) */
     if (this.chg){ const c = this.chg; this.chg = null; const it = this.g.inv.item;
       if (c.item !== it && (c.item.farm === 'water' || it.farm === 'water')){ if (this.action?.type === 'charge') this.action = null; return; }
       this.release(c.t < TUNING.charge.dead ? 0 : c.level); return; }
@@ -527,6 +527,7 @@ export class Player {
       this.guardCarry -= blocked; n -= blocked;
       if (n <= 0) return;
     }
+    if (n > 0) g.recovery?.release();
     if (!g.rules.balloon && this.hp <= n){
       g.track('hurt', { cause, amount:n, hp:0 });
       g.recovery.begin(cause);
@@ -559,7 +560,7 @@ export class Player {
     const g = this.g, inp = g.input, b = this.body, first = g.cam.mode === 'first';
     if (this.down){
       this.root.visible = !first; this.root.position.set(b.x,b.y,b.z); this.root.rotation.y = this.face;
-      g.anim.update(dt, { model:this.model, speed:0, phase:this.phase, ground:true, vy:0, action:null, hold:g.holding(), face:this.face, t, hideHeld:true });
+      g.anim.update(dt, { player:this, model:this.model, speed:0, phase:this.phase, ground:true, vy:0, action:null, hold:g.holding(), face:this.face, t, hideHeld:true });
       this.cutFollow(dt); return;
     }
     g.hud.mainButton();   /* the main button follows the aim too: a hand at a ripe carrot, a sickle at ripe corn (first, so a picture change never hides the Fill tag for a frame) */
@@ -617,7 +618,7 @@ export class Player {
     const hop = 0;   // the walk bob now comes from the Animator
     if (!hold){ this.root.position.set(b.x, b.y + hop, b.z); this.root.rotation.y = this.face; }
     const [sx, , sz] = g.world.cellOf(b.x, 0, b.z); this.shadow.position.set(b.x, g.world.top(sx, sz) + .03, b.z); this.shadow.visible = false;
-    if (!hold) g.anim.update(dt, { model: this.model, speed: this.speed, phase: this.phase, ground: b.ground, vy: b.vy, action: this.seatSpot ? this.sitPose : this.action || this.sitPose, hold: sw ? sw.itemId : g.holding(), face: this.face, t, hideHeld: first || this.action?.type === 'lift' });
+    if (!hold) g.anim.update(dt, { player:this, model: this.model, speed: this.speed, phase: this.phase, ground: b.ground, vy: b.vy, action: this.seatSpot ? this.sitPose : this.action || this.sitPose, hold: sw ? sw.itemId : g.holding(), face: this.face, t, hideHeld: first || this.action?.type === 'lift' });
     this.liftFollow(); this.pickFollow(); this.cutFollow(dt);
     if (contact){ sw.hit = true; if (sw.effect !== 'none') this.strike(sw); }   /* the pose above is the contact pose: the hit lands now */
     if (contact && sw.crit && g.anim.trail?.action === sw) g.anim.trail.impact(false);

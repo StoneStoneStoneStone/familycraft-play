@@ -681,6 +681,24 @@ const HURT = [
 const UPPER = ['hips', 'chest', 'head', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR'];
 
 const _cv = [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3()), _cq = [0, 1, 2].map(() => new THREE.Quaternion());
+// Keep action identity across network samples. Only the fallen player owns elapsed.
+export function recoveryPose(p, clips){
+  if (!p) return null;
+  let clip, loop = false, offset = 0;
+  if (p.down){
+    const hit = clips.Hit_B?.duration ?? .5, sit = clips.Sit_Floor_Down?.duration ?? .8;
+    const t = p.down.elapsed;
+    if (t < hit){ clip = 'Hit_B'; offset = t; }
+    else if (t < hit + sit){ clip = 'Sit_Floor_Down'; offset = t-hit; }
+    else { clip = 'Sit_Floor_Idle'; loop = true; }
+  } else if (p.reaction) clip = p.reaction.clip;
+  else if (p.helping){ clip = 'Interact'; loop = true; }
+  else { p.recoveryAction = null; return null; }
+  if (p.recoveryAction?.clip !== clip)
+    p.recoveryAction = { type:'recovery', clip, loop, offset };
+  return p.recoveryAction;
+}
+
 export class Animator {
   constructor(scene){ this.held = {}; this.scene = scene; this.cur = null; this.w = 0; this.sitT = -1; this.standT = -1; this.landT = 9; this.airT = 0; this.mineT = 0; this.wasGround = true; this.blink = 3; this.swordPitch = .9; }
   updateSlash(dt, a, id){
@@ -721,7 +739,8 @@ export class Animator {
     const S0 = TUNING.swing || {}, entry = SW ? Math.min(1, A.t / Math.max(1e-3, Math.min(S0.entryBlendSec ?? .07, A.dur * A.contactPhase))) : 0;
     const ease = (k, want, rate) => { if (SW){ const w0 = A.w0 || (A.w0 = {}); if (w0[k] === undefined) w0[k] = this[k] || 0; this[k] = w0[k] + (want - w0[k]) * entry; } else this[k] = (this[k] || 0) + (want - (this[k] || 0)) * Math.min(1, dt * rate); };   /* anything used in a jump plays the sword's straight chop down the middle, whatever is in the hand (owner 2026-12-05) */
     const chopTool = it0 && (it0.tool === 'pickaxe' || it0.tool === 'axe' || it0.tool === 'hoe');
-    if (SW){ clip = A.clip; loop = false; }
+    if (A?.type === 'recovery'){ clip = A.clip; loop = A.loop; }
+    else if (SW){ clip = A.clip; loop = false; }
     else if (jumpChop){ clip = 'FC_TapSlash'; loop = false; speed = 1.4; }
     else if (!s.ground) clip = 'Jump_Idle';
     else if (sitting) clip = A.chair ? 'Sit_Chair_Idle' : 'Sit_Floor_Idle';
@@ -749,7 +768,8 @@ export class Animator {
     if (SW && !U.kay.clips[clip] && SWING_FALLBACK[clip]) clip = SWING_FALLBACK[clip];
     if (SW){ const ok = U.kay.sampleSwing(A.id, clip, swingSampleTime(A, A.phase ?? 0, U.kay.clips[clip]?.duration), entry); if (!ok) U.kay.update(dt); this.kayKey = 'swing' + A.id; this.kayAct = A; }
     else { if (U.kay.swId) U.kay.endSwing();
-    const key = clip + (A ? A.t0 ?? '' : ''); if (this.kayKey !== clip + (A ? A.cut ?? '' : '') || (!loop && A && A !== this.kayAct)){ U.kay.play(clip, { loop, speed, fade: clip.startsWith('FC_') ? .07 : .2 }); this.kayKey = clip + (A ? A.cut ?? '' : ''); this.kayAct = A; }
+    const key = clip + (A ? A.t0 ?? '' : ''); if (this.kayKey !== clip + (A ? A.cut ?? '' : '') || (!loop && A && A !== this.kayAct)){ const playing = U.kay.play(clip, { loop, speed, fade: clip.startsWith('FC_') ? .07 : .2 });
+      if (playing && A?.offset) playing.time = A.offset; this.kayKey = clip + (A ? A.cut ?? '' : ''); this.kayAct = A; }
     else if (U.kay.cur) U.kay.cur.timeScale = speed;
     // digging on the beat (owner 2026-12-03: the swing was out of time with the hit): the clip no longer loops on its own clock; the
     // player's chop clock picks the clip time, so the tool lands on the block exactly when the hit fires (54% of each chop, player.js dig)
@@ -849,6 +869,8 @@ export class Animator {
     m.parent.worldToLocal(hip); m.position.sub(hip); m.position.y += U.H * .06; }
   update(dt, s){
     const m = s.model; for (const k in this.held) this.held[k].visible = false; if (!m) return;
+    const recPose = recoveryPose(s.player, m.userData.kay?.clips ?? {});
+    if (recPose) s = {...s,action:recPose,hideHeld:true,hold:'hand'};
     const B = m.userData.bones, A = s.action, U = m.userData, t = s.t || 0, tool = inHand(s.hold);
     this.slashModel = m;
     if (U.legH === undefined){ m.updateWorldMatrix(true, true); const v = new THREE.Vector3(), box = new THREE.Box3().setFromObject(m), H = box.max.y - box.min.y; (B.legL || B.hips).b.getWorldPosition(v);

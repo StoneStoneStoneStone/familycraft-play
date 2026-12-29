@@ -149,19 +149,31 @@ export class Hud {
   // Called on every bag change and every frame (player.update), so it follows the aim.
   mainButton(){ const g = this.g, it = g.inv.item, reap = g.player && !g.player.mobInReach() ? harvestAction(g.player).kind : null;   /* a critter in melee reach: combat keeps the button (Task 1 review) */
     const held = it.kind === 'rod' ? 'rod' : it.melee && !it.tool ? 'sword' : it.tool ? 'hammer' : it.farm === 'water' ? 'water' : it.farm === 'plant' || it.farm === 'fert' ? 'sprout' : it.food ? 'apple' : it.place !== undefined ? 'box' : 'hand';
-    const kind = reap === 'sickle' ? 'sickle' : reap === 'hand' || reap === 'giant' || reap === 'shake' ? 'hand' : held;
+    const friend = g.recovery?.target();
+    const kind = friend ? 'help' : reap === 'sickle' ? 'sickle' : reap === 'hand' || reap === 'giant' || reap === 'shake' ? 'hand' : held;
     const m = $('bMine'); if (m.dataset.kind !== kind){ m.dataset.kind = kind; m.innerHTML = ''; m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap'); this.ring(m); }
-    this.mainUses = !!reap || ['water', 'sprout', 'apple', 'box', 'rod'].includes(held); }   // these act once per press (harvest, place, plant, water, eat, cast the rod); the rest dig or hit while held
+    if (friend){
+      this.ring(m);
+      const tip = g.t('downHold',{n:TUNING.downed.holdSec});
+      if (m.dataset.tip !== tip){ m.dataset.tip = tip; m.setAttribute('aria-label',tip); }
+    } else if (m.dataset.tip){
+      delete m.dataset.tip; m.setAttribute('aria-label','use what you hold');
+    }
+    this.mainUses = !friend && (!!reap || ['water', 'sprout', 'apple', 'box', 'rod'].includes(held)); }   // these act once per press (harvest, place, plant, water, eat, cast the rod); the rest dig or hit while held
   // the ring round the main button (owner pick A 2026-12-16): a can's water in blue; for anything else that wears out (tools,
   // swords, rods) the wear left in green / yellow / red once it has been used; nothing for items that never run out
   ring(m = $('bMine')){ let r = $('actRing'); if (!r){ r = document.createElement('i'); r.id = 'actRing'; } if (r.parentNode !== m) m.appendChild(r);
     const inv = this.g.inv, s = inv.slots[inv.sel], it = s && ITEMS[s.id], w = inv.water(); let k = null, c = '';
-    if (w){ k = w.w / w.cap; c = '#3fb6ff'; r.dataset.kind = 'water'; }
+    if (m.dataset.kind === 'help'){
+      const g = this.g, down = g.net.remotes.get(g.player.helping?.to)?.down;
+      k = down?.helper === g.net.id ? down.held / TUNING.downed.holdSec : 0;
+      c = '#61dc79'; r.dataset.kind = 'help';
+    } else if (w){ k = w.w / w.cap; c = '#3fb6ff'; r.dataset.kind = 'water'; }
     else if (it && it.dur && s.d !== undefined && s.d < it.dur){ k = s.d / it.dur; c = k > .5 ? '#6BCB4F' : k > .2 ? '#FFC94D' : '#E5484D'; r.dataset.kind = 'wear'; }
     r.hidden = k === null; if (k !== null){ r.style.setProperty('--k', k.toFixed(3)); r.style.setProperty('--c', c); r.style.setProperty('--fill', (w && this.filling ? TUNING.can.fillSec : .25) + 's'); }
-    m.classList.toggle('dry', !!w && w.w <= 0); this.filling = false; }
+    m.classList.toggle('dry', m.dataset.kind !== 'help' && !!w && w.w <= 0); this.filling = false; }
   // facing water with a can that is not full: a small "Fill" tag sits over the main button
-  fillChip(on){ const m = $('bMine'); let f = $('fillChip'); if (!on){ if (f) f.hidden = true; return; } if (!f){ f = document.createElement('b'); f.id = 'fillChip'; } if (f.parentNode !== m) m.appendChild(f);
+  fillChip(on){ const m = $('bMine'); let f = $('fillChip'); if (!on || m.dataset.kind === 'help'){ if (f) f.hidden = true; return; } if (!f){ f = document.createElement('b'); f.id = 'fillChip'; } if (f.parentNode !== m) m.appendChild(f);
     const tx = i18n.t('can_fill'); if (f.textContent !== tx) f.textContent = tx; f.hidden = false; }
   // the can is full: the ring fills up over fillSec and a word pops up over the player
   canFull(){ const e = document.createElement('div'); e.className = 'canPop'; e.textContent = i18n.t('can_full'); document.body.appendChild(e); setTimeout(() => e.remove(), 1300); }
@@ -200,7 +212,7 @@ export class Hud {
     el.classList.toggle('low', k <= .25); if (was !== undefined && was !== hp){ const c = hp < was ? 'lost' : 'gain'; el.classList.remove('lost', 'gain'); void el.offsetWidth; el.classList.add(c); clearTimeout(this.hpFx); this.hpFx = setTimeout(() => el.classList.remove(c), 700); } }
   /* the player's own name floats above the head (owner 2026-12-15: name only, no bars); a switch in settings turns it off */
   headTag(){ const g = this.g, e = this.headEl || (this.headEl = Object.assign(document.createElement('div'), { className: 'headtag' })); if (!e.isConnected) document.body.appendChild(e);
-    const P = g.player && g.player.body, show = P && store.get('fc-head-name', true) && !g.talking && !g.dressing && !g.fp; if (!show){ e.style.display = 'none'; return; }
+    const P = g.player && g.player.body, show = P && !g.player.down && !g.player.reaction && !g.player.helping && store.get('fc-head-name', true) && !g.talking && !g.dressing && !g.fp; if (!show){ e.style.display = 'none'; return; }
     const v = new THREE.Vector3(P.x, P.y + (P.h || 1.6) + .12, P.z).project(g.camera); if (v.z > 1){ e.style.display = 'none'; return; }
     const nm = $('whoName').textContent; if (e.textContent !== nm) e.textContent = nm; e.style.display = '';
     e.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; }

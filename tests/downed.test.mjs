@@ -41,4 +41,72 @@ t('spots', () => {
   assert.deepEqual(getUpSpot({...room,id:'mine'},p),[0,1]);
   assert.deepEqual(nearestBank(10,10,(x,z)=>x===13 && z===14,T),[13,14]);
   assert.equal(nearestBank(10,10,x=>x===16,T),null); });
+t("helperLeft", () => {
+  const lost=tick(tick(start(),2,["a"]),0,[],[]);
+  assert.equal(lost.held,0); assert.equal(lost.left,4);
+  assert.equal(tick(lost,4,[],[]).phase,"self");
+  assert.equal(tick(tick(start(),43),0,[],[]).left,2); });
+
+import { Pouches } from '../engine/entity/pouches.js';
+t('pouch messages', () => {
+  const rows = new Pouches({apple:{food:true}});
+  const put = {k:'pouchPut',owner:'child',uid:'first',x:0,y:1,z:2,items:[{id:'apple',n:3}]};
+  assert.ok(rows.applyChange(put));
+  assert.equal(rows.applyChange(put),false);
+  assert.ok(rows.applyChange({k:'pouchTake',uid:'first',items:[{id:'apple',n:1}]}));
+  assert.equal(rows.save()[0].items[0].n,1);
+  assert.ok(rows.applyChange({k:'pouchTake',uid:'first',items:[]}));
+  assert.deepEqual(rows.save(),[]);
+});
+
+// Run the actual adapter without loading the browser rendering/catalog graph.
+import { registerHooks } from 'node:module';
+const stubs = {
+  '../rooms/dungeon/rewards.js':'export const HOME_SAVE="home"',
+  '../core/core.js':'export const store={get:()=>"child"}',
+  '../data/tuning.js':'export const TUNING={downed:'+JSON.stringify(T)+'}',
+  '../items/items.js':'export const Inventory=null, ITEMS={}',
+  '../world/voxel.js':'export const BLOCK={}',
+  '../physics/body.js':'export const SEA=0',
+};
+const hooks=registerHooks({resolve(spec,ctx,next){
+  return Object.hasOwn(stubs,spec) ? {url:'data:text/javascript,'+encodeURIComponent(stubs[spec]),shortCircuit:true} : next(spec,ctx);
+}});
+const {Recovery}=await import('../engine/entity/recovery.js');
+hooks.deregister();
+t('staleHelp and range loss',()=>{
+  const r={id:'a',s:{rm:'home',x:1,z:0}}, player={body:{x:0,z:0},down:start()};
+  const net={on:true,id:'b',remotes:new Map([['a',r]]),send(){}};
+  const D=new Recovery({net,player,room:{id:'home'},rules:{damage:true}});
+  D.epoch=1;
+  const hold={k:'help',f:'a',to:'b',room:'home',epoch:1,on:true,seq:1};
+  D.receive(hold); D.update(.5); assert.equal(player.down.held,.5);
+  r.s.x=5; D.update(.1); r.s.x=1; D.receive(hold); D.update(.1);
+  assert.equal(player.down.held,0);
+  r.s.x=4; D.receive({...hold,seq:2,x:1,z:0}); D.update(.5); assert.equal(player.down.held,.5);
+  net.remotes.clear(); D.left('a'); D.receive({...hold,seq:99});
+  assert.equal(player.down.left,4); assert.equal(player.down.held,0);
+});
+t('helper locks one fall and only the owner ends it',()=>{
+  const sent=[], player={body:{x:0,z:0},stand(){}};
+  const net={on:true,id:'me',remotes:new Map(),send:m=>sent.push(m)};
+  const D=new Recovery({net,player,room:{id:'home'},rules:{damage:true}});
+  const row={k:'down',room:'home',epoch:1,seq:1,x:2,y:1,z:0,...start()};
+  for (const id of ['c','a']){
+    net.remotes.set(id,{id,s:{rm:'home'}});
+    D.receive({...row,f:id,id});
+  }
+  assert.equal(D.press(),true);
+  assert.equal(sent[0].to,'a');
+  D.receive({...row,id:'c',f:'c',x:1,seq:2});
+  assert.equal(D.target().id,'a');
+  D.receive({...row,id:'a',f:'c',phase:'up',seq:3});
+  assert.equal(D.target().id,'a');
+  D.receive({...row,id:'a',f:'a',phase:'up',seq:3,helper:'me'});
+  assert.equal(player.helping,null);
+  assert.equal(sent.at(-1).on,false);
+  D.receive({...row,id:'a',f:'a',seq:2});
+  assert.equal(net.remotes.get('a').down,null);
+  assert.equal(D.target().id,'c');
+});
 console.log(pass + ' passed');

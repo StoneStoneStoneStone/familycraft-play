@@ -30,6 +30,27 @@ async function dry(test){
 }
 
 try {
+  await dry(async function soloControls(p){
+    await p.waitForFunction(()=>window.__g.player.model.userData.kay?.clips.Sit_Floor_Down);
+    assert.deepEqual(await run(p,`
+      document.querySelector('#lEn').click();
+      const kay=P.model.userData.kay, play=kay.play;
+      g.fallClips=[]; kay.play=function(name,...args){g.fallClips.push(name);return play.call(this,name,...args)};
+      P.safe=0; P.hurt(99,'test'); g.downedUI.update(0);
+      return ['#joy','#act','#bar','#downSelf','#downWait'].map(s=>!!document.querySelector(s)?.getClientRects().length)`),
+      [false,false,true,false,false]);
+    await p.waitForSelector('#downSelf',{visible:true});
+    assert.deepEqual(await run(p,`
+      return [document.querySelector('#downSelf').textContent.trim(),
+        !!document.querySelector('#downWait').getClientRects().length,
+        g.downedUI.stars.get(P).children.length,g.cam.push]`),
+      ['Get up at the start',false,5,.08]);
+    await p.waitForFunction(()=>window.__g.anim.kayKey==='Sit_Floor_Idle');
+    assert.deepEqual(await run(p,'return g.fallClips.slice(-3)'),['Hit_B','Sit_Floor_Down','Sit_Floor_Idle']);
+    await p.click('#downSelf');
+    await p.waitForSelector('#joy',{visible:true});
+    assert.equal(await run(p,'return !P.down && P.hp===P.maxHp && P.safe>0'),true);
+  });
   await dry(async function waterFall(p){
     assert.deepEqual(await run(p,`
       const [x,,z]=W.cellOf(B.x,0,B.z), at=W.wx(x+5);

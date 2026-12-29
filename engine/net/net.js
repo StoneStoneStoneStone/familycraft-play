@@ -6,6 +6,9 @@ import { receiveReward } from '../ui/reward.js';
 // or another window on the same device (BroadcastChannel).
 //
 // Messages (all small JSON, `f` = sender id):
+//   down  {room,id,epoch,seq,phase,elapsed,left,helper,held,x,y,z}   owner's fall clock or up
+//   help  {room,to,epoch,seq,on,x,z}   held action for one fall, also repeated on st
+//   pouchPut {room,uid,owner,x,y,z,items} / pouchTake {room,uid,items}   remaining stacks
 //   hello {name, av}            a device arrived (host answers with snap)
 //   snap  {world, farm, stars, drops, room, saveVer, N, hr, dy, boat, fruit}   the host's island (checked by the guest before use), hour of day, island day (dy) and whether its family boat is built, for a newcomer
 //   st    {x,y,z,fa,sp,ph,g,vy,a,at,chair,h,av,nm,hr}  player state, up to ~10/s plus action starts (hr: host's hour of day)
@@ -140,10 +143,10 @@ class Remote {        // another player as seen on this device
       if (fresh && act.id === w.i) Object.assign(act, swingFlags(w));
       act.phase = Math.min(1, act.t / act.dur); }
     else if (s.a){ const o = this.act; act = o && !o.id && o.type === s.a && s.at >= o.t - .05 ? o : (this.act = { type: s.a, t: s.at, dur: 1 }); act.t = s.at; act.level = s.lv; act.full = !!s.fu; act.chair = s.a === 'sit' && s.chair; } else this.act = null;
-    this.anim.update(dt, { model: this.model, speed: s.sp, phase: this.phase, ground: !!s.g, vy: s.vy, action: act, hold: s.h, face: this.face, t, hideHeld: s.a === 'lift' });
+    this.anim.update(dt, { player:this, model: this.model, speed: s.sp, phase: this.phase, ground: !!s.g, vy: s.vy, action: act, hold: s.h, face: this.face, t, hideHeld: s.a === 'lift' });
     this.liftShow(dt, s);
     const v = this.pos.clone().add(new THREE.Vector3(0, (this.def ? this.def.size : 1.25) + .35, 0)).project(this.net.g.camera);
-    const on = v.z < 1; this.tag.style.display = on ? '' : 'none'; if (on) this.tag.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`;
+    const on = v.z < 1 && !this.down && !this.reaction && !this.helping; this.tag.style.display = on ? '' : 'none'; if (on) this.tag.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`;
   }
   /* a friend's first-find lift: the same big plant over his head (farm.js placeLift), on our own clock from the moment the lift starts */
   liftShow(dt, s){ const L = this.lift, on = s.a === 'lift' && s.lc;
@@ -161,7 +164,7 @@ function refreshMs(net){
 }
 
 export class Net {
-  constructor(game){ this.g = game; this.id = rid(8); this.tx = null; this.code = ''; this.host = false; this.remotes = new Map(); this.sendT = 0; this.mobT = 0; this.dropN = 0; this.status = 'off'; this.listeners = []; }
+  constructor(game){ this.g = game; this.id = rid(8); this.tx = null; this.code = ''; this.host = false; this.remotes = new Map(); this.departed = new Set(); this.sendT = 0; this.mobT = 0; this.dropN = 0; this.status = 'off'; this.listeners = []; }
   get on(){ return !!this.tx; }
   get guest(){ return this.on && !this.host; }
   onStatus(f){ this.listeners.push(f); }
@@ -169,6 +172,7 @@ export class Net {
   async start(code, host){
     this.leave();
     if (this.shared || this.restoreLocal) return false;
+    this.departed.clear();
     const attempt = this.attempt = {};
     this.code = code; this.host = host; this.hostId = null; this.setStatus('connecting');
     const tx = await openTransport(code, this.id, m => {
@@ -201,7 +205,8 @@ export class Net {
     this.attempt = null;
     clearTimeout(this.joinTimer);
     if (!this.tx) return;
-    removeEventListener('pagehide', this.byeFn); this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear(); this.g.room.fishing?.clearRemotes();
+    this.g.recovery?.release();
+    removeEventListener('pagehide', this.byeFn); this.send({ k: 'bye' }); try{ this.tx.close(); }catch(e){} this.tx = null; for (const r of this.remotes.values()) r.remove(); this.remotes.clear(); this.g.recovery?.left(); this.g.room.fishing?.clearRemotes();
     if (this.g.room.id === 'home'){ const R = this.g.room; R.boatPending = R.boatRefund = R.boatWinner = null; R.boatDecisions?.clear(); }
     if (this.started) this.g.track('together_end', { sec: Math.round((Date.now() - this.started) / 1000) }); this.started = 0; this.setStatus('off');
     if (this.shared || this.restoreLocal){ const url = new URL(location.href); if (url.searchParams.has('join')){ url.searchParams.delete('join'); location.replace(url.href); } else location.reload(); }   // keep guest saving blocked through pagehide
@@ -272,7 +277,8 @@ export class Net {
           this.send({ k: 'hello' });
         // Fall through to the existing greeting handler.
       case 'hello': {
-        if (this.host) this.send(this.snapshot());
+        if (this.host) this.send({...this.snapshot(),to:m.f});
+        this.departed.delete(m.f);
         const remote = this.peer(m.f);
         remote.pairMobs = false;
         if (refreshMs(this)) this.resetFrames();
@@ -280,7 +286,7 @@ export class Net {
         break;
       }
       case 'snap':
-        if (g.room.id === 'home' && this.shared && m.f !== this.hostId) break;   /* only the original host can settle a reserved kit */
+        if ((m.to && m.to !== this.id) || (this.shared && this.hostId !== m.f)) break;
         if (!this.host){
           if (g.room.id === 'dungeon' && m.room === 'dungeon'){
             if (this.dungeonSnapshotHost === m.f) break;
@@ -321,8 +327,13 @@ export class Net {
         clearTimeout(this.joinTimer); this.peer(m.f);
         if (this.status !== 'together') this.setStatus('together');
         this.hour(m.hr, m.dy, m.mv, true); } break;
-      case 'st': if (!this.host && m.f === this.hostId) this.hour(m.hr, m.dy, m.mv);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
-        this.peer(m.f).set({ sw: okSwing(m.sw) ? m.sw : null, x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till', 'reap', 'pick', 'lift'].includes(m.a) ? m.a : null, at: num(m.at), chair: m.a === 'sit' && m.chair === 1, lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16), lc: m.a === 'lift' && typeof m.lc === 'string' && Object.hasOwn(CROPS, m.lc) ? m.lc : null, lg: m.lg === 1, year: isSchoolYear(m.year) ? m.year : null });
+      case 'down': case 'help': case 'pouchPut': case 'pouchTake': g.recovery?.receive(m); break;
+      case 'st':
+        if (this.departed.has(m.f) || (m.rm && m.rm !== g.room.id)) break;
+        if (!this.host && m.f === this.hostId) this.hour(m.hr, m.dy, m.mv);   /* everyone sees the host's time of day (owner 2026-12-05: two devices showed different times) */
+        this.peer(m.f).set({ rm:m.rm, sw: okSwing(m.sw) ? m.sw : null, x: num(m.x), y: num(m.y), z: num(m.z), fa: num(m.fa), sp: num(m.sp), ph: 0, g: !!m.g, vy: num(m.vy), a: ['punch', 'slash', 'eat', 'hurt', 'mine', 'sit', 'tap', 'charge', 'strike', 'water', 'till', 'reap', 'pick', 'lift'].includes(m.a) ? m.a : null, at: num(m.at), chair: m.a === 'sit' && m.chair === 1, lv: Math.max(0, Math.min(3, int(m.lv))), fu: !!m.fu, h: ITEMS[m.h] ? m.h : 'hand', av: String(m.av || '').slice(0, 12), nm: String(m.nm || '').slice(0, 16), lc: m.a === 'lift' && typeof m.lc === 'string' && Object.hasOwn(CROPS, m.lc) ? m.lc : null, lg: m.lg === 1, year: isSchoolYear(m.year) ? m.year : null });
+        if (m.down) g.recovery?.receive({...m.down,k:'down',f:m.f});
+        if (m.help) g.recovery?.receive({...m.help,k:'help',f:m.f});
         if (this.tx.via === 'supabase'){
           if (this.host) this.remotes.get(m.f).pairMobs = m.pairMobs === true;
           else if (m.f === this.hostId && Array.isArray(m.mobList))
@@ -461,6 +472,9 @@ export class Net {
         break;
       case 'fish': g.room.fishing?.recvRemote(m); break;   /* another player's cast, bite, catch pop or cheer: shown only, never decides a catch; older clients ignore the unknown k */
       case 'bye':
+        // A queued pose must not recreate a helper who explicitly left.
+        // On timeout a live peer can still return with the next pose.
+        if (!m.expired && !g.rules?.balloon) this.departed.add(m.f);
         if (!this.traveling && this.host) g.room.dropKey?.(this.remotes.get(m.f));
         if (!this.traveling && !this.host && SHARED.includes(g.room.id) && m.f === this.hostId && this.remotes.has(m.f)){
           g.hud.say(i18n.lang === 'th' ? 'เจ้าของเกมออกไปแล้ว' : 'The host left', 2300);
@@ -470,7 +484,7 @@ export class Net {
           }, 2300);
         }
         // Fall through to the existing peer cleanup.
-      case 'bye': { g.room.fishing?.dropRemote(m.f); if (this.host) g.pulls?.dropPeer(m.f); const r = this.remotes.get(m.f); if (r){ r.remove(); this.remotes.delete(m.f); } if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); break; }
+      case 'bye': { g.room.fishing?.dropRemote(m.f); if (this.host) g.pulls?.dropPeer(m.f); const r = this.remotes.get(m.f); if (r){ r.remove(); this.remotes.delete(m.f); g.recovery?.left(m.f); } if (!this.remotes.size) this.setStatus(this.host ? 'waiting' : 'nohost'); break; }
     }
   }
   bossAnswer(id, seq, choice){
@@ -481,18 +495,18 @@ export class Net {
     if (Number.isInteger(mv) && mv >= 0) d.hostMv = snap || !Number.isInteger(d.hostMv) ? mv : Math.max(d.hostMv, mv);   /* mv: the host's Fishy Cat move (2 x day + half), one-way: a late or old message never sends him back (final review 2, I2) */
     d.sync(((h % 24) + 24) % 24); }   /* dy: the host's island day (the Fishy Cat's stall stop); older hosts send neither dy nor mv */
   hostMove(){ const k = this.g.room && this.g.room.kradok; return this.host && k ? k.sched().m : null; }   /* the move the host's own clock gives now (sent with every 'st' and the snapshot) */
-  snapshot(){ const g = this.g; return { k: 'snap', room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, ...g.room.boatWinner, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], fruit: g.room.fruitTrees ? g.room.fruitTrees.snapshot() : undefined, drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2), d.to || '']) }; }
+  snapshot(){ const g = this.g; return { k: 'snap', ...g.recovery?.snapshot(), room: g.room.id, saveVer: g.room.saveVer, N: g.world.N, props: g.room.breakables?.snapshot(), dungeonExplore: g.room.explore?.state.snapshot(), dungeonKey: g.room.keySnapshot?.(), hr: g.day ? +g.day.h.toFixed(3) : null, dy: g.day ? g.day.d : null, mv: this.hostMove(), boat: g.room.boatBuilt ? 1 : 0, ...g.room.boatWinner, trade: g.room.trade ? g.room.trade.save() : null, world: g.world.save(), farm: g.farm.save(), stars: g.room.got ? [...g.room.got] : [], fruit: g.room.fruitTrees ? g.room.fruitTrees.snapshot() : undefined, drops: g.drops.list.map(d => [d.uid, d.id, d.n, +d.body.x.toFixed(2), +d.body.y.toFixed(2), +d.body.z.toFixed(2), d.to || '']) }; }
   update(dt, t){
     if (!this.tx) return; const P = this.g.player, b = P.body;
     if (P.action?.id && P.action.id !== this.lastSw){ this.lastSw = P.action.id; this.sendT = 0; }   /* a new swing is sent at once, so the others see it restart */
     let st, mobs;
     if ((this.sendT -= dt) <= 0){ this.sendT = .1; const a = P.seatSpot ? P.sitPose : P.action || P.sitPose;   // (owner 2026-12-09)
-      st = { k: 'st', x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, ...(a?.chair ? { chair: 1 } : {}), ...(a?.type === 'lift' && a.crop ? { lc: a.crop, lg: a.giant ? 1 : 0 } : {}), at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, ...(a && a.id ? { sw: { combat: a.effect === 'combat', crit: a.crit === true, i: a.id, c: a.clip, p: a.pose, tl: a.tool, ph: +a.phase.toFixed(3), d: a.dur, cp: a.contactPhase, s0: a.clipStart, sc: a.clipContact, se: a.clipEnd } } : {}), h: a && a.id ? a.itemId : this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name(), year: this.g.profile?.year, bq: this.g.room.boss?.talk?.pendingAnswer, ...(this.host && this.g.day ? { hr: +this.g.day.h.toFixed(3), dy: this.g.day.d, ...(Number.isInteger(this.hostMove()) ? { mv: this.hostMove() } : {}) } : {}) }; }
+      st = { k: 'st', ...this.g.recovery?.state(), x: +b.x.toFixed(3), y: +b.y.toFixed(3), z: +b.z.toFixed(3), fa: +P.face.toFixed(3), sp: +P.speed.toFixed(2), g: b.ground ? 1 : 0, vy: +b.vy.toFixed(2), a: a ? a.type : null, ...(a?.chair ? { chair: 1 } : {}), ...(a?.type === 'lift' && a.crop ? { lc: a.crop, lg: a.giant ? 1 : 0 } : {}), at: a ? +a.t.toFixed(2) : 0, lv: a && a.level || 0, fu: a && a.full ? 1 : 0, ...(a && a.id ? { sw: { combat: a.effect === 'combat', crit: a.crit === true, i: a.id, c: a.clip, p: a.pose, tl: a.tool, ph: +a.phase.toFixed(3), d: a.dur, cp: a.contactPhase, s0: a.clipStart, sc: a.clipContact, se: a.clipEnd } } : {}), h: a && a.id ? a.itemId : this.g.holding(), av: P.avatar && P.avatar.id, nm: this.name(), year: this.g.profile?.year, bq: this.g.room.boss?.talk?.pendingAnswer, ...(this.host && this.g.day ? { hr: +this.g.day.h.toFixed(3), dy: this.g.day.d, ...(Number.isInteger(this.hostMove()) ? { mv: this.hostMove() } : {}) } : {}) }; }
     if (this.host && this.remotes.size && (this.mobT -= dt) <= 0){ this.mobT = .1; mobs = { k: 'mobs', l: this.g.mobs.list.map(m => [+m.body.x.toFixed(2), +m.body.y.toFixed(2), +m.body.z.toFixed(2), +m.g.rotation.y.toFixed(2), m.dead ? 1 : 0, m.raider || m.hunter ? m.kind : 0, +((m.hp ?? 1) / (m.maxHp || 1)).toFixed(2), +(m.fightT || 0).toFixed(1), m.hunter ? (m.isBig ? 2 : 1) + (m.leaving ? 4 : 0) : 0, m.hunter ? m.target : 0]) }; }   /* 6th: a night raider's or hunter's kind (0 = neither); 9th: a night hunter (1, 2 = big, +4 = crumbling at dawn), 10th: whom it hunts, 7th: HP left 0-1 and 8th: seconds the fight readout still shows (engine/ui/readouts.js), so both children see one gauge */
     if (st || mobs) this.sendFrames(st, mobs);
     for (const [id, r] of this.remotes){
       r.update(dt, t);
-      if (performance.now() - r.seen > 12000) this.recv({ k: 'bye', f: id });
+      if (performance.now() - r.seen > 12000) this.recv({ k: 'bye', f: id, expired:true });
     }
   }
   joinUrl(){ const base = (this.lan && /localhost|127\.0\.0\.1/.test(location.hostname)) ? this.lan + location.pathname.replace(/^.*\//, '/') : location.origin + location.pathname; return base + '?join=' + this.code + (this.via === 'wifi' ? '&net=wifi' : ''); }

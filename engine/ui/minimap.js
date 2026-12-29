@@ -154,6 +154,14 @@ export class Minimap {
       if (!big){ x = Math.max(e, Math.min(S - e, x)); y = Math.max(e, Math.min(S - e, y)); }   /* family off the corner map wait at its edge too */
       const fr = (big ? 10 : 7.5) * u; this.player(c, r.av, x, y, fr, col);   /* the people playing with you show their own face (owner 2026-12-05), ringed in their family colour */
       if (big && r.s.nm) labels.push([r.s.nm, x, y, fr + 2 * u, col]); }
+    for (const pin of g.downedUI?.pins() ?? []){
+      const img = g.downedUI.icons[pin.kind === 'hand' ? 'pin' : 'pouch'];
+      if (!img.naturalWidth) continue;
+      const size = TUNING.downed.pinPx * this.dpr, pad = size/2;
+      let [x,y] = tf(...this.cell(pin.x,pin.z));
+      if (!big){ x = Math.max(pad, Math.min(S-pad,x)); y = Math.max(pad, Math.min(S-pad,y)); }
+      c.drawImage(img,x-pad,y-pad,size,size);
+    }
     if (g.room?.mapFloor) this.dungeonMarks(c, tf, u);
     const P = g.player.body, f = g.player.face, [x, y] = tf(...this.cell(P.x, P.z));
     c.save(); c.translate(x, y); c.rotate(Math.atan2(Math.cos(f), Math.sin(f)));   // facing (sin f, cos f) in x/z; +z is down on the map

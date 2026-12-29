@@ -39,7 +39,9 @@ export class FollowCamera {
     if (this.mode !== 'first') return; this.vmCam.aspect = this.cam.aspect; this.vmCam.updateProjectionMatrix();
     const a = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(this.vmScene, this.vmCam); renderer.autoClear = a;
   }
-  update(dt, target, h, look){
+  update(dt, target, h, look, push = 0){
+    this.push = push;
+    this.pushEase = damp(this.pushEase || 0, push, 6, dt);
     if (this.mode === 'first'){
       this.yaw -= look.dx * .006; this.look = clamp(this.look + look.dy * .005, -1.4, 1.4);
       const eye = new THREE.Vector3(target.x, target.y + h * .85, target.z);
@@ -48,8 +50,9 @@ export class FollowCamera {
     }
     this.yaw -= look.dx * .006; this.pitch = clamp(this.pitch + look.dy * .004, .12, 1.15); this.dist = clamp(this.dist + look.zoom * .01, 4, 16);
     const t = new THREE.Vector3(target.x, target.y + 1, target.z);
-    const want = new THREE.Vector3(t.x - Math.sin(this.yaw) * Math.cos(this.pitch) * this.dist, t.y + Math.sin(this.pitch) * this.dist, t.z - Math.cos(this.yaw) * Math.cos(this.pitch) * this.dist);
-    const hit = this.world.lineHit(t, want); const d = hit === null ? this.dist : Math.max(1.6, hit - .35);
+    const dist = this.dist * (1 - this.pushEase);
+    const want = new THREE.Vector3(t.x - Math.sin(this.yaw) * Math.cos(this.pitch) * dist, t.y + Math.sin(this.pitch) * dist, t.z - Math.cos(this.yaw) * Math.cos(this.pitch) * dist);
+    const hit = this.world.lineHit(t, want); const d = hit === null ? dist : Math.max(1.6, hit - .35);
     this.cur = d < this.cur ? d : damp(this.cur, d, 3, dt);
     const pos = t.clone().add(want.sub(t).normalize().multiplyScalar(this.cur));
     if (!this.inited){ this.cam.position.copy(pos); this.at.copy(t); this.inited = true; }
