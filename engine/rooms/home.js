@@ -21,6 +21,10 @@ import { SPOT_HABITAT } from './fishing-rules.js';
 import { ISLAND, locked, deckLocked, columnNatural, buildTerrain, scatter, buildPier, buildRacePlot, buildHostScenes, buildWater, buildSites, buildTrailArch, buildYard, buildCaptainCamp, buildJetty, buildPlatform, platformTop, signSpots, foxSpots, TREE_GROUND, addOres, buildMinePortal, skullProxy, islandSign, TRADE_BOAT } from './home-island.js';
 import { LAYOUT, isWater, lockedBase, topAt, bankLocked, robotSpots } from './island-layout.js';
 import { layoutEnv, castCell, stopPlans, jettyPlans, stopRing, treeShade, aimCells } from './stop-ring.js';
+import { WarpCube } from '../world/warp-cube.js';
+import { WarpBoard } from '../ui/warp-board.js';
+import { glowNear, respawnCell } from '../world/warp-logic.js';
+import { i18n } from '../core/i18n.js';
 import { leadTravel } from './dungeon/travel.js';
 import { partyRing } from './party-ring.js';
 import { buildBoat, boatCells } from '../world/boat.js';
@@ -175,6 +179,7 @@ export default {
       if (saved && saved.player) Object.assign(saved.player, { x, z, face: -Math.PI / 2 });
       game.cam.yaw = -Math.PI / 2; game.player.face = -Math.PI / 2;
     }
+    this.buildWarp(game, saved, (arrive === 'skull' || off) && !(saved && saved.player));
     const F = ISLAND.hosts.sing; this.fox = null; game.npcs.add('sing', F.at[0], F.at[1], { face: F.face, prop: F.kart, propFace: 0 }).then(n => { if (n) this.fox = new FoxQuest(game, n, this.racePlot, saved && saved.fox, foxSpots(), F.lap); });
     this.racePlot.userData.banner.visible = false;
     // Uncle Beaver and his workshop (bridge game); his real bridge spans the creek east of his plot (cells x36-39, row z58)
@@ -237,6 +242,34 @@ export default {
   /* may the cat or his stall stand on this planned cell? The jetty deck as laid, or the island's own ground (no player's block or hole) */
   stopCellFree(W, x, z){ const J = LAYOUT.jetty.deck;
     return x >= J[0] && x <= J[1] && z >= J[2] && z <= J[3] ? deckLocked(W, x, z) : columnNatural(W, x, z); },
+  /* the warp cube (owner 2026-12-10, design/warp-cube): glows as you come near, tap it (or its tag) for the board; Save spot = wake here after fainting.
+     New players start beside it (TUNING.warpCube.startAtCube). Its plot is protected in the layout; old worlds get the plot cleared above the grass. */
+  buildWarp(game, saved, jettyOnly){
+    const W = game.world, L = LAYOUT.warpCube, [px0, px1, pz0, pz1] = L.plot, H0 = (ISLAND.size - 1) / 2;
+    for (let x = px0; x <= px1; x++) for (let z = pz0; z <= pz1; z++) for (let y = topAt(x, z); y < W.H; y++) if (W.get(x, y, z)) W.cells[W.idx(x, y, z)] = 0;
+    W.dirty = true; this.warpSpawn = [L.spawn[0] - H0, L.spawn[1] - H0];
+    const [cx, cz] = L.at; this.warp = new WarpCube(game, { x: W.wx(cx), y: topAt(cx, cz), z: W.wx(cz) });
+    this.warpSaved = store.get('fc-warp-home', false) === true;
+    if (!jettyOnly && (this.warpSaved || TUNING.warpCube.startAtCube)){ const [x, z] = respawnCell(LAYOUT, { startAtCube: 1 }); this.spawn = [x - H0, z - H0]; }
+    this.warpBoard = new WarpBoard(game, { onSave: () => { this.warpSaved = true; this.spawn = [...this.warpSpawn]; store.set('fc-warp-home', true); this.warp.saved(); game.track('warp_save', { room: 'home' }); } });
+    const tag = this.warpTag = document.createElement('button'); tag.type = 'button'; tag.className = 'npc-tag warp-tag'; tag.style.display = 'none';
+    tag.innerHTML = `<i style="width:26px;height:26px;flex:none;background:url(${new URL('../../img/ui/warp/crest.png', import.meta.url).href}) center/contain no-repeat"></i><span></span>`;
+    tag.onclick = () => this.tryWarp(game); document.body.appendChild(tag);
+    game.canvas.addEventListener('pointerdown', e => { if (game.talking || !this.warp || !this.warp.hit(e.clientX, e.clientY)) return; e.stopImmediatePropagation(); e.preventDefault(); this.tryWarp(game); }, true);
+  },
+  warpDist(game){ const P = game.player.body, p = this.warp.group.position; return Math.hypot(P.x - p.x, P.z - p.z); },
+  tryWarp(game){ if (game.talking) return; const T = TUNING.warpCube;
+    if (this.warpDist(game) > T.interactRadiusBlocks + 1.2){ game.sound.play('pop'); game.hud.say(i18n.lang === 'en' ? 'Walk a little closer to the cube' : 'เดินเข้าไปใกล้ลูกบาศก์อีกนิด', 2200); return; }
+    this.warp.touch(); setTimeout(() => this.warpBoard.open(this.warpSaved), 300); game.track('warp_open', { room: 'home' }); },
+  updateWarp(game, dt, t){
+    const T = TUNING.warpCube, d = this.warpDist(game), near = glowNear(d, T); this.warp.update(dt, t, near);
+    const hp = game.player.hp; if (this.warpBoard.isOpen && hp < (this.warpHp ?? hp)) this.warpBoard.close(); this.warpHp = hp;   /* a critter hit closes the board, so the blur never sticks */
+    const tag = this.warpTag, show = d < T.glowRadiusBlocks && !game.talking;
+    if (!show){ if (tag.style.display !== 'none') tag.style.display = 'none'; return; }
+    const v = this.warp.cubeRoot.getWorldPosition(new THREE.Vector3()); v.y += .75; v.project(game.camera);
+    if (v.z > 1){ tag.style.display = 'none'; return; }
+    const label = this.warpBoard.w('name'); if (tag.lastChild.textContent !== label) tag.lastChild.textContent = label;
+    tag.style.display = 'flex'; tag.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px,${(-v.y * .5 + .5) * innerHeight}px) translate(-50%,-100%)`; },
   deckCell(x, z){ const [cx, cz] = this.dock; return x >= cx - 2 && x <= cx + 2 && z >= cz && z <= cz + 1; },
   get dock(){ const [ex, ez] = LAYOUT.yard.dockEnd; return [ex, ez]; },   /* the middle of the deck: five cells long, its stern against the yard's shore (the old plank slip is gone, owner 2026-12-18) */
   deckY(game){ const [ex, ez] = LAYOUT.yard.dockEnd; return game.world.top(ex - 3, ez) + 1; },   /* one step up from the shore cell at its stern */
@@ -368,6 +401,7 @@ export default {
   update(game, dt, t){
     this.updateRegrow(game, dt); this.fruitTrees?.update(dt); this.zones && this.zones.update(dt, t);
     this.mineRing && this.mineRing.update(dt);
+    this.warp && this.updateWarp(game, dt, t);
     if (this.boatRing && !this.sail) this.boatRing.update(dt); this.updateSail(game, dt); this.trade && this.trade.update(dt);
     const pending = this.boatPending;
     if (pending && (pending.retry -= dt) <= 0){ pending.retry = TUNING.boat.buildRetrySec; game.net.send({ ...pending.request }); }
