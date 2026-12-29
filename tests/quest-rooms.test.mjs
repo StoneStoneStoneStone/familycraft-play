@@ -1,7 +1,7 @@
-// Smoke tests for the quest mini-game rooms (needs the local server: node serve.mjs on 8787).
+// Smoke tests for the quest mini-game rooms (needs the local server: PORT=8791 node serve.mjs).
 // Run: node tests/quest-rooms.test.mjs [blueprint-shot.jpg] [dig-shot.jpg] [escape-shot.jpg] [code-shot.jpg] [obby-shot.jpg]  (escape, code and obby also write -a and -phone variants; obby also -short)
 import puppeteer from '/Users/familyjourney/.claude/skills/style-atlas/scripts/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
-const BASE = process.env.BASE || 'http://localhost:8787/', SHOT = process.argv[2], DIGSHOT = process.argv[3], ESCSHOT = process.argv[4], CODESHOT = process.argv[5], OBBYSHOT = process.argv[6];
+const BASE = process.env.BASE || 'http://127.0.0.1:8791/', SHOT = process.argv[2], DIGSHOT = process.argv[3], ESCSHOT = process.argv[4], CODESHOT = process.argv[5], OBBYSHOT = process.argv[6];
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio'] });
 const errs = []; const C = {};
 const W = ms => new Promise(r => setTimeout(r, ms));
@@ -14,6 +14,187 @@ const run = async (p, code) => { await p.bringToFront(); return p.evaluate(new F
   // place every target cell like a child would (world set + block_place event), skipping any in `skip`
   'const build=(skip=[])=>{ R.bp.cells.forEach(([x,y,z,id],i)=>{ if(skip.includes(i)) return; const X=R.ox+x,Y=R.oy+y,Z=R.oz+z; W.set(X,Y,Z,BL[id]); g.bus.emit("block_place",{x:X,y:Y,z:Z,b:BL[id]}); }); }; ' + code + '})()')); };
 
+// ---- coding robots workshop ----
+async function workshopChecks(){
+  const p = await b.newPage();
+  p.on('pageerror', e => errs.push(String(e)));
+  const entry = BASE + 'game.html?room=code&debug';
+  await p.goto(BASE + 'fc/ping');
+  const boot = async band => {
+    await p.evaluate(band => localStorage.setItem('fc-band',band),band);
+    await p.goto(entry);
+    await p.waitForFunction(() => window.__g?.room?.panel);
+  };
+  const read = (body) => run(p,body);
+  for (const band of ['a','b','c']){
+    await boot(band);
+    C['workshopBand'+band] = await read(`return R.lv?.id==='${band}1' && !document.querySelector('#fcqChip') && !/Bolt|โบลต์/.test(document.querySelector('#cdWrap').textContent)`);
+  }
+  await boot('a');
+  C.workshopPictureQueue = await read(`const f=document.querySelector('[data-offer="F"]'); f?.click();
+    return !!f?.querySelector('svg') && /Forward/.test(f.getAttribute('aria-label')) &&
+      R.panel.getPrograms?.().rabbit.join()==='F' && !!document.querySelector('#cdStep')`);
+  C.workshopFillMiddle = await read(`R.startLevel(2);
+    document.querySelector('[data-offer="R"]').click();
+    return R.panel.getPrograms().rabbit.join()==='F,R,F'`);
+  await boot('b');
+  C.workshopFixedRail = await read(`R.startLevel(2); const fixed=document.querySelector('[data-robot="rabbit"][data-at="[0]"]');
+    const before=JSON.stringify(R.panel.getPrograms?.().rabbit);
+    fixed?.click(); fixed?.dispatchEvent(new KeyboardEvent('keydown',{key:'Delete',bubbles:true}));
+    document.querySelector('[data-offer="PUSH"]')?.click();
+    const p=R.panel.getPrograms?.();
+    return fixed?.disabled && !fixed.draggable && JSON.stringify(p?.rabbit)===before && p?.turtle.join()==='PUSH'`);
+  C.workshopRepeatBudget = await read(`R.startLevel(4); const f=()=>document.querySelector('[data-offer="F"]')?.click(); f(); f();
+    return R.panel.getPrograms?.().rabbit[0]?.body?.join()==='F'`);
+  await boot('c');
+  C.workshopOwnerReady = await read(`const click=s=>document.querySelector(s)?.click(); click('#cdMode');
+    click('[data-ready="rabbit"]'); click('[data-ready="turtle"]');
+    const runButton=document.querySelector('#cdRun'); if(!document.querySelector('#cdMode')) return false; const enabled=!runButton.disabled;
+    click('[data-offer="WAIT"]');
+    return enabled && document.querySelector('#cdRun').disabled &&
+      document.querySelector('[data-ready="rabbit"]').getAttribute('aria-pressed')==='false' &&
+      document.querySelector('[data-ready="turtle"]').getAttribute('aria-pressed')==='true'`);
+  C.workshopBranchAndBell = await read(`const found=[]; for(const [i,cmd] of [[2,'if'],[3,'ifElse'],[4,'S']]){
+      R.startLevel(i); found.push(!!document.querySelector('[data-offer="'+cmd+'"]'));
+    } const e=document.querySelector('[data-robot="turtle"][data-at="[0]"]');
+    return found.every(Boolean) && e?.disabled && e.dataset.cmd==='E'`);
+  await boot('a');
+  C.workshopStepRunParity = await read(`R.startLevel(2);
+    const tile=document.querySelector('[data-robot="rabbit"][data-at="[1]"]'); tile.click();
+    document.querySelector('[data-offer="R"]').click();
+    document.querySelector('[data-offer="F"]').click();
+    const step=()=>document.querySelector('#cdStep').click();
+    const positions=[]; for(let i=0;i<3;i++){step(); positions.push(R.frameState?.rabbit);}
+    R.reset(); R.startRun();
+    const T=(await import('./engine/data/tuning.js')).TUNING.quest;
+    R.stepRun(T.robotCountdownBeats*T.robotStepMs/1000);
+    const timed=[]; for(let i=0;i<3;i++){R.stepRun(T.robotStepMs/1000);timed.push(R.frameState?.rabbit);}
+    return positions.every(Boolean) && JSON.stringify(positions)===JSON.stringify(timed) &&
+      timed.map(s=>[s.x,s.z,s.dir].join()).join(';')==='0,1,0;0,1,1;1,1,1'`);
+  await boot('b');
+  C.workshopResetTimeline = await read(`R.startLevel(2);
+    for(const cmd of R.lv.solution.turtle) document.querySelector('[data-offer="'+cmd+'"]').click();
+    R.startRun(); R.reset(); R.stepRun(50);
+    const reset=()=>!R.state.running && R.state.result===null && R.frameState.grid[3][2]==='S';
+    const cancelled=reset(); R.stepOnce(); const pushed=R.frameState.grid[2][2]==='.';
+    R.reset(); R.stepRun(50);
+    R.startLevel(3); R.stepOnce(); const fault=R.frameState.fault?.robot==='rabbit'; R.reset(); R.stepRun(50);
+    return cancelled && pushed && fault && !R.state.result && !document.querySelector('.cdTile.bad') && R.frameState.rabbit.z===4`);
+  await boot('c');
+  C.workshopCasesAndBell = await read(`R.startLevel(3);
+    const offer=cmd=>document.querySelector('[data-offer="'+cmd+'"]').click();
+    offer('loop'); offer('ifElse'); offer('HOP');
+    Array.from(document.querySelectorAll('[data-container]')).find(e=>e.dataset.container===JSON.stringify([0,'body',0,'else'])).click(); offer('F');
+    document.querySelector('[data-owner=rabbit] [data-container="[]"]').click(); offer('F');
+    const cases=[], blocks=[];
+    for(let i=0;i<6;i++){
+      R.stepOnce(); cases.push(R.frameState.caseIndex);
+      blocks.push(R.board.children.filter(o=>o.position.z===2 && [1,2].includes(o.position.x) && o.position.y>0)
+        .map(o=>o.position.x).join());
+    }
+    R.startLevel(4); for(const cmd of R.lv.solution.rabbit) offer(cmd);
+    R.stepOnce(); R.stepOnce(); const sent=R.frameState.signal && R.frameState.turtle.x===0;
+    R.stepOnce();
+    return cases.join()==='0,0,0,1,1,1' && blocks.join()==='1,1,1,2,2,2' && sent && R.frameState.turtle.x===1`);
+  C.workshopModels = await read(`await R.modelsReady; return Object.values(R.robots??{}).length===2 &&
+    Object.values(R.robots).every(robot=>robot.mixer && robot.clips.has('win')) &&
+    ['robobit','turbot'].every(name=>performance.getEntriesByType('resource').some(e=>e.name.endsWith(name+'-anim.glb')))`);
+  for (const [width,height] of [[812,375],[640,360]]){
+    await p.setViewport({width,height,deviceScaleFactor:1,isMobile:true,hasTouch:true});
+    await p.waitForFunction(() => window.__g?.room?.panel && !document.querySelector('#load'));
+    C['workshopFarRow'+width] = await read(`R.startLevel(3); await wait(150);
+      const cam=g.camera, V=cam.position.constructor, screen=(x,z)=>{const p=new V(x,0,z).project(cam);return [(p.x+1)*innerWidth/2,(1-p.y)*innerHeight/2];};
+      const center=screen(5,0), [x0,y0]=screen(4.5,-.5), [x1,y1]=screen(5.5,.5);
+      const hit=R.cellFromPointer(...center);
+      return hit?.join()==='5,0' && Math.min(Math.abs(x1-x0),Math.abs(y1-y0))>=39.99 &&
+        !!document.elementFromPoint(...center)?.matches('canvas')`);
+  }
+  await p.setViewport({width:640,height:360,isMobile:true,hasTouch:true});
+  await boot('b');
+  await p.waitForFunction(() => !document.querySelector('#load'));
+  await read(`R.startLevel(4); return true`);
+  const source = await p.$('[data-offer="F"]'), arm = await p.$('[data-container=\'[0,"body"]\']');
+  const from = await source.clickablePoint(), to = await arm.clickablePoint();
+  await p.touchscreen.touchStart(from.x,from.y);
+  await p.touchscreen.touchMove(to.x,to.y);
+  await p.touchscreen.touchEnd();
+  C.workshopTouchDrag = await read(`return R.panel.getPrograms().rabbit[0].body.join()==='F'`);
+  await p.setViewport({width:360,height:640,isMobile:true,hasTouch:true});
+  await p.waitForFunction(() => window.__g?.room?.panel);
+  C.workshopRotate = await read(`return getComputedStyle(document.querySelector('#rotate')).display==='flex' && R.cellFromPointer(180,320)===null`);
+  await p.setViewport({width:812,height:375});
+  await p.waitForFunction(() => window.__g?.room?.panel);
+  await p.evaluate(() => localStorage.setItem('fc-quest-code',JSON.stringify([{best:{0:3,1:3,2:3,3:3}}])));
+  const fill = `const solve = () => {
+    const q = (selector) => document.querySelector(selector);
+    const offer = (robot,c) => q('[data-owner="'+robot+'"] [data-offer="'+c+'"]').click();
+    const slot = (robot,at) => [...document.querySelectorAll('[data-owner="'+robot+'"] [data-container]')]
+      .find(e=>e.dataset.container===JSON.stringify(at)).click();
+    const tile = (robot,at) => [...document.querySelectorAll('[data-robot="'+robot+'"][data-at]')]
+      .find(e=>e.dataset.at===JSON.stringify(at));
+    if(R.lv.id==='a3'){offer('rabbit','R');return;}
+    if(R.lv.id==='a5'){tile('rabbit',[1]).click();offer('rabbit','L');return;}
+    for(const robot of ['rabbit','turtle']){
+      if(R.lv.lockedRails?.[robot]) continue;
+      const before=R.panel.getPrograms()[robot];
+      for(let i=before.length-1;i>=0;i--){
+        const b=tile(robot,[i]); if(!b.disabled) b.click();
+      }
+      const insert=(list,at,skip=0)=>list.forEach((c,i)=>{
+        if(i<skip)return;
+        slot(robot,at);
+        if(typeof c==='string'){offer(robot,c);return;}
+        const id=c.loop?'loop':c.if?'if':'ifElse';
+        offer(robot,id);
+        const address=[...at,i];
+        if(c.loop){
+          let counter = tile(robot,address).nextElementSibling;
+          while (Number(counter.textContent.slice(1))!==c.loop){
+            counter.click(); counter = tile(robot,address).nextElementSibling;
+          }
+        }
+        for(const arm of c.ifElse?['then','else']:['body']) insert(c[arm],[...address,arm]);
+      });
+      insert(R.lv.solution[robot],[],R.lv.lockedTiles?.[robot]?.length??0);
+    }
+  }; const finish=()=>{ R.startRun(); R.stepRun(90); R.showWinCard(false); }; `;
+  for (const band of ['a','b','c']){
+    await boot(band);
+    C['workshopProgress'+band] = await read(fill+`const rows=[];
+      for(let i=0;i<5;i++){
+        const id=R.lv.id; solve(); finish(); const result=R.state.result, card=document.querySelector('dialog[open] .resultCardPrimary'), more=!!document.querySelector('dialog[open] .resultCardBack');
+        rows.push(id==='${band}'+(i+1) && result?.passed && result.stars===2 && !!card && more===(i<4));
+        if(i<4) card.click();
+      }
+      return rows.every(Boolean) && R.state.index===4`);
+    await boot(band);
+    C['workshopResume'+band] = await read(`return R.state.index===4 && R.state.result?.passed && !document.querySelector('dialog[open] .resultCardBack')`);
+  }
+  await boot('a');
+  C.workshopPrediction = await read(fill+`R.startLevel(0); solve();
+    const canvas=g.canvas, pos=(x,z)=>{ const V=g.camera.position.constructor, q=new V(x,0,z).project(g.camera);
+      canvas.dispatchEvent(new MouseEvent('click',{clientX:(q.x+1)*innerWidth/2,clientY:(1-q.y)*innerHeight/2,bubbles:true})); };
+    document.querySelector('#cdPredict').click();
+    pos(1,1); document.querySelector('[data-select=turtle]').click(); pos(2,2);
+    const prior=JSON.stringify(R.guesses); pos(-20,-20); const kept=JSON.stringify(R.guesses)===prior;
+    R.startRun(); R.stepRun(90);
+    return kept && R.state.result.stars===3 &&
+      /turbot-7\.webp$/.test(document.querySelector('.cdDialogue[data-owner=turtle] img')?.src||'')`);
+  await boot('c');
+  C.workshopOfferSelectsPredictionOwner = await read(`R.startLevel(0);
+    document.querySelector('[data-owner=turtle] [data-offer=PUSH]').click();
+    document.querySelector('#cdPredict').click();
+    const p=new g.camera.position.constructor(4,0,4).project(g.camera);
+    g.canvas.dispatchEvent(new MouseEvent('click',{clientX:(p.x+1)*innerWidth/2,clientY:(1-p.y)*innerHeight/2}));
+    return R.guesses.turtle?.join()==='4,4' && !R.guesses.rabbit`);
+  if (CODESHOT) await p.screenshot({path:CODESHOT,type:'jpeg',quality:88});
+  C.workshopSurvivesHistoryCache = await read(`dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+    return !!document.querySelector('#cdWrap') && !R.destroyed`);
+  await p.close();
+}
+await workshopChecks();
+
+if (!process.env.WORKSHOP_ONLY){
 // ---- band b, level 1 ----
 const p = await open(BASE + 'game.html?room=blueprint&debug&fresh&band=b');
 C.roomLoads = await run(p, `return R.id==='blueprint' && !!R.quest && R.band==='b' && R.state.index===0 && R.bp.cells.length>0 && R.guides.length===R.bp.cells.length`);
@@ -131,80 +312,8 @@ C.escapeWalkBetweenPlates = await run(ew, `const P=g.player.body, plate=id=>R.pl
 const eh = await open(BASE + 'game.html?room=escape&debug&fresh&band=b');
 C.escapeHintLadder = await run(eh, `${ESCH} const bad=R.pz.plates.find(p=>!R.pz.answer.includes(p.id)); const steps=[]; for(let i=0;i<3;i++){ await off(); await stand(plate(bad.id)); steps.push(R.pulse.length); } return steps[0]===0 && steps[1]===2 && steps[2]===1 && R.quest.level.tries===3`);
 
-// ---- code room ----
-// helpers inside the page: feed a program through the panel like a child would (DOM clicks on the tiles), run it, wait for the run to end.
-// codeStepMs is turned down for the test (the room reads TUNING at run time).
-const CDH = `const T=(await import('./engine/data/tuning.js')).TUNING; T.quest.codeStepMs=70; const click=sel=>{ const e=document.querySelector(sel); if(!e) throw new Error('no '+sel); e.click(); };
- const cmd=c=>click('#cdPal [data-cmd="'+c+'"]'); const cnt=at=>"[data-count='"+JSON.stringify(at)+"']";
- const enter=async(list,cont)=>{ for(let i=0;i<list.length;i++){ const c=list[i], at=[...cont,i]; if(typeof c==='string') cmd(c);
-   else if(c.loop!==undefined){ cmd('LOOP'); let n=0; while(document.querySelector(cnt(at)).textContent!=='\\u00d7'+c.loop && n++<12) click(cnt(at)); await enter(c.body,[...at,'body']); click("[data-ghost='"+JSON.stringify(cont)+"']"); }
-   else { cmd('IF'); await enter(c.then||[],[...at,'then']); click("[data-section='"+JSON.stringify([...at,'else'])+"']"); await enter(c.else||[],[...at,'else']); click("[data-ghost='"+JSON.stringify(cont)+"']"); } } };
- const runIt=async()=>{ document.getElementById('cdRun').click(); const t0=Date.now(); while((R.state.running||R.run) && Date.now()-t0<25000) await wait(60); await wait(120); };
- const solve=async()=>{ R.panel.clear(); await enter(R.lv.solution,[]); await runIt(); };
- const tiles=()=>[...document.querySelectorAll('#cdStrip .cdT:not(.ghost)')];`;
-// the older sections left many pages open and rendering: blank them, then drive every code room test through ONE page that is reloaded per band (the game loop runs slowly with many pages)
-for (const pg of await b.pages()) await pg.goto('about:blank').catch(() => {});
 const go = async (p, url, vp = { width: 1180, height: 620, deviceScaleFactor: 1.5 }) => { await p.setViewport(vp); await p.goto(url, { waitUntil: 'networkidle0', timeout: 90000 }); await W(3500); return p; };
-const cb = await open(BASE + 'game.html?room=code&debug&fresh&band=b'), cp = cb;
-C.codeRoomLoads = await run(cb, `return R.id==='code' && !!R.quest && R.band==='b' && R.state.index===0 && R.lv.band==='b' && !!R.panel && (()=>{ let n=0; R.robot.root.traverse(o=>{ if(o.isMesh) n++; }); return n>=12; })() && R.robot.root.getObjectByProperty('isSkinnedMesh',true)===undefined && !!document.getElementById('cdPal') && !!document.getElementById('cdProg') && R.flag.visible && Math.abs(g.cam.yaw-Math.PI)<1e-6`);
-C.codePaletteByBand = await run(cb, `const ids=[...document.querySelectorAll('#cdPal [data-cmd]')].map(e=>e.dataset.cmd); return ids.join()==='F,L,R,PLACE,DIG,LOOP'`);
-C.codePaletteAndProgramDistinct = await run(cb, `const pal=document.getElementById('cdPal'), prog=document.getElementById('cdProg'); const bg=e=>getComputedStyle(e).backgroundColor; const lum=c=>{ const m=c.match(/\\d+/g).map(Number); return (m[0]*299+m[1]*587+m[2]*114)/1000; };
-  return !!pal.querySelector('.cdBadge svg') && !!prog.querySelector('.cdBadge svg') && pal.querySelector('.cdBadge').innerHTML!==prog.querySelector('.cdBadge').innerHTML && bg(pal)!==bg(prog) && lum(bg(prog))<lum(bg(pal))-80`);
-C.codeTilesBigAndReadable = await run(cb, `const all=[...document.querySelectorAll('#cdPal .cdT, #cdRun, #cdReset, #cdStrip .cdT')]; const ok=all.every(e=>{ const r=e.getBoundingClientRect(); return r.width>=56 && r.height>=56; }); const ic=[...document.querySelectorAll('#cdPal .ic')].every(e=>e.getBoundingClientRect().width>=20); const fs=parseFloat(getComputedStyle(document.getElementById('cdCount')).fontSize)>=20; return ok && ic && fs`);
-C.codeTapAddsAndRemoves = await run(cb, `${CDH} R.panel.clear(); cmd('F'); cmd('R'); cmd('F'); const a=JSON.stringify(R.panel.getProgram()); tiles()[0].click(); const b=JSON.stringify(R.panel.getProgram()); return a==='["F","R","F"]' && b==='["R","F"]' && document.getElementById('cdCount').textContent==='2/'+R.lv.maxCmds`);
-C.codeLoopCountCycles = await run(cb, `${CDH} R.panel.clear(); cmd('LOOP'); const at=[0], seen=[]; for(let i=0;i<9;i++){ seen.push(document.querySelector(cnt(at)).textContent); click(cnt(at)); } return seen.join()==='×2,×3,×4,×5,×6,×7,×8,×9,×2' && R.panel.getProgram()[0].loop===3`);
-C.codeProgramCapped = await run(cb, `${CDH} R.panel.clear(); for(let i=0;i<R.lv.maxCmds+3;i++) cmd('F'); return R.panel.getProgram().length===R.lv.maxCmds && document.getElementById('cdCount').textContent===R.lv.maxCmds+'/'+R.lv.maxCmds && document.getElementById('cdRun').classList.contains('full')`);
-C.codeEmptyRunDoesNothing = await run(cb, `${CDH} R.panel.clear(); document.getElementById('cdRun').click(); await wait(200); return !R.run && R.quest.level.tries===0 && !R.state.running`);
-// the bumping program: three F then a fourth that walks off the north edge. The ladder climbs replay -> highlight -> show and never finishes the level.
-C.codeBumpHintLadder = await run(cb, `${CDH} const L=R.quest.level, steps=[], pre=Object.keys(R.state).length; for(let k=0;k<3;k++){ R.panel.clear(); for(const c of ['F','F','F','F']) cmd(c); await runIt(); steps.push([R.lastHint, document.querySelectorAll('#cdStrip .cdT.bad').length, document.querySelectorAll('#cdStrip .cdT.hintg, #cdPal .cdT.hintp').length, R.pulses.length]); }
-  return steps[0][0]==='replay' && steps[1][0]==='highlight2' && steps[1][1]===1 && steps[2][0]==='show' && steps[2][2]>=2 && steps.every(x=>x[3]>=1) && L.tries===3 && L.value===0 && !L.done && R.state.done===false && R.state.stars===0`);
-C.codeHintCmdAppends = await run(cb, `${CDH} const g2=document.querySelector('#cdStrip .ghost.hintg'); if(!g2) return false; const n=R.panel.getProgram().length, c=g2.dataset.cmd; g2.click(); const p=R.panel.getProgram(); return p.length===n+1 && p[p.length-1]===c`);
-C.codeResetRestores = await run(cb, `${CDH} R.panel.clear(); cmd('PLACE'); await runIt(); const X=5+R.lv.start.x, Z=6+R.lv.start.z-1; const built=W.get(X,3,Z)===BL.brick; document.getElementById('cdReset').click(); await wait(100); const gone=W.get(X,3,Z)===0; return built && gone && R.panel.getProgram().length===0 && R.rs.x===R.lv.start.x && R.rs.z===R.lv.start.z && !R.state.done`);
-C.codeBandBAllLevels = await run(cb, `${CDH} const out=[]; for(const l of [0,1,2,3]){ R.startLevel(l); await wait(250); await solve(); out.push(R.state.done && R.state.stars>=2); } return out.every(Boolean)`);
-C.codeHostNamedInTextOnly = await run(cp, `return R.words.en.cd_intro.includes('Bolt the pangolin inventor') && R.words.th.cd_intro.includes('โบลต์ (ตัวนิ่มนักประดิษฐ์)') && !R.robot.root.getObjectByProperty('isSkinnedMesh',true)`);
-// the robot really places and digs: a river cell fills with a brick, a wall cell becomes air
-const ca = await go(cp, BASE + 'game.html?room=code&debug&fresh&band=a');
-C.codeBandAPalette = await run(ca, `const ids=[...document.querySelectorAll('#cdPal [data-cmd]')].map(e=>e.dataset.cmd); const txt=[...document.querySelectorAll('#cdPal button')].map(e=>e.textContent).join('').trim(); return ids.join()==='F,L,R,PLACE,DIG' && txt==='' && !document.querySelector('#cdPal [data-cmd="LOOP"]')`);
-C.codeBandAPipsNotNumbers = await run(ca, `${CDH} R.panel.clear(); const n0=document.querySelectorAll('#cdPips i').length, f0=document.querySelectorAll('#cdPips i.f').length; cmd('F'); cmd('R'); const f2=document.querySelectorAll('#cdPips i.f').length; return n0===R.lv.maxCmds && f0===0 && f2===2 && !document.getElementById('cdCount') && document.getElementById('cdRun').textContent.trim()===''`);
-C.codeSolutionCompletes = await run(ca, `${CDH} const L=R.quest.level; await solve(); return R.state.done===true && R.state.stars>=2 && L.done===true && L.value===1 && L.tries===0 && R.state.result.stars>=2`);
-C.codePlacesRealBlock = await run(ca, `${CDH} await wait(4600); R.startLevel(1); await wait(200); const [gx,gz]=[2,1], X=5+gx, Z=6+gz, before=W.get(X,2,Z); const hadWater=R.water.size>0; await solve(); return before===0 && hadWater && W.get(X,2,Z)===BL.brick && !R.water.has(gx+','+gz) && R.water.size===3 && R.state.done===true`);
-C.codeDigsRealWall = await run(ca, `${CDH} R.startLevel(2); await wait(200); const X=5, Z=6+1, before=W.get(X,3,Z); await solve(); return before===BL.stone && W.get(X,3,Z)===0 && R.state.done===true && R.state.stars>=2`);
-C.codeBumpIntoWallNoFinish = await run(ca, `${CDH} R.startLevel(2); await wait(200); const L=R.quest.level; R.panel.clear(); cmd('F'); cmd('F'); cmd('F'); await runIt(); return R.state.done===false && L.tries===1 && L.value===0 && R.lastHint==='replay' && W.get(5,3,7)===BL.stone && R.pulses.length>=1`);
-C.codeSecretBoltThirdStar = await run(ca, `${CDH} R.startLevel(0); await wait(200); const sec=R.lv.secret; R.panel.clear(); for(const c of ['R','F','L','F','F','R','F','F']) cmd(c); const vis0=R.bolt.visible; await runIt(); return JSON.stringify(sec)==='[1,3]' && vis0 && R.secret===true && R.state.done===true && R.state.stars===3`);
-C.codeFreeLevel = await run(ca, `${CDH} R.startLevel(3); await wait(200); if(!R.free || R.lv.goal) return false; R.panel.clear(); for(const c of ['PLACE','R','F','PLACE','L','PLACE']) cmd(c); await runIt(); const short=R.state.done===false && R.quest.level.tries===1; R.panel.clear(); await enter(R.lv.solution,[]); await runIt(); return short && R.state.done===true`);
-C.codeBandAAllLevels = await run(ca, `${CDH} const out=[]; for(const l of [0,1,2,3]){ R.startLevel(l); await wait(250); await solve(); out.push(R.state.done); } return out.every(Boolean)`);
-C.codeBandBlocksLoopBandA = await run(ca, `return !document.querySelector('#cdPal [data-cmd="LOOP"]') && !document.querySelector('#cdPal [data-cmd="IF"]')`);
-// band c: if blocked; every level of every band solves through the panel
-const cc = await go(cp, BASE + 'game.html?room=code&debug&fresh&band=c');
-C.codeBandCPalette = await run(cc, `const ids=[...document.querySelectorAll('#cdPal [data-cmd]')].map(e=>e.dataset.cmd); return ids.join()==='F,L,R,PLACE,DIG,LOOP,IF'`);
-C.codeBandCIfBlocked = await run(cc, `${CDH} const out=[]; for(const l of [0,1,2,3]){ R.startLevel(l); await wait(250); await solve(); out.push(R.state.done); } return out.every(Boolean)`);
-C.codeNextLevelLoads = await run(cc, `${CDH} R.startLevel(0); await wait(200); await solve(); await wait(4700); return R.state.index===1 && !R.state.done && R.panel.getProgram().length===0 && R.lv.index===1`);
-if (CODESHOT){
-  await go(cp, BASE + 'game.html?room=code&debug&fresh&band=b'); await run(cp, `${CDH} R.panel.clear(); await enter(R.lv.solution,[]); T.quest.codeStepMs=800; document.getElementById('cdRun').click(); await wait(3700); return true`);
-  await cp.screenshot({ path: CODESHOT, type: 'jpeg', quality: 88 });
-  await go(cp, BASE + 'game.html?room=code&debug&fresh&band=a'); await W(1200); await cp.screenshot({ path: CODESHOT.replace(/\.jpg$/, '-a.jpg'), type: 'jpeg', quality: 88 });
-  await go(cp, BASE + 'game.html?room=code&debug&fresh&band=c', { width: 812, height: 375, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await W(1200); await cp.screenshot({ path: CODESHOT.replace(/\.jpg$/, '-phone.jpg'), type: 'jpeg', quality: 88 });
-}
-// framing: the board corners, the robot and the flag are on screen and clear of every HUD button and of the command panels, at phone and landscape size, level 1 of each band
-const CFRAME = `const cam=g.camera, V=cam.position.constructor; const ndc=(x,y,z)=>{ const v=new V(x,y,z).project(cam); return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]; };
-  const hud=[...document.querySelectorAll('#who,#stars,#gear,#bView,#bar,#joy,#act .btn,#hearts,#stam,#togChip,#hint,#cdPal,#cdProg,#cdRun,#cdReset')].map(e=>e.getBoundingClientRect()).filter(q=>q.width>0&&q.height>0);
-  const clear=([x,y])=>x>8&&x<innerWidth-8&&y>8&&y<innerHeight-8 && !hud.some(q=>x>q.left-4&&x<q.right+4&&y>q.top-4&&y<q.bottom+4);
-  const c0=R.wp(0,0), pts=[]; for(const [dx,dz] of [[-.5,-.5],[4.5,-.5],[-.5,3.5],[4.5,3.5]]) pts.push(ndc(c0.x+dx,c0.y,c0.z+dz)); const rp=R.robot.root.position, f=R.flag.position;
-  pts.push(ndc(rp.x,rp.y+.9,rp.z), ndc(rp.x,rp.y,rp.z), ndc(f.x,f.y+1.15,f.z), ndc(f.x,f.y,f.z));
-  const mine=['cdPal','cdProg','cdRun','cdReset'].map(i=>document.getElementById(i).getBoundingClientRect()), hit=(a,b)=>!(a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom);
-  const others=[...document.querySelectorAll('#who,#stars,#gear,#bView,#bar,#joy,#act .btn,#hearts,#stam,#togChip,#hint')].map(e=>e.getBoundingClientRect()).filter(q=>q.width>0&&q.height>0);
-  const panelsClear=!mine.some(m=>others.some(o=>hit(m,o))); const bad=pts.filter(q=>!clear(q)); const boardW=Math.abs(pts[3][0]-pts[2][0]); window.__bad=JSON.stringify({bad,panelsClear,boardW,fitted:R.fitted,level:R.layoutLevel}); return bad.length===0 && panelsClear && R.fitted===true && boardW>=120;`;      // 120: the smallest the board gets (640x360 with the panels at their tightest), still a readable 24px per cell
-const PH = (w, h) => ({ width: w, height: h, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-for (const [name, vp] of [['Landscape', undefined], ['Phone360', PH(640, 360)], ['Phone390', PH(844, 390)], ['ShortLandscape', { width: 812, height: 375, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]])
-  for (const band of ['a', 'b', 'c']){
-    await go(cp, BASE + `game.html?room=code&debug&fresh&band=${band}`, vp); await W(1500);
-    C['codeFramed' + name + band.toUpperCase()] = await run(cp, `${CFRAME}`); if (!C['codeFramed' + name + band.toUpperCase()]) console.log('code frame', name, band, await cp.evaluate(() => window.__bad));
-    if (name === 'ShortLandscape' && band === 'a') C.codeShortLandscapeTiles = await run(cp, `const w=document.querySelector('#cdPal .cdT').getBoundingClientRect().width; return w>=48 && R.fitted===true`);       // the largest tile that fits, not the smallest
-    if (name.startsWith('Phone') && band === 'c') C['codeGhostGlowVisible' + name] = await run(cp, `const gh=document.querySelector('#cdStrip .ghost.cur'), sp=document.getElementById('cdStrip').getBoundingClientRect(); return gh.getBoundingClientRect().left-sp.left>=7 && gh.getBoundingClientRect().top-sp.top>=4`);
-  }
-// a long program in the phone panel must not move the panels (the board stays framed): fill a band a program to the cap and check the panels have not grown over the board
-C.codePhonePanelStable = await run(cp, `const top0=document.getElementById('cdWrap').getBoundingClientRect().top; for(let i=0;i<R.lv.maxCmds;i++) document.querySelector('#cdPal [data-cmd="F"]').click(); await wait(100); const top1=document.getElementById('cdWrap').getBoundingClientRect().top; return Math.abs(top0-top1)<1`);
-
+const cp = await b.newPage();
 // ---- obby room ----
 // helpers inside the page: stand a pad's centre / the landing / the shore (the smoke test sets the body position, as the brief allows; one test WALKS)
 const OBH = `const P=g.player.body, T=(await import('./engine/data/tuning.js')).TUNING; const place=async(x,z)=>{P.x=x;P.z=z;P.y=1.05;P.vy=0;await wait(230);};
@@ -311,7 +420,7 @@ if (OBBYSHOT){
 }
 
 // ---- Task 7: camera rule per band, first person off, band chip clear of the HUD, band switch rebuilds ----
-const ROOMS = ['blueprint', 'dig', 'escape', 'code', 'obby'];
+const ROOMS = ['blueprint', 'dig', 'escape', 'obby'];
 const url = (room, band) => BASE + `game.html?room=${room}&debug&fresh&band=${band}`;
 // something of the old level a switch must wipe (where the room's own level start clears it)
 const MESS = { blueprint: `W.set(R.ox,R.oy,R.oz,BL.planks); W.set(R.ox+5,R.oy+6,R.oz+7,BL.brick);`, dig: `W.set(R.sx+3,R.Y0+1,R.sz+1,BL.planks);`, escape: ``, code: ``, obby: `W.set(10,4,10,BL.planks);` };
@@ -426,10 +535,7 @@ C.digRespawnOnSlab = await run(cp, `const P=g.player.body; P.x=W.wx(15); P.z=W.w
 C.digBandASpeaksEnglishWord = await run(cp, `const { i18n } = await import('./engine/core/i18n.js'); const sp=window.speechSynthesis; if(!sp||!window.SpeechSynthesisUtterance) return true; const said=[], o=sp.speak, ov=sp.getVoices; sp.speak=u=>said.push([u.text,u.lang]); sp.getVoices=()=>[];
   const lang=i18n.lang; i18n.set('th'); R.speak(R.task.goalText.th); const th=said.splice(0); sp.getVoices=()=>[{lang:'th-TH'}]; R.speak(R.task.goalText.th); const noEn=said.splice(0); sp.speak=o; sp.getVoices=ov; i18n.set(lang);
   return th.length===2 && th[0][1]==='th-TH' && th[1][1]==='en-US' && th[1][0]===R.task.word && noEn.length===1 && noEn[0][1]==='th-TH'`);
-// the admin's tuning reaches the rooms at level start: band b's free code level asks for TUNING.quest.codeFreeB blocks (goal text too)
-await go(cp, url('code', 'b'));
-C.codeFreeBFromTuning = await run(cp, `const { TUNING } = await import('./engine/data/tuning.js'); const old=TUNING.quest.codeFreeB; TUNING.quest.codeFreeB=7; R.startLevel(3); await wait(200);
-  const ok=R.free && R.lv.need.count===7 && /7/.test(R.lv.goalText.th) && /7/.test(R.lv.goalText.en) && !/5/.test(R.lv.goalText.en); TUNING.quest.codeFreeB=old; R.startLevel(3); await wait(200); return ok && R.lv.need.count===old`);
+}
 C.noPageErrors = errs.length === 0;
 let ok = 0; for (const [k, v] of Object.entries(C)){ console.log((v ? 'PASS ' : 'FAIL ') + k); if (v) ok++; }
 if (errs.length) console.log(errs.slice(0, 8).join('\n'));

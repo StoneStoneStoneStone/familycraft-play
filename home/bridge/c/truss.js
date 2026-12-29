@@ -158,6 +158,12 @@ function liftFor(job, build, path, materials, angle) {
   const raised = { x: b.x * Math.cos(radians), y: b.x * Math.sin(radians) };
   const laneCentre = (job.lane[0] + job.lane[1]) / 2;
   if (raised.x >= laneCentre && raised.y * laneCentre / raised.x < job.hinge.clearance) return null;
+  // Only the leaf (the first road) swings up. Any other stiff member on its moving end, besides the road it rests on,
+  // locks it; so does a second rope that would have to stretch as the end rises.
+  const next = path[1] && path[1].beam;
+  const lock = build.beams.find(e => e !== beam && e !== next && e !== rope && [e.a, e.b].includes(b.id) &&
+    (e.mat !== 'rope' || ((o) => distance(raised, o) > distance(b, o) + 1e-6)(jointOf(build, e.a === b.id ? e.b : e.a))));
+  if (lock) return { locked: lock.id };
   const lever = tower.y * raised.x / distance(tower, raised);
   const tension = (materials.road.w * beam.length * raised.x / 2) / lever;
   return lever > TOL && tension <= materials.rope.T ? { beam: beam.id, rope: rope.id, tower, angle, tension } : null;
@@ -200,7 +206,9 @@ export function evaluate(job, build) {
   for (const beam of build.beams) {
     if (laneBlocks(job, jointOf(build, beam.a), jointOf(build, beam.b))) return fail('boat', beam.id);
   }
-  result.lift = liftFor(job, build, path, materials, cfg.c.liftAngle);
+  const lift = liftFor(job, build, path, materials, cfg.c.liftAngle);
+  if (lift && lift.locked) return fail('hinge', lift.locked, 0, 0, { locked: true });
+  result.lift = lift;
   if (job.hinge && !result.lift) return fail('hinge', path[0].beam.id);
   const weight = cfg.ball[job.ball].w;
   // Axial forces are linear between road endpoints while the cable set holds.

@@ -14,7 +14,8 @@ const browser = {
   '../core/core.js': 'export const store = {}, angDiff = (a,b) => b-a;',
   './critter-models.js': 'export const critterModel = null, upgrade = null;',
   '../fx/materials.js': 'export const clay = null, shadowAll = null;',
-  './character.js': 'export const heldMesh = null;'
+  './character.js': 'export const heldMesh = null;',
+  './hunters.js': 'export const HunterMethods = {}, NIGHTBONE = { hp: 6, speed: 1, dmg: 1 }, nightNow = () => ({ name: "off" });'
 };
 const hooks = registerHooks({ resolve(spec, ctx, next){
   return Object.hasOwn(browser, spec) ? { url: 'data:text/javascript,' + encodeURIComponent(browser[spec]), shortCircuit: true } : next(spec, ctx);

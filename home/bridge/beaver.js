@@ -15,7 +15,8 @@ const CSS = `
 #bBeaver.show{display:block}
 #bBeaver.big.show{pointer-events:auto;touch-action:manipulation}
 @media (orientation:portrait){#bBeaver.show{display:none}}
-#bBeaver .bTalkShade{position:absolute;inset:0;background:rgba(40,20,5,.25);backdrop-filter:blur(6px);animation:bTalkFade .18s both}
+#bBeaver .bTalkShade{position:absolute;inset:0;background:rgba(40,20,5,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:bTalkFade .3s ease-out both;transition:opacity .35s ease-out}
+#bBeaver.big.finished .bTalkShade{opacity:0}
 #bBeaver:not(.big) .bTalkShade{display:none}
 #bBeaver .bTalkBust{position:absolute;left:var(--talk-left,12px);bottom:var(--talk-bottom,0px);height:min(30vh,145px);aspect-ratio:509/720}
 #bBeaver .bTalkBust img{position:absolute;inset:0;width:100%;height:100%}
@@ -27,8 +28,8 @@ const CSS = `
 #bBeaver .bTalkText{margin:0;padding:4px 0;font:700 clamp(18px,2.3vw,20px)/1.35 var(--fc-font-body,Prompt,sans-serif);text-wrap:balance;overflow-wrap:anywhere}
 #bBeaver .bTalkName{position:absolute;left:12px;top:-15px;background:#F2A33A;border:2px solid #3A1F08;border-radius:8px;padding:1px 8px;font-size:16px;font-weight:700;line-height:1.35}
 #bBeaver .bTalkCue{display:none;text-align:right;color:#754920;font-size:16px;line-height:1.35}
-#bBeaver.big .bTalkCue{display:block;visibility:hidden;position:absolute;right:16px;bottom:12px}
-#bBeaver.big.finished .bTalkCue{visibility:visible;animation:bTalkCue .9s infinite ease-in-out}
+#bBeaver.big .bTalkCue{display:block;position:absolute;right:16px;bottom:12px}
+#bBeaver.big.finished .bTalkCue{animation:bTalkCue .9s infinite ease-in-out}
 #bBeaver.big .bTalkBust{left:clamp(12px,12vw,180px);bottom:0;height:min(57vh,460px);animation:bTalkRise .22s ease-out both}
 #bBeaver.big .bTalkFrame{left:calc(clamp(12px,12vw,180px) + min(40vh,325px) - 8px);bottom:14px;width:min(55vw,680px);padding:8px;border-radius:14px;animation:bTalkFade .18s both}
 #bBeaver.big .bTalkPaper{display:flex;flex-direction:column;justify-content:center;min-height:min(22vh,150px);box-sizing:border-box;padding:16px 16px 22px}
@@ -101,7 +102,7 @@ export function createBeaver({ root, lang, scene, safeRect, sfx = null, band = '
     stopVoice();
     finished = true;
     card.classList.add('finished');
-    timer = setTimeout(next, cur.big ? 2500 : 600);
+    timer = setTimeout(next, cur.big ? 1200 : 600);
   }
   function voice(id) {
     const text = LINES[id][lang];
@@ -134,9 +135,11 @@ export function createBeaver({ root, lang, scene, safeRect, sfx = null, band = '
     a.addEventListener('waiting', () => { if (audio === a) talking(false); });
     a.addEventListener('ended', () => { if (audio === a) finish(); });
     a.addEventListener('error', () => { if (audio === a) finish(); });
+    timer = setTimeout(() => { if (audio === a) finish(); }, estimate * 1.5 + 3000);
     a.play().catch(error => {
       if (audio !== a) return;
       pendingActivation = error.name === 'NotAllowedError';
+      clearTimeout(timer);
       timer = setTimeout(finish, estimate);
     });
   }
@@ -146,6 +149,7 @@ export function createBeaver({ root, lang, scene, safeRect, sfx = null, band = '
     cur = line;
     last = line.base;
     finished = false;
+    if (line.big && !card.classList.contains('show')) sfx?.play?.('dialog-open');
     card.classList.toggle('big', line.big);
     card.classList.remove('finished');
     words.textContent = LINES[line.id][lang];
@@ -154,11 +158,18 @@ export function createBeaver({ root, lang, scene, safeRect, sfx = null, band = '
   }
   function say(base, { queue: enqueue = false, big, onClose } = {}) {
     const id = band !== 'a' && LINES[band + '-' + base] ? band + '-' + base : base;
-    if (!LINES[id]) return;
+    if (!LINES[id]) { onClose?.(); return; }
     const line = { id, base, big: big ?? BIG_LINE.test(id), onClose };
     if (enqueue && cur) { queue.push(line); return; }
-    queue = [];
+    const dropped = dropAll();
     show(line);
+    for (const done of dropped) done();
+  }
+  function dropAll() {
+    const dropped = [cur, ...queue].map(line => line?.onClose).filter(Boolean);
+    if (cur) cur.onClose = null;
+    queue = [];
+    return dropped;
   }
   function replay() {
     if (last) say(last, { big: true });
@@ -207,7 +218,7 @@ export function createBeaver({ root, lang, scene, safeRect, sfx = null, band = '
 
   return {
     say, replay, relayout,
-    stop() { queue = []; next(); },
+    stop() { const dropped = queue.map(line => line.onClose).filter(Boolean); queue = []; next(); for (const done of dropped) done(); },
     skip: next,
     get muted() { return muted; },
     setMuted(on) {

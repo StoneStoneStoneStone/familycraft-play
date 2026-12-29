@@ -13,9 +13,12 @@ import { BLOCK } from '../world/voxel.js';
 
 import { applyDef, mobStats, rollDodge } from '../data/gear.js';
 import { TUNING, gearMobDefaults } from '../data/tuning.js';
+import { HunterMethods, NIGHTBONE, nightNow } from './hunters.js';
+import { nearest } from './night.js';
 export class Drops {
   constructor(game){ this.g = game; this.list = []; }
-  spawn(id, x, y, z, { pop = true, n = 1, uid, remote = false, hop = 1 } = {}){   // hop: rare loot jumps higher (TUNING.juice.rareHop)
+  spawn(id, x, y, z, { pop = true, n = 1, uid, remote = false, hop = 1, to, wait = .35, roll = null } = {}){   // hop: rare loot jumps higher (TUNING.juice.rareHop); to: a player id, the only one who may take it;
+    // wait: seconds it lies free before any pull or magnet (default .35); roll: [kx, kz] = on first touching the ground it bounces once and rolls that way (shaken fruit)
     if (ALIAS[id]) id = ALIAS[id]; if (!ITEMS[id]) return null; const net = this.g.net; uid = uid || (net ? net.id : 'L') + (this.c = (this.c || 0) + 1);
     if (this.list.some(d => d.uid === uid)) return null;
     const m = heldMesh(id), it = ITEMS[id];
@@ -24,20 +27,34 @@ export class Drops {
       marker.position.y = .1; m.add(marker);
     }
     m.scale.setScalar(ITEMS[id].place !== undefined ? 1.1 : ITEMS[id].look !== undefined ? .8 : 1); m.position.set(x, y, z); this.g.scene.add(m);
-    const d = { uid, id, n, m, body: new Body({ x, y, z, r: .15, h: .3 }), age: 0, bob: Math.random() * 6 };
+    const d = { uid, id, n, m, body: new Body({ x, y, z, r: .15, h: .3 }), age: 0, bob: Math.random() * 6, to: typeof to === 'string' && to ? to : null, wait: Number.isFinite(wait) ? Math.max(0, Math.min(3, wait)) : .35 };
     if (pop && !remote){ d.body.vy = 4 * hop; d.body.kx = (Math.random() - .5) * 2; d.body.kz = (Math.random() - .5) * 2; }
-    this.list.push(d); if (!remote && net && net.on) net.send({ k: 'drop', uid, id, n, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2) }); return d;
+    if (roll) d.roll = roll;
+    const hold = d.to && d.to === net?.id && this.g.player?.pickHoldsAt?.(x, z); if (hold){ d.holdT = hold; m.visible = false; }   /* produce from my own hand pull: unseen while the plant is in his hands, then it goes in from there (player.pickHold) */
+    this.list.push(d); if (!remote && net && net.on) net.send({ k: 'drop', uid, id, n, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), ...(d.to && { to: d.to }), ...(d.wait !== .35 && { w: d.wait }), ...(roll && { kx: +roll[0].toFixed(2), kz: +roll[1].toFixed(2) }) }); return d;
   }
   remove(uid){ const k = this.list.findIndex(d => d.uid === uid); if (k >= 0){ this.g.scene.remove(this.list[k].m); this.list.splice(k, 1); } }
   clear(){ this.list.forEach(d => this.g.scene.remove(d.m)); this.list = []; }
+  // an addressed drop (crop harvest 2026-12-16: produce flies to whoever reaped it) is pulled to that player from any distance and only
+  // they take it; one addressed to a player who has left, or who cannot take it (a full bag), goes back to normal after 3 s. Unaddressed drops keep the magnet range.
   update(dt, t){
-    const P = this.g.player.body;
+    const P = this.g.player.body, net = this.g.net, me = net ? net.id : '';
     for (let k = this.list.length - 1; k >= 0; k--){
-      const d = this.list[k]; d.age += dt; d.body.step(this.g.world, dt, 14);
-      const dx = P.x - d.body.x, dz = P.z - d.body.z, dist = Math.hypot(dx, dz), dy = d.body.y - P.y;
-      if (d.age > .35 && dist < TUNING.pickup.magnet && dy > -1 && dy < 1.9){ d.pull = (d.pull || 0) + dt; const sp = 5 + d.pull * 22;
-        d.body.x += dx / dist * dt * sp; d.body.z += dz / dist * dt * sp; d.m.scale.setScalar((d.base = d.base || d.m.scale.x) * (d.pull < .09 ? 1 + d.pull / .09 * .45 : Math.max(.45, 1.45 - (d.pull - .09) * 3.2)));
-        if (dist < .55 && this.g.inv.add(d.id, d.n, true)){ this.g.scene.remove(d.m); this.list.splice(k, 1); this.g.pickup(d.id, d.n, d.m.position); if (this.g.net && this.g.net.on) this.g.net.send({ k: 'took', uid: d.uid }); continue; } }
+      const d = this.list[k];
+      if (d.holdT > 0){ d.holdT -= dt; const h = this.g.player.handsMid(new THREE.Vector3()); d.body.x = h.x; d.body.y = h.y - .2; d.body.z = h.z; d.body.vx = d.body.vy = d.body.vz = d.body.kx = d.body.kz = 0;
+        if (d.holdT > 0) continue; d.m.visible = true; d.age = Math.max(d.age, d.wait); }
+      d.age += dt; const vy0 = d.body.vy; d.body.step(this.g.world, dt, 14);
+      if (d.roll && d.body.ground && !d.pull){ d.body.vy = Math.max(1.5, -vy0 * .4); d.body.kx = d.roll[0]; d.body.kz = d.roll[1]; d.roll = null; d.landT = d.age; }   /* the first landing: one bounce, then it rolls */
+      const other = d.to && d.to !== me, far = other ? net?.remotes.get(d.to)?.pos : null; if (other && !far && d.age > 3) d.to = null;
+      const T = far || P, dx = T.x - d.body.x, dz = T.z - d.body.z, dist = Math.hypot(dx, dz) || 1e-6, dy = d.body.y - T.y, sent = !!d.to && (!other || !!far);
+      if (d.age > d.wait && (sent || (!d.to && dist < TUNING.pickup.magnet && dy > -1 && dy < 1.9))){ d.pull = (d.pull || 0) + dt; const sp = 5 + d.pull * 22;
+        const step = d.to ? Math.min(sp * dt, dist) : sp * dt;   /* an addressed one stops at its owner (another player's device takes it; mine waits there if my bag is full) */
+        d.body.x += dx / dist * step; d.body.z += dz / dist * step; d.m.scale.setScalar((d.base = d.base || d.m.scale.x) * (d.pull < .09 ? 1 + d.pull / .09 * .45 : Math.max(.45, 1.45 - (d.pull - .09) * 3.2)));
+        if (sent){ d.body.y += (T.y + .4 - d.body.y) * Math.min(1, dt * 6); d.body.vy = Math.max(d.body.vy, 0); }   /* addressed: rise to the player's height so walls and steps do not stop it */
+        if (!other && dist < .55 && Math.abs(dy) < 1.9){ const got = this.g.inv.add(d.id, d.n, true);
+          if (got === d.n){ this.g.scene.remove(d.m); this.list.splice(k, 1); this.g.pickup(d.id, got, d.m.position); if (net?.on) net.send({ k: 'took', uid: d.uid }); continue; }
+          if (got > 0){ d.n -= got; this.g.pickup(d.id, got, d.m.position); } }
+        if (d.to && dist < .55){ d.held = (d.held || 0) + dt; if (d.held > 3){ d.to = null; d.pull = 0; } } }   /* addressed but not taken at its owner (a full bag): after the same 3 s it becomes a normal drop (Task 1 review) */
       d.m.position.set(d.body.x, d.body.y + .12 + (d.body.ground ? Math.sin(t * 3 + d.bob) * .05 : 0), d.body.z); d.m.rotation.y += dt * 2.2;
     }
   }
@@ -49,6 +66,7 @@ export class Drops {
 // Critter kinds. Every critter is a soft block with a two-tone "drip" skin, big eyes and one small detail;
 // they differ by skin, detail and how they behave. sight = cells at which it notices you and gives chase.
 export const KINDS = {
+  nightbone: NIGHTBONE,   /* the skeleton night hunter (hunters.js) */
   bonelet: { ...gearMobDefaults('bonelet'),   /* real values come from TUNING.boss.minionHp / TUNING.bossFx.minionSpeed, set in tuning.js (reading TUNING here broke loading: circular import) */
     hop: true, drop: 'gel', r: .22, h: .37, respawn: 1e9, top: '#FFF8EC', base: '#F5E6D3', dark: '#F48B36', look: 'bonelet' },
   // meadow critters (home island)
@@ -59,6 +77,8 @@ export const KINDS = {
   moss:   { ...gearMobDefaults('moss'), hop: true,  drop: 'seeds', r: .28, h: .52, sight: 5, respawn: 20, roam: 8, top: '#5DAA3C', base: '#E9D7B0', dark: '#3E7A28', look: 'moss' },   /* moss cube with two leaves (reference sheet) */
   // the scarecrow in the corn field (island v6, owner 2026-12-09): a training dummy that takes hits, wobbles and never falls
   dummy:  { hp: 99, speed: 0, hop: false, drop: null, r: .4, h: 2.2, sight: 0, respawn: 1e9, roam: 0, dummy: true, top: '#E5484D', base: '#F5E6D3', dark: '#B57A4E', look: 'dummy' },
+  // the mine (floors 1-2): a lump of coal with oak wings that hops low and drops coal (design/mine/MINE-SPEC.md)
+  coalbat: { ...gearMobDefaults('coalbat'), hop: true, drop: 'coal_ore', r: .26, h: .48, sight: 5, respawn: 1e9, roam: 4, top: '#3A1F08', base: '#F5E6D3', dark: '#B57A4E', look: 'coalbat' },
   frost:  { ...gearMobDefaults('frost'), hop: true,  drop: 'gel',   r: .27, h: .50, sight: 5, respawn: 20, roam: 8, top: '#5ec8f0', base: '#f2fbff', dark: '#2b8fc0', look: 'frost' }   /* snow map: icy jelly with a snow cap */
 };
 const skinCache = {};
@@ -122,6 +142,7 @@ function scarecrow(){ const g = new THREE.Group(), inner = new THREE.Group(); g.
 // the owner's pick A (design/corn-field/scarecrow-pick-*.png), made 3D the proven way: local Hunyuan3D-2mv + paint (tools/gen3d_mv.py, paint3d.py)
 const SCARECROW_H = 2.25; let SCARECROW = null;
 function scarecrowModel(){ return SCARECROW || (SCARECROW = new Promise(res => new GLTFLoader().load(new URL('../../models/scarecrow.glb', import.meta.url).href, gl => res(gl.scene), undefined, () => res(null)))); }
+Object.defineProperty(NIGHTBONE, 'kind', { value: 'nightbone' });
 export class Mobs {
   constructor(game){ this.g = game; this.list = []; }
   // built from the part tables in critter-looks.js (designed in design/critters/critters-spec.md); beads, feelers, nubs and puffs wiggle
@@ -163,46 +184,47 @@ export class Mobs {
     g.userData.onUpgrade = () => { m.mad = undefined; };   // the sculpted model arrived: let the eyes re-apply day/night
     this.place(m); this.list.push(m); return m;
   }
+  /* a critter lands in the water (owner 2026-12-16: "I don't hear the monsters bouncing in the water"): a plop, softer the further away, and a little spray */
+  plop(m){ const g = this.g, W = g.world, B = m.body, [cx, , cz] = W.cellOf(B.x, 0, B.z), h = g.room.waterHeight?.(cx, cz); if (h == null || B.y > h - .05) return;
+    const P = g.player && g.player.body, d = P ? Math.hypot(B.x - P.x, B.z - P.z) : 99, R = TUNING.wade.plopRange, now = performance.now(); if (d > R) return;
+    if (!(this.plopT > now - 90)){ this.plopT = now; g.sound.plop((1 - d / R) ** 1.5 * (m.big || 1)); }
+    g.particles.burst(new THREE.Vector3(B.x, h + .04, B.z), { color: '#d8f6ff', n: 6, speed: 1.1, up: 1.6, size: .4, gravity: 14 }); }
   place(m){ const W = this.g.world, [x, z] = m.spawn, k = m.big || 1; m.body = new Body({ x: W.wx(x), y: W.top(x, z) + .01, z: W.wx(z), r: m.K.r * k, h: m.K.h * k }); m.hopT = Math.random(); m.stats = mobStats(m.kind); if (m.maxHp === undefined) m.maxHp = m.stats.sta; m.hp = m.maxHp;   /* HP from the gear stats when the mob is first made; a room may set its own (dungeon red beetle, zone mini-boss) and revives keep it; m.big = a mini-boss's size */ m.hits = 0; m.dead = false; if (!m.g.parent) this.g.scene.add(m.g); }
-  kill(m){ m.dead = true; m.wait = m.respawnFn ? m.respawnFn() : m.respawn; this.g.scene.remove(m.g); }
+  kill(m){ if (m.hunter && m.body && !m.dead) this.g.particles.boneSmoke(m.body, m.isBig ? TUNING.night.bigScale : 1);   /* a night skeleton goes up in bone smoke, beaten or at dawn */
+    m.dead = true; m.wait = m.respawnFn ? m.respawnFn() : m.respawn; this.g.scene.remove(m.g); }
   revive(m){ if (m.pick){ const c = m.pick(); if (c){ const W = this.g.world; m.spawn = c; m.home = [W.wx(c[0]), W.wx(c[1])]; } }   /* a zone critter comes back at a fresh random spot of its zone (island-zones.js) */
     this.place(m); this.g.particles.burst(new THREE.Vector3(m.body.x, m.body.y + .3, m.body.z), { color: '#fff3df', n: 10, speed: 2 }); }
   follow(l){ const W = this.g.world, cell = s => [Math.round(s[0] + W.H0), Math.round(s[2] + W.H0)]; l.forEach((s, i) => { let m = this.list[i];
+    if (s[8] && (!m || !m.hunter || m.isBig !== !!(s[8] & 2))){ const [cx, cz] = cell(s); m = this.makeHunter(cx, cz, { big: !!(s[8] & 2), target: s[9], index: i }); }   /* a night hunter the host made (or a place now holding a different one) */
+    if (m && m.hunter){ m.target = s[9]; if (s[8] & 4 && !m.leaving) this.leave(m); if (!(s[8] & 4) && m.leaving && !s[4]){ const [cx, cz] = cell(s); this.makeHunter(cx, cz, { big: m.isBig, target: s[9], index: i }); } }
     if (!m && s[5] && KINDS[s[5]] && i === this.list.length){ m = this.add(...cell(s), { kind: s[5] }) || (this.list[0] && this.add(...this.list[0].spawn, { kind: s[5] })); if (m){ m.raider = true; if (s[4]) this.kill(m); } }   /* a night raider the host made: the 6th field is its kind */
-    if (!m) return; if (m.raider && m.dead && !s[4]) m.spawn = cell(s); if (s[4] && !m.dead){ this.g.particles.burst(m.g.position, { color: mobColor(m), n: 14, speed: 4 }); this.kill(m); } else if (!s[4] && m.dead) this.revive(m); m.net = s; }); }
-  /* Night raiders (owner 2026-12-04, half-survival night): extra critters pop up in a puff around the player at night and run at them.
-     At most TUNING.mob.nightMax at once, a new one every nightEvery seconds, on dry land, never near the pier or an islander. At dawn they puff away.
-     A raider keeps its place in the list for good (it is reused the next time one is needed), so list positions stay the same for friends playing along. */
-  raid(dt, night, P){ const g = this.g, T = TUNING.mob, R = this.list.filter(m => m.raider);
-    if (night < .5 || !(T.nightMax > 0)){ for (const m of R) if (!m.dead){ g.particles.burst(m.g.position, { color: '#cfe0ff', n: 12, speed: 3 }); this.kill(m); } this.raidT = 4; return; }
-    if (g.talking) return; this.raidT = (this.raidT ?? 4) - dt; if (this.raidT > 0) return; this.raidT = Math.max(2, T.nightEvery);
-    if (R.filter(m => !m.dead).length >= T.nightMax) return;
-    const W = g.world, S = g.room.spawn || [0, 0], kinds = [...new Set(this.list.filter(o => !o.raider && !o.K.dummy).map(o => o.kind))];
-    for (let k = 0; k < 10; k++){ const a = Math.random() * Math.PI * 2, r = T.nightNear + Math.random() * Math.max(0, T.nightFar - T.nightNear), wx = P.x + Math.cos(a) * r, wz = P.z + Math.sin(a) * r, x = Math.round(wx + W.H0), z = Math.round(wz + W.H0);
-      if (x < 1 || z < 1 || x > W.N - 2 || z > W.N - 2) continue; const top = W.top(x, z);
-      if (top <= SEA + .4 || Math.abs(top - P.y) > 4 || Math.hypot(wx - S[0], wz - S[1]) < T.nightSafe || g.npcs.list.some(n => n.p && Math.hypot(wx - n.p.x, wz - n.p.z) < 4)) continue;
-      let m = R.find(o => o.dead); if (m){ m.spawn = [x, z]; this.place(m); } else { m = this.add(x, z, { kind: kinds[Math.random() * kinds.length | 0] || 'spiky' }); if (!m) return; m.raider = true; }
-      m.home = [P.x, P.z]; m.angry = 0; m.chasing = false; g.particles.burst(new THREE.Vector3(m.body.x, m.body.y + .3, m.body.z), { color: '#cfe0ff', n: 12, speed: 2.5 }); return; } }
+    if (!m) return; if (m.raider && m.dead && !s[4]) m.spawn = cell(s); if (s[6] != null) m.hpK = s[6]; if (s[7] > (m.fightT || 0) + .3) m.fightT = s[7]; if (s[4] && !m.dead){ this.g.particles.burst(m.g.position, { color: mobColor(m), n: 14, speed: 4 }); this.kill(m); } else if (!s[4] && m.dead) this.revive(m); m.net = s; }); }
+  /* Night raiders (owner 2026-12-04) were replaced by the skeleton night hunters (owner 2026-12-16): hunt() and friends in hunters.js */
   update(dt){
+    if (this.g.room.boss?.talk?.paused) return;
     const P = this.g.player.body, guest = this.g.net && this.g.net.guest, T = TUNING.mob, night = this.g.day && this.g.day.on ? this.g.day.night : 0;
-    if (!guest && this.g.day && this.g.day.on) this.raid(dt, night, P);
+    if (!this.dmg) this.dmg = new Map(); this.houseTick(dt);   /* skeletons crack house blocks: crack pictures, dawn clear (hunters.js) */
+    if (!guest && this.g.day && this.g.day.on) this.hunt(dt);
+    const N = nightNow(), ps = guest ? null : this.players();   /* the night mode's numbers for ordinary critters; everyone in the room, so critters go for the nearest player, not only the host's (co-op fix 2026-12-16) */
     for (const m of this.list){
+      if (m.hunter){ if (!m.dead) this.huntStep(m, dt, guest); continue; }
       if (m.dead){ if (!guest && !m.raider && (m.wait -= dt) <= 0) this.revive(m); continue; }
       if (m.K.dummy){ m.g.position.set(m.body.x, m.body.y, m.body.z); if (m.flash > 0) m.flash -= dt; continue; }   /* the scarecrow stands still; island-zones.js wobbles it */
       { const inn = m.g.userData.inner; m.puffN = (m.puffN ?? night) + (night - (m.puffN ?? night)) * Math.min(1, dt * 1.5);   /* bigger critters, bigger and puffier at night, so small fingers can tap them (owner 2026-12-05) */
         if (inn){ const k = .9 * (T.bodySize + (T.nightSize - T.bodySize) * m.puffN) * (m.big || 1), w = 1 + T.nightPuff * m.puffN; inn.scale.set(k * w, k, k * w); } }
-      if (guest){ eyes(m, night > .5); if (m.net){ m.body.x += (m.net[0] - m.body.x) * Math.min(1, dt * 10); m.body.y += (m.net[1] - m.body.y) * Math.min(1, dt * 10); m.body.z += (m.net[2] - m.body.z) * Math.min(1, dt * 10); m.g.rotation.y = m.net[3]; } }
+      if (guest){ eyes(m, night > .5); if (m.net){ m.body.x += (m.net[0] - m.body.x) * Math.min(1, dt * 10); m.body.y += (m.net[1] - m.body.y) * Math.min(1, dt * 10); m.body.z += (m.net[2] - m.body.z) * Math.min(1, dt * 10); m.g.rotation.y = m.net[3]; }
+        { const up = m.body.y - (m.lastY ?? m.body.y); if (up > .03 && !m.rising) this.g.sound.mobCry(m.kind, 'move', Math.hypot(P.x - m.body.x, P.z - m.body.z)); m.rising = up > .005; m.lastY = m.body.y; } }   /* a friend's game: the host moves the critters, a hop is the body starting to rise */
       else {
         if (m.raider){ m.home[0] = P.x; m.home[1] = P.z; }   /* a raider's home is wherever the player is: it never gives up */
-        const dx = P.x - m.body.x, dz = P.z - m.body.z, d = Math.hypot(dx, dz), home = Math.hypot(m.body.x - m.home[0], m.body.z - m.home[1]);
+        const Q = nearest(m.body, ps).p || P, dx = Q.x - m.body.x, dz = Q.z - m.body.z, d = Math.hypot(dx, dz), home = Math.hypot(m.body.x - m.home[0], m.body.z - m.home[1]);
         let vx = 0, vz = 0, sp = m.stats.spd * (m.speedK || 1);
         // owner 2026-11-27: by day critters leave you alone unless you hit one (then its own kind nearby joins in);
         // at night every critter turns hostile: glowing red eyes, sees further, runs a little faster and comes for you
-        m.angry = Math.max(0, (m.angry || 0) - dt); const hostile = night > .5 || m.angry > 0; eyes(m, hostile);
-        const sight = (m.K.sight || 5) * (night > .5 ? T.nightSight : 1); if (night > .5) sp *= T.nightSpeed * (m.raider ? T.raidSpeed : 1);
+        m.angry = Math.max(0, (m.angry || 0) - dt); const dark = night > .5, hostile = (dark && N.sight > 0) || m.angry > 0; eyes(m, dark || m.angry > 0);   /* red eyes every night; Night monsters Off keeps them calm */
+        const sight = (m.K.sight || 5) * (dark && N.sight > 0 ? N.sight : 1); if (dark && N.sight > 0) sp *= N.mobSpeed;
         const sees = hostile && (m.raider || d < sight || (m.chasing && d < sight + 2));   // notices you inside its sight, loses you a bit further out
         if (sees && !m.chasing && this.g.floaters) this.g.floaters.add(m.g.position.clone().add(new THREE.Vector3(0, m.K.h + .4, 0)), '!', 'dmg'); m.chasing = sees;
-        if (sees && d > .5 && !m.body.kx && (m.raider || home < m.roam * (night > .5 ? 1.6 : 1))){ vx = dx / d * sp; vz = dz / d * sp; m.g.rotation.y = Math.atan2(dx, dz); }
+        if (sees && d > .5 && !m.body.kx && (m.raider || home < m.roam * (dark ? TUNING.night.mobLeash : 1))){ vx = dx / d * sp; vz = dz / d * sp; m.g.rotation.y = Math.atan2(dx, dz); }
         else if (home > 3){ vx = -(m.body.x - m.home[0]) / home * sp * .7; vz = -(m.body.z - m.home[1]) / home * sp * .7; m.g.rotation.y = Math.atan2(vx, vz); }
         else {   // calm: potter about near home
           m.wT = (m.wT || 0) - dt; if (m.wT <= 0){ m.wT = 2 + Math.random() * 3; m.goal = Math.random() < .45 ? null : [m.home[0] + (Math.random() - .5) * 5, m.home[1] + (Math.random() - .5) * 5]; }
@@ -213,8 +235,8 @@ export class Mobs {
           vx = d > m.K.r && !m.body.kx ? dx / d * sp : 0; vz = d > m.K.r && !m.body.kx ? dz / d * sp : 0;
           if (vx || vz) m.g.rotation.y = Math.atan2(vx, vz);
         }
-        m.hopT -= dt; if (m.body.ground){ m.body.vx = m.body.vz = 0; if (m.hopT <= 0 && (vx || vz)){ m.body.vy = 5.2; m.hopT = .62; m.squash = .22; } } else { m.body.vx = vx * 1.35; m.body.vz = vz * 1.35; }   // no feet: every critter gets about by bouncing
-        const ox = m.body.x, oz = m.body.z, wasG = m.body.ground, r = m.body.step(this.g.world, dt); if (r.bumped && m.body.ground) m.body.vy = 6.5; if (!wasG && m.body.ground) m.squash = .3;
+        m.hopT -= dt; if (m.body.ground){ m.body.vx = m.body.vz = 0; if (m.hopT <= 0 && (vx || vz)){ m.body.vy = 5.2; m.hopT = .62; m.squash = .22; this.g.sound.mobCry(m.kind, 'move', d); } } else { m.body.vx = vx * 1.35; m.body.vz = vz * 1.35; }   // no feet: every critter gets about by bouncing
+        const ox = m.body.x, oz = m.body.z, wasG = m.body.ground, r = m.body.step(this.g.world, dt); if (r.bumped && m.body.ground) m.body.vy = 6.5; if (!wasG && m.body.ground){ m.squash = .3; this.plop(m); }
         if (m.stay){ const W = this.g.world; if (!m.stay(Math.round(m.body.x + W.H0), Math.round(m.body.z + W.H0))){ m.body.x = ox; m.body.z = oz; m.body.kx = m.body.kz = 0; } }   /* a zone critter never leaves its zone */
         if (m.body.wet) this.place(m);
       }
@@ -224,22 +246,27 @@ export class Mobs {
       { m.squash = Math.max(0, (m.squash || 0) - dt); const pre = m.body.ground && m.hopT < .12 && m.chasing ? .12 : 0;
         const k = m.body.ground ? 1 - (m.squash * 1.9 + pre) + Math.sin(m.hop * .9) * .045 : 1.18; m.g.scale.set(1 / Math.sqrt(k), k, 1 / Math.sqrt(k)); m.g.position.set(m.body.x, m.body.y, m.body.z); }
       if (m.flash > 0){ m.flash -= dt; m.g.scale.multiplyScalar(1.25); }
-      if (m.kind === 'bonelet' && m.bossTarget?.id === (this.g.net.on ? this.g.net.id : 'me') && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.g.player.hurt(m.stats.atk, 'critter', m.body);
-      if ((night > .5 || m.angry > 0) && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.g.player.hurt(m.stats.atk, 'critter', m.body);   /* calm critters do not bite */
+      if (m.kind === 'bonelet' && m.bossTarget?.id === (this.g.net.on ? this.g.net.id : 'me') && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.bite(m);
+      if (((night > .5 && (guest || N.sight > 0)) || m.angry > 0) && Math.hypot(P.x - m.body.x, P.z - m.body.z) < .8 && Math.abs(m.body.y - P.y) < 1) this.bite(m);   /* calm critters do not bite */
     }
   }
+  /* a critter bites the player: its attack voice and the fight readouts start when the bite really goes for them (not while the player is still blinking safe), even if it then misses */
+  bite(m){ const p = this.g.player; if (!(p.safe > 0) && this.g.rules.damage){ this.g.sound.mobCry(m.kind, 'attack'); this.g.readouts && this.g.readouts.fight(m, true); }
+    const night = this.g.day && this.g.day.on && this.g.day.night > .5; p.hurt(m.stats.atk * (night && !m.hunter && !this.g.net?.guest ? nightNow().mobAtk || 1 : 1), 'critter', m.body); }
   hit(m, dmg, from, knock = 1){
-    if (m.K.dummy){ m.hits++; m.flash = .2; const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz) || 1; m.wv = Math.max(-4, Math.min(4, (m.wv || 0) + (dx / d) * 1.3 * knock * Math.min(2, .6 + dmg * .2)));
+    if (m.K.dummy){ m.hits++; m.flash = .2; m.glowT = TUNING.readout.dummyGlowMs / 1000; const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz) || 1; m.wv = Math.max(-4, Math.min(4, (m.wv || 0) + (dx / d) * 1.3 * knock * Math.min(2, .6 + dmg * .2)));
       this.g.particles.burst(new THREE.Vector3(m.body.x, m.body.y + 1.1, m.body.z), { color: '#E0A86C', n: 6, speed: 2.5 });
       const Z = TUNING.zone, every = Math.max(1, Z.strawEvery | 0); if (Z.strawDrop > 0 && m.hits % every === 0) this.g.drops.spawn('straw', m.body.x + (dx / d) * .6, m.body.y + 1.3, m.body.z + (dz / d) * .6, { n: Z.strawDrop | 0 });   /* every few hits a bundle of straw falls out, toward the hitter */
       return false; }   /* the scarecrow: straw flies, it rocks, it never falls */
     if (rollDodge(m.stats.dodge)) return false;
-    m.hp -= applyDef(dmg, m.stats.def); m.hits++; m.flash = .2; const T = TUNING.mob; m.angry = T.angryTime;
+    m.hp -= applyDef(dmg, m.stats.def); m.hits++; m.flash = .2; m.fightT = TUNING.readout.barHideSec; const T = TUNING.mob; m.angry = T.angryTime;
     for (const o of this.list) if (o !== m && !o.dead && o.kind === m.kind && !(o.angry > 0) && Math.hypot(o.body.x - m.body.x, o.body.z - m.body.z) < T.callRange){   // its own kind comes to help
       o.angry = T.angryTime; if (this.g.floaters) this.g.floaters.add(o.g.position.clone().add(new THREE.Vector3(0, o.K.h + .4, 0)), '!', 'dmg'); } const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz) || 1; m.body.kx = dx / d * 7 * knock; m.body.kz = dz / d * 7 * knock; m.body.vy = 4 * Math.sqrt(knock);
     if (m.hp <= 0){ this.kill(m); if (this.g.room && this.g.room.zones) this.g.room.zones.down(m, from === this.g.player.body); return true; } return false;
   }
 }
+
+Object.assign(Mobs.prototype, HunterMethods);
 
 // Small decorations on top of grass (grass tufts, flowers); cleared when the column changes.
 export class Deco {

@@ -520,8 +520,10 @@ dialog.trailer::backdrop{background:rgba(30,18,6,.7)}
 <script>
 document.getElementById('joinBtn').addEventListener('click',function(e){
   e.preventDefault();
-  var c=(prompt('ใส่รหัสห้อง 4 ตัว / Enter the 4-letter room code')||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
-  if(c) location.href='game.html?join='+encodeURIComponent(c);
+  var ask='ใส่รหัสห้อง 4 ตัว / Enter the 4-letter room code', c;
+  for(var i=0;i<3;i++){ var r=prompt(ask); if(r===null) return; c=r.toUpperCase().replace(/[^A-Z]/g,'');   /* room codes are exactly 4 letters (net.js); A1 or ABCDE used to open solo or the wrong room */
+    if(c.length===4) return void(location.href='game.html?join='+c);
+    ask='รหัสห้องคือตัวอักษร 4 ตัว เช่น ABCD / The code is 4 letters, like ABCD'; }
 });
 </script>
 

@@ -38,6 +38,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { LOOK6, cloudTexture, sunTexture, plateTexture, LAUNCH_WOOD, lush } from './look6.js';
 
 const ART = new URL('../../art/bridge-v3/', import.meta.url).href;
 const KK3 = ART + 'kaykit/';
@@ -157,7 +158,7 @@ function loadArt() {
     const tl = new THREE.TextureLoader();
     const pose = (n) => tl.loadAsync(ART + 'beaver-' + n + '.webp').then(t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; art.poses[n] = t; })
       .catch(e => console.warn('[stage] pose', n, e && e.message));
-    const plate = tl.loadAsync(SCENE_ART + 'bg-paper.webp').then(t => {
+    const plate = LOOK6 ? Promise.resolve().then(() => { const p = plateTexture(); art.plate = p.tex; art.plateAspect = p.aspect; }) : tl.loadAsync(SCENE_ART + 'bg-paper.webp').then(t => {
       t.colorSpace = THREE.SRGBColorSpace;
       art.plate = t;
       art.plateAspect = t.image.width / t.image.height;
@@ -173,6 +174,7 @@ function loadArt() {
       g.fillStyle = rg; g.beginPath(); g.arc(0, 0, n * .23, 0, 7); g.fill();
     }, 256);
     art.sun.wrapS = art.sun.wrapT = THREE.ClampToEdgeWrapping;
+    if (LOOK6) { art.sun = sunTexture(); art.clouds6 = [cloudTexture(5), cloudTexture(17), cloudTexture(29)]; }
     artP = Promise.all([...POSES.map(pose), pose('ready-shut'), plate, cloud]);
   }
   return artP;
@@ -209,6 +211,11 @@ function mats(envTex) {
     lilyDk: new THREE.MeshStandardMaterial({ color: 0x3F8F3A, roughness: .8 }),
     spark: new THREE.MeshBasicMaterial({ color: 0xFFE27A, transparent: true }),
   };
+  if (LOOK6) {   // one wood family for the whole launcher
+    const slideWood = canvasTex((g, n) => { g.fillStyle = '#D8A266'; g.fillRect(0, 0, n, n); for (let x = 0; x < n; x += 16) { g.fillStyle = 'rgba(120,66,24,.32)'; g.fillRect(x, 0, 2, n); } for (let y = 0; y < n; y += 7) { g.fillStyle = 'rgba(255,230,180,.14)'; g.fillRect(0, y, n, 1); } });
+    MAT.yellow = new THREE.MeshStandardMaterial({ map: slideWood, roughness: .78, side: THREE.DoubleSide });
+    MAT.yellowDk = new THREE.MeshStandardMaterial({ color: LAUNCH_WOOD.dark, roughness: .8 });
+  }
   for (const m of Object.values(MAT)) m.userData.shared = true;
   MATS.set(key, MAT); return MAT;
 }
@@ -315,7 +322,16 @@ export function createStage(opts = {}) {
     if (!plate) return;
     camera.updateMatrixWorld(); camera.updateProjectionMatrix();
     const a = viewAt(camera, -1, -1), b = viewAt(camera, 1, 1), vw = b.x - a.x, vh = b.y - a.y;
-    if (art.cloud) {
+    if (LOOK6 && art.clouds6) {   // sky-review.md: hero cloud left under the sun, one alone on the right, a small far one; the middle stays open
+      const skyDepth = ZP + .5, phone = sun && sun.phone;
+      const spots = phone ? [[0, -.4, .6, .14], [1, .6, .6, .11]] : [[0, -.49, .54, .13], [1, .61, .63, .10], [2, -.20, .45, .05]];
+      for (const [i, nx, ny, hh] of spots) {
+        if (!clouds[i]) { clouds[i] = new THREE.Sprite(new THREE.SpriteMaterial({ map: art.clouds6[i], transparent: true, depthWrite: false, toneMapped: false })); clouds[i].renderOrder = -10; group.add(clouds[i]); }
+        const point = viewAt(camera, nx, ny, skyDepth), h = vh * hh / .8;
+        clouds[i].position.set(point.x, point.y, skyDepth); clouds[i].scale.set(h * 2, h, 1); clouds[i].visible = true;
+      }
+      for (let i = spots.length; i < clouds.length; i++) if (clouds[i]) clouds[i].visible = false;
+    } else if (art.cloud) {
       const skyDepth = ZP + .5;
       const scale = vh * .32;
       for (const [i, nx, ny, size] of [[0, -.53, .59, 1], [1, .56, .48, .75]]) {
@@ -444,7 +460,9 @@ export function createStage(opts = {}) {
   }
   function applyBeaver() {
     if (!beaver) return; const s = STAGE.BEAVER_H * bScale; beaver.scale.set(s, s, 1); beaver.center.x = FOOT[poseNow] ?? .5;
-    beaver.visible = bScale > 0 && !!art.poses[poseNow];
+    // Owner 2026-12-09: no Uncle Beaver on the platform (he only talks from the dialogue card); the lever stands alone
+    // and the child can tap it. His box still sizes the lever and marks the tap area.
+    beaver.visible = false;
     if (leverRoot) leverRoot.scale.setScalar(Math.max(.01, bScale));
   }
   function pose(name, o = {}) {   // o.keepLever: the handle stays where it is (it stays pulled while the ball rolls)
@@ -541,6 +559,7 @@ export function createStage(opts = {}) {
     // a low fence along the back edge of both banks (frames the horizon)
     for (let x = xL - .9; x > L.x0 + 1; x -= 1.6) add('railing_straight_single_green', { h: .5, x, y: yL, z: -6.75 });
     for (let x = xR + .9; x < L.x1 - 1; x += 1.6) add('railing_straight_single_green', { h: .5, x, y: yR, z: -6.75 });
+    if (LOOK6) lush(dressG, L, goal);
     // lily pads on the creek (never in the boat lane or on a rock)
     const cols = []; for (let c = 0; xL + .5 + c < xR; c++) if (!(L.lane || []).includes(c) && !(L.rocks || []).includes(c)) cols.push(c);
     const pads = [[.15, -1.5, .34], [.7, -3.6, .3], [.4, -5.2, .26]];

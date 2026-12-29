@@ -20,9 +20,18 @@ async function open(query){
 try {
   for (const style of ['kit', 'voxel', 'hybrid']){
     const page = await open('fresh&style=' + style);
+    await page.evaluate(style => {
+      const { room, player } = __g;
+      player.spawn(room.lever.x - (style === 'kit' ? 0 : 2.5), room.lever.z);
+    }, style);
+    if (style !== 'kit'){
+      await page.waitForSelector('[data-target="lever"]', { visible: true });
+      if (style === 'hybrid') await page.keyboard.press('e');
+      else await page.click('[data-target="lever"]');
+    }
+    await page.waitForSelector('.journal[data-goal="plate"]', { visible: true });
     await page.evaluate(() => {
       const { room, player } = __g;
-      room.pullLever();
       player.spawn(room.key.x, room.key.z);
     });
     assert.equal(await page.evaluate(() => __g.room.give('me')), false);
@@ -33,6 +42,7 @@ try {
     await page.waitForFunction(() => __g.room.keySpot.state.elapsed !== null, { polling: 200, timeout: 45000 });
     assert.equal(await page.evaluate(() => __g.room.give('me')), false);
     await page.waitForFunction(() => __g.room.keySpot.state.ready, { polling: 200, timeout: 45000 });
+    await page.waitForSelector('.journal[data-goal="grab"]', { visible: true });
     assert.ok(await page.evaluate(() => {
       const { room, player } = __g;
       player.spawn(room.key.x, room.key.z);

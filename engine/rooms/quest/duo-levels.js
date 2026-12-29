@@ -1,55 +1,85 @@
-// Robobit & TurBot levels (data only). Grid chars and commands: see duo-logic.js. Band b = ages 7–9 (spec §6), levels 1–5:
-// b1 both robots, plain sequences · b2 cooperation (TurBot pushes a stone into the water, Robobit crosses) · b3 repeat ×n ·
-// b4 repeat with a two-turn body (staircase) · b5 WAIT keeps the two robots in time (plate and gate).
-// tests/duo.test.mjs proves each solution passes at par and that each level really needs its concept.
-const T_BASIC = { rabbit: ['F', 'L', 'R'], turtle: ['F', 'L', 'R'] };
-const T_ABIL = { rabbit: ['F', 'L', 'R', 'HOP'], turtle: ['F', 'L', 'R', 'PUSH'] };
-const T_LOOP = { rabbit: [...T_ABIL.rabbit, 'loop'], turtle: [...T_ABIL.turtle, 'loop'] };
-const T_WAIT = { rabbit: [...T_LOOP.rabbit, 'WAIT'], turtle: [...T_LOOP.turtle, 'WAIT'] };
+import { countCmds } from './code-logic.js';
+
+const robot = (x,z,dir) => ({x,z,dir});
+const starts = (rabbit,turtle) => ({rabbit,turtle});
+const program = text => text ? text.split(' ') : [];
+const words = (th,en) => ({th,en});
+const lockT = text => ({lockedRails:{turtle:program(text)}});
+const level = (id, grid, positions, offers, rabbit, turtle, teaches, goalText, hint, extra = {}) => {
+  const solution = {rabbit:typeof rabbit === 'string' ? program(rabbit) : rabbit, turtle:program(turtle)};
+  const tiles = {rabbit:program(offers[0]),turtle:program(offers[1])};
+  const headroom = {a:1,b:2,c:3}[id[0]];
+  const slots = {};
+  for (const owner of Object.keys(solution)){
+    slots[owner] = countCmds(solution[owner]) + (extra.lockedRails?.[owner] ? 0 : headroom);
+  }
+  return {id,grid,starts:positions,tiles,solution,teaches,goalText,hint,
+    par:countCmds(solution.rabbit)+countCmds(solution.turtle),slots,starter:{},...extra};
+};
+
+const bridge = ['..R..','~~~~~','~~~~~','..S..','....T'];
+const bridgeStarts = starts(robot(0,4,1),robot(2,4,0));
+const bridgeRabbit = 'F F L F F HOP', bridgeTurtle = 'PUSH R F F R F';
+const bridgeGoal = words('ดันหินลงช่อง แล้วกระโดดข้าม','Push the stone into the gap, then hop across');
+const bridgeHint = words('เทอร์บอทดันหินก่อน โรโบบิทค่อยข้าม','TurBot pushes first. Then Robobit can cross');
+const carrot = words('ไปหาแครอท','Reach the carrot');
 
 export const DUO_LEVELS = {
-  b: [
-    { id: 'b1', teaches: 'both robots, plain sequences',
-      grid: ['R...T', '.....', '.....', '.....', '.....'],
-      starts: { rabbit: { x: 4, z: 2, dir: 3 }, turtle: { x: 2, z: 4, dir: 0 } },
-      tiles: T_BASIC, slots: { rabbit: 8, turtle: 8 }, par: 15,
-      solution: { rabbit: ['F', 'F', 'F', 'F', 'R', 'F', 'F'], turtle: ['R', 'F', 'F', 'L', 'F', 'F', 'F', 'F'] },
-      goalText: { th: 'พาโรโบบิทไปหาแครอท พาเทอร์บอทไปที่ธง อย่าให้ชนกันนะ', en: 'Take Robobit to the carrot and TurBot to the flag. No bumping into each other!' },
-      hint: { th: 'โรโบบิทเดินซ้ายก่อน ส่วนเทอร์บอทอ้อมไปทางขวา', en: 'Robobit goes left first; TurBot goes round on the right' } },
-    { id: 'b2', teaches: 'cooperation: stepping stone',
-      grid: ['..R..', '~~~~~', '~~~~~', '..S..', '....T'],
-      starts: { rabbit: { x: 0, z: 4, dir: 1 }, turtle: { x: 2, z: 4, dir: 0 } },
-      tiles: T_ABIL, slots: { rabbit: 8, turtle: 8 }, par: 12,
-      solution: { rabbit: ['F', 'F', 'L', 'F', 'F', 'HOP'], turtle: ['PUSH', 'R', 'F', 'F', 'R', 'F'] },
-      goalText: { th: 'โรโบบิทว่ายน้ำไม่เป็น! ให้เทอร์บอทดันหินลงน้ำทำทางเดินให้หน่อย', en: "Robobit can't swim! Have TurBot push the stone into the water to make a path" },
-      hint: { th: 'ดันหินก่อน แล้วโรโบบิทค่อยเหยียบหินแล้วกระโดดข้ามน้ำ', en: 'Push the stone first, then Robobit steps on it and hops over the water' } },
-    { id: 'b3', teaches: 'repeat ×n',
-      grid: ['R..#..T', '.......', '..#.#..', '.......', '..#.#..', '.......', '.......'],
-      starts: { rabbit: { x: 0, z: 6, dir: 0 }, turtle: { x: 6, z: 6, dir: 0 } },
-      tiles: T_LOOP, slots: { rabbit: 3, turtle: 3 }, par: 4,
-      solution: { rabbit: [{ loop: 6, body: ['F'] }], turtle: [{ loop: 6, body: ['F'] }] },
-      goalText: { th: 'ทางยาวมาก แต่ช่องคำสั่งมีนิดเดียว ใช้ "ทำซ้ำ" ช่วยสิ', en: 'Long way, tiny program. Use repeat!' },
-      hint: { th: 'เดินหน้า 1 ก้อน ใส่ในทำซ้ำ แล้วนับช่องว่ากี่รอบ', en: 'Put one walk tile inside repeat and count the squares' } },
-    { id: 'b4', teaches: 'repeat with a two-turn body (staircase)',
-      grid: ['#######', '#######', '#######', '##.R###', '#..#T.#', '..###..', '.#####.'],
-      starts: { rabbit: { x: 0, z: 6, dir: 0 }, turtle: { x: 6, z: 6, dir: 0 } },
-      tiles: T_LOOP, slots: { rabbit: 6, turtle: 6 }, par: 10,
-      solution: { rabbit: [{ loop: 3, body: ['F', 'R', 'F', 'L'] }], turtle: [{ loop: 2, body: ['F', 'L', 'F', 'R'] }] },
-      goalText: { th: 'ขึ้นบันไดกัน! ทุกขั้นเหมือนกันเป๊ะ ลองหาท่าที่ซ้ำ', en: 'Up the stairs! Every step is the same. Find the move that repeats' },
-      hint: { th: 'ขึ้น 1 ขั้น = เดิน เลี้ยว เดิน เลี้ยวกลับ', en: 'One stair = walk, turn, walk, turn back' } },
-    { id: 'b5', teaches: 'WAIT keeps the two robots in time',
-      grid: ['..R..', '##D##', '.....', '.....', 'P....'],
-      starts: { rabbit: { x: 2, z: 3, dir: 0 }, turtle: { x: 3, z: 4, dir: 3 } },
-      tiles: T_WAIT, slots: { rabbit: 5, turtle: 4 }, par: 5,
-      solution: { rabbit: ['WAIT', { loop: 3, body: ['F'] }], turtle: [{ loop: 3, body: ['F'] }] },
-      goalText: { th: 'ประตูเปิดเฉพาะตอนเทอร์บอทยืนบนแผ่นกด โรโบบิทใจเย็นหน่อย!', en: 'The gate opens only while TurBot stands on the plate. Patience, Robobit!' },
-      hint: { th: 'โรโบบิทรีบเกินไป ลองใส่ "รอ" ให้เทอร์บอทไปถึงก่อน', en: 'Robobit is too fast. Add a wait so TurBot gets there first' } }
+  a:[
+    level('a1',['...','.R.','...'], starts(robot(0,1,1),robot(2,2,0)),
+      ['F',''],'F','','forward',carrot,words('เพิ่มลูกศรเดินหน้า','Add one forward arrow'),lockT('')),
+    level('a2',['....','..R#','....'], starts(robot(0,1,1),robot(3,2,0)),
+      ['F',''],'F F','','queue',carrot,words('วางลูกศรสองอัน แล้วกดเริ่ม','Queue two arrows, then press Run'),lockT('')),
+    level('a3',['#..','.R.','...'], starts(robot(0,2,0),robot(2,2,0)),
+      ['F R',''],'F R F','','turn right',carrot,words('เดิน หันขวา แล้วเดิน','Walk, turn right, walk'),
+      {...lockT(''),starter:{rabbit:['F','F']},starterInsert:{rabbit:1}}),
+    level('a4',['.R.','...','.#.'], starts(robot(0,1,1),robot(2,2,0)),
+      ['F L R',''],'F L F','','turn left',carrot,words('หันซ้ายจากทางที่มองอยู่','Turn left from the direction you face'),lockT('')),
+    level('a5',['#R#.','#.##','..##'], starts(robot(0,2,1),robot(3,0,0)),
+      ['F L R',''],'F L F F','','repair',carrot,words('เปลี่ยนลูกศรเลี้ยว','Change the turn arrow'),
+      {...lockT(''),starter:{rabbit:['F','R','F','F']}})
+  ],
+  b:[
+    level('b1',['####','###T','..R.','.##.'], starts(robot(0,3,0),robot(3,3,0)),
+      ['F L R',''],'F R F F','F F','corner',words('วางแผนเลี้ยวไปหาแครอท','Plan a turn to reach the carrot'),
+      words('เดินถึงมุมก่อนหันขวา','Walk to the corner before turning right'),lockT('F F')),
+    level('b2',['#####','...##','...##','.#RT.','####.'], starts(robot(0,1,1),robot(4,4,0)),
+      ['F L R',''],'F F R F F','F L F','compare routes',words('ลองหาเส้นทางที่ใช้ไทล์น้อยที่สุด','Find the route that uses the fewest tiles'),
+      words('ไปทางขวาก่อน แล้วค่อยลง','Head right first, then down'),lockT('F L F')),
+    level('b3',bridge,bridgeStarts,['','PUSH F R'],bridgeRabbit,bridgeTurtle,'bridge push',bridgeGoal,bridgeHint,
+      {lockedRails:{rabbit:program(bridgeRabbit)}}),
+    level('b4',['#####','#####','#####','X.RT.','...#.'],starts(robot(0,4,0),robot(4,4,0)),
+      ['F L R',''],'R F F L F','F L F','closed route',words('ซ่อมเส้นทางที่ติดป้ายปิด','Repair the route blocked by the closed sign'),
+      words('เลี้ยวขวาก่อนเดิน','Turn right before moving'),{...lockT('F L F'),starter:{rabbit:program('F R F F'),turtle:program('F L F')}}),
+    level('b5',['..T##','#####','#####','....R'],starts(robot(0,3,1),robot(0,0,1)),
+      ['F loop',''],[{loop:4,body:['F']}],'F F','repeat',carrot,words('ใส่เดินหน้าในกล่องทำซ้ำสี่รอบ','Put Forward inside Repeat and set it to four'),
+      {...lockT('F F'),slots:{rabbit:2,turtle:2},starter:{rabbit:[{loop:4,body:[]}]}})
+  ],
+  c:[
+    level('c1',bridge,bridgeStarts,['F L WAIT HOP','PUSH R F'],'WAIT '+bridgeRabbit,bridgeTurtle,'reset and predict',
+      bridgeGoal,bridgeHint,{lockedTiles:{rabbit:[{at:[0],cmd:'WAIT'}]},starter:{rabbit:program('WAIT F F L F F HOP'),turtle:program('F R F F R F')}}),
+    level('c2',['##R##','##D##','#..##','#P###','..###'],starts(robot(2,2,0),robot(0,4,1)),
+      ['F WAIT loop','F L R WAIT'],'WAIT WAIT F F','F L F','plate and gate',words('เปิดประตูและยืนบนแผ่นกด','Open the gate and stay on the plate'),
+      words('ประตูเปิดในจังหวะที่เทอร์บอทเหยียบแผ่นกด','The gate opens on the beat TurBot steps on the plate'),
+      {requirePlateHeld:true,starter:{rabbit:program('F F'),turtle:program('F L F F')}}),
+    level('c3',['#####','#####','..R##','#####','..T##'],starts(robot(0,2,1),robot(0,4,1)),
+      ['if F HOP',''],[{if:'block',body:['HOP']},'F','F'],'F F','if blocked',
+      words('ใช้คิวเดียวให้ผ่านทั้งสองกระดาน','Use one queue to solve both boards'),
+      words('ถ้ามีบล็อกให้กระโดด แล้วเดินหน้าสองครั้ง','If blocked, hop. Then walk twice'),
+      {...lockT('F F'),starter:{rabbit:[{if:'block',body:[]},'F','F']},variants:[{grid:['#####','#####','.b..R','#####','..T##']}]}),
+    level('c4',['######','######','.b..R#','######','...T##'],starts(robot(0,2,1),robot(0,4,1)),
+      ['F HOP ifElse loop',''],[{loop:2,body:[{ifElse:'block',then:['HOP'],else:['F']}]},'F'],'F F F','if or else',
+      words('ตรวจทางทุกครั้งที่ทำซ้ำ','Check the path on each repeat'),
+      words('มีบล็อกให้กระโดด ทางโล่งให้เดิน','Hop over a block. Walk on a clear path'),
+      {...lockT('F F F'),repeatMax:2,variants:[{grid:['######','######','..b.R#','######','...T##']}]}),
+    level('c5',['#####','#####','.B.R#','#####','..T##'],starts(robot(0,2,1),robot(0,4,1)),
+      ['F S WAIT',''],'F S F F','E F F','bell signal',words('กดกระดิ่งให้เทอร์บอทเริ่มเดิน','Ring the bell to get TurBot moving'),
+      words('ไปที่กระดิ่งแล้วส่งสัญญาณ เทอร์บอทเริ่มจังหวะถัดไป','Send from the bell. TurBot starts on the next beat'),lockT('E F F'))
   ]
 };
 
-const clone = o => JSON.parse(JSON.stringify(o));
-// a deep copy of one level; unknown bands fall back to b, the index is clamped
-export function makeDuoLevel(band, index){
-  const list = DUO_LEVELS[band] || DUO_LEVELS.b, i = Math.max(0, Math.min(list.length - 1, index | 0));
-  return clone(list[i]);
+// Keep the numbered level and any alternate boards isolated from editing and playback.
+export function makeDuoLevel(band,index){
+  const list = DUO_LEVELS[band] ?? DUO_LEVELS.b;
+  return structuredClone(list[Math.max(0,Math.min(list.length-1,index|0))]);
 }

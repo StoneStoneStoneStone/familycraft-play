@@ -78,7 +78,7 @@ function render(){
   <div class="row" style="margin-top:12px">
     <div class="card"><h2>${t('rooms')}</h2><ul>${Object.entries(rooms).map(([r, n]) => `<li><span>${t(r)}</span><b>${n}</b></li>`).join('')}</ul>
       <h2 style="margin-top:14px">${t('learn')}</h2><ul>${by('skill').slice(-6).reverse().map(e => `<li><span class="tag">${e.d.skill}</span><span>${e.d.detail || ''}</span></li>`).join('') || `<li class="note">—</li>`}</ul></div>
-    <div class="card tl"><h2>${t('recent')}</h2><ul>${recent.map(e => `<li><span>${fmt(e.t)}</span><span style="flex:1">${EVENTS[e.e] ? e.e.replace(/_/g, ' ') : e.e}</span><span class="note">${Object.values(e.d || {}).slice(0, 2).join(' · ')}</span></li>`).join('')}</ul></div>
+    <div class="card tl"><h2>${t('recent')}</h2><ul>${recent.map(e => `<li><span>${fmt(e.t)}</span><span style="flex:1">${EVENTS[e.e] ? e.e.replace(/^kradok_/, 'fishy cat ').replace(/_/g, ' ') : e.e}</span><span class="note">${Object.values(e.d || {}).slice(0, 2).join(' · ')}</span></li>`).join('')}</ul></div>
   </div>`;
 }
 document.getElementById('lang').onclick = () => { lang = lang === 'th' ? 'en' : 'th'; try{ localStorage.setItem('fc-lang', JSON.stringify(lang)); }catch(e){} render(); };

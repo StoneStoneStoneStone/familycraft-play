@@ -2,6 +2,7 @@
 // One versioned document in localStorage 'fc-profiles'. Coins and owned items stay shared by the whole device (owner pick A),
 // so a profile only keeps its own look, what it wears and its new-item badges. Old keys fc-avatar / fc-wear stay written for the
 // rest of the game and for recovery.
+import { isSchoolYear } from '../core/school-year.js';
 import { store } from '../core/core.js';
 import { WARDROBE, owned } from './wardrobe.js';
 
@@ -29,7 +30,8 @@ export function cleanName(s){
 function cleanProfile(p){
   if (!p || typeof p !== 'object' || !ROLES[p.role]) return null;
   const hats = hatIds(), wear = {}; if (p.wear && hats.has(p.wear.hat)) wear.hat = p.wear.hat;
-  return { id: typeof p.id === 'string' && p.id ? p.id : uid(), role: p.role, name: cleanName(p.name), look: { baseId: ROLES[p.role].base() }, wear, voice: null, created: typeof p.created === 'string' ? p.created : new Date().toISOString() };
+  if (p.wear && WARDROBE.some(w => w.slot === 'top' && w.id === p.wear.top)) wear.top = p.wear.top;   /* outfit (leaf set), owner 2026-12-18 */
+  return { id: typeof p.id === 'string' && p.id ? p.id : uid(), role: p.role, name: cleanName(p.name), ...((p.role === 'son' || p.role === 'daughter') && isSchoolYear(p.year) ? { year: p.year } : {}), look: { baseId: ROLES[p.role].base() }, wear, voice: null, created: typeof p.created === 'string' ? p.created : new Date().toISOString() };
 }
 export function clean(doc){
   const out = { version: 1, activeId: null, profiles: [], unseenByProfile: {} };
@@ -61,7 +63,7 @@ export const profiles = {
     if (i >= 0) d.profiles[i] = c; else d.profiles.push(c); if (makeActive) d.activeId = c.id; if (!save(d)) return false; if (makeActive) this.applyLegacy(c); return c; },
   setActive(id){ const d = load(); if (!d.profiles.some(p => p.id === id)) return false; d.activeId = id; save(d); this.applyLegacy(this.get(id)); return true; },
   // the rest of the game still reads the old keys
-  applyLegacy(p){ if (!p) return; store.set('fc-avatar', ROLES[p.role].base()); store.set('fc-wear', p.wear.hat || null); store.set('fc-profile', p.role); },
+  applyLegacy(p){ if (!p) return; store.set('fc-avatar', ROLES[p.role].base()); store.set('fc-wear', p.wear.hat || null); store.set('fc-top', p.wear.top || null); store.set('fc-profile', p.role); },
   unseen(id){ return load().unseenByProfile[id] || []; },
   markUnseen(id, itemId){ const d = load(); const l = d.unseenByProfile[id] || (d.unseenByProfile[id] = []); if (!l.includes(itemId)) l.push(itemId); save(d); },
   seen(id, itemId){ const d = load(), l = d.unseenByProfile[id]; if (!l) return; d.unseenByProfile[id] = l.filter(x => x !== itemId); save(d); },

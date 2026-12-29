@@ -1,0 +1,2594 @@
+[
+  {
+    "id": "curr-r-01",
+    "year": "R",
+    "band": "4-6",
+    "subject": "science",
+    "th": "น้ำแข็งละลายเป็นน้ำ",
+    "en": "Ice melts into water.",
+    "q_th": "น้ำแข็งละลายเป็นอะไร",
+    "q_en": "What does ice melt into?",
+    "choices": [
+      {
+        "th": "น้ำแข็ง",
+        "en": "Ice",
+        "icon": "ice"
+      },
+      {
+        "th": "น้ำ",
+        "en": "Water",
+        "icon": "water"
+      },
+      {
+        "th": "ทราย",
+        "en": "Sand",
+        "icon": "sand"
+      }
+    ],
+    "answer": 1,
+    "check": "Melting turns solid ice into liquid water. https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=16",
+    "say_th": "รู้ไหม… น้ำแข็งละลายเป็นน้ำ ฮ่าๆๆ ไม่รู้ล่ะซิ!",
+    "say_en": "Did you know? Ice melts into water. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "EYFS",
+      "year": "R",
+      "subject": "Science",
+      "unit": "EYFS Science – The Natural World — states of matter",
+      "ref": "https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=16"
+    }
+  },
+  {
+    "id": "curr-r-02",
+    "year": "R",
+    "band": "4-6",
+    "subject": "science",
+    "th": "น้ำกลายเป็นน้ำแข็งเมื่อเย็นจัด",
+    "en": "Water freezes into ice.",
+    "q_th": "น้ำกลายเป็นอะไรเมื่อแข็งตัว",
+    "q_en": "What can water turn into when it freezes?",
+    "choices": [
+      {
+        "th": "ทราย",
+        "en": "Sand",
+        "icon": "sand"
+      },
+      {
+        "th": "โคลน",
+        "en": "Mud",
+        "icon": "mud"
+      },
+      {
+        "th": "น้ำแข็ง",
+        "en": "Ice",
+        "icon": "ice"
+      }
+    ],
+    "answer": 2,
+    "check": "Freezing turns liquid water into solid ice. https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=16",
+    "say_th": "รู้ไหม… น้ำกลายเป็นน้ำแข็งเมื่อเย็นจัด ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? Water freezes into ice. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "EYFS",
+      "year": "R",
+      "subject": "Science",
+      "unit": "EYFS Science – The Natural World — states of matter",
+      "ref": "https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=16"
+    }
+  },
+  {
+    "id": "curr-r-03",
+    "year": "R",
+    "band": "4-6",
+    "subject": "maths",
+    "th": "สองบวกสามได้ห้า",
+    "en": "Two and three make five.",
+    "q_th": "สองบวกสามได้เท่าไร",
+    "q_en": "What is two plus three?",
+    "choices": [
+      {
+        "th": "5",
+        "en": "5",
+        "icon": "dots-5"
+      },
+      {
+        "th": "4",
+        "en": "4",
+        "icon": "dots-4"
+      },
+      {
+        "th": "3",
+        "en": "3",
+        "icon": "dots-3"
+      }
+    ],
+    "answer": 0,
+    "check": "Putting two and three together gives five. https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=15",
+    "say_th": "รู้ไหม… สองบวกสามได้ห้า ฮ่าๆๆ เจ้าเดาถูกไหม?",
+    "say_en": "Did you know? Two and three make five. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "EYFS",
+      "year": "R",
+      "subject": "Maths",
+      "unit": "EYFS Maths – Number — number bonds to 5",
+      "ref": "https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=15"
+    }
+  },
+  {
+    "id": "curr-r-04",
+    "year": "R",
+    "band": "4-6",
+    "subject": "maths",
+    "th": "สองเท่าของสองคือสี่",
+    "en": "Double two is four.",
+    "q_th": "สองเท่าของสองคือเท่าไร",
+    "q_en": "What is double two?",
+    "choices": [
+      {
+        "th": "2",
+        "en": "2",
+        "icon": "dots-2"
+      },
+      {
+        "th": "4",
+        "en": "4",
+        "icon": "dots-4"
+      },
+      {
+        "th": "3",
+        "en": "3",
+        "icon": "dots-3"
+      }
+    ],
+    "answer": 1,
+    "check": "Two equal groups of two make four. https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=15",
+    "say_th": "รู้ไหม… สองเท่าของสองคือสี่ ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? Double two is four. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "EYFS",
+      "year": "R",
+      "subject": "Maths",
+      "unit": "EYFS Maths – Numerical Patterns — doubles",
+      "ref": "https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=15"
+    }
+  },
+  {
+    "id": "curr-r-05",
+    "year": "R",
+    "band": "4-6",
+    "subject": "english",
+    "th": "คำว่า “sun” ขึ้นต้นด้วยเสียง /s/",
+    "en": "Sun starts with the s sound.",
+    "q_th": "คำไหนขึ้นต้นด้วยเสียง s",
+    "q_en": "Which word starts with the s sound?",
+    "choices": [
+      {
+        "th": "แมว (cat)",
+        "en": "Cat",
+        "icon": "cat"
+      },
+      {
+        "th": "สุนัข (dog)",
+        "en": "Dog",
+        "icon": "dog"
+      },
+      {
+        "th": "ดวงอาทิตย์ (sun)",
+        "en": "Sun",
+        "icon": "sun"
+      }
+    ],
+    "answer": 2,
+    "check": "The first sound in sun is /s/. https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=14",
+    "say_th": "รู้ไหม… คำว่า “sun” ขึ้นต้นด้วยเสียง /s/ ฮ่าๆๆ รู้ทันข้าไหม?",
+    "say_en": "Did you know? Sun starts with the s sound. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "EYFS",
+      "year": "R",
+      "subject": "English",
+      "unit": "EYFS English – Word Reading — letter sounds",
+      "ref": "https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=14"
+    }
+  },
+  {
+    "id": "curr-r-06",
+    "year": "R",
+    "band": "4-6",
+    "subject": "english",
+    "th": "c-a-t ผสมกันอ่านว่า “cat”",
+    "en": "C-a-t spells cat.",
+    "q_th": "ผสมเสียง c-a-t ได้คำไหน",
+    "q_en": "What word do the sounds in c-a-t make?",
+    "choices": [
+      {
+        "th": "แมว (cat)",
+        "en": "Cat",
+        "icon": "cat"
+      },
+      {
+        "th": "สุนัข (dog)",
+        "en": "Dog",
+        "icon": "dog"
+      },
+      {
+        "th": "ดวงอาทิตย์ (sun)",
+        "en": "Sun",
+        "icon": "sun"
+      }
+    ],
+    "answer": 0,
+    "check": "Blending the three sounds /k/, /æ/ and /t/ makes cat. https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=14",
+    "say_th": "รู้ไหม… c-a-t ผสมกันอ่านว่า “cat” ฮ่าๆๆ ไม่รู้ล่ะซิ!",
+    "say_en": "Did you know? C-a-t spells cat. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "EYFS",
+      "year": "R",
+      "subject": "English",
+      "unit": "EYFS English – Word Reading — sound blending",
+      "ref": "https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=14"
+    }
+  },
+  {
+    "id": "curr-r-07",
+    "year": "R",
+    "band": "4-6",
+    "subject": "geography",
+    "th": "แผนที่บอกว่าที่ต่าง ๆ อยู่ตรงไหน",
+    "en": "Maps can show where places are.",
+    "q_th": "อะไรช่วยบอกว่าที่ต่าง ๆ อยู่ตรงไหน",
+    "q_en": "What can show where places are?",
+    "choices": [
+      {
+        "th": "ถ้วย",
+        "en": "Cup",
+        "icon": "cup"
+      },
+      {
+        "th": "แผนที่",
+        "en": "Map",
+        "icon": "map"
+      },
+      {
+        "th": "รองเท้า",
+        "en": "Shoe",
+        "icon": "shoe"
+      }
+    ],
+    "answer": 1,
+    "check": "A map shows where places are in relation to each other. https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=16",
+    "say_th": "รู้ไหม… แผนที่บอกว่าที่ต่าง ๆ อยู่ตรงไหน ฮ่าๆๆ ข้ารู้!",
+    "say_en": "Did you know? Maps can show where places are. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "EYFS",
+      "year": "R",
+      "subject": "Geography",
+      "unit": "EYFS Geography – People, Culture and Communities — maps",
+      "ref": "https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=16"
+    }
+  },
+  {
+    "id": "curr-r-08",
+    "year": "R",
+    "band": "4-6",
+    "subject": "history",
+    "th": "สมัยก่อนคนใช้เทียนให้แสง เดี๋ยวนี้เราเปิดไฟฟ้าให้ห้องสว่างได้",
+    "en": "People used candles for light long ago. Today we can switch on an electric light.",
+    "q_th": "ก่อนมีไฟฟ้า คนใช้อะไรให้แสงสว่าง",
+    "q_en": "What gave people light before electricity?",
+    "choices": [
+      {
+        "th": "ช้อน",
+        "en": "Spoons",
+        "icon": "spoon"
+      },
+      {
+        "th": "รองเท้า",
+        "en": "Shoes",
+        "icon": "shoe"
+      },
+      {
+        "th": "เทียน",
+        "en": "Candles",
+        "icon": "candle"
+      }
+    ],
+    "answer": 2,
+    "check": "The candle represents lighting long ago and the electric bulb represents lighting today. Both give light. https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=15",
+    "say_th": "รู้ไหม… สมัยก่อนคนใช้เทียนให้แสง เดี๋ยวนี้เราเปิดไฟฟ้าให้ห้องสว่างได้ ฮ่าๆๆ เจ้าเดาถูกไหม?",
+    "say_en": "Did you know? People used candles for light long ago. Today we can switch on an electric light. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "EYFS",
+      "year": "R",
+      "subject": "History",
+      "unit": "EYFS History – Past and Present — everyday lighting then and now",
+      "ref": "https://assets.publishing.service.gov.uk/media/6a5f8e4fb00f3323bf1a23a1/EYFS_group_and_school_based_from_September_2026.pdf#page=15"
+    }
+  },
+  {
+    "id": "curr-y1-01",
+    "year": "Y1",
+    "band": "4-6",
+    "subject": "science",
+    "th": "ไม้ไม่ผลัดใบมีใบเขียวตลอดปี",
+    "en": "Evergreen trees keep leaves all year.",
+    "q_th": "ต้นไม้แบบไหนมีใบเขียวตลอดปี",
+    "q_en": "Which trees stay leafy all year?",
+    "choices": [
+      {
+        "th": "ไม้ผลัดใบ",
+        "en": "Deciduous trees",
+        "icon": "leafless-tree"
+      },
+      {
+        "th": "ไม่มีทั้งสองแบบ",
+        "en": "Neither kind",
+        "icon": "cross"
+      },
+      {
+        "th": "ไม้ไม่ผลัดใบ",
+        "en": "Evergreen trees",
+        "icon": "evergreen-tree"
+      }
+    ],
+    "answer": 2,
+    "check": "Evergreens keep foliage through the seasons, even as individual leaves are replaced. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-1-programme-of-study",
+    "say_th": "รู้ไหม… ไม้ไม่ผลัดใบมีใบเขียวตลอดปี ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? Evergreen trees keep leaves all year. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y1",
+      "subject": "Science",
+      "unit": "Y1 Science – Plants",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-1-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y1-02",
+    "year": "Y1",
+    "band": "4-6",
+    "subject": "science",
+    "th": "นกมีขนแบบขนนก",
+    "en": "Birds have feathers.",
+    "q_th": "สัตว์ตัวไหนมีขนแบบขนนก",
+    "q_en": "Which of these animals has feathers?",
+    "choices": [
+      {
+        "th": "เป็ด",
+        "en": "Duck",
+        "icon": "duck"
+      },
+      {
+        "th": "แมว",
+        "en": "Cat",
+        "icon": "cat"
+      },
+      {
+        "th": "กบ",
+        "en": "Frog",
+        "icon": "frog"
+      }
+    ],
+    "answer": 0,
+    "check": "A duck is a bird, and feathers are a feature of birds. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-1-programme-of-study",
+    "say_th": "รู้ไหม… นกมีขนแบบขนนก ฮ่าๆๆ รู้ทันข้าไหม?",
+    "say_en": "Did you know? Birds have feathers. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y1",
+      "subject": "Science",
+      "unit": "Y1 Science – Animals, including humans",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-1-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y1-03",
+    "year": "Y1",
+    "band": "4-6",
+    "subject": "maths",
+    "th": "สี่เพิ่มอีกหนึ่งเป็นห้า",
+    "en": "One more than four is five.",
+    "q_th": "อะไรคือสี่เพิ่มอีกหนึ่ง",
+    "q_en": "What is one more than four?",
+    "choices": [
+      {
+        "th": "3",
+        "en": "3",
+        "icon": "dots-3"
+      },
+      {
+        "th": "5",
+        "en": "5",
+        "icon": "dots-5"
+      },
+      {
+        "th": "4",
+        "en": "4",
+        "icon": "dots-4"
+      }
+    ],
+    "answer": 1,
+    "check": "The next whole number after four is five. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-1-programme-of-study",
+    "say_th": "รู้ไหม… สี่เพิ่มอีกหนึ่งเป็นห้า ฮ่าๆๆ ไม่รู้ล่ะซิ!",
+    "say_en": "Did you know? One more than four is five. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y1",
+      "subject": "Maths",
+      "unit": "Y1 Maths – Number and place value",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-1-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y1-04",
+    "year": "Y1",
+    "band": "4-6",
+    "subject": "maths",
+    "th": "สามเหลี่ยมมีสามด้าน",
+    "en": "A triangle has three sides.",
+    "q_th": "รูปไหนมีสามด้าน",
+    "q_en": "Which shape has three sides?",
+    "choices": [
+      {
+        "th": "รูปสี่เหลี่ยมจัตุรัส",
+        "en": "Square",
+        "icon": "square"
+      },
+      {
+        "th": "รูปวงกลม",
+        "en": "Circle",
+        "icon": "circle"
+      },
+      {
+        "th": "รูปสามเหลี่ยม",
+        "en": "Triangle",
+        "icon": "triangle"
+      }
+    ],
+    "answer": 2,
+    "check": "A triangle is made of three straight sides. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-1-programme-of-study",
+    "say_th": "รู้ไหม… สามเหลี่ยมมีสามด้าน ฮ่าๆๆ ข้ารู้ด้วย!",
+    "say_en": "Did you know? A triangle has three sides. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y1",
+      "subject": "Maths",
+      "unit": "Y1 Maths – Properties of shapes",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-1-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y1-05",
+    "year": "Y1",
+    "band": "4-6",
+    "subject": "english",
+    "th": "ท้ายคำถามใช้เครื่องหมาย ? ได้",
+    "en": "Questions can end with a question mark.",
+    "q_th": "ท้ายประโยค “Can you hop” ควรใส่เครื่องหมายอะไร",
+    "q_en": "Which mark fits at the end of “Can you hop”?",
+    "choices": [
+      {
+        "th": "เครื่องหมายคำถาม (?)",
+        "en": "Question mark (?)",
+        "icon": "question-mark"
+      },
+      {
+        "th": "จุด (.)",
+        "en": "Full stop (.)",
+        "icon": "full-stop"
+      },
+      {
+        "th": "จุลภาค (,)",
+        "en": "Comma (,)",
+        "icon": "comma"
+      }
+    ],
+    "answer": 0,
+    "check": "The sentence asks a direct question, so it ends with a question mark. https://www.gov.uk/government/publications/national-curriculum-in-england-english-programmes-of-study/national-curriculum-in-england-english-programmes-of-study#key-stage-1---year-1",
+    "say_th": "รู้ไหม… ท้ายคำถามใช้เครื่องหมาย ? ได้ ฮ่าๆๆ ข้ารู้ด้วย!",
+    "say_en": "Did you know? Questions can end with a question mark. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y1",
+      "subject": "English",
+      "unit": "Y1 English – Vocabulary, grammar and punctuation — sentence endings",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-english-programmes-of-study/national-curriculum-in-england-english-programmes-of-study#key-stage-1---year-1"
+    }
+  },
+  {
+    "id": "curr-y1-06",
+    "year": "Y1",
+    "band": "4-6",
+    "subject": "geography",
+    "th": "ชายหาดเป็นลักษณะภูมิประเทศ",
+    "en": "A beach is a physical feature.",
+    "q_th": "ข้อไหนเป็นลักษณะภูมิประเทศ",
+    "q_en": "Which is a physical feature?",
+    "choices": [
+      {
+        "th": "ร้านค้า",
+        "en": "Shop",
+        "icon": "shop"
+      },
+      {
+        "th": "ชายหาด",
+        "en": "Beach",
+        "icon": "beach"
+      },
+      {
+        "th": "ถนน",
+        "en": "Road",
+        "icon": "road"
+      }
+    ],
+    "answer": 1,
+    "check": "A beach is a natural coastal landform. https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-1",
+    "say_th": "รู้ไหม… ชายหาดเป็นลักษณะภูมิประเทศ ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? A beach is a physical feature. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y1",
+      "subject": "Geography",
+      "unit": "KS1 Geography – Human and physical geography — physical features",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-1"
+    }
+  },
+  {
+    "id": "curr-y1-07",
+    "year": "Y1",
+    "band": "4-6",
+    "subject": "computing",
+    "th": "โปรแกรมทำตามคำสั่งที่ชัดเจน",
+    "en": "Programs follow exact instructions.",
+    "q_th": "คำสั่งไหนบอกชัดว่าหุ่นยนต์ต้องก้าวหนึ่งก้าวไปทางไหน",
+    "q_en": "Which instruction tells a robot exactly how to take one step?",
+    "choices": [
+      {
+        "th": "ไปทางไหนก็ได้",
+        "en": "Go either way",
+        "icon": "arrow-both"
+      },
+      {
+        "th": "อยู่ตรงนี้",
+        "en": "Stay here",
+        "icon": "stop"
+      },
+      {
+        "th": "ก้าวซ้ายหนึ่งก้าว",
+        "en": "Step left once",
+        "icon": "arrow-left"
+      }
+    ],
+    "answer": 2,
+    "check": "Left gives a definite direction of travel. https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-1",
+    "say_th": "รู้ไหม… โปรแกรมทำตามคำสั่งที่ชัดเจน ฮ่าๆๆ รู้ทันข้าไหม?",
+    "say_en": "Did you know? Programs follow exact instructions. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y1",
+      "subject": "Computing",
+      "unit": "KS1 Computing – Algorithms — precise instructions",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-1"
+    }
+  },
+  {
+    "id": "curr-y1-08",
+    "year": "Y1",
+    "band": "4-6",
+    "subject": "geography",
+    "th": "ฟาร์มเป็นพื้นที่ที่คนจัดทำขึ้น",
+    "en": "A farm is a human feature.",
+    "q_th": "ข้อไหนเป็นสิ่งที่คนสร้างขึ้น",
+    "q_en": "Which feature do people make?",
+    "choices": [
+      {
+        "th": "ฟาร์ม",
+        "en": "Farm",
+        "icon": "farm"
+      },
+      {
+        "th": "แม่น้ำ",
+        "en": "River",
+        "icon": "river"
+      },
+      {
+        "th": "เนินเขา",
+        "en": "Hill",
+        "icon": "hill"
+      }
+    ],
+    "answer": 0,
+    "check": "People set up farms to grow food or raise animals. https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-1",
+    "say_th": "รู้ไหม… ฟาร์มเป็นพื้นที่ที่คนจัดทำขึ้น ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? A farm is a human feature. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y1",
+      "subject": "Geography",
+      "unit": "KS1 Geography – Human and physical geography — human features",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-1"
+    }
+  },
+  {
+    "id": "curr-y2-01",
+    "year": "Y2",
+    "band": "7-9",
+    "subject": "science",
+    "th": "พืชต้องการน้ำเพื่อให้โตดี",
+    "en": "Plants need water to grow well.",
+    "q_th": "อะไรช่วยให้พืชโตได้ดี",
+    "q_en": "Which helps a plant grow well?",
+    "choices": [
+      {
+        "th": "น้ำ",
+        "en": "Water"
+      },
+      {
+        "th": "กาว",
+        "en": "Glue"
+      },
+      {
+        "th": "ชอล์ก",
+        "en": "Chalk"
+      }
+    ],
+    "answer": 0,
+    "check": "Plants need water to carry out the processes that support growth. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-2-programme-of-study",
+    "say_th": "รู้ไหม… พืชต้องการน้ำเพื่อให้โตดี ฮ่าๆๆ ข้ารู้ด้วย!",
+    "say_en": "Did you know? Plants need water to grow well. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y2",
+      "subject": "Science",
+      "unit": "Y2 Science – Plants",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-2-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y2-02",
+    "year": "Y2",
+    "band": "7-9",
+    "subject": "science",
+    "th": "ถิ่นอาศัยคือที่อยู่ของสิ่งมีชีวิต",
+    "en": "A habitat is a living thing’s home.",
+    "q_th": "เราเรียกที่ที่สิ่งมีชีวิตอาศัยอยู่ตามธรรมชาติว่าอะไร",
+    "q_en": "What do we call the place a living thing naturally lives?",
+    "choices": [
+      {
+        "th": "โซ่อาหาร",
+        "en": "Food chain"
+      },
+      {
+        "th": "ถิ่นอาศัย",
+        "en": "Habitat"
+      },
+      {
+        "th": "เมล็ด",
+        "en": "Seed"
+      }
+    ],
+    "answer": 1,
+    "check": "A habitat provides the conditions and resources a living thing needs. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-2-programme-of-study",
+    "say_th": "รู้ไหม… ถิ่นอาศัยคือที่อยู่ของสิ่งมีชีวิต ฮ่าๆๆ ข้ารู้!",
+    "say_en": "Did you know? A habitat is a living thing’s home. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y2",
+      "subject": "Science",
+      "unit": "Y2 Science – Living things and their habitats",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-2-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y2-03",
+    "year": "Y2",
+    "band": "7-9",
+    "subject": "maths",
+    "th": "46 มี 4 สิบ",
+    "en": "Forty-six has four tens.",
+    "q_th": "สี่สิบหกมีกี่สิบ",
+    "q_en": "How many tens are in forty-six?",
+    "choices": [
+      {
+        "th": "6 สิบ",
+        "en": "6 tens"
+      },
+      {
+        "th": "5 สิบ",
+        "en": "5 tens"
+      },
+      {
+        "th": "4 สิบ",
+        "en": "4 tens"
+      }
+    ],
+    "answer": 2,
+    "check": "Forty-six is four tens and six ones. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-2-programme-of-study",
+    "say_th": "รู้ไหม… 46 มี 4 สิบ ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? Forty-six has four tens. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y2",
+      "subject": "Maths",
+      "unit": "Y2 Maths – Number and place value",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-2-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y2-04",
+    "year": "Y2",
+    "band": "7-9",
+    "subject": "maths",
+    "th": "หนึ่งในสามคือ 1 จาก 3 ส่วนเท่ากัน",
+    "en": "One third is one of three equal parts.",
+    "q_th": "หนึ่งส่วนจากสามส่วนเท่า ๆ กันคือเศษส่วนอะไร",
+    "q_en": "Which fraction is one of three equal parts?",
+    "choices": [
+      {
+        "th": "หนึ่งในสาม",
+        "en": "One third"
+      },
+      {
+        "th": "หนึ่งในสอง",
+        "en": "One half"
+      },
+      {
+        "th": "หนึ่งในสี่",
+        "en": "One quarter"
+      }
+    ],
+    "answer": 0,
+    "check": "The denominator three means the whole is split into three equal parts. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-2-programme-of-study",
+    "say_th": "รู้ไหม… หนึ่งในสามคือ 1 จาก 3 ส่วนเท่ากัน ฮ่าๆๆ ข้ารู้!",
+    "say_en": "Did you know? One third is one of three equal parts. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y2",
+      "subject": "Maths",
+      "unit": "Y2 Maths – Fractions",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-2-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y2-05",
+    "year": "Y2",
+    "band": "7-9",
+    "subject": "english",
+    "th": "จุลภาคใช้คั่นรายการในภาษาอังกฤษ",
+    "en": "Commas separate items in an English list.",
+    "q_th": "ต้องใส่เครื่องหมายอะไรหลัง “apples” ใน “apples pears and plums”",
+    "q_en": "What goes after “apples” in “apples pears and plums”?",
+    "choices": [
+      {
+        "th": "จุด (.)",
+        "en": "Full stop (.)"
+      },
+      {
+        "th": "จุลภาค (,)",
+        "en": "Comma (,)"
+      },
+      {
+        "th": "ปรัศนี (?)",
+        "en": "Question mark (?)"
+      }
+    ],
+    "answer": 1,
+    "check": "A comma separates apples from pears in the list. https://www.gov.uk/government/publications/national-curriculum-in-england-english-programmes-of-study/national-curriculum-in-england-english-programmes-of-study#key-stage-1---year-2",
+    "say_th": "รู้ไหม… จุลภาคใช้คั่นรายการในภาษาอังกฤษ ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? Commas separate items in an English list. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y2",
+      "subject": "English",
+      "unit": "Y2 English – Vocabulary, grammar and punctuation — commas in lists",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-english-programmes-of-study/national-curriculum-in-england-english-programmes-of-study#key-stage-1---year-2"
+    }
+  },
+  {
+    "id": "curr-y2-06",
+    "year": "Y2",
+    "band": "7-9",
+    "subject": "geography",
+    "th": "คาร์ดิฟฟ์เป็นเมืองหลวงของเวลส์",
+    "en": "Cardiff is the capital of Wales.",
+    "q_th": "เมืองหลวงของเวลส์คือที่ไหน",
+    "q_en": "What is the capital of Wales?",
+    "choices": [
+      {
+        "th": "ลอนดอน",
+        "en": "London"
+      },
+      {
+        "th": "เอดินบะระ",
+        "en": "Edinburgh"
+      },
+      {
+        "th": "คาร์ดิฟฟ์",
+        "en": "Cardiff"
+      }
+    ],
+    "answer": 2,
+    "check": "Cardiff is Wales’s capital city. https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-1",
+    "say_th": "รู้ไหม… คาร์ดิฟฟ์เป็นเมืองหลวงของเวลส์ ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? Cardiff is the capital of Wales. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y2",
+      "subject": "Geography",
+      "unit": "KS1 Geography – Locational knowledge — UK countries and capitals",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-1"
+    }
+  },
+  {
+    "id": "curr-y2-07",
+    "year": "Y2",
+    "band": "7-9",
+    "subject": "computing",
+    "th": "ดีบักคือหาและแก้ข้อผิดพลาดในโปรแกรม",
+    "en": "Debugging means finding and fixing program errors.",
+    "q_th": "การหาและแก้ข้อผิดพลาดในโปรแกรมเรียกว่าอะไร",
+    "q_en": "What is finding and fixing errors in a program called?",
+    "choices": [
+      {
+        "th": "การดีบัก",
+        "en": "Debugging"
+      },
+      {
+        "th": "การพิมพ์",
+        "en": "Printing"
+      },
+      {
+        "th": "การวาดรูป",
+        "en": "Drawing"
+      }
+    ],
+    "answer": 0,
+    "check": "A bug is a fault in a program, so debugging addresses those faults. https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-1",
+    "say_th": "รู้ไหม… ดีบักคือหาและแก้ข้อผิดพลาดในโปรแกรม ฮ่าๆๆ",
+    "say_en": "Did you know? Debugging means finding and fixing program errors. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y2",
+      "subject": "Computing",
+      "unit": "KS1 Computing – Programming — debugging",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-1"
+    }
+  },
+  {
+    "id": "curr-y2-08",
+    "year": "Y2",
+    "band": "7-9",
+    "subject": "geography",
+    "th": "ทิศใต้อยู่ตรงข้ามทิศเหนือ",
+    "en": "South is opposite north.",
+    "q_th": "ทิศไหนอยู่ตรงข้ามทิศเหนือ",
+    "q_en": "Which direction is opposite north?",
+    "choices": [
+      {
+        "th": "ตะวันออก",
+        "en": "East"
+      },
+      {
+        "th": "ใต้",
+        "en": "South"
+      },
+      {
+        "th": "ตะวันตก",
+        "en": "West"
+      }
+    ],
+    "answer": 1,
+    "check": "North and south are opposite points of the compass. https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-1",
+    "say_th": "รู้ไหม… ทิศใต้อยู่ตรงข้ามทิศเหนือ ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? South is opposite north. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y2",
+      "subject": "Geography",
+      "unit": "KS1 Geography – Geographical skills — compass directions",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-1"
+    }
+  },
+  {
+    "id": "curr-y3-01",
+    "year": "Y3",
+    "band": "7-9",
+    "subject": "science",
+    "th": "รากดูดน้ำจากดิน",
+    "en": "Roots take in water from soil.",
+    "q_th": "ส่วนไหนของพืชดูดน้ำจากดิน",
+    "q_en": "Which part takes in water from soil?",
+    "choices": [
+      {
+        "th": "ดอก",
+        "en": "Flowers"
+      },
+      {
+        "th": "ราก",
+        "en": "Roots"
+      },
+      {
+        "th": "ผล",
+        "en": "Fruit"
+      }
+    ],
+    "answer": 1,
+    "check": "Roots absorb water from the soil around them. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-3-programme-of-study",
+    "say_th": "รู้ไหม… รากดูดน้ำจากดิน ฮ่าๆๆ รู้ทันข้าไหม?",
+    "say_en": "Did you know? Roots take in water from soil. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y3",
+      "subject": "Science",
+      "unit": "Y3 Science – Plants",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-3-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y3-02",
+    "year": "Y3",
+    "band": "7-9",
+    "subject": "science",
+    "th": "แม่เหล็กดึงได้โดยไม่ต้องแตะ",
+    "en": "Magnets can pull without touching.",
+    "q_th": "แม่เหล็กดึงคลิปเหล็กข้ามช่องว่างเล็ก ๆ ได้ไหม",
+    "q_en": "Can a magnet pull a steel paper clip across a small gap?",
+    "choices": [
+      {
+        "th": "ได้เมื่อแตะกันเท่านั้น",
+        "en": "Only after touching"
+      },
+      {
+        "th": "ได้เมื่อใช้กาวเท่านั้น",
+        "en": "Only with glue"
+      },
+      {
+        "th": "ได้โดยไม่ต้องแตะ",
+        "en": "Yes, without touching"
+      }
+    ],
+    "answer": 2,
+    "check": "Magnetic attraction can act across a gap. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-3-programme-of-study",
+    "say_th": "รู้ไหม… แม่เหล็กดึงได้โดยไม่ต้องแตะ ฮ่าๆๆ ไม่รู้ล่ะซิ!",
+    "say_en": "Did you know? Magnets can pull without touching. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y3",
+      "subject": "Science",
+      "unit": "Y3 Science – Forces and magnets",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-3-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y3-03",
+    "year": "Y3",
+    "band": "7-9",
+    "subject": "maths",
+    "th": "230 บวก 100 ได้ 330",
+    "en": "A hundred more than 230 is 330.",
+    "q_th": "230 เพิ่มอีก 100 เป็นเท่าไร",
+    "q_en": "What is a hundred more than 230?",
+    "choices": [
+      {
+        "th": "330",
+        "en": "330"
+      },
+      {
+        "th": "231",
+        "en": "231"
+      },
+      {
+        "th": "240",
+        "en": "240"
+      }
+    ],
+    "answer": 0,
+    "check": "Adding one hundred to 230 changes two hundreds to three hundreds. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-3-programme-of-study",
+    "say_th": "รู้ไหม… 230 บวก 100 ได้ 330 ฮ่าๆๆ ข้ารู้ด้วย!",
+    "say_en": "Did you know? A hundred more than 230 is 330. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y3",
+      "subject": "Maths",
+      "unit": "Y3 Maths – Number and place value",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-3-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y3-04",
+    "year": "Y3",
+    "band": "7-9",
+    "subject": "maths",
+    "th": "สองในสี่เท่ากับหนึ่งในสอง",
+    "en": "Two quarters equal one half.",
+    "q_th": "เศษส่วนไหนเท่ากับสองในสี่",
+    "q_en": "Which fraction equals two quarters?",
+    "choices": [
+      {
+        "th": "หนึ่งในสี่",
+        "en": "One quarter"
+      },
+      {
+        "th": "หนึ่งในสอง",
+        "en": "One half"
+      },
+      {
+        "th": "หนึ่งในสาม",
+        "en": "One third"
+      }
+    ],
+    "answer": 1,
+    "check": "Two of four equal parts cover half the whole. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-3-programme-of-study",
+    "say_th": "รู้ไหม… สองในสี่เท่ากับหนึ่งในสอง ฮ่าๆๆ เจ้าเดาถูกไหม?",
+    "say_en": "Did you know? Two quarters equal one half. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y3",
+      "subject": "Maths",
+      "unit": "Y3 Maths – Fractions",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-3-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y3-05",
+    "year": "Y3",
+    "band": "7-9",
+    "subject": "english",
+    "th": "หน้าคำว่า “egg” ใช้ “an” เพราะขึ้นต้นด้วยเสียงสระ",
+    "en": "Use an before the vowel sound in egg.",
+    "q_th": "เติมอะไรหน้า “egg” ใน “I found ___ egg”",
+    "q_en": "Which fits before “egg” in “I found ___ egg”?",
+    "choices": [
+      {
+        "th": "a",
+        "en": "a"
+      },
+      {
+        "th": "am",
+        "en": "am"
+      },
+      {
+        "th": "an",
+        "en": "an"
+      }
+    ],
+    "answer": 2,
+    "check": "Egg begins with a vowel sound, so the indefinite article is an. https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/335190/English_Appendix_2_-_Vocabulary_grammar_and_punctuation.pdf#page=3",
+    "say_th": "รู้ไหม… หน้าคำว่า “egg” ใช้ “an” เพราะขึ้นต้นด้วยเสียงสระ ฮ่าๆๆ",
+    "say_en": "Did you know? Use an before the vowel sound in egg. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y3",
+      "subject": "English",
+      "unit": "Y3 English – Vocabulary, grammar and punctuation — a or an",
+      "ref": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/335190/English_Appendix_2_-_Vocabulary_grammar_and_punctuation.pdf#page=3"
+    }
+  },
+  {
+    "id": "curr-y3-06",
+    "year": "Y3",
+    "band": "7-9",
+    "subject": "geography",
+    "th": "แม่น้ำไหลจากที่สูงลงที่ต่ำ",
+    "en": "Rivers flow downhill.",
+    "q_th": "แม่น้ำไหลไปทางไหน",
+    "q_en": "Which way does a river flow?",
+    "choices": [
+      {
+        "th": "จากที่สูงลงที่ต่ำ",
+        "en": "Downhill"
+      },
+      {
+        "th": "จากที่ต่ำขึ้นที่สูง",
+        "en": "Uphill"
+      },
+      {
+        "th": "ไปทางเหนือเท่านั้น",
+        "en": "Only north"
+      }
+    ],
+    "answer": 0,
+    "check": "Gravity moves river water from higher ground towards lower ground. https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-2",
+    "say_th": "รู้ไหม… แม่น้ำไหลจากที่สูงลงที่ต่ำ ฮ่าๆๆ รู้ทันข้าไหม?",
+    "say_en": "Did you know? Rivers flow downhill. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y3",
+      "subject": "Geography",
+      "unit": "KS2 Geography – Physical geography — rivers",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-2"
+    }
+  },
+  {
+    "id": "curr-y3-07",
+    "year": "Y3",
+    "band": "7-9",
+    "subject": "history",
+    "th": "ในบริเตน ยุคเหล็กมาหลังยุคหิน",
+    "en": "Britain’s Iron Age followed its Stone Age.",
+    "q_th": "ในบริเตน ยุคไหนเกิดก่อน ระหว่างยุคหินกับยุคเหล็ก",
+    "q_en": "Which came first in Britain, the Stone Age or the Iron Age?",
+    "choices": [
+      {
+        "th": "ยุคเหล็ก",
+        "en": "Iron Age"
+      },
+      {
+        "th": "ยุคหิน",
+        "en": "Stone Age"
+      },
+      {
+        "th": "เริ่มพร้อมกัน",
+        "en": "Both began together"
+      }
+    ],
+    "answer": 1,
+    "check": "The Stone Age came before the Bronze Age and Iron Age in Britain. https://www.gov.uk/government/publications/national-curriculum-in-england-history-programmes-of-study/national-curriculum-in-england-history-programmes-of-study#key-stage-2",
+    "say_th": "รู้ไหม… ในบริเตน ยุคเหล็กมาหลังยุคหิน ฮ่าๆๆ ข้ารู้ด้วย!",
+    "say_en": "Did you know? Britain’s Iron Age followed its Stone Age. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y3",
+      "subject": "History",
+      "unit": "KS2 History – Changes in Britain from the Stone Age to the Iron Age",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-history-programmes-of-study/national-curriculum-in-england-history-programmes-of-study#key-stage-2"
+    }
+  },
+  {
+    "id": "curr-y3-08",
+    "year": "Y3",
+    "band": "7-9",
+    "subject": "computing",
+    "th": "ลูปทำคำสั่งซ้ำ",
+    "en": "Loops repeat instructions.",
+    "q_th": "อะไรทำคำสั่งชุดเดิมซ้ำในโปรแกรม",
+    "q_en": "What can repeat a set of instructions in a program?",
+    "choices": [
+      {
+        "th": "ชื่อไฟล์",
+        "en": "A file name"
+      },
+      {
+        "th": "หน้าจอ",
+        "en": "A screen"
+      },
+      {
+        "th": "ลูป",
+        "en": "A loop"
+      }
+    ],
+    "answer": 2,
+    "check": "A loop executes the same block of instructions repeatedly. https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-2",
+    "say_th": "รู้ไหม… ลูปทำคำสั่งซ้ำ ฮ่าๆๆ ข้ารู้ด้วย!",
+    "say_en": "Did you know? Loops repeat instructions. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y3",
+      "subject": "Computing",
+      "unit": "KS2 Computing – Programming — repetition",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-2"
+    }
+  },
+  {
+    "id": "curr-y4-01",
+    "year": "Y4",
+    "band": "7-9",
+    "subject": "science",
+    "th": "เสียงเกิดจากการสั่น",
+    "en": "Vibrations make sounds.",
+    "q_th": "อะไรทำให้สายที่ถูกดีดเกิดเสียง",
+    "q_en": "What makes a plucked string produce sound?",
+    "choices": [
+      {
+        "th": "สีของสาย",
+        "en": "Its colour"
+      },
+      {
+        "th": "เงาของสาย",
+        "en": "Its shadow"
+      },
+      {
+        "th": "การสั่น",
+        "en": "Vibrations"
+      }
+    ],
+    "answer": 2,
+    "check": "The plucked string vibrates and sets the surrounding air vibrating. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-4-programme-of-study",
+    "say_th": "รู้ไหม… เสียงเกิดจากการสั่น ฮ่าๆๆ เจ้าเดาถูกไหม?",
+    "say_en": "Did you know? Vibrations make sounds. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y4",
+      "subject": "Science",
+      "unit": "Y4 Science – Sound",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-4-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y4-02",
+    "year": "Y4",
+    "band": "7-9",
+    "subject": "science",
+    "th": "สวิตช์เปิดทำให้วงจรขาด",
+    "en": "An open switch breaks the circuit.",
+    "q_th": "สวิตช์อยู่แบบไหนแล้ววงจรขาด",
+    "q_en": "Which switch position breaks a simple circuit?",
+    "choices": [
+      {
+        "th": "หน้าสัมผัสแยกกัน",
+        "en": "Contacts apart"
+      },
+      {
+        "th": "หน้าสัมผัสแตะกัน",
+        "en": "Contacts touching"
+      },
+      {
+        "th": "ทั้งสองแบบ",
+        "en": "Both positions"
+      }
+    ],
+    "answer": 0,
+    "check": "An open switch leaves a gap that breaks the conducting path. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-4-programme-of-study",
+    "say_th": "รู้ไหม… สวิตช์เปิดทำให้วงจรขาด ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? An open switch breaks the circuit. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y4",
+      "subject": "Science",
+      "unit": "Y4 Science – Electricity",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-4-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y4-03",
+    "year": "Y4",
+    "band": "7-9",
+    "subject": "maths",
+    "th": "เจ็ดคูณแปดได้ห้าสิบหก",
+    "en": "Seven times eight is fifty-six.",
+    "q_th": "เจ็ดคูณแปดได้เท่าไร",
+    "q_en": "What is seven times eight?",
+    "choices": [
+      {
+        "th": "54",
+        "en": "54"
+      },
+      {
+        "th": "56",
+        "en": "56"
+      },
+      {
+        "th": "48",
+        "en": "48"
+      }
+    ],
+    "answer": 1,
+    "check": "Seven groups of eight contain fifty-six in total. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-4-programme-of-study",
+    "say_th": "รู้ไหม… เจ็ดคูณแปดได้ห้าสิบหก ฮ่าๆๆ รู้ทันข้าไหม?",
+    "say_en": "Did you know? Seven times eight is fifty-six. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y4",
+      "subject": "Maths",
+      "unit": "Y4 Maths – Multiplication and division",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-4-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y4-04",
+    "year": "Y4",
+    "band": "7-9",
+    "subject": "maths",
+    "th": "สามในสิบเขียนเป็นศูนย์จุดสาม",
+    "en": "Three tenths is 0.3.",
+    "q_th": "ทศนิยมไหนมีค่าเท่ากับสามในสิบ",
+    "q_en": "Which decimal means three tenths?",
+    "choices": [
+      {
+        "th": "0.03",
+        "en": "0.03"
+      },
+      {
+        "th": "3.0",
+        "en": "3.0"
+      },
+      {
+        "th": "0.3",
+        "en": "0.3"
+      }
+    ],
+    "answer": 2,
+    "check": "The first decimal place shows tenths. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-4-programme-of-study",
+    "say_th": "รู้ไหม… สามในสิบเขียนเป็นศูนย์จุดสาม ฮ่าๆๆ ไม่รู้ล่ะซิ!",
+    "say_en": "Did you know? Three tenths is 0.3. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y4",
+      "subject": "Maths",
+      "unit": "Y4 Maths – Fractions and decimals",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-4-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y4-05",
+    "year": "Y4",
+    "band": "7-9",
+    "subject": "english",
+    "th": "ขึ้นต้นด้วย “Later that day” แล้วใส่จุลภาค",
+    "en": "A comma follows “Later that day” at sentence start.",
+    "q_th": "ใน “Later that day we played” หลัง “Later that day” ใส่เครื่องหมายอะไร",
+    "q_en": "Which mark follows “Later that day” in “Later that day we played”?",
+    "choices": [
+      {
+        "th": "จุลภาค (,)",
+        "en": "Comma (,)"
+      },
+      {
+        "th": "จุด (.)",
+        "en": "Full stop (.)"
+      },
+      {
+        "th": "อะพอสทรอฟี (’)",
+        "en": "Apostrophe (’)"
+      }
+    ],
+    "answer": 0,
+    "check": "A comma marks off the opening expression of time. https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/335190/English_Appendix_2_-_Vocabulary_grammar_and_punctuation.pdf#page=4",
+    "say_th": "รู้ไหม… ขึ้นต้นด้วย “Later that day” แล้วใส่จุลภาค ฮ่าๆๆ",
+    "say_en": "Did you know? A comma follows “Later that day” at sentence start. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y4",
+      "subject": "English",
+      "unit": "Y4 English – Vocabulary, grammar and punctuation — fronted adverbials",
+      "ref": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/335190/English_Appendix_2_-_Vocabulary_grammar_and_punctuation.pdf#page=4"
+    }
+  },
+  {
+    "id": "curr-y4-06",
+    "year": "Y4",
+    "band": "7-9",
+    "subject": "geography",
+    "th": "เส้นศูนย์สูตรแบ่งโลกเป็นซีกเหนือกับซีกใต้",
+    "en": "The Equator splits Earth into north and south halves.",
+    "q_th": "เส้นไหนแบ่งโลกเป็นซีกเหนือกับซีกใต้",
+    "q_en": "Which line separates the Northern and Southern Hemispheres?",
+    "choices": [
+      {
+        "th": "เส้นเมริเดียนแรก",
+        "en": "Prime Meridian"
+      },
+      {
+        "th": "เส้นศูนย์สูตร",
+        "en": "Equator"
+      },
+      {
+        "th": "เส้นอาร์กติกเซอร์เคิล",
+        "en": "Arctic Circle"
+      }
+    ],
+    "answer": 1,
+    "check": "The Equator lies at zero degrees latitude between the two hemispheres. https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-2",
+    "say_th": "รู้ไหม… เส้นศูนย์สูตรแบ่งโลกเป็นซีกเหนือกับซีกใต้ ฮ่าๆๆ",
+    "say_en": "Did you know? The Equator splits Earth into north and south halves. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y4",
+      "subject": "Geography",
+      "unit": "KS2 Geography – Locational knowledge — Equator",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-2"
+    }
+  },
+  {
+    "id": "curr-y4-07",
+    "year": "Y4",
+    "band": "7-9",
+    "subject": "history",
+    "th": "บริเตนสมัยโรมันอยู่ในจักรวรรดิโรมัน",
+    "en": "Roman Britain was part of the empire.",
+    "q_th": "บริเตนสมัยโรมันอยู่ในจักรวรรดิไหน",
+    "q_en": "Which empire included Roman Britain?",
+    "choices": [
+      {
+        "th": "จักรวรรดิมองโกล",
+        "en": "Mongol Empire"
+      },
+      {
+        "th": "จักรวรรดิอินคา",
+        "en": "Inca Empire"
+      },
+      {
+        "th": "จักรวรรดิโรมัน",
+        "en": "Roman Empire"
+      }
+    ],
+    "answer": 2,
+    "check": "Rome incorporated much of Britain into its empire. https://www.gov.uk/government/publications/national-curriculum-in-england-history-programmes-of-study/national-curriculum-in-england-history-programmes-of-study#key-stage-2",
+    "say_th": "รู้ไหม… บริเตนสมัยโรมันอยู่ในจักรวรรดิโรมัน ฮ่าๆๆ",
+    "say_en": "Did you know? Roman Britain was part of the empire. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y4",
+      "subject": "History",
+      "unit": "KS2 History – The Roman Empire and its impact on Britain",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-history-programmes-of-study/national-curriculum-in-england-history-programmes-of-study#key-stage-2"
+    }
+  },
+  {
+    "id": "curr-y4-08",
+    "year": "Y4",
+    "band": "7-9",
+    "subject": "computing",
+    "th": "เว็บเป็นบริการที่ใช้อินเทอร์เน็ต",
+    "en": "The web is a service on the internet.",
+    "q_th": "เว็บทำงานผ่านเครือข่ายไหน",
+    "q_en": "Which network carries the web?",
+    "choices": [
+      {
+        "th": "อินเทอร์เน็ต",
+        "en": "The internet"
+      },
+      {
+        "th": "เครือข่ายรถไฟ",
+        "en": "A railway network"
+      },
+      {
+        "th": "เครือข่ายถนน",
+        "en": "A road network"
+      }
+    ],
+    "answer": 0,
+    "check": "Web browsers and servers exchange data over the internet. https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-2",
+    "say_th": "รู้ไหม… เว็บเป็นบริการที่ใช้อินเทอร์เน็ต ฮ่าๆๆ ข้ารู้!",
+    "say_en": "Did you know? The web is a service on the internet. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y4",
+      "subject": "Computing",
+      "unit": "KS2 Computing – Computer networks — internet services",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-2"
+    }
+  },
+  {
+    "id": "curr-y5-01",
+    "year": "Y5",
+    "band": "10-12",
+    "subject": "science",
+    "th": "โลกหมุนจึงเกิดกลางวันกลางคืน",
+    "en": "Earth’s spin causes day and night.",
+    "q_th": "การเคลื่อนที่แบบไหนทำให้เกิดกลางวันกลางคืน",
+    "q_en": "Which movement causes day and night?",
+    "choices": [
+      {
+        "th": "โลกหมุนรอบตัวเอง",
+        "en": "Earth spinning"
+      },
+      {
+        "th": "โลกโคจรรอบดวงอาทิตย์",
+        "en": "Earth orbiting the Sun"
+      },
+      {
+        "th": "ดวงจันทร์โคจรรอบโลก",
+        "en": "The Moon orbiting Earth"
+      }
+    ],
+    "answer": 0,
+    "check": "As Earth spins, each place turns towards and away from sunlight. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-5-programme-of-study",
+    "say_th": "รู้ไหม… โลกหมุนจึงเกิดกลางวันกลางคืน ฮ่าๆๆ ไม่รู้ล่ะซิ!",
+    "say_en": "Did you know? Earth’s spin causes day and night. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y5",
+      "subject": "Science",
+      "unit": "Y5 Science – Earth and space",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-5-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y5-02",
+    "year": "Y5",
+    "band": "10-12",
+    "subject": "science",
+    "th": "แรงโน้มถ่วงดึงของลงสู่โลก",
+    "en": "Gravity pulls dropped things towards Earth.",
+    "q_th": "แรงอะไรดึงลูกบอลที่ปล่อยลงมาสู่โลก",
+    "q_en": "Which force pulls a dropped ball towards Earth?",
+    "choices": [
+      {
+        "th": "แรงแม่เหล็ก",
+        "en": "Magnetism"
+      },
+      {
+        "th": "แรงโน้มถ่วง",
+        "en": "Gravity"
+      },
+      {
+        "th": "แรงเสียดทาน",
+        "en": "Friction"
+      }
+    ],
+    "answer": 1,
+    "check": "Earth’s gravity attracts the ball and makes it fall. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-5-programme-of-study",
+    "say_th": "รู้ไหม… แรงโน้มถ่วงดึงของลงสู่โลก ฮ่าๆๆ ข้ารู้ด้วย!",
+    "say_en": "Did you know? Gravity pulls dropped things towards Earth. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y5",
+      "subject": "Science",
+      "unit": "Y5 Science – Forces",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-5-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y5-03",
+    "year": "Y5",
+    "band": "10-12",
+    "subject": "maths",
+    "th": "เจ็ดเป็นจำนวนเฉพาะ",
+    "en": "Seven is a prime number.",
+    "q_th": "หก เจ็ด แปด จำนวนไหนเป็นจำนวนเฉพาะ",
+    "q_en": "Which is prime, six, seven or eight?",
+    "choices": [
+      {
+        "th": "6",
+        "en": "6"
+      },
+      {
+        "th": "8",
+        "en": "8"
+      },
+      {
+        "th": "7",
+        "en": "7"
+      }
+    ],
+    "answer": 2,
+    "check": "Seven has just two positive factors, one and seven. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-5-programme-of-study",
+    "say_th": "รู้ไหม… เจ็ดเป็นจำนวนเฉพาะ ฮ่าๆๆ เจ้าเดาถูกไหม?",
+    "say_en": "Did you know? Seven is a prime number. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y5",
+      "subject": "Maths",
+      "unit": "Y5 Maths – Multiplication and division — prime numbers",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-5-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y5-04",
+    "year": "Y5",
+    "band": "10-12",
+    "subject": "maths",
+    "th": "25 เปอร์เซ็นต์คือ 25 จาก 100",
+    "en": "Twenty-five percent means twenty-five out of a hundred.",
+    "q_th": "ยี่สิบห้าเปอร์เซ็นต์คือเท่าไรจากหนึ่งร้อย",
+    "q_en": "How many out of a hundred is twenty-five percent?",
+    "choices": [
+      {
+        "th": "25",
+        "en": "25"
+      },
+      {
+        "th": "5",
+        "en": "5"
+      },
+      {
+        "th": "75",
+        "en": "75"
+      }
+    ],
+    "answer": 0,
+    "check": "Percent means out of one hundred. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-5-programme-of-study",
+    "say_th": "รู้ไหม… 25 เปอร์เซ็นต์คือ 25 จาก 100 ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? Twenty-five percent means twenty-five out of a hundred. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y5",
+      "subject": "Maths",
+      "unit": "Y5 Maths – Fractions, decimals and percentages",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-5-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y5-05",
+    "year": "Y5",
+    "band": "10-12",
+    "subject": "english",
+    "th": "คำว่า “might” ใช้บอกว่าอาจเกิดขึ้น",
+    "en": "Might can show a possibility.",
+    "q_th": "ใน “It might rain” คำไหนบอกว่าฝนอาจตก",
+    "q_en": "Which word shows possibility in “It might rain”?",
+    "choices": [
+      {
+        "th": "rain",
+        "en": "rain"
+      },
+      {
+        "th": "might",
+        "en": "might"
+      },
+      {
+        "th": "it",
+        "en": "it"
+      }
+    ],
+    "answer": 1,
+    "check": "The modal verb might shows that rain is possible. https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/335190/English_Appendix_2_-_Vocabulary_grammar_and_punctuation.pdf#page=5",
+    "say_th": "รู้ไหม… คำว่า “might” ใช้บอกว่าอาจเกิดขึ้น ฮ่าๆๆ รู้ทันข้าไหม?",
+    "say_en": "Did you know? Might can show a possibility. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y5",
+      "subject": "English",
+      "unit": "Y5 English – Vocabulary, grammar and punctuation — modal verbs",
+      "ref": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/335190/English_Appendix_2_-_Vocabulary_grammar_and_punctuation.pdf#page=5"
+    }
+  },
+  {
+    "id": "curr-y5-06",
+    "year": "Y5",
+    "band": "10-12",
+    "subject": "geography",
+    "th": "ไอน้ำเย็นลงแล้วกลายเป็นหยดน้ำ",
+    "en": "Water vapour cools into droplets.",
+    "q_th": "เมื่อไอน้ำควบแน่นจะเกิดอะไร",
+    "q_en": "What forms when water vapour condenses?",
+    "choices": [
+      {
+        "th": "เม็ดทราย",
+        "en": "Grains of sand"
+      },
+      {
+        "th": "ควัน",
+        "en": "Smoke"
+      },
+      {
+        "th": "หยดน้ำ",
+        "en": "Water droplets"
+      }
+    ],
+    "answer": 2,
+    "check": "Condensation changes water vapour into liquid droplets. https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-2",
+    "say_th": "รู้ไหม… ไอน้ำเย็นลงแล้วกลายเป็นหยดน้ำ ฮ่าๆๆ ข้ารู้ด้วย!",
+    "say_en": "Did you know? Water vapour cools into droplets. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y5",
+      "subject": "Geography",
+      "unit": "KS2 Geography – Physical geography — water cycle",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-2"
+    }
+  },
+  {
+    "id": "curr-y5-07",
+    "year": "Y5",
+    "band": "10-12",
+    "subject": "history",
+    "th": "กีฬาโอลิมปิกเริ่มในกรีกโบราณ",
+    "en": "The original Olympics began in ancient Greece.",
+    "q_th": "กีฬาโอลิมปิกสมัยโบราณเริ่มที่ไหน",
+    "q_en": "Where did the original Olympics begin?",
+    "choices": [
+      {
+        "th": "กรีกโบราณ",
+        "en": "Ancient Greece"
+      },
+      {
+        "th": "อียิปต์โบราณ",
+        "en": "Ancient Egypt"
+      },
+      {
+        "th": "จีนโบราณ",
+        "en": "Ancient China"
+      }
+    ],
+    "answer": 0,
+    "check": "The ancient Olympic Games were held at Olympia in Greece. https://www.gov.uk/government/publications/national-curriculum-in-england-history-programmes-of-study/national-curriculum-in-england-history-programmes-of-study#key-stage-2",
+    "say_th": "รู้ไหม… กีฬาโอลิมปิกเริ่มในกรีกโบราณ ฮ่าๆๆ ข้ารู้ด้วย!",
+    "say_en": "Did you know? The original Olympics began in ancient Greece. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y5",
+      "subject": "History",
+      "unit": "KS2 History – Ancient Greece — life and achievements",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-history-programmes-of-study/national-curriculum-in-england-history-programmes-of-study#key-stage-2"
+    }
+  },
+  {
+    "id": "curr-y5-08",
+    "year": "Y5",
+    "band": "10-12",
+    "subject": "computing",
+    "th": "คำสั่ง “if” ตรวจเงื่อนไข",
+    "en": "An if statement checks a condition.",
+    "q_th": "คำสั่งไหนใช้ตรวจว่าเงื่อนไขเป็นจริงไหม",
+    "q_en": "Which statement checks whether a condition is true?",
+    "choices": [
+      {
+        "th": "คำสั่งพิมพ์ผล",
+        "en": "A print statement"
+      },
+      {
+        "th": "คำสั่ง if",
+        "en": "An if statement"
+      },
+      {
+        "th": "ข้อความอธิบายโค้ด",
+        "en": "A comment"
+      }
+    ],
+    "answer": 1,
+    "check": "An if statement tests a condition before deciding whether to run its block. https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-2",
+    "say_th": "รู้ไหม… คำสั่ง “if” ตรวจเงื่อนไข ฮ่าๆๆ เจ้าเดาถูกไหม?",
+    "say_en": "Did you know? An if statement checks a condition. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y5",
+      "subject": "Computing",
+      "unit": "KS2 Computing – Programming — selection",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-2"
+    }
+  },
+  {
+    "id": "curr-y6-01",
+    "year": "Y6",
+    "band": "10-12",
+    "subject": "science",
+    "th": "แสงเดินทางเป็นเส้นตรง",
+    "en": "Light travels in straight lines.",
+    "q_th": "แสงเดินทางอย่างไร",
+    "q_en": "How does light travel?",
+    "choices": [
+      {
+        "th": "เป็นเกลียว",
+        "en": "In spirals"
+      },
+      {
+        "th": "เป็นเส้นตรง",
+        "en": "In straight lines"
+      },
+      {
+        "th": "เป็นเส้นซิกแซ็ก",
+        "en": "In zigzags"
+      }
+    ],
+    "answer": 1,
+    "check": "In a uniform medium light rays follow straight paths. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-6-programme-of-study",
+    "say_th": "รู้ไหม… แสงเดินทางเป็นเส้นตรง ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? Light travels in straight lines. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y6",
+      "subject": "Science",
+      "unit": "Y6 Science – Light",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-6-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y6-02",
+    "year": "Y6",
+    "band": "10-12",
+    "subject": "science",
+    "th": "หัวใจสูบฉีดเลือด",
+    "en": "The heart pumps blood.",
+    "q_th": "อวัยวะไหนสูบฉีดเลือดไปทั่วร่างกาย",
+    "q_en": "Which organ pumps blood around your body?",
+    "choices": [
+      {
+        "th": "ปอด",
+        "en": "Lungs"
+      },
+      {
+        "th": "กระเพาะอาหาร",
+        "en": "Stomach"
+      },
+      {
+        "th": "หัวใจ",
+        "en": "Heart"
+      }
+    ],
+    "answer": 2,
+    "check": "The heart contracts to push blood through blood vessels. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-6-programme-of-study",
+    "say_th": "รู้ไหม… หัวใจสูบฉีดเลือด ฮ่าๆๆ รู้ทันข้าไหม?",
+    "say_en": "Did you know? The heart pumps blood. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y6",
+      "subject": "Science",
+      "unit": "Y6 Science – Animals, including humans — circulatory system",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-6-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y6-03",
+    "year": "Y6",
+    "band": "10-12",
+    "subject": "maths",
+    "th": "ถ้า x บวกสองได้ห้า x คือสาม",
+    "en": "If x plus two is five, x is three.",
+    "q_th": "ถ้า x + 2 = 5 แล้ว x เท่ากับเท่าไร",
+    "q_en": "What is x if x plus two is five?",
+    "choices": [
+      {
+        "th": "3",
+        "en": "3"
+      },
+      {
+        "th": "2",
+        "en": "2"
+      },
+      {
+        "th": "7",
+        "en": "7"
+      }
+    ],
+    "answer": 0,
+    "check": "Subtracting two from both sides leaves x equal to three. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-6-programme-of-study",
+    "say_th": "รู้ไหม… ถ้า x บวกสองได้ห้า x คือสาม ฮ่าๆๆ ไม่รู้ล่ะซิ!",
+    "say_en": "Did you know? If x plus two is five, x is three. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y6",
+      "subject": "Maths",
+      "unit": "Y6 Maths – Algebra",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-6-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y6-04",
+    "year": "Y6",
+    "band": "10-12",
+    "subject": "maths",
+    "th": "ถ้าอัตราส่วนเบี้ยแดงต่อเบี้ยน้ำเงินเป็น 1 ต่อ 2 เบี้ยแดง 1 อันจะคู่กับเบี้ยน้ำเงิน 2 อัน",
+    "en": "A red-to-blue ratio of 1 to 2 means one red counter for every two blue counters.",
+    "q_th": "ถ้าอัตราส่วนแดงต่อน้ำเงินเป็นหนึ่งต่อสอง เบี้ยแดงหนึ่งอันคู่กับเบี้ยน้ำเงินกี่อัน",
+    "q_en": "At a red-to-blue ratio of one to two, how many blue counters go with one red?",
+    "choices": [
+      {
+        "th": "1",
+        "en": "1"
+      },
+      {
+        "th": "2",
+        "en": "2"
+      },
+      {
+        "th": "3",
+        "en": "3"
+      }
+    ],
+    "answer": 1,
+    "check": "In a red-to-blue ratio of 1:2, the second term gives two blue counters per red counter. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-6-programme-of-study",
+    "say_th": "รู้ไหม… ถ้าอัตราส่วนเบี้ยแดงต่อเบี้ยน้ำเงินเป็น 1 ต่อ 2 เบี้ยแดง 1 อันจะคู่กับเบี้ยน้ำเงิน 2 อัน ฮ่าๆๆ ข้ารู้!",
+    "say_en": "Did you know? A red-to-blue ratio of 1 to 2 means one red counter for every two blue counters. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y6",
+      "subject": "Maths",
+      "unit": "Y6 Maths – Ratio and proportion",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-6-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-y6-05",
+    "year": "Y6",
+    "band": "10-12",
+    "subject": "english",
+    "th": "ใน “The cake was eaten” เค้กถูกกิน",
+    "en": "In “The cake was eaten”, the cake gets eaten.",
+    "q_th": "ใน “The cake was eaten” อะไรเป็นสิ่งที่ถูกกิน",
+    "q_en": "What receives the action in “The cake was eaten”?",
+    "choices": [
+      {
+        "th": "คนกิน",
+        "en": "The eater"
+      },
+      {
+        "th": "จาน",
+        "en": "The plate"
+      },
+      {
+        "th": "เค้ก",
+        "en": "The cake"
+      }
+    ],
+    "answer": 2,
+    "check": "In this passive sentence the cake is the subject, and it receives the action. https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/335190/English_Appendix_2_-_Vocabulary_grammar_and_punctuation.pdf#page=5",
+    "say_th": "รู้ไหม… ใน “The cake was eaten” เค้กถูกกิน ฮ่าๆๆ ข้ารู้!",
+    "say_en": "Did you know? In “The cake was eaten”, the cake gets eaten. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y6",
+      "subject": "English",
+      "unit": "Y6 English – Vocabulary, grammar and punctuation — passive voice",
+      "ref": "https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/335190/English_Appendix_2_-_Vocabulary_grammar_and_punctuation.pdf#page=5"
+    }
+  },
+  {
+    "id": "curr-y6-06",
+    "year": "Y6",
+    "band": "10-12",
+    "subject": "geography",
+    "th": "ทิศตะวันออกเฉียงเหนืออยู่ระหว่างทิศเหนือกับทิศตะวันออก",
+    "en": "Northeast lies between north and east.",
+    "q_th": "ทิศไหนอยู่กึ่งกลางระหว่างทิศเหนือกับทิศตะวันออก",
+    "q_en": "What direction is halfway between north and east?",
+    "choices": [
+      {
+        "th": "ตะวันออกเฉียงเหนือ",
+        "en": "Northeast"
+      },
+      {
+        "th": "ตะวันตกเฉียงเหนือ",
+        "en": "Northwest"
+      },
+      {
+        "th": "ตะวันออกเฉียงใต้",
+        "en": "Southeast"
+      }
+    ],
+    "answer": 0,
+    "check": "Northeast is the intermediate compass point between north and east. https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-2",
+    "say_th": "รู้ไหม… ทิศตะวันออกเฉียงเหนืออยู่ระหว่างทิศเหนือกับทิศตะวันออก ฮ่าๆๆ",
+    "say_en": "Did you know? Northeast lies between north and east. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y6",
+      "subject": "Geography",
+      "unit": "KS2 Geography – Geographical skills — eight compass points",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-2"
+    }
+  },
+  {
+    "id": "curr-y6-07",
+    "year": "Y6",
+    "band": "10-12",
+    "subject": "history",
+    "th": "อียิปต์โบราณเติบโตริมแม่น้ำไนล์",
+    "en": "Ancient Egypt grew along the Nile.",
+    "q_th": "อียิปต์โบราณเติบโตริมแม่น้ำสายไหน",
+    "q_en": "Which river did ancient Egypt grow along?",
+    "choices": [
+      {
+        "th": "แม่น้ำเทมส์",
+        "en": "Thames"
+      },
+      {
+        "th": "แม่น้ำไนล์",
+        "en": "Nile"
+      },
+      {
+        "th": "แม่น้ำคงคา",
+        "en": "Ganges"
+      }
+    ],
+    "answer": 1,
+    "check": "The Nile valley supported ancient Egyptian settlement and agriculture. https://www.gov.uk/government/publications/national-curriculum-in-england-history-programmes-of-study/national-curriculum-in-england-history-programmes-of-study#key-stage-2",
+    "say_th": "รู้ไหม… อียิปต์โบราณเติบโตริมแม่น้ำไนล์ ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? Ancient Egypt grew along the Nile. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y6",
+      "subject": "History",
+      "unit": "KS2 History – Earliest civilisations — overview of where they appeared",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-history-programmes-of-study/national-curriculum-in-england-history-programmes-of-study#key-stage-2"
+    }
+  },
+  {
+    "id": "curr-y6-08",
+    "year": "Y6",
+    "band": "10-12",
+    "subject": "computing",
+    "th": "เสิร์ชเอนจินจัดอันดับผลค้นหา",
+    "en": "Search engines rank results.",
+    "q_th": "การเรียงลำดับผลค้นหาเรียกว่าอะไร",
+    "q_en": "What is putting search results in order called?",
+    "choices": [
+      {
+        "th": "การพิมพ์",
+        "en": "Printing"
+      },
+      {
+        "th": "การวาดรูป",
+        "en": "Drawing"
+      },
+      {
+        "th": "การจัดอันดับ",
+        "en": "Ranking"
+      }
+    ],
+    "answer": 2,
+    "check": "Ranking determines the order in which results appear. https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-2",
+    "say_th": "รู้ไหม… เสิร์ชเอนจินจัดอันดับผลค้นหา ฮ่าๆๆ ไม่รู้ล่ะซิ!",
+    "say_en": "Did you know? Search engines rank results. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y6",
+      "subject": "Computing",
+      "unit": "KS2 Computing – Search technologies — ranking",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-2"
+    }
+  },
+  {
+    "id": "curr-y7-01",
+    "year": "Y7",
+    "band": "10-12",
+    "subject": "science",
+    "th": "เซลล์เป็นหน่วยพื้นฐานของสิ่งมีชีวิต",
+    "en": "Cells are the basic units of life.",
+    "q_th": "หน่วยพื้นฐานของสิ่งมีชีวิตคืออะไร",
+    "q_en": "What is the basic unit of a living thing?",
+    "choices": [
+      {
+        "th": "อวัยวะ",
+        "en": "Organ"
+      },
+      {
+        "th": "เนื้อเยื่อ",
+        "en": "Tissue"
+      },
+      {
+        "th": "เซลล์",
+        "en": "Cell"
+      }
+    ],
+    "answer": 2,
+    "check": "Living organisms consist of one or more cells. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#key-stage-3",
+    "say_th": "รู้ไหม… เซลล์เป็นหน่วยพื้นฐานของสิ่งมีชีวิต ฮ่าๆๆ",
+    "say_en": "Did you know? Cells are the basic units of life. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS3",
+      "year": "Y7",
+      "subject": "Science",
+      "unit": "KS3 Science – Biology — cells and organisation",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#key-stage-3"
+    }
+  },
+  {
+    "id": "curr-y7-02",
+    "year": "Y7",
+    "band": "10-12",
+    "subject": "science",
+    "th": "อนุภาคในแก๊สอยู่ห่างกันมาก",
+    "en": "Gas particles are far apart.",
+    "q_th": "ของแข็ง ของเหลว แก๊ส แบบไหนมีอนุภาคอยู่ห่างกันมาก",
+    "q_en": "Which has widely spaced particles, solid, liquid or gas?",
+    "choices": [
+      {
+        "th": "แก๊ส",
+        "en": "Gas"
+      },
+      {
+        "th": "ของเหลว",
+        "en": "Liquid"
+      },
+      {
+        "th": "ของแข็ง",
+        "en": "Solid"
+      }
+    ],
+    "answer": 0,
+    "check": "The particle model shows much greater spacing in a gas than in a liquid or solid. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#key-stage-3",
+    "say_th": "รู้ไหม… อนุภาคในแก๊สอยู่ห่างกันมาก ฮ่าๆๆ เจ้าเดาถูกไหม?",
+    "say_en": "Did you know? Gas particles are far apart. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "KS3",
+      "year": "Y7",
+      "subject": "Science",
+      "unit": "KS3 Science – Chemistry — the particulate nature of matter",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#key-stage-3"
+    }
+  },
+  {
+    "id": "curr-y7-03",
+    "year": "Y7",
+    "band": "10-12",
+    "subject": "maths",
+    "th": "ลบห้าน้อยกว่าลบสอง",
+    "en": "Minus five is less than minus two.",
+    "q_th": "ลบห้ากับลบสอง จำนวนไหนน้อยกว่า",
+    "q_en": "Which is smaller, minus five or minus two?",
+    "choices": [
+      {
+        "th": "ลบสอง",
+        "en": "−2"
+      },
+      {
+        "th": "ลบห้า",
+        "en": "−5"
+      },
+      {
+        "th": "เท่ากัน",
+        "en": "They are equal"
+      }
+    ],
+    "answer": 1,
+    "check": "Minus five lies farther left on the number line than minus two. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#key-stage-3",
+    "say_th": "รู้ไหม… ลบห้าน้อยกว่าลบสอง ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? Minus five is less than minus two. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS3",
+      "year": "Y7",
+      "subject": "Maths",
+      "unit": "KS3 Maths – Number — negative numbers",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#key-stage-3"
+    }
+  },
+  {
+    "id": "curr-y7-04",
+    "year": "Y7",
+    "band": "10-12",
+    "subject": "maths",
+    "th": "สองเอ็กซ์บวกสามเอ็กซ์ได้ห้าเอ็กซ์",
+    "en": "Two x plus three x makes five x.",
+    "q_th": "2x + 3x เท่ากับเท่าไร",
+    "q_en": "What is two x plus three x?",
+    "choices": [
+      {
+        "th": "6x",
+        "en": "6x"
+      },
+      {
+        "th": "5x²",
+        "en": "5x²"
+      },
+      {
+        "th": "5x",
+        "en": "5x"
+      }
+    ],
+    "answer": 2,
+    "check": "The terms have the same variable, so their coefficients add. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#key-stage-3",
+    "say_th": "รู้ไหม… สองเอ็กซ์บวกสามเอ็กซ์ได้ห้าเอ็กซ์ ฮ่าๆๆ ข้ารู้!",
+    "say_en": "Did you know? Two x plus three x makes five x. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS3",
+      "year": "Y7",
+      "subject": "Maths",
+      "unit": "KS3 Maths – Algebra — simplifying expressions",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#key-stage-3"
+    }
+  },
+  {
+    "id": "curr-y7-05",
+    "year": "Y7",
+    "band": "10-12",
+    "subject": "english",
+    "th": "ในประโยค “The key that opens both gates is missing” คำว่า “is” ใช้กับประธานเอกพจน์ “the key”",
+    "en": "In “The key that opens both gates is missing”, “is” agrees with the singular subject “the key”.",
+    "q_th": "ในภาษาอังกฤษมาตรฐาน “The key that opens both gates ___ missing” ต้องเติมคำไหน",
+    "q_en": "Which verb completes “The key that opens both gates ___ missing” in Standard English?",
+    "choices": [
+      {
+        "th": "is",
+        "en": "is"
+      },
+      {
+        "th": "are",
+        "en": "are"
+      },
+      {
+        "th": "be",
+        "en": "be"
+      }
+    ],
+    "answer": 0,
+    "check": "The main verb agrees with the singular subject “the key”. “Gates” is inside the relative clause. https://www.gov.uk/government/publications/national-curriculum-in-england-english-programmes-of-study/national-curriculum-in-england-english-programmes-of-study#key-stage-3",
+    "say_th": "รู้ไหม… ในประโยค “The key that opens both gates is missing” คำว่า “is” ใช้กับประธานเอกพจน์ “the key” ฮ่าๆๆ ข้ารู้ด้วย!",
+    "say_en": "Did you know? In “The key that opens both gates is missing”, “is” agrees with the singular subject “the key”. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS3",
+      "year": "Y7",
+      "subject": "English",
+      "unit": "KS3 English – Grammar and vocabulary — subject–verb agreement in complex sentences",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-english-programmes-of-study/national-curriculum-in-england-english-programmes-of-study#key-stage-3"
+    }
+  },
+  {
+    "id": "curr-y7-06",
+    "year": "Y7",
+    "band": "10-12",
+    "subject": "geography",
+    "th": "ภูมิอากาศคือแบบแผนอากาศระยะยาว",
+    "en": "Climate describes long-term weather patterns.",
+    "q_th": "อะไรบอกว่าลมฟ้าอากาศมักเป็นแบบไหนในช่วงหลายปี",
+    "q_en": "What describes how weather usually behaves over many years?",
+    "choices": [
+      {
+        "th": "ลมฟ้าอากาศวันนี้",
+        "en": "Today’s weather"
+      },
+      {
+        "th": "ภูมิอากาศ",
+        "en": "Climate"
+      },
+      {
+        "th": "ค่าที่อ่านจากเข็มทิศ",
+        "en": "A compass reading"
+      }
+    ],
+    "answer": 1,
+    "check": "Climate summarises weather patterns over a long period. https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-3",
+    "say_th": "รู้ไหม… ภูมิอากาศคือแบบแผนอากาศระยะยาว ฮ่าๆๆ ข้าจำได้!",
+    "say_en": "Did you know? Climate describes long-term weather patterns. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS3",
+      "year": "Y7",
+      "subject": "Geography",
+      "unit": "KS3 Geography – Physical geography — weather and climate",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-3"
+    }
+  },
+  {
+    "id": "curr-y7-07",
+    "year": "Y7",
+    "band": "10-12",
+    "subject": "computing",
+    "th": "เลขฐานสองใช้แค่ศูนย์กับหนึ่ง",
+    "en": "Binary uses only zero and one.",
+    "q_th": "เลขฐานสองใช้เลขโดดอะไรบ้าง",
+    "q_en": "Which digits does binary use?",
+    "choices": [
+      {
+        "th": "1 กับ 2",
+        "en": "1 and 2"
+      },
+      {
+        "th": "0 กับ 9",
+        "en": "0 and 9"
+      },
+      {
+        "th": "0 กับ 1",
+        "en": "0 and 1"
+      }
+    ],
+    "answer": 2,
+    "check": "A binary digit has two possible values, zero or one. https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-3",
+    "say_th": "รู้ไหม… เลขฐานสองใช้แค่ศูนย์กับหนึ่ง ฮ่าๆๆ ไม่รู้ล่ะซิ!",
+    "say_en": "Did you know? Binary uses only zero and one. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "KS3",
+      "year": "Y7",
+      "subject": "Computing",
+      "unit": "KS3 Computing – Data representation — binary digits",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-3"
+    }
+  },
+  {
+    "id": "curr-y7-08",
+    "year": "Y7",
+    "band": "10-12",
+    "subject": "computing",
+    "th": "ลิสต์เก็บข้อมูลหลายรายการตามลำดับ",
+    "en": "A list holds several items in order.",
+    "q_th": "โครงสร้างข้อมูลแบบไหนเก็บหลายรายการตามลำดับ",
+    "q_en": "Which structure stores several items in order?",
+    "choices": [
+      {
+        "th": "ลิสต์",
+        "en": "List"
+      },
+      {
+        "th": "ตัวเลขค่าเดียว",
+        "en": "Single number"
+      },
+      {
+        "th": "ค่าจริงหรือเท็จ",
+        "en": "Boolean value"
+      }
+    ],
+    "answer": 0,
+    "check": "A list can hold multiple items at ordered positions. https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-3",
+    "say_th": "รู้ไหม… ลิสต์เก็บข้อมูลหลายรายการตามลำดับ ฮ่าๆๆ ข้ารู้!",
+    "say_en": "Did you know? A list holds several items in order. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS3",
+      "year": "Y7",
+      "subject": "Computing",
+      "unit": "KS3 Computing – Programming — data structures",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-computing-programmes-of-study/national-curriculum-in-england-computing-programmes-of-study#key-stage-3"
+    }
+  },
+  {
+    "id": "curr-mix-01",
+    "year": "mix",
+    "band": "4-6",
+    "subject": "science",
+    "th": "เราใช้หูฟังเสียง",
+    "en": "We hear with our ears.",
+    "q_th": "เราใช้ส่วนไหนของร่างกายฟังเสียง",
+    "q_en": "Which body part helps you hear?",
+    "choices": [
+      {
+        "th": "หู",
+        "en": "Ears",
+        "icon": "ear"
+      },
+      {
+        "th": "จมูก",
+        "en": "Nose",
+        "icon": "nose"
+      },
+      {
+        "th": "เข่า",
+        "en": "Knees",
+        "icon": "knee"
+      }
+    ],
+    "answer": 0,
+    "check": "Our ears detect sounds. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-1-programme-of-study",
+    "say_th": "รู้ไหม… เราใช้หูฟังเสียง ฮ่าๆๆ รู้ทันข้าไหม?",
+    "say_en": "Did you know? We hear with our ears. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y1",
+      "subject": "Science",
+      "unit": "Y1 Science – Animals, including humans",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-1-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-mix-02",
+    "year": "mix",
+    "band": "4-6",
+    "subject": "science",
+    "th": "น้ำแข็งคือน้ำในสถานะของแข็ง",
+    "en": "Ice is solid water.",
+    "q_th": "ข้อไหนคือน้ำในสถานะของแข็ง",
+    "q_en": "Which is water in its solid state?",
+    "choices": [
+      {
+        "th": "ฝน",
+        "en": "Rain",
+        "icon": "rain"
+      },
+      {
+        "th": "น้ำแข็ง",
+        "en": "Ice",
+        "icon": "ice"
+      },
+      {
+        "th": "ไอน้ำ",
+        "en": "Water vapour",
+        "icon": "water-vapour"
+      }
+    ],
+    "answer": 1,
+    "check": "Freezing turns liquid water into solid ice. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-4-programme-of-study",
+    "say_th": "รู้ไหม… น้ำแข็งคือน้ำในสถานะของแข็ง ฮ่าๆๆ ไม่รู้ล่ะซิ!",
+    "say_en": "Did you know? Ice is solid water. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y4",
+      "subject": "Science",
+      "unit": "Y4 Science – States of matter",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-4-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-mix-03",
+    "year": "mix",
+    "band": "4-6",
+    "subject": "maths",
+    "th": "ครึ่งหนึ่งคือหนึ่งในสองส่วนเท่า ๆ กัน",
+    "en": "A half is one of two equal parts.",
+    "q_th": "ต้องแบ่งรูปออกเป็นกี่ส่วนเท่า ๆ กัน แต่ละส่วนจึงจะเป็นครึ่งหนึ่ง",
+    "q_en": "Into how many equal parts do we split a shape to make halves?",
+    "choices": [
+      {
+        "th": "3",
+        "en": "3",
+        "icon": "dots-3"
+      },
+      {
+        "th": "4",
+        "en": "4",
+        "icon": "dots-4"
+      },
+      {
+        "th": "2",
+        "en": "2",
+        "icon": "dots-2"
+      }
+    ],
+    "answer": 2,
+    "check": "Two equal halves make one whole. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-1-programme-of-study",
+    "say_th": "รู้ไหม… ครึ่งหนึ่งคือหนึ่งในสองส่วนเท่า ๆ กัน ฮ่าๆๆ",
+    "say_en": "Did you know? A half is one of two equal parts. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y1",
+      "subject": "Maths",
+      "unit": "Y1 Maths – Fractions",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-1-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-mix-04",
+    "year": "mix",
+    "band": "4-6",
+    "subject": "maths",
+    "th": "ลูกบาศก์มีหน้าเป็นสี่เหลี่ยมจัตุรัส",
+    "en": "A cube has square faces.",
+    "q_th": "หน้าแต่ละด้านของลูกบาศก์เป็นรูปอะไร",
+    "q_en": "What shape is each flat face of a cube?",
+    "choices": [
+      {
+        "th": "รูปสี่เหลี่ยมจัตุรัส",
+        "en": "Square",
+        "icon": "square"
+      },
+      {
+        "th": "รูปวงกลม",
+        "en": "Circle",
+        "icon": "circle"
+      },
+      {
+        "th": "รูปสามเหลี่ยม",
+        "en": "Triangle",
+        "icon": "triangle"
+      }
+    ],
+    "answer": 0,
+    "check": "All six faces of a cube are squares. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-2-programme-of-study",
+    "say_th": "รู้ไหม… ลูกบาศก์มีหน้าเป็นสี่เหลี่ยมจัตุรัส ฮ่าๆๆ",
+    "say_en": "Did you know? A cube has square faces. Ha-ha-ha! Did you guess?",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y2",
+      "subject": "Maths",
+      "unit": "Y2 Maths – Properties of shapes",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-2-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-mix-05",
+    "year": "mix",
+    "band": "4-6",
+    "subject": "english",
+    "th": "ประโยคภาษาอังกฤษขึ้นต้นด้วยตัวพิมพ์ใหญ่",
+    "en": "English sentences start with capital letters.",
+    "q_th": "ถ้าเขียน “dogs can run” เป็นประโยค ต้องเริ่มด้วยตัวไหน",
+    "q_en": "How should “dogs can run” start as a sentence?",
+    "choices": [
+      {
+        "th": "d ตัวพิมพ์เล็ก",
+        "en": "Small d",
+        "icon": "small-d"
+      },
+      {
+        "th": "D ตัวพิมพ์ใหญ่",
+        "en": "Capital D",
+        "icon": "capital-d"
+      },
+      {
+        "th": "ปรัศนี (?)",
+        "en": "Question mark (?)",
+        "icon": "question-mark"
+      }
+    ],
+    "answer": 1,
+    "check": "The first letter of Dogs is capitalised at the start of the sentence. https://www.gov.uk/government/publications/national-curriculum-in-england-english-programmes-of-study/national-curriculum-in-england-english-programmes-of-study#key-stage-1---year-1",
+    "say_th": "รู้ไหม… ประโยคภาษาอังกฤษขึ้นต้นด้วยตัวพิมพ์ใหญ่ ฮ่าๆๆ",
+    "say_en": "Did you know? English sentences start with capital letters. Ha-ha-ha! I remembered!",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "Y1",
+      "subject": "English",
+      "unit": "Y1 English – Vocabulary, grammar and punctuation",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-english-programmes-of-study/national-curriculum-in-england-english-programmes-of-study#key-stage-1---year-1"
+    }
+  },
+  {
+    "id": "curr-mix-06",
+    "year": "mix",
+    "band": "4-6",
+    "subject": "geography",
+    "th": "ภูเขาเป็นลักษณะภูมิประเทศ",
+    "en": "A mountain is a physical feature.",
+    "q_th": "ข้อไหนเป็นลักษณะภูมิประเทศ",
+    "q_en": "Which one is a physical feature?",
+    "choices": [
+      {
+        "th": "บ้าน",
+        "en": "House",
+        "icon": "house"
+      },
+      {
+        "th": "สะพาน",
+        "en": "Bridge",
+        "icon": "bridge"
+      },
+      {
+        "th": "ภูเขา",
+        "en": "Mountain",
+        "icon": "mountain"
+      }
+    ],
+    "answer": 2,
+    "check": "A mountain is a natural landform. https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-1",
+    "say_th": "รู้ไหม… ภูเขาเป็นลักษณะภูมิประเทศ ฮ่าๆๆ รู้ทันข้าไหม?",
+    "say_en": "Did you know? A mountain is a physical feature. Ha-ha-ha! You knew?",
+    "curriculum": {
+      "stage": "KS1",
+      "year": "KS1",
+      "subject": "Geography",
+      "unit": "KS1 Geography – Human and physical geography",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-geography-programmes-of-study/national-curriculum-in-england-geography-programmes-of-study#key-stage-1"
+    }
+  },
+  {
+    "id": "curr-mix-07",
+    "year": "mix",
+    "band": "4-6",
+    "subject": "science",
+    "th": "เงาเกิดเมื่อมีอะไรมาบังแสง",
+    "en": "Shadows form when something blocks light.",
+    "q_th": "อะไรบังแสงแล้วทำให้เกิดเงาได้",
+    "q_en": "Which can block light and make a shadow?",
+    "choices": [
+      {
+        "th": "แผ่นกระดาษแข็ง",
+        "en": "Cardboard",
+        "icon": "cardboard"
+      },
+      {
+        "th": "ช่องว่าง",
+        "en": "A gap",
+        "icon": "gap"
+      },
+      {
+        "th": "ลำแสง",
+        "en": "A beam of light",
+        "icon": "light-beam"
+      }
+    ],
+    "answer": 0,
+    "check": "Opaque cardboard blocks the light, leaving a shadow behind it. https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-3-programme-of-study",
+    "say_th": "รู้ไหม… เงาเกิดเมื่อมีอะไรมาบังแสง ฮ่าๆๆ ไม่รู้ล่ะซิ!",
+    "say_en": "Did you know? Shadows form when something blocks light. Ha-ha-ha! Bet you didn’t!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y3",
+      "subject": "Science",
+      "unit": "Y3 Science – Light",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-science-programmes-of-study/national-curriculum-in-england-science-programmes-of-study#year-3-programme-of-study"
+    }
+  },
+  {
+    "id": "curr-mix-08",
+    "year": "mix",
+    "band": "4-6",
+    "subject": "maths",
+    "th": "หนึ่งเมตรเท่ากับหนึ่งร้อยเซนติเมตร",
+    "en": "One metre is a hundred centimetres.",
+    "q_th": "หนึ่งเมตรมีกี่เซนติเมตร",
+    "q_en": "How many centimetres make one metre?",
+    "choices": [
+      {
+        "th": "10 เซนติเมตร",
+        "en": "10 cm",
+        "icon": "ruler-10cm"
+      },
+      {
+        "th": "100 เซนติเมตร",
+        "en": "100 cm",
+        "icon": "ruler-100cm"
+      },
+      {
+        "th": "1 เซนติเมตร",
+        "en": "1 cm",
+        "icon": "ruler-1cm"
+      }
+    ],
+    "answer": 1,
+    "check": "Centi- means one hundredth, so a hundred centimetres make one metre. https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-3-programme-of-study",
+    "say_th": "รู้ไหม… หนึ่งเมตรเท่ากับหนึ่งร้อยเซนติเมตร ฮ่าๆๆ",
+    "say_en": "Did you know? One metre is a hundred centimetres. Ha-ha-ha! I knew that!",
+    "curriculum": {
+      "stage": "KS2",
+      "year": "Y3",
+      "subject": "Maths",
+      "unit": "Y3 Maths – Measurement",
+      "ref": "https://www.gov.uk/government/publications/national-curriculum-in-england-mathematics-programmes-of-study/national-curriculum-in-england-mathematics-programmes-of-study#year-3-programme-of-study"
+    }
+  }
+]

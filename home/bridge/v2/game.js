@@ -46,19 +46,46 @@ export function levelsFor(band) {
 // ---- saves: { v:2, progress:[band a, b, c shell progress], reached:{a:n, b:n} } under fc-quest-bridge2.
 // reached[band] = the highest job number (1..8) the child has unlocked (passing job n unlocks n+1).
 const store = () => { try { return globalThis.localStorage || null; } catch (e) { return null; } };
+const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+function cleanBand(entry) {
+  if (!entry || typeof entry !== 'object') return undefined;
+  const best = {};
+  if (isObj(entry.best)) for (const [k, v] of Object.entries(entry.best)) {
+    const n = Number(v);
+    if (/^\d+$/.test(k) && Number.isFinite(n)) best[k] = Math.max(0, Math.min(3, Math.round(n)));
+  }
+  const recent = Array.isArray(entry.recent) ? entry.recent.filter(isObj).slice(-3).map(r => ({ easy: !!r.easy, helped: !!r.helped })) : [];
+  return { best, recent };
+}
+// A damaged save keeps whatever is still readable, field by field, and never stops the game from opening.
+export function cleanSave(j) {
+  const progress = {}, reached = {};
+  if (j && typeof j === 'object') {
+    if (j.progress && typeof j.progress === 'object') for (const b of [0, 1, 2]) { const e = cleanBand(j.progress[b]); if (e) progress[b] = e; }
+    if (isObj(j.reached)) for (const band of ['a', 'b', 'c']) {
+      const n = Number(j.reached[band]);
+      if (Number.isFinite(n) && n >= 1) reached[band] = Math.min(8, Math.floor(n));
+    }
+  }
+  return { progress, reached };
+}
 export function loadProgress() {
-  try {
-    const j = JSON.parse(store().getItem(SAVE_KEY));
-    if (j && typeof j === 'object') return { progress: j.progress && typeof j.progress === 'object' ? j.progress : {}, reached: j.reached && typeof j.reached === 'object' ? j.reached : {} };
-  } catch (e) {}
-  return { progress: {}, reached: {} };
+  let j = null;
+  try { j = JSON.parse(store().getItem(SAVE_KEY)); } catch (e) {}
+  return cleanSave(j);
 }
 export function saveProgress(shell, reach) {
   try {
     const s = store(); if (!s) return;
-    const reached = { ...loadProgress().reached };
+    const stored = loadProgress(), reached = { ...stored.reached };
     if (reach && reach.band) reached[reach.band] = Math.max(reached[reach.band] || 1, Math.min(JOBS[reach.band].length, reach.job));
-    s.setItem(SAVE_KEY, JSON.stringify({ v: 2, progress: shell.save(), reached }));
+    const mine = cleanSave({ progress: shell.save() }).progress, progress = { ...stored.progress };
+    for (const b of Object.keys(mine)) {
+      const best = { ...((stored.progress[b] || {}).best || {}) };
+      for (const [k, v] of Object.entries(mine[b].best)) best[k] = Math.max(best[k] || 0, v);
+      progress[b] = { best, recent: mine[b].recent.length ? mine[b].recent : ((stored.progress[b] || {}).recent || []) };
+    }
+    s.setItem(SAVE_KEY, JSON.stringify({ v: 2, progress, reached }));
   } catch (e) {}
 }
 // Telemetry for the shell: forwards to the parent island when framed, else does nothing.
@@ -108,7 +135,7 @@ const WEAK = {
 };
 const SKETCH = L('ตรงนี้สำคัญ ลองสร้างแบบนี้ดูนะ', 'This part matters: try building it like this');
 
-export function createGame({ band, job, attempt = 0, shell, telemetry = frameTelemetry(), now = Date.now, index }) {
+export function createGame({ band, job, attempt = 0, shell, telemetry = frameTelemetry(), now = Date.now, index, capped: startCapped = false }) {
   const track = (e, d) => { try { telemetry && telemetry.track && telemetry.track(e, d); } catch (err) {} };
   band = band === 'a' ? 'a' : 'b';
   attempt = attempt | 0;
@@ -118,7 +145,7 @@ export function createGame({ band, job, attempt = 0, shell, telemetry = frameTel
   const balls = ballsFor(job, attempt);
   const mystery = !!job.mystery;
   let pieces = [], seq = 0, welded = false, testing = false, snapshot = null, passBuild = null;
-  let revealed = !mystery, last = null, hint = null, message = null, secretFound = false, capped = false, reasons = null;
+  let revealed = !mystery, last = null, hint = null, message = null, secretFound = false, capped = !!startCapped, reasons = null;
   let tests = 0, hintsUsed = 0;   // run state for the stateful star 3 goals (no-hint, both-balls)
   let history = [];   // [{t:'place', id} | {t:'erase', piece, index}], last = newest
   const t0 = now();
@@ -148,10 +175,9 @@ export function createGame({ band, job, attempt = 0, shell, telemetry = frameTel
   function makeHint(shellStep, res, pcs) {
     const step = HINT_STEP[shellStep] || 'sketch', why = whyOf(res);
     if (step === 'weak') return { step, why, cells: cellsFor(res, pcs), line: WEAK[why] || WEAK.overload };
-    if (step === 'idea') return { step, why, key: job.key, part: res.crack ? res.crack.m : undefined, line: IDEA[why] || IDEA.overload };
+    if (step === 'idea') return { step, why, key: job.key, part: res.crack ? res.crack.m : undefined, fault: cellsFor(res, pcs), line: IDEA[why] || IDEA.overload };
     const sk = hintSketch(job, res.ball, pcs, res);
-    if (sk.capStar2) capped = true;
-    return { step, why, cells: sk.cells, capStar2: sk.capStar2, line: SKETCH };
+    return { step, why, cells: sk.cells, fault: cellsFor(res, pcs), capStar2: sk.capStar2, line: SKETCH };
   }
   // the three stars of a passing build, with the reason for each (shown on the pass card)
   function starsOf(build) {
@@ -194,6 +220,15 @@ export function createGame({ band, job, attempt = 0, shell, telemetry = frameTel
     get testing() { return testing; },
     get result() { return last; },
     get hint() { return hint; },
+    get capped() { return capped; },
+    // The child asked for this hint: idea and answer hints count from here, an answer sketch turns star 3 off.
+    useHint() {
+      if (!hint || hint.used) return hint;
+      hint.used = true;
+      if (hint.step !== 'weak') hintsUsed++;
+      if (hint.capStar2) capped = true;
+      return hint;
+    },
     get secretFound() { return secretFound; },
     get sticker() { return secretFound ? ((job.secret && job.secret.id) || 'snail') : null; },
     get starGoals() { return job.par != null && job.goal ? starGoals(job) : []; },
@@ -246,7 +281,7 @@ export function createGame({ band, job, attempt = 0, shell, telemetry = frameTel
       last = { passed, outcome: dec.outcome, ball: dec.ball, balls: runs, res, why: passed ? null : whyOf({ ...res, ball: dec.ball }), broken_parts: broken };
       track('bridge_test', { job: job.id, passed, broken_parts: broken, ball: dec.ball });
       if (passed) { passBuild = clone(pieces); hint = null; reasons = starsOf(passBuild); shell.right({ block: 'bridge' }); }
-      else { const r = shell.wrong({ block: 'bridge' }); hint = makeHint(r.hint, { ...res, ball: dec.ball }, pieces); if (hint.step !== 'weak') hintsUsed++; }
+      else { const r = shell.wrong({ block: 'bridge' }); hint = makeHint(r.hint, { ...res, ball: dec.ball }, pieces); }
       return last;
     },
     endTest() {

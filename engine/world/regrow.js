@@ -3,6 +3,7 @@
 // a sapling that is still there when night falls becomes the full tree at the following sunrise (after TUNING.regrow.treeNights nights).
 // Nothing grows where someone stands, where the ground was dug or farmed, or where blocks were built on or right beside the trunk.
 // The host (or a lone player) decides; every changed block is sent to the others like a normal block edit, so everyone sees the same island.
+// A regrown apple tree (crop harvest Task 4) gets its fruit from the build callback the island hands in (home.js -> fruit-trees.js regrown).
 // No imports: the caller hands in the block ids, the tree ground and the tree builder, so tests run this without a browser.
 
 export const NIGHT_HOUR = 19.5, DAWN_HOUR = 6;   // the clock's night and morning phases (engine/world/clock.js PHASES)
@@ -14,15 +15,16 @@ export function crossed(a, b, mark){ const step = ((b - a) + 24) % 24; if (!step
 // cell's natural ground (on a slope the uphill neighbour's ground is higher than the trunk's foot, and that is not building)
 function built({ W, groundTop, B }, x, z, y0){
   for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++){ const g = groundTop(x + dx, z + dz);
-    for (let dy = 0; dy <= 1; dy++){ const y = y0 + dy, b = W.get(x + dx, y, z + dz); if (b && b !== B.leaves && b !== B.log && y >= g) return true; } }
+    for (let dy = 0; dy <= 1; dy++){ const y = y0 + dy, b = W.get(x + dx, y, z + dz); if (b && b !== B.leaves && b !== B.fruit && b !== B.log && y >= g) return true; } }
   return false;
 }
 
 export class Regrow {
   // trees: [[x, z, h]] island tree spots; groundTop(x, z) = the layout's ground height (the first air cell above the ground);
-  // B: block ids { log, leaves }; ground: block ids a tree may root in; build(W, x, y0, z, h): the island's own full-tree builder, trunk from y0
-  constructor({ world, trees, groundTop, B, ground, build, tuning, saved }){
-    Object.assign(this, { W: world, trees, groundTop, B, ground, build, T: tuning });
+  // B: block ids { log, leaves, fruit? } (fruit = an apple tree's crown, counted as leaves); ground: block ids a tree may root in; build(W, x, y0, z, h): the island's own full-tree builder, trunk from y0
+  // grown(x, z): optional, called right after a full tree is built again; returns the cells it changed too (an apple tree's fruit, fruit-trees.js)
+  constructor({ world, trees, groundTop, B, ground, build, tuning, saved, grown }){
+    Object.assign(this, { W: world, trees, groundTop, B, ground, build, T: tuning, grown });
     this.spots = new Map(trees.map(t => [t[0] + ',' + t[1], t]));
     this.state = new Map(Object.entries(saved || {}));   // key -> { s: 0 felled | 1 sapling, n: nights waited, a: 1 once a night has fallen on it }
     this.pending = [];                                    // spots due to grow this morning, waiting for a player to step away
@@ -64,7 +66,7 @@ export class Regrow {
   // grow what is due; standing(x, z) says whether a player stands on or next to the spot. Returns the cells that changed, [[x, y, z, b]].
   grow(standing = () => false){
     const out = [], W = this.W, { log, leaves } = this.B;
-    const put = (x, y, z, b, over = false) => { const c = W.get(x, y, z); if (c === b || (c && !(over && (c === leaves || c === log)))) return; if (W.set(x, y, z, b) !== false) out.push([x, y, z, b]); };
+    const put = (x, y, z, b, over = false) => { const c = W.get(x, y, z); if (c === b || (c && !(over && (c === leaves || c === log || c === this.B.fruit)))) return; if (W.set(x, y, z, b) !== false) out.push([x, y, z, b]); };
     this.pending = this.pending.filter(k => {
       const st = this.state.get(k), t = this.spots.get(k); if (!st || !t) return false;
       const [x, z, h] = t, what = this.look(x, z), y0 = this.base(x, z);
@@ -77,8 +79,9 @@ export class Regrow {
       } else {           // the full tree: clear the sapling's crown, then the island's own tree with its old height
         [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => { for (let dy = 1; dy <= 2; dy++) if (W.get(x + dx, y0 + dy, z + dz) === leaves){ W.set(x + dx, y0 + dy, z + dz, 0); out.push([x + dx, y0 + dy, z + dz, 0]); } });
         const before = new Map(); for (let dy = 0; dy <= h + 2; dy++) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) before.set((x + dx) + ',' + (y0 + dy) + ',' + (z + dz), W.get(x + dx, y0 + dy, z + dz));
-        this.build(W, x, y0, z, h);
+        this.build(W, x, y0, z, h); const extra = this.grown?.(x, z) || [];
         for (const [c, b0] of before){ const [cx, cy, cz] = c.split(',').map(Number), b = W.get(cx, cy, cz); if (b !== b0) out.push([cx, cy, cz, b]); }
+        out.push(...extra);   /* the fruit on a regrown apple tree, reported after the tree so it wins on the other side */
         // the cleared crown cells the tree filled again are reported twice; the last entry wins on the other side, which is the right block
         this.state.delete(k);
       }
@@ -93,17 +96,17 @@ export class Regrow {
 // A crown that hangs over a felled or skipped spot is left alone there, and the trunk column must be free (air, leaves or log) up to the new top.
 // Returns how many trees grew. `oldH(h)` / `newH(h)` give the old and new trunk heights for a layout height h; build gets the layout height.
 export function liftTrees({ world: W, trees, groundTop, B, ground, build, oldH, newH, skip = new Set() }){
-  const { log, leaves } = B, crown = (x, z, y0, h, f) => { for (let dy = -2; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) f(x + dx, y0 + h + dy, z + dz); };
+  const { log, leaves, fruit } = B, leafy = b => b === leaves || (fruit != null && b === fruit), crown = (x, z, y0, h, f) => { for (let dy = -2; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) f(x + dx, y0 + h + dy, z + dz); };
   const whole = [], keep = new Set();
   for (const [x, z, h] of trees){
     const y0 = groundTop(x, z), ho = oldH(h), hn = newH(h); let ok = !skip.has(x + ',' + z) && hn > ho && ground.includes(W.get(x, y0 - 1, z));
     for (let y = 0; ok && y < ho; y++) if (W.get(x, y0 + y, z) !== log) ok = false;
-    if (ok && W.get(x, y0 + ho, z) !== leaves) ok = false;
+    if (ok && !leafy(W.get(x, y0 + ho, z))) ok = false;
     if (ok && built({ W, groundTop, B }, x, z, y0)) ok = false;
-    for (let y = ho; ok && y < hn + 2; y++){ const b = W.get(x, y0 + y, z); if (b && b !== log && b !== leaves) ok = false; }
+    for (let y = ho; ok && y < hn + 2; y++){ const b = W.get(x, y0 + y, z); if (b && b !== log && !leafy(b)) ok = false; }
     if (ok) whole.push([x, z, h, y0, ho]); else crown(x, z, y0, ho, (a, b, c) => keep.add(a + ',' + b + ',' + c));
   }
-  for (const [x, z, , y0, ho] of whole) crown(x, z, y0, ho, (a, b, c) => { if (W.get(a, b, c) === leaves && !keep.has(a + ',' + b + ',' + c)) W.set(a, b, c, 0); });
+  for (const [x, z, , y0, ho] of whole) crown(x, z, y0, ho, (a, b, c) => { if (leafy(W.get(a, b, c)) && !keep.has(a + ',' + b + ',' + c)) W.set(a, b, c, 0); });
   for (const [x, z, h, y0] of whole) build(W, x, y0, z, h);
   return whole.length;
 }

@@ -246,3 +246,25 @@
 .dr-chips{gap:3px}.dr-chip{padding:2px 7px;font-size:12px}
 .dr-coins{font-size:14px;padding:1px 7px 1px 2px}.dr-coins img{width:20px;height:20px}
 .dr-tile.pk{transform:translateY(-2px);filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px #ffe9a8) drop-shadow(0 2px 2px rgba(60,30,10,.22))}
+
+.school-year-profile{display:grid;justify-items:center;flex:none}
+.school-year-badge{min-width:56px;min-height:56px;border:0;background:none;color:var(--fc-ink);font:700 16px/1.3 var(--fc-font-head);cursor:pointer;position:relative;isolation:isolate}
+.school-year-badge::before{content:"";position:absolute;inset:13px 0;background:#FFC94D;border:2px solid #A96D32;border-radius:14px;z-index:-1}
+#dr .school-year-card{box-sizing:border-box;width:min(94vw,165.5dvh,960px);min-height:min(88.65dvh,490px);max-width:none;max-height:96dvh;overflow:auto;display:grid;grid-template-columns:minmax(124px,1fr) 3.65fr;gap:16px;padding:12px;background:#F5E6D3;color:#3A1F08;border:8px double #B57A4E;border-radius:22px;text-align:left}
+.school-year-card section{align-self:center;min-width:0}
+.school-year-card aside{background:#e8cda7;border:1px solid #c99c69;border-radius:14px;display:grid;align-content:space-evenly;justify-items:center;text-align:center;gap:5px;padding:8px;overflow-wrap:anywhere}
+.school-year-card aside img{width:min(100%,94px);aspect-ratio:1;border-radius:50%;border:4px solid #B57A4E;object-fit:cover}
+.school-year-card aside strong{border-radius:10px;padding:3px 8px;background:#FFC94D}
+#dr .school-year-card h2{margin:0;font-size:clamp(20px,4vh,30px);line-height:1.35}
+#dr .school-year-card p{margin:0 0 8px;color:#3A1F08;font-size:16px;line-height:1.4}
+.school-year-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.school-year-card button{min-height:56px;border:2px solid #c99c69;border-radius:13px;background:linear-gradient(#fff9ec,#edd6b1);box-shadow:0 3px #c99c69;color:#3A1F08;font:700 16px/1.25 var(--fc-font-head);cursor:pointer;padding:3px 4px}
+.school-year-tiles button{display:grid;align-content:center;position:relative}
+.school-year-tiles b{font-size:24px}
+.school-year-tiles [aria-pressed="true"]{background:#FFC94D;border-color:#A96D32;box-shadow:0 3px #A96D32}
+.school-year-tiles [aria-pressed="true"]::after{content:"";position:absolute;right:8px;top:8px;width:8px;height:4px;border:solid #3A1F08;border-width:0 0 3px 3px;transform:rotate(-45deg)}
+.school-year-card footer{display:flex;align-items:center;gap:8px;margin-top:10px}
+.school-year-card footer span{flex:1}
+.school-year-card [data-year-save]{background:#6BAF5D;border-color:#426f39;min-width:100px;box-shadow:0 3px #426f39}
+.school-year-card button:disabled{opacity:.6;cursor:default}
+.school-year-card aside,.school-year-card footer{font-size:16px;line-height:1.35}

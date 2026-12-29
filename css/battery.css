@@ -1,0 +1,48 @@
+/* Zoomy Fox battery mini-games (owner 2026-12-16, S1; AD review 2026-12-16): one shared frame for the bench and the circuit,
+   art card on the left, a 212 px side card on the right, 12 px gutter; the HUD hides (body.talking) and the island blurs. */
+.bat{position:fixed;inset:0;z-index:70;background:rgba(40,25,10,.62);font-family:var(--fc-font-head);color:var(--fc-ink);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+body.bat-open #coins,body.bat-open #clock,body.bat-open #set,body.bat-open #pcard,body.bat-open .mm-root,body.bat-open .npc-tag,body.bat-open .npc-talk{visibility:hidden!important}
+.bat-frame{position:absolute;left:16px;right:16px;top:56px;bottom:12px;display:grid;grid-template-columns:1fr 212px;gap:12px}
+.bat-card{position:relative;border:14px solid transparent;border-image:url(../img/ui/dlg/panel-v2.svg) 22 / 14px / 0 stretch;background:#FAEEDD url(../img/ui/dlg/paper-tile.svg) 0 0/256px 256px repeat;background-clip:padding-box;filter:drop-shadow(0 5px 0 rgba(58,31,8,.35)) drop-shadow(0 12px 14px rgba(40,20,5,.3));min-height:0}
+.bat-art{position:absolute;inset:0;display:grid;place-items:center}
+.bat-stage{position:relative;height:100%;max-width:100%;aspect-ratio:1120/588;border-radius:10px;overflow:hidden}
+.bat-stage>.bg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.bat-plate{position:absolute;left:50%;top:-38px;transform:translateX(-50%);height:42px;display:flex;align-items:center;padding:0 8px;border:solid transparent;border-width:0 22px;border-image:url(../img/ui/dlg/name-plate.svg) 0 24 fill / 0 22px / 0 stretch;font:700 21px/1 var(--fc-font-head);white-space:nowrap;z-index:3}
+.bat-x{position:absolute;right:-6px;top:-30px;width:44px;height:44px;z-index:4;border:0;padding:0 0 3px;background:url(../img/ui/dlg/btn-secondary.svg) center/100% 100% no-repeat;font:700 20px/1 var(--fc-font-head);color:var(--fc-ink);cursor:pointer}
+.bat-side{display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:2px}
+.bat-side h3{margin:0;font:700 16px/1.15 var(--fc-font-head);text-align:center}
+.bat-side h3 small{display:block;font:600 13px/1.25 var(--fc-font-body);color:#7a5a3a;margin-top:2px}
+.bat-dots{display:flex;gap:8px;justify-content:center}.bat-dots i{width:10px;height:10px;border-radius:50%;background:#e3cfae;box-shadow:inset 0 0 0 2px #b8936a}.bat-dots i.on{background:#2FB39E;box-shadow:inset 0 0 0 2px #1d7a6b}
+.bat-btns{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:auto;margin-bottom:2px}
+.bat-btn{width:100%;min-height:44px;display:flex;align-items:center;gap:6px;padding:0 0 3px;border:solid transparent;border-width:0 16px;border-image:url(../img/ui/dlg/btn-secondary.svg) 0 29 fill / 0 20px / 0 stretch;background:none;font:700 16px/1.05 var(--fc-font-head);color:var(--fc-ink);text-align:left;cursor:pointer}
+.bat-btn img{height:32px;width:32px;object-fit:contain;flex:none}.bat-btn small{display:block;font:600 13px/1.1 var(--fc-font-body)}
+.bat-btn.go,.bat-next{border-image-source:url(../img/ui/dlg/btn-primary.svg);animation:dlgInvite 1.6s ease-in-out infinite}
+.bat-btn.done{opacity:.45}.bat-btn.no{opacity:.4;filter:grayscale(.6)}
+.bat-next{justify-content:center;text-align:center;margin-top:auto;margin-bottom:4px}
+
+
+.bat-part{position:absolute;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 3px 0 rgba(58,31,8,.3))}
+.bat-part.drop{animation:batDrop .35s cubic-bezier(.3,1.4,.5,1)}
+.bat-tile{position:absolute;width:10.5%;transform:translate(-50%,-50%);filter:drop-shadow(0 3px 0 rgba(58,31,8,.35))}
+.bat-tile.bounce{animation:batBounce .6s ease-in forwards}
+.bat-sw{position:absolute;width:13%;transform:translate(-50%,-62%);border:0;padding:0;background:none;cursor:pointer}
+.bat-sw img{width:100%;display:block}.bat-sw.go{animation:dlgInvite 1.4s infinite}.bat-sw.go::after{content:'';position:absolute;inset:-14% -10%;border:3px dashed #FFB300;border-radius:16px;animation:batRing 1.4s infinite}
+.bat-bulb{position:absolute;width:11.5%;transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity .25s}
+.bat-bulb.on{opacity:1;animation:batGlow 1.6s ease-in-out infinite}
+.bat-pick{width:100%;display:flex;flex-direction:column;gap:8px}
+.bat-pick .bat-btn img{height:44px;width:44px}
+.bat-safe{font:600 13px/1.25 var(--fc-font-body);color:#7a5a3a;text-align:center}
+@keyframes batPop{from{transform:translateX(-50%) scale(.8);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+@keyframes batDrop{from{transform:translate(-50%,-140%) scale(.8);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+@keyframes batBounce{0%{transform:translate(-50%,-50%)}20%{transform:translate(-56%,-50%) rotate(-8deg)}40%{transform:translate(-44%,-50%) rotate(8deg)}100%{transform:translate(-50%,-160%) rotate(-20deg);opacity:0}}
+@keyframes batRing{0%,100%{opacity:.35}50%{opacity:1}}
+@keyframes batGlow{0%,100%{filter:drop-shadow(0 0 8px #ffd76a) drop-shadow(0 0 18px #ffe58a)}50%{filter:drop-shadow(0 0 14px #ffd76a) drop-shadow(0 0 32px #ffe58a)}}
+@media (prefers-reduced-motion:reduce){.bat *{animation:none!important}}
+
+/* the message slip (owner 2026-12-17: no speech boxes over the art): top of the side card, same ink border as the dlg kit */
+.bat-msg{width:100%;box-sizing:border-box;min-height:58px;display:flex;flex-direction:column;justify-content:center;font:700 15px/1.2 var(--fc-font-head);text-align:center;background:#fff6d8;border:2px solid #b8936a;border-radius:12px;padding:6px 8px;color:var(--fc-ink)}
+.bat-msg small{display:block;font:600 12.5px/1.22 var(--fc-font-body);color:#7a5a3a;margin-top:2px}
+.bat-msg.bad{background:#ffe7dc;border-color:#d98a6a}.bat-msg.good{background:#e6f7d8;border-color:#7fb86a}
+.bat-msg.new{animation:batMsg .28s ease-out}@keyframes batMsg{0%{transform:scale(.94);opacity:.4}100%{transform:none;opacity:1}}
+.bat-stage>.bg.shut{animation:batShut .45s ease-out}@keyframes batShut{0%{filter:brightness(1.35)}100%{filter:none}}
+@media (prefers-reduced-motion:reduce){.bat-msg.new,.bat-stage>.bg.shut{animation:none}}

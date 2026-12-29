@@ -25,9 +25,10 @@ export function itemPrice(id, T = TUNING.tradeBoat, C = TUNING.crops){
   return Math.max(1, Math.round((base || 0) * T.stockMul));
 }
 
+/* today's three items, plus the special fertiliser, which is always on offer (crop harvest Task 3), priced from TUNING.harvest.fertiliser.price */
 export function dailyStock(day, T = TUNING.tradeBoat){
   const pool = [...Object.values(SEED_OF), ...Object.keys(T.stock)];
-  return pick(pool, T.stockCount, rng(day)).map(id => ({ id, price: itemPrice(id, T) }));
+  return [...pick(pool, T.stockCount, rng(day)).map(id => ({ id, price: itemPrice(id, T) })), { id: 'fertiliser', price: Math.max(1, Math.round(TUNING.harvest.fertiliser.price || 1)) }];
 }
 
 export function newOrder(day, T = TUNING.tradeBoat){

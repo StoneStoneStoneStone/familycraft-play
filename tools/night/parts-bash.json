@@ -1,0 +1,7 @@
+{"sounds":[
+ {"name":"swish","sound":"whoosh/plank","n":2},
+ {"name":"land_wood","sound":"land/wood","n":2},
+ {"name":"wall_bounce","sound":"ball/bounce","n":2},
+ {"name":"trunk","sound":"car_trunk/slam","n":2},
+ {"name":"tick","sound":"tick/wood","n":2}
+]}

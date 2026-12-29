@@ -53,9 +53,25 @@ const rocksOf = (job) => new Map(((job.cfg && job.cfg.ROCKS) || []).map(r => [r.
 export function pillarColumns(job, pieces) {
   const c = job.cfg, rocks = rocksOf(job), s = new Set();
   for (const k of components(pieces || [], c)) if (k.grounded) for (const x of supports(k, c)) if (x >= 0 && x < c.G && !rocks.has(x)) s.add(x);
+  // a post under a rope (solid from the creek bed up to the rope, rules.js ropeCheck) is a pillar too
+  const at = new Map(); for (const p of pieces || []) for (const [x, y] of cellsOf(p)) at.set(x + ',' + y, p);
+  for (let x = 0; x < c.G; x++) {
+    if (rocks.has(x) || s.has(x)) continue;
+    let y = 0; while (at.has(x + ',' + y) && at.get(x + ',' + y).m !== 'rope') y++;
+    if (y > 0 && at.has(x + ',' + y)) s.add(x);
+  }
   return [...s].sort((a, b) => a - b);
 }
 const count = (pieces, m) => pieces.filter(p => p.m === m).length;
+// The plank star: every duck-lane column is crossed by a long plank that is the road there (the top piece of the
+// column), so the plank really spans the lane. Without a lane: any plank on the road.
+function plankOverLane(job, pieces) {
+  const lane = (job.cfg && job.cfg.CH) || [], top = new Map();
+  for (const p of pieces) for (const [x, y] of cellsOf(p)) if (!top.has(x) || top.get(x).y < y) top.set(x, { y, p });
+  const onRoad = (p) => cellsOf(p).every(([x, y]) => top.get(x) && top.get(x).p === p && top.get(x).y === y);
+  if (!lane.length) return pieces.some(p => p.m === 'plank' && onRoad(p));
+  return lane.every(x => { const t = top.get(x); return !!t && t.p.m === 'plank' && onRoad(t.p); });
+}
 // icon = { base: a file id in art/bridge-v3 (goal-* or tray-*), badge: null | 'no' | 'only' | '1' | '2' (drawn by the UI) }
 const I = (base, badge = null) => ({ base, badge });
 const goal = (id, icon, th, en, test, stateful = false) => ({ id, icon, th, en, test, ...(stateful ? { stateful: true } : {}) });
@@ -67,7 +83,7 @@ export const GOALS = Object.fromEntries([
   goal('two-stones', I('tray-stone', '2'), 'ใช้หินครบ 2 ก้อน', 'Use both stones', (j, p) => count(p, 'stone') === 2),
   goal('no-pillar', I('goal-one-pillar', 'no'), 'ไม่มีเสาค้ำ', 'No pillar', (j, p) => pillarColumns(j, p).length === 0),
   goal('one-pillar', I('goal-one-pillar'), 'เสาค้ำต้นเดียว', 'Just 1 pillar', (j, p) => pillarColumns(j, p).length === 1),
-  goal('plank', I('goal-duck-lane'), 'ใช้คานยาวข้ามทางเรือ', 'Use a long plank over the duck lane', (j, p) => count(p, 'plank') >= 1),
+  goal('plank', I('goal-duck-lane'), 'ใช้คานยาวข้ามทางเรือ', 'Use a long plank over the duck lane', (j, p) => plankOverLane(j, p)),
   goal('both-rocks', I('goal-use-rock'), 'สะพานยืนบนก้อนหินทั้งสอง', 'Stand on both rocks', (j, p) => {
     const rk = (j.cfg.ROCKS || []); return rk.length > 0 && rk.every(r => p.some(q => cellsOf(q).some(([x, y]) => x === r.x && y === r.h))); }),
   goal('rope', I('tray-rope', 'only'), 'ใช้เชือก', 'Use rope', (j, p) => count(p, 'rope') >= 1),
@@ -76,7 +92,8 @@ export const GOALS = Object.fromEntries([
   goal('long-ramp', I('tray-ramp-long', 'only'), 'ใช้ทางลาดยาว', 'Use the long ramp', (j, p) => count(p, 'rampL') >= 1),
   // stateful: read the run, not the build. hintsUsed = idea / sketch hints shown (2nd fail on), tests = lever pulls.
   goal('no-hint', I('goal-no-hint'), 'ผ่านโดยไม่ต้องใช้คำใบ้', 'Pass without a hint', (j, p, c) => c.hintsUsed === 0, true),
-  goal('both-balls', I('goal-both-balls'), 'บอลทั้งสองลูกข้ามได้ในครั้งแรก', 'Both balls cross on the first test', (j, p, c) => c.tests === 1, true),
+  // both-balls: the heavy-ball surprise on the first test is the lesson, so one repair is allowed (pass by test 2).
+  goal('both-balls', I('goal-both-balls'), 'บอลทั้งสองลูกข้ามได้ ภายใน 2 ครั้ง', 'Both balls cross within 2 tests', (j, p, c) => c.tests <= 2, true),
 ].map(g => [g.id, g]));
 const goalOf = (id) => { const g = GOALS[id]; return { id: g.id, icon: { ...g.icon }, th: g.th, en: g.en }; };
 // Star 3 check. Pure. ctx = { hintsUsed, tests } of the run (stateful goals only); the default is a clean first-test
@@ -92,7 +109,7 @@ export function metricOf(job, pieces) { return job.band === 'a' ? bagUsed(pieces
 export function starGoals(job) {
   const a = job.band === 'a', n = job.par;
   return [
-    { star: 1, icon: I('goal-flag'), th: 'บอลกลิ้งลงกล่องเส้นชัย', en: 'The ball rolls into the goal box' },
+    { star: 1, icon: I('goal-flag'), th: 'บอลกลิ้งลงหลุมเส้นชัย', en: 'The ball rolls into the goal hole' },
     { star: 2, icon: I(a ? 'goal-bag' : 'goal-coin'), n, th: a ? `ใช้บล็อกไม่เกิน ${n} ก้อน` : `ใช้ไม่เกิน ${n} เหรียญ`, en: a ? `Use ${n} blocks or fewer` : `Spend ${n} coins or fewer` },
     { star: 3, icon: { ...job.goal.icon }, goal: job.goal.id, th: job.goal.th, en: job.goal.en },
   ];
@@ -123,11 +140,11 @@ const S = (x, id) => ({ x, y: -1, id });
 
 const A = [
   a(1, { key: 'fill', lesson: L('เติมช่องให้เต็ม บอลจะได้กลิ้งข้าม', 'Fill the gap so the ball can roll across'),
-    cfg: { G: 2, HL: 2, HR: 2 }, ball: 'beach', bag: 4, par: 2, goal: 'straw-only', secret: S(1, 'snail'),
-    wrong: [[]] }),
+    cfg: { G: 2, HL: 2, HR: 2 }, ball: 'marble', bag: 4, par: 2, goal: 'straw-only', secret: S(1, 'snail'),
+    wrong: [[], [[0, 1, 'wood']], [[1, 1, 'wood']], [[0, 1, 'straw']]] }),
   a(2, { key: 'soft-hard', lesson: L('ฟางนุ่ม ไม้แข็ง', 'Straw is soft, wood is hard'),
-    cfg: { G: 3, HL: 2, HR: 2 }, ball: 'wood', bag: 5, par: 4, goal: 'no-hint', secret: S(0, 'frog'),
-    wrong: [row('straw', 0, 2, 1)] }),
+    cfg: { G: 2, HL: 2, HR: 2 }, ball: 'wood', bag: 4, par: 2, goal: 'no-pillar', secret: S(0, 'frog'),
+    wrong: [row('straw', 0, 1, 1), [[0, 1, 'straw'], [1, 1, 'wood']], [[0, 1, 'straw'], [1, 1, 'straw'], [0, 0, 'wood']]] }),
   a(3, { key: 'stone', lesson: L('ของใหม่! หินแข็งกว่าไม้ แต่มีแค่ 2 ก้อน', 'New! Stone is stronger than wood, but there are only 2'), unlock: ['stone'],
     cfg: { G: 4, HL: 2, HR: 2 }, ball: 'wood', bag: 5, par: 4, stock: { stone: 2 }, goal: 'no-pillar', secret: S(3, 'dragonfly'),
     wrong: [row('wood', 0, 3, 1)] }),
@@ -144,7 +161,7 @@ const A = [
     cfg: { G: 5, HL: 2, HR: 2 }, seq: ['beach', 'stone'], bag: 10, par: 8, stock: { stone: 2 }, goal: 'both-balls', secret: S(2, 'snail'),
     wrong: [row('wood', 0, 4, 1), [...row('wood', 0, 4, 1), [2, 0, 'wood']]] }),
   a(8, { key: 'own-bridge', lesson: L('สะพานของหนูเอง: ช่องกว้าง ฝั่งไม่เท่ากัน', 'Your own bridge: a wide gap and uneven banks'),
-    cfg: { G: 6, HL: 2, HR: 3 }, ball: 'wood', bag: 9, par: 8, stock: { stone: 2 }, goal: 'one-stone', secret: S(3, 'frog'),
+    cfg: { G: 6, HL: 2, HR: 3 }, ball: 'wood', bag: 12, par: 8, stock: { stone: 2 }, goal: 'one-stone', secret: S(3, 'frog'),
     wrong: [[...row('wood', 0, 5, 1), [5, 2, 'rampS', 'R']], [...row('straw', 0, 5, 1), [5, 2, 'rampS', 'R']]] }),
 ];
 
@@ -161,9 +178,9 @@ const Bj = [
   b(4, { key: 'rock', lesson: L('ก้อนหินในลำธารเป็นฐานฟรี', 'Creek rocks are free footing'),
     cfg: { G: 7, HL: 3, HR: 3, ROCKS: [{ x: 2, h: 1 }, { x: 5, h: 2 }] }, ball: 'wood', budget: 15, par: 13, goal: 'both-rocks', secret: S(4, 'snail'),
     wrong: [row('wood', 0, 6, 2)] }),
-  b(5, { key: 'rope', lesson: L('ของใหม่! เชือกถูก แต่บอลหนักต้องมีเสาช่วย', 'New! Rope is cheap, but a heavy ball needs a post'), unlock: ['rope'],
-    cfg: { G: 8, HL: 2, HR: 2 }, ball: 'stone', budget: 18, par: 14, goal: 'no-hint', secret: S(6, 'frog'),
-    wrong: [row('rope', 0, 7, 1), row('rope', 0, 6, 1)] }),
+  b(5, { key: 'rope', lesson: L('ของใหม่! เชือกถูก แต่บอลหนักต้องมีเสาแบ่งเชือกเป็นสองช่วงสั้น ๆ', 'New! Rope is cheap, but a heavy ball needs a post that splits it into two short runs'), unlock: ['rope'],
+    cfg: { G: 5, HL: 2, HR: 2 }, ball: 'stone', budget: 12, par: 8, goal: 'one-pillar', secret: S(3, 'frog'),
+    wrong: [row('rope', 0, 4, 1), row('rope', 0, 3, 1), [...row('rope', 0, 4, 1), [1, 0, 'wood']]] }),
   b(6, { key: 'ramp-choice', lesson: L('ของใหม่! ทางลาดชันหรือยาว แบบไหนถูกกว่า', 'New! Steep or long ramp: which is cheaper?'), unlock: ['rampS', 'rampL'],
     cfg: { G: 5, HL: 2, HR: 3 }, ball: 'stone', budget: 20, par: 13, goal: 'no-hint', secret: S(2, 'dragonfly'),
     wrong: [[[0, 1, 'rope'], [1, 1, 'wood'], [2, 1, 'rope'], [3, 1, 'rope'], [4, 1, 'wood'], [1, 0, 'wood'], [4, 0, 'wood']]] }),
@@ -236,69 +253,154 @@ export function hintSketch(job, ball, pieces, res) {
 }
 
 // ---------------------------------------------------------------- daily jobs
-// A fixed catalogue of small layouts per band (so verifying any day is quick); the day picks one, its goal, the critter.
-// par = the dearest of the pool balls' cheapest builds; the limit is par + 25% (band a: at least par + 1 block, band b:
-// at least par + 2 coins). Layouts with a single build inside the limit, or no goal reachable at par, are dropped.
+// A fixed catalogue of small layouts per band, each with ONE ball (the daily keeps its layout and ball all day: a reload
+// or a retry is a rematch of the same puzzle). The day picks a layout, its goal and the critter.
+// par = the cheapest build for the ball; the limit is par + 25% (band a: at least par + 1 block, band b: at least
+// par + 2 coins). Layouts with a single build inside the limit, or no goal reachable at par, are dropped.
+// DAILY_INFO holds that check, done ahead of time (tests/v2-jobs.test.mjs recomputes every entry), so a cold start
+// runs no solver at all: [par, limit, goals] per template index, null = dropped.
 const DAILY_A = [], DAILY_B = [];
-for (const G of [3, 4, 5]) for (const [HL, HR] of [[2, 2], [3, 3], [2, 3], [3, 2]]) for (const pool of [['beach'], ['wood'], ['beach', 'wood']]) DAILY_A.push({ G, HL, HR, pool });
-for (const G of [4, 5, 6, 7]) for (const k of ['flat2', 'flat3', 'up', 'lane', 'rock']) for (const pool of [['marble', 'wood'], ['stone']]) {
-  const o = { G, HL: k === 'flat2' || k === 'up' ? 2 : 3, HR: k === 'flat2' ? 2 : 3, pool };
+for (const G of [3, 4, 5]) for (const [HL, HR] of [[2, 2], [3, 3], [2, 3], [3, 2]]) for (const ball of ['beach', 'wood']) DAILY_A.push({ G, HL, HR, ball });
+for (const G of [4, 5, 6, 7]) for (const k of ['flat2', 'flat3', 'up', 'lane', 'rock']) for (const ball of ['wood', 'stone']) {
+  const o = { G, HL: k === 'flat2' || k === 'up' ? 2 : 3, HR: k === 'flat2' ? 2 : 3, ball };
   if (k === 'lane') o.CH = [Math.floor(G / 2)];
   if (k === 'rock') o.ROCKS = [{ x: Math.floor(G / 2), h: 1 }];
   DAILY_B.push(o);
 }
+export const DAILY_TEMPLATES = { a: DAILY_A, b: DAILY_B };
 const DAILY_GOALS = { a: ['no-stone', 'one-stone', 'no-pillar', 'one-pillar', 'no-straw'], b: ['no-pillar', 'no-stone', 'one-pillar', 'no-rope', 'plank', 'rope', 'steep-ramp', 'long-ramp'] };
-const GOAL_WEIGHT = { 'no-pillar': .6, 'no-straw': 2, rope: 2, 'no-stone': 2 };
+const GOAL_WEIGHT = { 'no-pillar': .6, 'no-straw': 2, rope: 2, 'no-stone': 2, 'one-stone': 1.2 };
 const NEEDS = { plank: 'plank', rope: 'rope', 'steep-ramp': 'rampS', 'long-ramp': 'rampL' };
-const dailyInfo = new Map();
-function infoFor(bd, t, base) {
-  const k = bd + JSON.stringify(t) + JSON.stringify(tuning());
-  if (dailyInfo.has(k)) return dailyInfo.get(k);
-  let info = null;
-  const sols = base.pool.map(ball => findSolutions(base, ball, { limits: false, max: 300 }));
-  if (sols.every(s => s.length)) {
-    const par = Math.max(...sols.map(s => metricOf(base, s[0])));
-    const limit = bd === 'a' ? { bag: Math.max(par + 1, Math.ceil(par * 1.25)) } : { budget: Math.max(par + 2, Math.ceil(par * 1.25)) };
-    const job = { ...base, ...limit };
-    const inLim = sols.map(s => s.filter(q => withinLimits(job, q)));
-    if (inLim.every(s => distinctLayouts(s, job) >= 2)) {
-      const fit = [], plain = [];
-      for (const id of DAILY_GOALS[bd]) {
-        if (NEEDS[id] && !base.tray.includes(NEEDS[id])) continue;
-        const t3 = GOALS[id].test;
-        if (!inLim.every(s => s.some(q => metricOf(job, q) <= par && t3(job, q)))) continue;
-        (inLim.some(s => s.some(q => !t3(job, q))) ? fit : plain).push(id);
-      }
-      const goals = fit.length ? fit : plain;
-      if (goals.length) info = { par, limit, goals };
-    }
-  }
-  dailyInfo.set(k, info);
-  return info;
+function dailyBase(bd, t, id) {
+  const { ball, ...c } = t, cf = cfg(c);
+  return { id, band: bd, daily: true, lesson: L('งานประจำวัน', 'Daily job'), cfg: cf, tray: trayFor(bd === 'a' ? KIT_A(8) : KIT_B(8), cf), ball, pool: [ball], wrong: [[]] };
 }
-function dailyFrom(bd, t, id, rnd) {
-  const { pool, ...c } = t, cf = cfg(c);
-  const base = { id, band: bd, daily: true, lesson: L('งานประจำวัน', 'Daily job'), cfg: cf, tray: trayFor(bd === 'a' ? KIT_A(8) : KIT_B(8), cf), pool: pool.slice(), wrong: [[]] };
-  const info = infoFor(bd, t, base);
+// The check behind DAILY_INFO (slow: a solver run). Exported for the test that keeps the table honest.
+export function dailyInfoOf(bd, i) {
+  const t = (bd === 'a' ? DAILY_A : DAILY_B)[i], base = dailyBase(bd, t, 'daily-check');
+  const sols = findSolutions(base, t.ball, { limits: false, max: 300 });
+  if (!sols.length) return null;
+  const par = metricOf(base, sols[0]);
+  const limit = bd === 'a' ? { bag: Math.max(par + 1, Math.ceil(par * 1.25)) } : { budget: Math.max(par + 2, Math.ceil(par * 1.25)) };
+  const job = { ...base, ...limit };
+  const inLim = sols.filter(q => withinLimits(job, q));
+  if (distinctLayouts(inLim, job) < 2) return null;
+  const fit = [], plain = [];
+  for (const id of DAILY_GOALS[bd]) {
+    if (NEEDS[id] && !base.tray.includes(NEEDS[id])) continue;
+    const t3 = GOALS[id].test;
+    if (!inLim.some(q => metricOf(job, q) <= par && t3(job, q))) continue;
+    (inLim.some(q => !t3(job, q)) ? fit : plain).push(id);
+  }
+  const goals = fit.length ? fit : plain;
+  // band a: a layout whose only goal is "no pillar" is too plain a puzzle for a daily (and would crowd the others out)
+  if (bd === 'a' && goals.length === 1 && goals[0] === 'no-pillar') return null;
+  return goals.length ? [par, bd === 'a' ? limit.bag : limit.budget, goals] : null;
+}
+// GENERATED by dailyInfoOf for every template (default tuning). Regenerate after a rules / template change:
+//   node -e "import('./familycraft-home/bridge/v2/jobs.js').then(m => console.log(JSON.stringify(m.dailyInfoTable())))"
+export const DAILY_INFO = {
+  a: [
+    [3, 4, ['no-stone', 'one-stone', 'no-pillar', 'no-straw']],
+    [3, 4, ['one-stone', 'no-pillar']],
+    null,
+    null,
+    [3, 4, ['no-stone', 'one-stone', 'no-pillar', 'no-straw']],
+    [4, 5, ['one-stone', 'no-pillar']],
+    [3, 4, ['no-stone', 'one-stone', 'no-pillar', 'no-straw']],
+    [3, 4, ['one-stone', 'no-pillar']],
+    [4, 5, ['no-stone', 'one-stone', 'no-pillar', 'no-straw']],
+    null,
+    null,
+    null,
+    [4, 5, ['no-stone', 'one-stone', 'no-pillar', 'no-straw']],
+    null,
+    [4, 5, ['no-stone', 'one-stone', 'no-pillar', 'no-straw']],
+    null,
+    [5, 7, ['no-stone', 'one-stone', 'no-pillar', 'no-straw']],
+    null,
+    [5, 7, ['no-stone', 'one-stone', 'no-pillar', 'no-straw']],
+    null,
+    [6, 8, ['no-stone', 'one-stone', 'no-pillar', 'one-pillar', 'no-straw']],
+    null,
+    [5, 7, ['no-stone', 'one-stone', 'no-pillar', 'no-straw']],
+    null,
+  ],
+  b: [
+    null,
+    [7, 9, ['no-stone', 'one-pillar', 'rope']],
+    null,
+    [9, 12, ['no-stone', 'one-pillar', 'rope']],
+    null,
+    [12, 15, ['no-rope', 'plank', 'rope', 'steep-ramp', 'long-ramp']],
+    null,
+    null,
+    null,
+    [7, 9, ['no-pillar']],
+    null,
+    null,
+    null,
+    null,
+    null,
+    [13, 17, ['rope', 'steep-ramp']],
+    null,
+    [15, 19, ['no-stone', 'rope']],
+    null,
+    null,
+    null,
+    [12, 15, ['no-stone', 'rope']],
+    null,
+    [16, 20, ['no-stone', 'rope']],
+    null,
+    [14, 18, ['steep-ramp']],
+    null,
+    [16, 20, ['no-stone', 'rope']],
+    null,
+    [14, 18, ['one-pillar']],
+    null,
+    [13, 17, ['no-stone', 'rope']],
+    null,
+    [17, 22, ['no-stone', 'rope']],
+    [9, 12, ['no-pillar', 'steep-ramp']],
+    [18, 23, ['steep-ramp', 'long-ramp']],
+    null,
+    [17, 22, ['no-stone', 'rope']],
+    null,
+    [17, 22, ['no-stone', 'rope']],
+  ],
+};
+export function dailyInfoTable() { return { a: DAILY_A.map((t, i) => dailyInfoOf('a', i)), b: DAILY_B.map((t, i) => dailyInfoOf('b', i)) }; }
+const DEFAULT_TUNING = JSON.stringify(tuning());
+const infoCache = new Map();
+// Admin tuning that differs from the defaults falls back to the live check (cached per template + tuning).
+function infoFor(bd, i) {
+  const k = JSON.stringify(tuning());
+  if (k === DEFAULT_TUNING) return DAILY_INFO[bd][i];
+  const key = bd + i + k;
+  if (!infoCache.has(key)) infoCache.set(key, dailyInfoOf(bd, i));
+  return infoCache.get(key);
+}
+function dailyFrom(bd, i, id, rnd) {
+  const info = infoFor(bd, i);
   if (!info) return null;
+  const [par, lim, goals] = info, base = dailyBase(bd, (bd === 'a' ? DAILY_A : DAILY_B)[i], id);
   // weighted pick: goals that fit many layouts (no-pillar on short gaps, the rope family) weigh less, so no goal dominates
-  const wsum = info.goals.reduce((n, q) => n + (GOAL_WEIGHT[q] ?? 3), 0);
-  let r = rnd() * wsum, g = info.goals[info.goals.length - 1];
-  for (const q of info.goals) { r -= GOAL_WEIGHT[q] ?? 3; if (r < 0) { g = q; break; } }
-  const secret = S(Math.floor(rnd() * t.G), CRITTERS[Math.floor(rnd() * CRITTERS.length) % CRITTERS.length]);
-  const job = { ...base, ...info.limit, par: info.par, goal: goalOf(g), secret };
-  if (bd === 'a') { job.spare = job.bag - info.par; job.extra = { kind: 'spare', min: job.spare }; }
-  else job.extra = { kind: 'budget', max: info.par };
+  const wsum = goals.reduce((n, q) => n + (GOAL_WEIGHT[q] ?? 3), 0);
+  let r = rnd() * wsum, g = goals[goals.length - 1];
+  for (const q of goals) { r -= GOAL_WEIGHT[q] ?? 3; if (r < 0) { g = q; break; } }
+  const secret = S(Math.floor(rnd() * base.cfg.G), CRITTERS[Math.floor(rnd() * CRITTERS.length) % CRITTERS.length]);
+  const job = { ...base, ...(bd === 'a' ? { bag: lim } : { budget: lim }), par, goal: goalOf(g), secret };
+  if (bd === 'a') { job.spare = job.bag - par; job.extra = { kind: 'spare', min: job.spare }; }
+  else job.extra = { kind: 'budget', max: par };
   return job;
 }
-// Daily job: seeded by band + dayKey; id 'daily-YYYY-MM-DD' (island contract). Band c maps to b for now.
+// Daily job: seeded by band + dayKey; id 'daily-YYYY-MM-DD' (island contract). One layout + one ball per date.
 export function dailyJob(band, dayKey) {
   if (band === 'c') return dailyC(dayKey);
   const bd = band === 'a' ? 'a' : 'b', id = 'daily-' + dayKey, list = bd === 'a' ? DAILY_A : DAILY_B;
   for (let t = 0; t < 30; t++) {
     const rnd = seeded(bd + ':' + dayKey, t);
-    const tpl = list[Math.floor(rnd() * list.length)];
-    const job = dailyFrom(bd, tpl, id, rnd);
+    const job = dailyFrom(bd, Math.floor(rnd() * list.length), id, rnd);
     if (job) return job;
   }
   return dailyFallback(bd, id);

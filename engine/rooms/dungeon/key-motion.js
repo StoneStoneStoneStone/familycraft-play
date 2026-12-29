@@ -14,3 +14,10 @@ export function keyFlight(elapsed, duration, arc, from, to){
     done: false
   };
 }
+
+export function slotNdc(slot, canvas){
+  return {
+    x: (2 * (slot.left - canvas.left) + slot.width) / canvas.width - 1,
+    y: 1 - (2 * (slot.top - canvas.top) + slot.height) / canvas.height
+  };
+}

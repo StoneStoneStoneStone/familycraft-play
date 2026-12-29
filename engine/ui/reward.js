@@ -35,7 +35,7 @@ function itemView({ id, n }, detail = false){
   const icon = element('span', 'reward-icon');
   icon.setAttribute('aria-hidden', 'true');
   if (id === 'card_bonebud')
-    icon.append(element('span', 'reward-card'), element('span', 'reward-bone'));
+    icon.innerHTML = '<img src="img/ui/victory/card-bonebud.webp" alt="">';
   else if (id === 'coins') icon.append(element('span', 'reward-coin'));
   else icon.innerHTML = iconOf(id);
   const label = element('strong', '');

@@ -1,6 +1,6 @@
 // Approved v3 script from familycraft-plan/voice/beaver-lines-v3.json.
 export const LINES = {
-  g2: { th: "มาช่วยลุงพาบอลข้ามลำธาร ไปลงกล่องที่มีธงกันนะ!", en: "Help me roll the ball across the creek, into the flag box!" },
+  g2: { th: "มาช่วยลุงพาบอลข้ามลำธาร ไปลงหลุมดาวกันนะ!", en: "Help me roll the ball across the creek, into the star hole!" },
   d1: { th: "งานพิเศษของวันนี้มาแล้ว! หนูพร้อมไหม?", en: "Here's today's special job! Ready?" },
   j2: { th: "อย่าลืมเว้นทางให้เรือเป็ดลอดด้วยนะ!", en: "And leave a gap for the duck boat!" },
   m1: { th: "วันนี้เป็นลูกปริศนา! สร้างให้แข็งแรงไว้ก่อนนะ!", en: "It's a mystery ball! Build it strong!" },
@@ -14,7 +14,7 @@ export const LINES = {
   m2: { th: "ตาด๊า! ลูกนี้เองเหรอ!", en: "Ta-da! So it's this one!" },
   g5: { th: "ไปเลย ไปเลย ไปเลยยย!", en: "Go, go, gooo!" },
   p1: { th: "หนูทำได้แล้ว! แข็งแรงกว่าเขื่อนลุงอีก!", en: "You did it! Stronger than my dam!" },
-  p2: { th: "ลงกล่องพอดีเป๊ะ! หนูคิดเก่งมาก!", en: "Right in the box! Clever idea!" },
+  p2: { th: "ลงหลุมพอดีเป๊ะ! หนูคิดเก่งมาก!", en: "Right in the hole! Clever idea!" },
   p3: { th: "ข้ามไปแล้ว! ปรบมือให้ตัวเองหน่อย!", en: "It made it! Give yourself a clap!" },
   st3: { th: "สามดาวเต็มเลย! ลุงภูมิใจในตัวหนูมาก!", en: "All three stars! I'm so proud of you!" },
   st1: { th: "เยี่ยมเลย! หนูทำได้ดีมาก! ลองเก็บดาวต่อไหม?", en: "Great job! You did really well! Want to try for another star?" },

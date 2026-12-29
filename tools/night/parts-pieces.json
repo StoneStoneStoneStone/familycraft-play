@@ -1,0 +1,10 @@
+{"sounds":[
+ {"name":"door_open","sound":"door/opening","n":2},
+ {"name":"door_creak","sound":"door/creak","n":2},
+ {"name":"cupboard","sound":"cupboard/shut","n":2},
+ {"name":"knock_hollow","sound":"knock/hollow","n":4},
+ {"name":"door_knock","sound":"door/knock","n":2},
+ {"name":"latch","sound":"lock/latch","n":2},
+ {"name":"thump","sound":"dumbbell/place","n":2},
+ {"name":"tick","sound":"tick/wood","n":2}
+]}

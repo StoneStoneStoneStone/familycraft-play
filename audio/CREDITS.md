@@ -29,3 +29,13 @@ All sound effects were trimmed (80 to 600 ms; water about 0.9 s, level-up about 
 | bgm-sunny.mp3 | day song, "Island Day H (retro MMO day)" | https://suno.com/song/bd76ddf5-9bbe-4043-9a31-d76bef161d89 | Made by the owner on a Suno Pro plan, 2026-12-05; Pro songs may be used commercially |
 | bgm-night.mp3 | night song, "Island Night L (graveyard)" | https://suno.com/song/958708d1-4577-47df-8d1b-3bc8eb44548b | Made by the owner on a Suno Pro plan, 2026-12-05; Pro songs may be used commercially |
 | sfx/boat-horn.mp3 | trading boat horn (4.7 s cut from 24.3 s, mono, faded, levelled) | https://commons.wikimedia.org/wiki/File:Cruise_ship_Albatros_ship_horn.ogg (by Tvabutzku1234) | CC0 1.0 (public domain) |
+
+## Water sounds (2026-12-16)
+
+| Files | What | Source | Licence |
+|---|---|---|---|
+| splash-big-0..4 (splash_01, 04, 07, 11, 05), splash-0..4 (splash_02, 08, 12, 13, 03), slosh-0..4 (splash_06, 10, 14, 15, 09), plop-0..2 (bubble_01..03), falls-loop (loop_water_02) | a high fall into water, a jump into water, a step through water, a critter landing in water, the creek's little falls (loop) | "40 CC0 water / splash / slime SFX" by rubberduck, https://opengameart.org/content/40-cc0-water-splash-slime-sfx | CC0 (audio/sfx/LICENSE-rubberduck-water-CC0.txt) |
+
+Downloaded with the owner's approval on 2026-12-16. Silence trimmed, 60 ms fade out, mono 32 kHz 16-bit WAV; peaks levelled to -2 dBFS (big splash), -3 (splash), -6 (slosh, plop, falls loop).
+
+thud-0..4 (2026-12-16): Kenney Impact Sounds impactSoft_medium_000..004 (CC0), the soft thud when hands or a wood/stone tool hit ground that can't be dug; trimmed, mono 32 kHz, peak -5 dBFS.

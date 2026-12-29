@@ -96,9 +96,9 @@ try {
       await host.waitForFunction(([x,z]) => [...__g.net.remotes.values()].some(r => r.s &&
         Math.hypot(r.s.x-__g.world.wx(x),r.s.z-__g.world.wx(z))<.35), { polling: 200 }, [x,z]);
     };
-    const tap = page => page.evaluate(() => document.querySelector('.explore-target:not([hidden])')?.click());
+    const tap = page => page.evaluate(() => document.querySelector(':is(.journal-task,.journal-bubble)[data-target]')?.click());
     const ready = (page, id) => page.waitForFunction(id =>
-      document.querySelector('.explore-target:not([hidden])')?.dataset.target===id, { polling: 200 }, id);
+      document.querySelector(':is(.journal-task,.journal-bubble)[data-target]')?.dataset.target===id, { polling: 200 }, id);
     await host.evaluate(() => { __g.room.receiveDoor('m1'); __g.room.receiveDoor('m2'); });
     await move(host,23,23); await move(guest,23,23); await remoteAt(23,23);
     await Promise.all([ready(host,'m1-crest'),ready(guest,'m1-crest')]);
@@ -113,15 +113,17 @@ try {
     }
     await move(host,24,18); await move(guest,24,18); await remoteAt(24,18);
     for(const page of [host,guest]) await ready(page,'chest');
+    await host.evaluate(() => { __g.profileYear = 'Y5'; });
     // Queue the guest first, then attempt to take the occupied lease from the host.
     await tap(guest);
     await wait(guest, () => __g.room.explore.lease!==null);
+    assert.equal(await guest.evaluate(() => __g.room.explore.door.band), 'c');
     await tap(host);
     await wait(host, () => __g.room.explore.view.mode==='clues');
     await host.evaluate(() => __g.room.explore.close());
     await guest.evaluate(() => {
       const e=__g.room.explore;
-      const wrong=e.door.options.find(o=>o.id!==e.door.clues[0].id).id;
+      const wrong=e.door.options[0].id; // Every band requires distinct answers.
       const m={ k:'dPuzzle', run:e.snapshot.run, req:++e.req, door:'chest', op:'submit', lease:e.lease,
         input:Array(e.door.slots).fill(wrong) };
       __g.net.send(m); __g.net.send(m);
@@ -132,14 +134,20 @@ try {
     opened=1;
     guest=await open('room=dungeon&join='+code);
     await wait(guest, () => __g.room.explore.snapshot?.found.length===3);
-    assert.equal(await guest.evaluate(() => __g.room.doors.chest.open),false);
+    assert.deepEqual(await guest.evaluate(() => ({
+      open: __g.room.doors.chest.open, band: __g.room.explore.door.band, tries: __g.room.explore.door.tries
+    })), { open: false, band: 'c', tries: 1 });
     await ready(host,'chest'); await tap(host);
-    assert.ok(await host.evaluate(() => {
+    await wait(host, () => __g.room.explore.lease !== null);
+    assert.ok(await host.evaluate(async () => {
       const e=__g.room.explore;
-      if(e.lease===null || e.door.tries!==1) return false;
-      e.puzzle('submit',{ input:e.door.clues.map(c=>c.id) });
+      const { EXPLORE }=await import('/engine/rooms/dungeon/explore-data.js');
+      const { clueCode }=await import('/engine/rooms/dungeon/puzzles/clue-code.js');
+      const band=e.door.band, level=EXPLORE.secretDoors[0].puzzle.bands[band];
+      if(e.door.tries!==1) return false;
+      e.puzzle('submit',{ input:clueCode(band,level).answer });
       return e.door.open;
-    }));
+    }), 'The new solver can open the door using the retained band and attempt count');
     await wait(guest, () => __g.room.doors.chest.open && __g.room.doors.chest.cells.every(c=>__g.world.get(...c)===0));
     await guest.close();
     opened=1;
@@ -267,8 +275,8 @@ try {
     });
     await wait(guest, () => {
       const g = __g, room = g.room, carrier = g.net.remotes.get(room.key.carrier);
-      return carrier && room.keyView.carried.visible && room.keyView.slot.hidden &&
-        room.keyView.carried.position.distanceTo(carrier.pos) < 1;
+      return carrier && room.keyView.slot.hidden && !room.keyModel.visible &&
+        !!carrier.tag.querySelector('.vault-carrier svg');
     });
     await host.evaluate(() => {
       const g = __g, r = g.room, remote = [...g.net.remotes.values()][0];
@@ -300,10 +308,16 @@ try {
         localStorage.setItem(key, JSON.stringify({ ...save, bonebud_won: true }));
         g.room.boss.handle({ type: 'dead' }, []);
       });
-      await wait(late, () => __g.room.rewardChest && !__g.player.balloon);
+      await wait(host, () => !!document.querySelector('#victory[open]'));
+      await wait(late, () => document.querySelector('#victory[data-beat=continue]') && !__g.player.balloon);
       assert.ok(await late.evaluate(() => {
         const g = __g;
-        return g.room.rewardFirst === false && g.player.hp === Math.ceil(g.player.maxHp / 2) &&
+        const panel = document.querySelector('#victory');
+        const before = g.coins.get();
+        g.room.boss.receivePose(g.room.boss.hostPose);
+        panel.querySelector('button').click();
+        return panel.querySelector('.v-shine') && g.room.rewardClosed && g.coins.get() === before &&
+          g.room.rewardFirst === false && g.player.hp === Math.ceil(g.player.maxHp / 2) &&
           JSON.parse(localStorage.getItem('fc-cards')).includes('bonebud');
       }));
     });
@@ -312,12 +326,12 @@ try {
     const afterWin = await open('room=dungeon&join=' + code);
     await check('lateWinnerGetsNoChest', async () => {
       await wait(afterWin, () => __g.room.fight === 'won');
-      assert.equal(await afterWin.evaluate(() => !!__g.room.rewardChest), false);
+      assert.equal(await afterWin.evaluate(() => !!document.querySelector('#victory') || __g.room.victoryStarted === true), false);
     });
     await check('hostTimeoutReturnsBalloonHome', async () => {
       await afterWin.evaluate(() => {
         const g = __g, net = g.net, id = net.hostId, recv = net.recv.bind(net);
-        g.room.rewardChest ||= { opened: true, button: { hidden: true }, position: g.player.body };
+        g.room.rewardClosed = false;
         g.room.balloon(g, g.player);
         net.recv = m => { if (m.f !== id || m.k === 'bye') recv(m); };
         net.remotes.get(id).seen = performance.now() - 13000;

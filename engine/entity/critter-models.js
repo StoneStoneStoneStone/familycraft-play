@@ -42,6 +42,8 @@ function leaf(len, col){ const g = new THREE.Group(), l = mesh(new THREE.SphereG
   const rib = mesh(new THREE.CylinderGeometry(.006, .006, len * .8, 6), clay(shade(col, -.15))); rib.rotation.x = Math.PI / 2; rib.position.set(0, .018, len * .42); g.add(rib); return g; }
 
 const BUILD = {
+  /* the mine's Coal Bat: a plain charcoal block shown only until its sculpt (models/mon-coalbat.glb, from design/mine/img/critters.jpg) loads */
+  coalbat(g){ const bm = clay('#3A3634', { roughness: .85 }); g.userData.body.push(bm); g.add(mesh(new RoundedBoxGeometry(.42, .42, .4, 4, .08), bm, 0, .21, 0)); },
   moss(g){ const U = g.userData, R = rnd(41), green = '#5DAA3C';
     const bm = std({ map: painted(green, 7), roughness: .85 }); U.body.push(bm);
     g.add(mesh(new RoundedBoxGeometry(.56, .46, .52, 5, .13), bm, 0, .23, 0));
@@ -89,7 +91,7 @@ function hug(g, n0, fz, surf){ for (const o of g.children.slice(n0)){ const { x,
 // teardrop radius along its height t (0 bottom .. 1 tip): a round belly that narrows to a soft point
 function dropR(t){ const u = .06 + t * .94; return .31 * Math.pow(Math.sin(Math.PI * Math.pow(u, .78)), .9) * (1 - .1 * t); }   // round belly low down, narrowing to a soft point
 
-export const MODEL_KIND = { jelly: 'drop', spiky: 'corn', beetle: 'lava', moss: 'moss' };
+export const MODEL_KIND = { jelly: 'drop', spiky: 'corn', beetle: 'lava', moss: 'moss', coalbat: 'coalbat' };
 export function critterModel(kind){ const look = MODEL_KIND[kind]; if (!look) return null;
   const g = new THREE.Group(), inner = new THREE.Group(); inner.scale.setScalar(.9); g.add(inner);
   Object.assign(inner.userData, { pupils: [], glints: [], night: [], day: [], body: [], glow: [] }); BUILD[look](inner);
@@ -109,9 +111,10 @@ export const NIGHT_EYES = {
   moss: [[-.165, .234, .468, .055], [.143, .238, .468, .055]],
   corn: [[-.163, .257, .447, .056], [.161, .259, .447, .056]],
   lava: [[-.26, .233, .671, .078], [.18, .23, .67, .078]],
+  coalbat: [[-.17, .49, .262, .055], [.163, .49, .262, .055]],   /* measured 2026-12-16 by ray-casting the painted eye glints on a front render */
   drop: null };
 const NIGHT_SINK = .35;   /* how far (in eye radii) the glowing night eye sinks into the sculpt's face */
-const SCULPTED = new Set(['moss', 'corn', 'lava']);   // the water drop is being redone
+const SCULPTED = new Set(['moss', 'corn', 'lava', 'coalbat']);   // the water drop is being redone
 function sculpt(look){ if (!SCULPTED.has(look)) return Promise.resolve(null); return SCULPT[look] || (SCULPT[look] = boot.later().then(() => new Promise(res => loader.load(new URL(`../../models/mon-${look}.glb`, import.meta.url).href, gl => res(gl.scene), undefined, () => res(null))))); }   /* sculpts wait until the island is playing */
 export function upgrade(g, kind, height){ const look = MODEL_KIND[kind]; if (!look) return;
   sculpt(look).then(src => { if (!src) return; const inner = g.userData.inner, m = src.clone(true);

@@ -2,6 +2,11 @@ const mix = (a, b, t) => a + (b - a) * t;
 const clamp = value => Math.max(0, Math.min(1, value));
 const attackStates = new Set(['telegraph', 'bone', 'boneReturn', 'spin', 'dizzy', 'summon']);
 export const auraAttack = state => attackStates.has(state);
+export function smokeRearShift(puff, cameraX, cameraZ, clearance){
+  const depth = puff.x * cameraX + puff.z * cameraZ;
+  // Fold the front half of the ring behind the boss, then clear the entire quad.
+  return depth + Math.max(Math.abs(depth), clearance + puff.size / Math.SQRT2);
+}
 
 export class BossAuraParticles {
   constructor(tuning, random = Math.random){
@@ -22,7 +27,7 @@ export class BossAuraParticles {
     return mix(min, max, this.random());
   }
 
-  birth(p, ember, offset){
+  birth(p, ember, offset, minimumRadius){
     const T = this.tuning;
     p.life = ember ? this.range(T.auraEmberLifeMin, T.auraEmberLifeMax) : this.range(T.auraSmokeLifeMin, T.auraSmokeLifeMax);
     p.age = offset * p.life;
@@ -30,7 +35,7 @@ export class BossAuraParticles {
     const sector = this.range(0, 3);
     p.angle = (Math.floor(sector) + (sector % 1) * T.auraArcCoverage) * (2 * Math.PI / 3);
     p.turn = this.range(T.auraTurnMin, T.auraTurnMax) * Math.PI / 180;
-    p.radius = this.range(T.auraRadiusMin, T.auraRadiusMax);
+    p.radius = Math.max(T.auraRadiusMin, minimumRadius) + this.range(0, T.auraRadiusMax - T.auraRadiusMin);
     p.startY = this.range(T.auraEmitterMin, T.auraEmitterMax);
     p.rise = ember ? this.range(T.auraEmberRiseMin, T.auraEmberRiseMax) : this.range(T.auraSmokeRiseMin, T.auraSmokeRiseMax);
     p.startSize = ember ? this.range(T.auraEmberSizeMin, T.auraEmberSizeMax) : this.range(T.auraSmokeStartMin, T.auraSmokeStartMax);
@@ -38,14 +43,14 @@ export class BossAuraParticles {
     p.peak = ember ? this.range(T.auraEmberAlphaMin, T.auraEmberAlphaMax) : this.range(T.auraSmokeAlphaMin, T.auraSmokeAlphaMax);
   }
 
-  advance(pool, ember, dt){
+  advance(pool, ember, dt, minimumRadius){
     const T = this.tuning;
     for (let i = 0; i < pool.length; i++){
       const p = pool[i];
-      if (!this.active) this.birth(p, ember, i / pool.length);
+      if (!this.active) this.birth(p, ember, i / pool.length, minimumRadius);
       else {
         p.age += dt;
-        if (p.age >= p.life) this.birth(p, ember, 0);
+        if (p.age >= p.life) this.birth(p, ember, 0, minimumRadius);
       }
       const u = p.progress = p.age / p.life;
       p.size = mix(p.startSize, p.endSize, u);
@@ -70,7 +75,7 @@ export class BossAuraParticles {
     this.active = false;
   }
 
-  step(dt, visible, attack){
+  step(dt, visible, attack, height = 1, bodyHalfWidth = 0){
     if (!visible || !this.tuning.on){
       this.clear();
       return;
@@ -78,8 +83,11 @@ export class BossAuraParticles {
     const dim = this.tuning.auraAttackAlpha;
     const step = (1 - dim) * dt / this.tuning.auraDimSec;
     this.smokeOpacity = attack ? Math.max(dim, this.smokeOpacity - step) : Math.min(1, this.smokeOpacity + step);
-    this.advance(this.smoke, false, dt);
-    this.advance(this.embers, true, dt);
+    // Leave room for the grown quad as well as the body gap when the camera culls front smoke.
+    const smokeRadius = (bodyHalfWidth + this.tuning.auraBodyGap) / height +
+      this.tuning.auraSmokeEndMax / Math.SQRT2;
+    this.advance(this.smoke, false, dt, smokeRadius);
+    this.advance(this.embers, true, dt, 0);
     this.active = true;
   }
 }

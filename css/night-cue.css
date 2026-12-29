@@ -1,0 +1,8 @@
+/* Night hunter edge chip (engine/ui/night-cue.js, owner pick 2026-12-16). Art: img/ui/night-chip.png + night-tip.png (GPT). */
+#nightCue{position:fixed;inset:0;pointer-events:none;z-index:4}
+.nightChip{position:absolute;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .25s;--chip:clamp(40px,11vh,54px);--tip-off:calc(var(--chip) * .62)}
+.nightChip.on{opacity:1}
+.nightChip .chip{position:absolute;width:var(--chip);height:var(--chip);left:calc(var(--chip) / -2);top:calc(var(--chip) / -2);filter:drop-shadow(0 2px 2px rgba(58,31,8,.45));animation:nightThump 1.1s ease-in-out infinite}
+.nightChip .tip{position:absolute;left:0;top:0;width:calc(var(--chip) * .38);height:auto;transform-origin:50% 50%;filter:drop-shadow(0 1px 1px rgba(58,31,8,.4))}
+@keyframes nightThump{0%,100%{transform:scale(1)}12%{transform:scale(1.12)}24%{transform:scale(.98)}36%{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){.nightChip .chip{animation:none}}

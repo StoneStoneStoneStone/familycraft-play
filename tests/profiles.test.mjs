@@ -21,6 +21,11 @@ C.unknownHatRemoved = !clean({ version: 1, profiles: [{ id: 'a', role: 'mum', we
 C.nameTrimmed = cleanName('  น้อง   ภูมิ  ') === 'น้อง ภูมิ';
 C.thaiNameCutByLetters = (() => { const n = cleanName('ก้'.repeat(30)); return [...new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(n)].length === 20 && n.endsWith('ก้'); })();
 reset(); const a = profiles.make('son'); a.name = 'Phum'; profiles.put(a); const b = profiles.make('son'); b.name = 'Phum'; profiles.put(b);
+C.schoolYearRoundTrip = (() => {
+  const saved = profiles.put({ ...a, year: 'Y3' }, false);
+  return saved.year === 'Y3' && profiles.get(a.id).year === 'Y3' && profiles.active().id === b.id &&
+    !profiles.put({ ...a, year: 'Y8' }, false).year && !clean({ version: 1, profiles: [{ role: 'dad', year: 'R' }] }).profiles[0].year;
+})();
 C.sameNameTwoKids = profiles.all().length === 2 && profiles.active().id === b.id;
 C.legacyKeysWritten = JSON.parse(mem.get('fc-avatar')) === 'boy' && JSON.parse(mem.get('fc-wear')) === null;
 const d = profiles.make('daughter'); d.wear = { hat: 'explorer_sky' }; profiles.put(d); C.daughterIsNewFamilyGirl = ROLES.daughter.base() === 'girl' && JSON.parse(mem.get('fc-wear')) === 'explorer_sky';

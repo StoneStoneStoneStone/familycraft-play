@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { playYear, yearBand } from '../engine/core/school-year.js';
 import { makePuzzle } from '../engine/rooms/quest/escape-logic.js';
 import { EXPLORE, validateExplore } from '../engine/rooms/dungeon/explore-data.js';
 import { acceptsExploreSnapshot, ExploreState } from '../engine/rooms/dungeon/explore-state.js';
@@ -61,4 +62,61 @@ test('a late snapshot initializes a run and stale broadcasts cannot rewind it', 
   assert.equal(acceptsExploreSnapshot(last, { run: 'current', rev: 5 }), true);
   assert.equal(acceptsExploreSnapshot(last, { run: 'other', rev: 5 }), false);
   assert.equal(acceptsExploreSnapshot(last, { run: 'next', rev: 0 }, true), true);
+});
+
+test('year-based code and attempts survive a disconnected solver', () => {
+  const game = { profile: { year: 'Y7' }, net: { remotes: new Map() } };
+  const state = new ExploreState('run', { hintAfterTries: 2, assistAfterTries: 3 }, () =>
+    ({ '4-6': 'a', '7-9': 'b', '10-12': 'c' })[yearBand(playYear(game))]);
+  const guest = { s: { year: 'Y3' } };
+  game.net.remotes.set('guest', guest);
+  for (const id of ['m1-crest', 'm2-note', 'lever-note']) state.apply('host', { k: 'dExplore', id });
+  assert.equal(state.apply('guest', { op: 'open' }), 'opened');
+  const first = state.snapshot().doors.chest;
+  assert.equal(first.band, 'b');
+  assert.ok(first.clues.every(clue => clue.glyph && !clue.id));
+  const wrong = Array(first.slots).fill(first.options[0].id);
+  assert.equal(state.apply('guest', { op: 'submit', lease: state.door.lease, input: wrong }), 'wrong');
+
+  game.net.remotes.delete('guest');
+  assert.equal(state.release('guest'), true);
+  assert.equal(state.apply('host', { op: 'open' }), 'opened');
+  const handedOff = state.snapshot().doors.chest;
+  assert.equal(handedOff.band, first.band);
+  assert.equal(handedOff.tries, 1);
+  const level = EXPLORE.secretDoors[0].puzzle.bands[handedOff.band];
+  const input = makePuzzle(handedOff.band, level).answer;
+  assert.equal(state.apply('host', { op: 'submit', lease: state.door.lease, input }), 'solved');
+  assert.equal(state.snapshot().doors.chest.open, true);
+});
+
+test('lever action covers the full prompt range and validates guest requests once', async () => {
+  const { leverInReach, pullAction } = await import('../engine/rooms/dungeon/lever.js');
+  const lever = { x: 0, z: 0, on: false }, p = { x: 2.69, y: 2, z: 0 };
+  const allowed = () => leverInReach(lever, p, 1.35);
+  const state = new ExploreState('run', {});
+  let sent, pulls = 0;
+  const action = { send: m => { sent = m; }, room: { pullLever: () => pulls++ },
+    allowedLever: allowed, game: { player: { body: p } }, blocked: () => false };
+  assert.equal(pullAction(action), true);
+  assert.deepEqual(sent, { k: 'dExplore', id: 'lever' });
+  const request = req => state.request('guest', { ...sent, req, run: 'run' }, allowed, action.room.pullLever);
+  p.x = 2.71;
+  assert.equal(pullAction(action), false);
+  assert.equal(request(1), 'denied');
+  p.x = 2.69;
+  assert.equal(request(2), 'pulled');
+  assert.equal(request(2), 'pulled');
+  assert.equal(pulls, 1);
+  assert.equal(state.found.size, 0);
+  lever.on = true;
+  assert.equal(pullAction(action), false);
+});
+
+test('dungeon has no lever trail or key path dots', async () => {
+  const { readFile } = await import('node:fs/promises');
+  for (const file of ['dungeon.js', 'dungeon/key-spot.js']){
+    const source = await readFile(new URL('../engine/rooms/' + file, import.meta.url), 'utf8');
+    assert.equal(/keyLights|leverTrailTime|this\.path\b/.test(source), false, file);
+  }
 });

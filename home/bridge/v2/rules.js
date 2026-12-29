@@ -38,6 +38,7 @@
 //      ball weight: beach 1, marble .5, wood 3, stone 6, iron 10.
 //      rope: a run of rope cells in one row must touch a support at BOTH ends (a bank, a pillar/rock beside the end cell,
 //            or a post under the end cell); otherwise the ball finds it loose (check.reason 'loose').
+//            A post under a rope cell inside the run splits it there into two shorter runs (rope, post, rope).
 //            Rope load = ball weight * (1 + ropeStep * (d - 1)), d = distance to the nearer end support. Never thickens.
 //    If load > capacity the top piece cracks (the weld splits there). Remove it, SETTLE again: whatever is no longer
 //    held falls as one welded chunk, pieces still held by a bank, a rock or a pillar hang where they are. The ball falls.
@@ -236,7 +237,12 @@ function ropeCheck(ctx, c, t, comp, S, w) {
     if (post(end)) return end;
     return null;
   };
-  const sL = endSupport(a, -1), sR = endSupport(e, 1);
+  // A post under a rope cell inside the run (a solid column from the ground up to the rope) ties the rope down there:
+  // the run splits into two shorter runs, which is what the child sees (rope, post, rope).
+  let pL = null, pR = null;
+  for (let x = a + 1; x <= c; x++) if (x < e && post(x)) pL = x;
+  for (let x = e - 1; x >= c; x--) if (x > a && post(x)) pR = x;
+  const sL = pL ?? endSupport(a, -1), sR = pR ?? endSupport(e, 1);
   const base = { c, pillar: false, top: t.p, crack: t.p };
   if (sL === null || sR === null) return { ...base, d: 0, load: w, cap: T.cap.rope, fail: true, reason: 'loose' };
   const d = Math.max(1, Math.min(Math.abs(c - sL), Math.abs(c - sR)));

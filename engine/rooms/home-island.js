@@ -1,16 +1,19 @@
+import { fallStyle, buildStyledFalls } from '../fx/creek-falls.js';
 import { TUNING } from '../data/tuning.js';
 // The home island, version 5 (96 x 96 cells, Layout A "Spoon-Tail Cove"). All numbers live in island-layout.js (pure data and terrain maths,
 // tested without a browser); this file lays them into the voxel world and builds the props. Cells are (x, z); north is -z.
 // Yaw: 0 = +z (south), PI = north, PI / 2 = east.
 import * as THREE from 'three';
+import { propInto } from '../world/props.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BLOCK } from '../world/voxel.js';
-import { clay } from '../fx/materials.js';
+import { clay, roundBox } from '../fx/materials.js';
 import { rng } from '../core/core.js';
 import { buildTradeBoat } from '../world/trade-boat.js';
 import { SEA } from '../physics/body.js';
-import { LAYOUT, PROTECTED, locked, columnAt, cellKind, isPath, treeCells, waterTop } from './island-layout.js';
+import { clearWaterMaterial, waterTune } from '../fx/clear-water.js';
+import { LAYOUT, PROTECTED, locked, bankAt, columnAt, cellKind, isPath, isWater, treeCells, archFeet, islandTrees, waterTop, upperCreek } from './island-layout.js';
 export { PROTECTED, locked };
 
 // the keys other files read (size, height, save version, pier, berth, spawn, hosts, spawners, stars) come straight from the layout
@@ -35,12 +38,10 @@ export function tradeBoatCells(){
 // surfaces a block tree may root in (grass, the forest's moss turf and the clay by the creek)
 export const TREE_GROUND = [BLOCK.grass, BLOCK.moss_turf, BLOCK.ochre_clay];
 // what lies under a surface when it is not soil: bare rock and the creek bed sit on stone, beaches on sand
-const UNDER = { basalt: 'stone', shell_limestone: 'stone', pebble_bed: 'stone', chalk_sand: 'sand', ripple_sand: 'sand', lava: 'basalt', coal_ore: 'basalt' };
+const UNDER = { basalt: 'stone', shell_limestone: 'stone', pebble_bed: 'stone', chalk_sand: 'sand', ripple_sand: 'sand', sand: 'sand', lava: 'basalt', coal_ore: 'basalt' };
 
-// the trees of the island: the layout's scatter minus any whose canopy (radius 2) would swallow the Trail Arch
-// (and the construction sites, whose fences and boards would otherwise sit under leaves)
-const CLEAR = [(([x, z]) => [x - 4, x + 4, z - 4, z + 5])(LAYOUT.rabbitTurtle.arch), ...Object.values(LAYOUT.sites).map(([x0, x1, z0, z1]) => [x0 - 3, x1 + 3, z0 - 3, z1 + 3])];
-export const islandTrees = () => treeCells(7).filter(([x, z]) => !CLEAR.some(r => inRect(r, x, z)));
+// the trees of the island (island-layout.js islandTrees: pure, so the fishing stops plan round them in node too)
+export { islandTrees };
 
 // Fox's quest hints: the nearest tree that really grows near his plot, and a stone block set on the nearest bare grass cell
 export function foxSpots(){
@@ -77,16 +78,33 @@ export function relayFieldArea(game, tree){
   islandTrees().filter(([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1).forEach(([x, z, h]) => tree(W, x, z, h, r));
   W.lock = lock;
 }
+// an island saved before the plaza got its shore (owner 2026-12-16): the sea inlet east of the beach plaza and the open corners round it are sand now,
+// and the beach and the yard path beside them sit a block or two higher. Every column in the area that is lower than the layout is laid again
+// up to the layout's top; anything built above it stays (the change only ever raises the ground)
+export const BEACH_AREA = [60, 83, 76, 101];
+export function relayBeachArea(game){
+  const W = game.world, r = rng(92), lock = W.lock; W.lock = null; const [x0, x1, z0, z1] = BEACH_AREA; let n = 0;
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++){ if (W.top(x, z) >= columnAt(x, z).top) continue; layColumn(W, x, z, r); game.deco.clear(x, z); n++; }
+  W.lock = lock; return n;
+}
+// an island saved before the banks were raised (owner 2026-12-16): every creek and pond bank lower than the layout, or with a hole in its ground,
+// is laid again up to the layout's top, so no water hangs beside an empty cell; anything built above the bank stays
+export function relayBanks(game){
+  const W = game.world, r = rng(93), lock = W.lock; W.lock = null; let n = 0;
+  const near = (x, z) => { for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) if (bankAt(x + dx, z + dz)) return true; return false; }, soft = b => !b || b === BLOCK.log || b === BLOCK.leaves;
+  for (let x = 0; x < W.N; x++) for (let z = 0; z < W.N; z++){ const top = columnAt(x, z).top; let lay = false;
+    if (bankAt(x, z)){ for (let y = 0; y < top && !lay; y++) if (soft(W.get(x, y, z))) lay = true; }   /* a bank: any hole, or a tree's trunk on the old, lower top (the trunk then stands on the new top) */
+    else if (near(x, z) && top > 1) lay = soft(W.get(x, top - 1, z)) && !soft(W.get(x, top - 2, z));   /* beside it (a cat stop's stones, a dip filled): only a ground one block lower than the layout */
+    if (!lay) continue; layColumn(W, x, z, r); game.deco.clear(x, z); n++; }
+  W.lock = lock; return n;
+}
 // lays the whole island into the voxel world (a fresh world; saved worlds are loaded instead): bedrock, stone, soil, then the layout's surface
 export function buildTerrain(game, tree){
   const W = game.world, N = W.N, r = rng(7), lock = W.lock; W.lock = null;   /* laying the ground is not digging: a lock left from an earlier build (the lava cells are locked) must not drop blocks */
   for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) layColumn(W, x, z, r);
   addOres(W, r);
-  const plank = (x, z) => { const y = W.top(x, z); if (y) W.set(x, y - 1, z, BLOCK.planks); };
-  LAYOUT.boardwalk.forEach(([x0, x1, z0, z1]) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) plank(x, z); });
-  // the pier deck and the yard slip are planks at y2 over open water (the deck top is 3, level with the beach)
-  const [px0, px1, pz0, pz1] = LAYOUT.pier; for (let x = px0; x <= px1; x++) for (let z = pz0; z <= pz1; z++) W.set(x, 2, z, BLOCK.planks);
-  const [dx, dz] = LAYOUT.yard.dockEnd; for (let x = LAYOUT.yard.slip[0]; x <= dx + 1; x++) for (let z = dz; z <= dz + 1; z++) if (!W.top(x, z)) W.set(x, 2, z, BLOCK.planks);
+  deckCells(W);   // pier + boardwalk floor (buildPier sets it again on every load, so saved worlds get it too). The yard slip stays planks.
+  /* the old plank slip over the sea is gone (owner 2026-12-18); saved islands lift theirs in home.js oldSlip */
   const rock = foxSpots().rock; if (rock) { const y = W.top(rock[0], rock[1]); if (y) W.set(rock[0], y, rock[1], BLOCK.stone); }
   islandTrees().forEach(([x, z, h]) => tree(W, x, z, h, r));
   W.lock = lock;
@@ -97,14 +115,22 @@ export function scatter(game, seed = 9, n = 700){ const r = rng(seed), N = game.
   if (game.softGrass) game.softGrass.build(seed, (x, z) => !locked(x, z) && !isPath(x, z) && cellKind(x, z) !== 'beach'); }
 
 // the creek and the pond: one flat water quad per cell, .6 above its bed (old creek bed 1 -> 1.6, shallow upper creek 4 -> 4.6, pond 2 -> 2.6)
+const waterHeight = (x, z) => waterTop(x, z) ?? (cellKind(x, z) === 'sea' ? SEA : undefined);   /* the room's water surface (fishing casts, the inland water rescue) */
+/* the top of the first solid block under a water surface (a deck, bridge or leaves above the water do not count) */
+const bedTop = (W, x, z, y) => { for (let k = Math.floor(y); k >= 0; k--) if (W.get(x, k, z)) return k + 1; return 0; };
 export function buildWater(game){
+  game.room.isWater = isWater; game.room.waterHeight = waterHeight; game.room.wades = (x, z) => upperCreek(x, z) || cellKind(x, z) === 'pond';   /* the knee-deep upper creek (v6) and the pond (0.6 deep) are waded, never a rescue; only the sea and the lower creek hurt (owner 2026-12-16) */
   const W = game.world, cells = [];
   for (let x = 0; x < W.N; x++) for (let z = 0; z < W.N; z++) { const y = waterTop(x, z); if (y !== null) cells.push([x, z, y]); }   /* v6: the upper creek is knee deep (4.6) */
   const geo = new THREE.PlaneGeometry(1.02, 1.02); geo.rotateX(-Math.PI / 2);
-  const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: '#2ec4ec', roughness: .2, transparent: true, opacity: .85 }), Math.max(1, cells.length));
+  /* clear water (owner 2026-12-16): the knee-deep upper creek is its real depth (.6), so legs and the bed show through;
+     the deep creek and the pond, where a player gets washed back to the bank, read as deeper (TUNING.water.inland) */
+  const inland = waterTune().inland, depth = new Float32Array(Math.max(1, cells.length)); cells.forEach(([x, z, y], i) => { depth[i] = upperCreek(x, z) ? Math.max(.1, y - bedTop(W, x, z, y)) : inland; });
+  geo.setAttribute('aDepth', new THREE.InstancedBufferAttribute(depth, 1));
+  const m = new THREE.InstancedMesh(geo, clearWaterMaterial('#2ec4ec'), Math.max(1, cells.length));
   const M = new THREE.Matrix4(); cells.forEach(([x, z, y], i) => { M.makeTranslation(W.wx(x), y, W.wx(z)); m.setMatrixAt(i, M); });
-  m.count = cells.length; m.frustumCulled = false; m.receiveShadow = true; m.name = 'water'; game.scene.add(m);
-  const falls = buildFalls(W, cells); if (falls) m.add(falls); return m;
+  m.count = cells.length; m.frustumCulled = false; m.receiveShadow = true; m.name = 'water'; m.userData.softWater = true; game.scene.add(m);
+  const fs = fallStyle(), falls = fs === 'old' ? buildFalls(W, cells) : buildStyledFalls(W, cells); if (falls) m.add(falls); if (game.room) game.room.fallSpots = falls ? falls.userData.spots : []; return m;
 }
 
 /* where the creek steps down (4.6 -> 3.6 -> 2.6 -> 1.6) the flat water used to stop at a bare stone step (owner 2026-12-09: 'น้ำมันไม่ต่อเนื่อง').
@@ -136,7 +162,7 @@ function buildFalls(W, cells){
   const foamMesh = new THREE.Mesh(fg, foamMat); foamMesh.name = 'creek-foam'; foamMesh.renderOrder = 3;
   const grp = new THREE.Group(); grp.name = 'creek-falls'; grp.add(sheetMesh, foamMesh); grp.userData.softAir = true;
   sheetMesh.onBeforeRender = () => { const t = performance.now() / 1000; streaks.offset.y = (t * F.speed) % 1; bubbles.offset.x = (t * .15) % 1; };
-  grp.userData.count = sheet.length; return grp;
+  grp.userData.count = sheet.length; grp.userData.spots = sheet.map(([a, b, y2, h]) => [(a[0] + b[0]) / 2, y2 + h / 2, (a[2] + b[2]) / 2]); return grp;   /* the middle of each falling sheet: the falls sound comes from there (ambience.js) */
 }
 
 // ---------- props: simple clay shapes, palette from css/brand.css ----------
@@ -168,26 +194,120 @@ function bar(g, a, b, r, c){ const d = b.clone().sub(a), e = new THREE.Mesh(new 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const wcol = (game, x, z) => V3(game.world.wx(x), game.world.top(x, z), game.world.wx(z));   // the top of one cell's surface (the arch posts use it: one post is on the levelled plot, one on the path side)
 
+// Rounded pier furniture profiles stay chunky at phone scale (owner 2026-12-09, plan A).
+function pierExtrude(shape, depth, bevel){
+  return new THREE.ExtrudeGeometry(shape, { depth, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 6 });
+}
+function pierMesh(group, geometry, color){
+  const mesh = new THREE.Mesh(geometry, mat(color)); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); return mesh;
+}
+// Plain wooden bench (owner 2026-12-09: minimal wood, no cloud back): three seat slats on two slab ends, two straight back slats behind the sitter (+x).
+function pierBench(seatY){
+  const bench = new THREE.Group(); bench.name = 'pier bench'; const frame = '#8A5634', slat = '#C08655';
+  const seat = roundBox(.15, .05, 1.8, .015); [-.17, 0, .17].forEach(x => { pierMesh(bench, seat, slat).position.set(x, seatY - .025, 0); });
+  const end = roundBox(.44, seatY - .05, .07, .015); [-.8, .8].forEach(z => { pierMesh(bench, end, frame).position.set(0, (seatY - .05) / 2, z); });
+  const post = roundBox(.06, .44, .07, .012), back = roundBox(.05, .1, 1.8, .015);
+  [-.8, .8].forEach(z => { const p = pierMesh(bench, post, frame); p.position.set(.235, seatY + .2, z); p.rotation.z = -.1; });
+  [.2, .34].forEach(y => { const b = pierMesh(bench, back, slat); b.position.set(.245 + y * .1, seatY + y, 0); b.rotation.z = -.1; });
+  return bench;
+}
+// The pier and the boardwalk are timber drawn over an invisible solid row at y2 (deck top 3) that people walk on (owner 2026-12-09, plan B, "make the boardwalk match").
+// Under the boardwalk the beach comes back as it is beside it, so the last rows stand on short piles where the sand dips. Protected cells, so this is safe on every load.
+export const boardwalkGround = z => Math.min(3, columnAt(LAYOUT.boardwalk[0][1] + 1, z).top);
+function deckCells(W){
+  const [px0, px1, pz0, pz1] = LAYOUT.pier; for (let x = px0; x <= px1; x++) for (let z = pz0; z <= pz1; z++) W.set(x, 2, z, BLOCK.boat_deck);
+  LAYOUT.boardwalk.forEach(([x0, x1, z0, z1]) => { for (let z = z0; z <= z1; z++){ const c = columnAt(x1 + 1, z), gnd = boardwalkGround(z);
+    for (let x = x0; x <= x1; x++){ for (let y = 0; y < 3; y++) W.set(x, y, z, y >= gnd ? 0 : y === gnd - 1 ? BLOCK[c.surface] : y === 0 ? BLOCK.bedrock : BLOCK[UNDER[c.surface] || c.under]);
+      for (let y = 3; y < W.H; y++) if (W.get(x, y, z)) W.set(x, y, z, 0);
+      W.set(x, 2, z, BLOCK.boat_deck); } } });
+}
+// Pier deck, plan B "Thai fishing-village jetty" (owner 2026-12-09): lengthwise boards with staggered butt joints on projecting crossheads,
+// three round piles per bent down to the sea floor, side ties, X braces on the open east side and the sea end, a cleat by the gangplank.
+// Drawn only: people walk on the invisible boat_deck row at y2. Two instanced meshes (timber boxes, piles).
+function pierDeck(g, W, gp){
+  const [x0, x1, z0, z1] = LAYOUT.pier, ex0 = W.wx(x0) - .5, ex1 = W.wx(x1) + .5, ez0 = W.wx(z0) - .5, ez1 = W.wx(z1) + .5, cx = (ex0 + ex1) / 2;
+  const bents = [ez0 + .2, ez0 + 2.65, ez0 + 5.25, ez1 - .2], px = [ex0 + .2, cx, ex1 - .2];   // bent rows; the outer pile lines are the lantern rail line
+  const boxes = [], piles = [], oak = ['#CF9461', '#C98C58', '#D69C69'], beam = '#9A6440';
+  const B = (x, y, z, w, h, d, c, rx = 0, rz = 0) => boxes.push([x, y, z, w, h, d, c, rx, rz]);
+  for (let i = 0; i < 11; i++){ const x = ex0 + .17 + i * .366, j = bents[i % 2 ? 2 : 1];   // 11 runs of .34 boards, .026 gaps, joints alternate over the inner bents
+    [[ez0, j - .01], [j + .01, ez1]].forEach(([a, b], k) => B(x, 2.915, (a + b) / 2, .34, .17, b - a, oak[(i + k * 2) % 3])); }
+  bents.forEach(z => B(cx, 2.645, z, ex1 - ex0 + .3, .37, .25, beam));   // crossheads, heads poke out past the deck edge
+  [ex0 - .03, ex1 + .03].forEach(x => B(x, 2.35, (ez0 + ez1) / 2, .18, .22, ez1 - ez0 - .1, beam));   // side ties
+  bents.forEach((z, r) => px.forEach((x, c) => { if (c !== 1 && (r === 0 || r === 3)) return; piles.push([x, z]); }));   // the four corner piles are the lantern piles (drawn with the rail)
+  const X = (a, b, y0, y1, along, at) => { const len = Math.hypot(b - a, y1 - y0), ang = Math.atan2(b - a, y1 - y0), m = (a + b) / 2, y = (y0 + y1) / 2;
+    [ang, -ang].forEach(t => along === 'z' ? B(at, y, m, .12, len, .15, beam, t, 0) : B(m, y, at, .15, len, .12, beam, 0, -t)); };
+  for (let r = 0; r < 3; r++) X(bents[r] + .14, bents[r + 1] - .14, .9, 2.24, 'z', ex1 + .03);   // east side, every bay
+  [[px[0] + .14, px[1] - .14], [px[1] + .14, px[2] - .14]].forEach(([a, b]) => X(a, b, .9, 2.24, 'x', ez1 - .05));   // the sea end
+  B(ex0 + .17, 2.4, gp, .3, .85, .9, beam);   // landing riser under the gangplank step
+  B(ex0 + .14, 3.03, gp - .9, .12, .06, .3, C.ink); B(ex0 + .14, 3.1, gp - .9, .07, .05, .44, C.ink);   // cleat
+  // the boardwalk up to the island: the same boards (5 runs) and crossheads; a dark sill fills under the boards where the sand is level with the deck, short piles where it dips
+  LAYOUT.boardwalk.forEach(([bx0, bx1, bz0c, bz1c]) => { const a0 = W.wx(bx0) - .5, a1 = W.wx(bx1) + .5, z0w = W.wx(bz0c) - .5, z1w = W.wx(bz1c) + .5, mx = (a0 + a1) / 2, n = Math.round((a1 - a0) / .4);
+    const gAt = z => boardwalkGround(Math.min(bz1c, Math.max(bz0c, Math.round(z - W.wx(0)))));
+    const bb = [z0w + .25, z0w + 2.25, z0w + 4.5, z0w + 5.5];
+    for (let i = 0; i < n; i++){ const x = a0 + .2 + i * .4, j = bb[i % 2 ? 2 : 1];
+      [[z0w, j - .01], [j + .01, z1w]].forEach(([a, b], k) => B(x, 2.915, (a + b) / 2, .37, .17, b - a, oak[(i + k * 2 + 1) % 3])); }
+    bb.forEach(z => B(mx, 2.645, z, a1 - a0 + .3, .37, .25, beam));
+    let lvl = z0w; while (lvl < z1w && gAt(lvl + .5) >= 3) lvl += 1;   // the level part runs from the island end to the first dip
+    if (lvl > z0w) B(mx, 2.23, (z0w + lvl) / 2, a1 - a0 - .1, .46, lvl - z0w, beam);
+    if (lvl < z1w) [a0 - .03, a1 + .03].forEach(x => B(x, 2.35, (lvl + z1w) / 2, .18, .22, z1w - lvl - .05, beam));
+    bb.forEach(z => { const gy = gAt(z); if (gy < 3) [a0 + .2, a1 - .2].forEach(x => piles.push([x, z, gy])); }); });
+  const tim = new THREE.InstancedMesh(roundBox(1, 1, 1, .06), clay('#ffffff'), boxes.length), o = new THREE.Object3D(), col = new THREE.Color();
+  boxes.forEach(([x, y, z, w, h, d, c, rx, rz], i) => { o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.scale.set(w, h, d); o.updateMatrix(); tim.setMatrixAt(i, o.matrix); tim.setColorAt(i, col.set(c)); });
+  const pil = new THREE.InstancedMesh(new THREE.CylinderGeometry(.14, .15, 1, 12), mat(C.bark), piles.length);
+  piles.forEach(([x, z, y0 = 0], i) => { o.position.set(x, (y0 + 2.46) / 2, z); o.rotation.set(0, 0, 0); o.scale.set(1, 2.46 - y0, 1); o.updateMatrix(); pil.setMatrixAt(i, o.matrix); });
+  [tim, pil].forEach(m => { m.castShadow = m.receiveShadow = true; g.add(m); }); tim.name = 'pier deck'; pil.name = 'pier piles';
+}
+function pierLathe(profile, segments){
+  return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments);
+}
+function pierGrass(){
+  const pot = new THREE.Group(); pot.name = 'pier dune grass';
+  pierMesh(pot, pierLathe([[0, 0], [.105, 0], [.123, .013], [.144, .16], [.169, .177], [.18, .197], [.175, .223], [.159, .233], [.137, .228], [.129, .184], [0, .184]], 20), C.cream);
+  cyl(pot, .132, .02, C.ink, 0, .187, 0, 16);
+  const leaf = new THREE.Shape(); leaf.moveTo(-.019, 0);
+  leaf.bezierCurveTo(-.028, .13, .056, .328, .188, .367); leaf.bezierCurveTo(.14, .298, .061, .176, .024, 0); leaf.closePath();
+  const blade = pierExtrude(leaf, .012, .007);
+  for (let i = 0; i < 7; i++){ const angle = i * Math.PI * 2 / 7, stem = pierMesh(pot, blade, C.leaf);
+    stem.position.set(.042 * Math.cos(angle), .194, -.042 * Math.sin(angle)); stem.rotation.y = angle; stem.scale.set(i % 2 ? .75 : 1, i % 2 ? 1 : .75, 1); }
+  return pot;
+}
+// The same octagonal lantern sits on a taller gateway stem (owner 2026-12-09, plan A).
+function pierLantern(stem, openRibSides){   /* camp ribs have hidden ends: open triangular rods save 288 triangles across the pair */
+  const lamp = new THREE.Group(); lamp.name = 'pier octagonal lantern';
+  pierMesh(lamp, pierLathe([[0, 0], [.158, 0], [.168, .022], [.166, .068], [.114, .098], [.087, .126], [.071, stem - .049], [.109, stem - .038], [.119, stem - .021], [.116, stem], [0, stem]], 8), C.oak);
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(.104, .111, .206, 8), new THREE.MeshStandardMaterial({ color: C.cream, emissive: C.sun, emissiveIntensity: TUNING.pier.lampGlow, roughness: .5 }));
+  glass.name = 'opal glass'; glass.position.y = stem + .103; lamp.add(glass);
+  const ribs = new THREE.InstancedMesh(new THREE.CylinderGeometry(.005, .006, .21, openRibSides ?? 6, 1, openRibSides != null), mat(C.oak), 8);
+  const rib = new THREE.Object3D();
+  for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4; rib.position.set(.108 * Math.sin(a), glass.position.y, .108 * Math.cos(a)); rib.updateMatrix(); ribs.setMatrixAt(i, rib.matrix); }
+  lamp.add(ribs);
+  pierMesh(lamp, pierLathe([[0, stem + .201], [.145, stem + .201], [.153, stem + .22], [.145, stem + .242], [.071, stem + .292], [.042, stem + .32], [0, stem + .32]], 8), C.teal);
+  return lamp;
+}
+
 export function buildPier(game){
-  const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), V = V3, [x0, x1, z0, z1] = LAYOUT.pier, [bx0, bx1, bz0, bz1] = LAYOUT.berth;
-  const posts = [], zs = []; for (let z = z0; z <= z1; z += 2) zs.push(z);
-  zs.forEach(z => [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { if (x === x0 && z === TRADE_BOAT.plankZ) return; const pile = (z - z0) % 4 === 0, X = wx(x) + dx, Z = wx(z);
-    if (pile){ cyl(g, .12, 2.05, C.bark, X, 2.375, Z); cyl(g, .14, .08, C.oakL, X, 3.44, Z); } else cyl(g, .06, .5, C.oak, X, 3.25, Z, 8);
-    posts.push([x, X, Z]); }));
-  [x0, x1].forEach(x => { const col = posts.filter(p => p[0] === x); for (let i = 0; i < col.length - 1; i++) if (col[i + 1][2] - col[i][2] < 2.5) rope(g, V(col[i][1], 3.32, col[i][2]), V(col[i + 1][1], 3.32, col[i + 1][2])); });
-  [[x0, -.3], [x1, .3]].forEach(([x, dx]) => { const l = new THREE.Group(); box(l, .2, .22, .2, C.sun, 0, .16, 0).material = new THREE.MeshStandardMaterial({ color: C.sun, emissive: '#ffb300', emissiveIntensity: .6, roughness: .5 });
-    box(l, .24, .04, .24, C.bark, 0, .03, 0); box(l, .24, .04, .24, C.bark, 0, .29, 0); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => box(l, .03, .24, .03, C.bark, a * .1, .16, b * .1)); l.position.set(wx(x) + dx, 3.48, wx(z0)); g.add(l); if (game.day) game.day.lamp(new THREE.Vector3(wx(x) + dx, 3.7, wx(z0)), l.children[0].material); });
-  // the boat we arrived in: rounded oak hull, two seats, teal rails, floating in the berth east of the deck with its bow to the north
-  const b = new THREE.Group(), hull = new THREE.Mesh(new THREE.CapsuleGeometry(.5, 1.3, 6, 14), mat(C.oak)); hull.rotation.x = Math.PI / 2; hull.scale.set(1.1, 1, .55); hull.castShadow = true; b.add(hull);
-  const well = new THREE.Mesh(new THREE.CapsuleGeometry(.4, 1.15, 6, 14), mat(C.oakL)); well.rotation.x = Math.PI / 2; well.scale.set(1.1, 1, .3); well.position.y = .18; b.add(well);
-  box(b, .82, .06, .22, C.oakL, 0, .24, -.35); box(b, .82, .06, .22, C.oakL, 0, .24, .35); box(b, .05, .07, 1.5, C.teal, -.5, .27, 0); box(b, .05, .07, 1.5, C.teal, .5, .27, 0); cyl(b, .05, .12, C.cream, 0, .3, -.95, 8);
-  const bcx = bx0 + 1, bcz = (bz0 + bz1) / 2;   // beside the deck, at the middle of the berth
-  b.position.set(wx(bcx), SEA + .18, wx(bcz)); g.add(b); g.userData.boat = b;   // floats just above the sea plane
-  rope(g, V(wx(x1) + .3, 3.32, wx(bcz + 1)), V(wx(bcx) - .5, 1.05, wx(bcz) + .3), .1, C.cream, .02);
+  const W = game.world, g = new THREE.Group(), wx = i => W.wx(i), V = V3, [x0, x1, z0, z1] = LAYOUT.pier;
+  // rope rail on the rail line x0-.3 / x1+.3: even posts corner to corner, lamps stand on the four corners, the only opening is the gangplank (QC rules, design/pier/qc-placement.md, owner 2026-12-09)
+  const RX = { [x0]: wx(x0) - .3, [x1]: wx(x1) + .3 }, cz0 = wx(z0) - .3, cz1 = wx(z1) + .3, gp = wx(TRADE_BOAT.plankZ);
+  const railZ = { [x1]: [0, 1, 2, 3, 4].map(i => cz0 + i * (cz1 - cz0) / 4), [x0]: [cz0, cz0 + (cz1 - cz0) / 4, gp - .55, gp + .55, gp + .55 + (cz1 - gp - .55) / 2, cz1] };
+  [x0, x1].forEach(x => { const zsr = railZ[x], X = RX[x];
+    zsr.forEach((Z, i) => { const corner = i === 0 || i === zsr.length - 1; if (corner){ cyl(g, .15, 3.4, C.bark, X, 1.7, Z, 12, .14); return; } cyl(g, .06, .5, C.oak, X, 3.25, Z, 8); });   // corners: piles that carry the lanterns
+    for (let i = 0; i < zsr.length - 1; i++){ const a = zsr[i], b = zsr[i + 1]; if (x === x0 && a < gp && b > gp) continue; rope(g, V(X, 3.32, a), V(X, 3.32, b)); } });   // skip only the gangplank gap
+  deckCells(W); pierDeck(g, W, gp);
+  // West-facing cushion seats stand back toward the lane (owner 2026-12-09, plan A).
+  const deckY = W.top(x1, z0), seatY = TUNING.pier.seatHeight, seats = g.userData.seats = [], bench = pierBench(seatY);
+  [98, 101.65].forEach(z => { const placed = z === 98 ? bench : bench.clone(); placed.position.set(wx(54.85), deckY, wx(z)); g.add(placed);
+    for (const dz of [-.57, 0, .57]) seats.push({ x: wx(54.82), y: deckY + seatY, z: wx(z + dz), face: -Math.PI / 2, standX: wx(x1 - 1) + .25, deckY }); });
+  const pot = pierGrass(); pot.scale.setScalar(1.5); pot.position.set(wx(54.95), deckY, wx(99.8)); g.add(pot);   // 1.5x so it reads at phone size like the mockup (owner 2026-12-09)
+  const gateway = pierLantern(.32), pathLamp = pierLantern(.14); gateway.scale.setScalar(1.8); pathLamp.scale.setScalar(1.45);   // chunky, readable lanterns at phone size (zoom check 2026-12-09)
+  g.userData.lamps = [[RX[x0], cz0, gateway], [RX[x1], cz0, gateway.clone()], [RX[x0], cz1, pathLamp], [RX[x1], cz1, pathLamp.clone()]].map(([X, Z, lamp]) => {   // the four deck corners, on the rail line (QC R1/R2)
+    lamp.position.set(X, deckY + .44, Z); g.add(lamp);
+    const glass = lamp.getObjectByName('opal glass'); game.day?.lamp(V(X, deckY + .44 + glass.position.y * lamp.scale.y + .15, Z), glass.material, 3.9); return lamp; });
+  // no rowboat in the berth any more (owner 2026-12-08: remove the small boat beside the player at spawn)
   // the trading boat (owner, 2026-12-05): moored along the west side of the deck, its shop counter facing the pier; it bobs and smokes by itself
   { const T = TRADE_BOAT, trade = buildTradeBoat(), y = T.deckY + .03 - trade.userData.deckTop; trade.position.set(wx(T.cx), y, wx(T.cz)); g.add(trade); g.userData.trade = trade;
     const { floor, wall } = tradeBoatCells(); floor.forEach(([x, z]) => W.set(x, T.deckY - 1, z, BLOCK.boat_deck)); wall.forEach(([x, z]) => { W.set(x, T.deckY, z, BLOCK.boat_deck); W.set(x, T.deckY + 1, z, BLOCK.boat_deck); });
-    const lock = W.lock; W.lock = (x, z) => inRect(T.area, x, z) || (lock ? lock(x, z) : false);
+    const lock = W.lock; W.lock = (x, z, y) => inRect(T.area, x, z) || (lock ? lock(x, z, y) : false);   /* y passes through: the banks and the cat's route lock by height */
     // the gangplank: a short plank walk with rope hand lines from the deck's edge to the pier (its own group: it goes away with the boat, trade-boat-day.js)
     const pg = new THREE.Group(); g.add(pg); g.userData.tradePlank = pg;
     const gx0 = wx(T.cx + 2) - .45, gx1 = wx(x0) - .5, gz = wx(T.plankZ), gm = (gx0 + gx1) / 2;
@@ -195,6 +315,100 @@ export function buildPier(game){
     [-.42, .42].forEach(d => { [gx0 + .05, gx1 - .1].forEach(x => cyl(pg, .04, .7, C.oak, x, T.deckY + .33, gz + d, 8)); rope(pg, V(gx0 + .05, T.deckY + .66, gz + d), V(gx1 - .1, T.deckY + .66, gz + d), .08, C.cream, .02); });
     rope(pg, V(wx(x0) - .3, 3.32, wx(T.cz - 2)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz - 2) + .3), .15, C.cream, .025);
     rope(pg, V(wx(x0) - .3, 3.32, wx(T.cz + 3)), V(wx(T.cx + 2) - .1, T.deckY + .1, wx(T.cz + 3) - .2), .15, C.cream, .025); }
+  /* keep-out boxes in world xz (benches, pot, lamps, rope rails) so nothing else is ever stood on them: the fishing sign picks its spot around these (owner 2026-12-10) */
+  const box4 = (x, z, hx, hz) => ({ x0: x - hx, x1: x + hx, z0: z - hz, z1: z + hz });
+  g.userData.pot = { x: wx(54.95), z: wx(99.8) };
+  g.userData.keepOut = [...[98, 101.65].map(z => box4(wx(54.85), wx(z), .35, .95)), box4(wx(54.95), wx(99.8), .45, .45),
+    ...g.userData.lamps.map(l => box4(l.position.x, l.position.z, .35, .35)), ...[x0, x1].map(x => ({ x0: RX[x] - .08, x1: RX[x] + .08, z0: cz0, z1: cz1 }))];
+  game.scene.add(g); return g;
+}
+// ---- fishing stop 1: the beach jetty (owner 2026-12-10, option B, design/fishing/deck/deck.md) and the small platforms at stops 2-5 ----
+// The same timber as the pier (oak boards, dark crossheads and ties, round bark piles, cream rope, the teal-cap lantern), with light chamfered
+// pieces so the jetty stays under 4,100 triangles and a platform under 1,500. People walk on invisible boat_deck blocks laid at every load
+// (old saves get them too, like the pier deck); the deck cells are protected (island-layout.js PROTECTED), so nobody digs or builds there.
+let timberGeo = null;
+function timber(boxes, piles, pileTop){   /* boxes: [x, y, z, w, h, d, colour, rx, rz]; piles: [x, z, y0] (round, up to pileTop). Two instanced meshes */
+  timberGeo = timberGeo || (() => { const s = new THREE.Shape(), r = .06; s.moveTo(-.5 + r, -.5 + r); s.lineTo(.5 - r, -.5 + r); s.lineTo(.5 - r, .5 - r); s.lineTo(-.5 + r, .5 - r); s.lineTo(-.5 + r, -.5 + r);
+    const g = new THREE.ExtrudeGeometry(s, { depth: 1 - 2 * r, bevelEnabled: true, bevelThickness: r, bevelSize: r * .9, bevelSegments: 1, curveSegments: 1 }); g.rotateX(-Math.PI / 2); g.translate(0, r - .5, 0); g.computeVertexNormals(); return g; })();   /* a chamfered box: 28 triangles */
+  const g = new THREE.Group(), o = new THREE.Object3D(), col = new THREE.Color();
+  const tim = new THREE.InstancedMesh(timberGeo, clay('#ffffff'), boxes.length);
+  boxes.forEach(([x, y, z, w, h, d, c, rx = 0, rz = 0], i) => { o.position.set(x, y, z); o.rotation.set(rx, 0, rz); o.scale.set(w, h, d); o.updateMatrix(); tim.setMatrixAt(i, o.matrix); tim.setColorAt(i, col.set(c)); });
+  const pil = new THREE.InstancedMesh(new THREE.CylinderGeometry(.13, .14, 1, 8), mat(C.bark), Math.max(1, piles.length)); pil.count = piles.length;
+  piles.forEach(([x, z, y0], i) => { o.position.set(x, (y0 + pileTop) / 2, z); o.rotation.set(0, 0, 0); o.scale.set(1, pileTop - y0, 1); o.updateMatrix(); pil.setMatrixAt(i, o.matrix); });
+  [tim, pil].forEach(m => { m.castShadow = m.receiveShadow = true; g.add(m); }); tim.name = 'timber'; pil.name = 'piles'; return g;
+}
+const OAK = ['#CF9461', '#C98C58', '#D69C69'], BEAM = '#9A6440';
+/* ---- old saves (final review 2, I1): the decks never delete or lock a player's blocks ----
+   A save from before the jetty and platforms (2026-12-10) can hold a player's build or hole on a deck cell (the open sea and those banks were free).
+   The deck is laid only on a cell that holds nothing but the island as it was laid (or the deck itself); a cell with a player's block or hole keeps it,
+   gets no deck block, and stays free to dig and build (deckLocked). Every other deck cell is locked, so it stays as laid. */
+function naturalBlock(x, y, z){ const c = columnAt(x, z), top = c.top; if (y >= top) return 0; if (y === top - 1) return BLOCK[c.surface]; if (y === 0) return BLOCK.bedrock;
+  if (y >= top - 1 - c.soilDepth){ const u = BLOCK[UNDER[c.surface] || c.under]; return u === BLOCK.stone ? -1 : u; } return -1; }   /* -1: stone, gold or an ore */
+const naturalOk = (b, e) => (e === -1 ? b !== 0 : e === 0 ? !b || b === BLOCK.leaves : b === e);   /* a tree's leaves overhead count as the island's own */
+export function columnNatural(W, x, z){ for (let y = 0; y < W.H; y++) if (!naturalOk(W.get(x, y, z), naturalBlock(x, y, z))) return false; return true; }
+const jettyFree = (W, x, z) => { for (let y = 1; y < W.H; y++) if (W.get(x, y, z)) return false; const b = W.get(x, 0, z); return !b || b === BLOCK.boat_deck || b === naturalBlock(x, 0, z); };
+const platformWetFree = (W, x, z, deckY) => { for (let y = columnAt(x, z).top; y < W.H; y++){ const b = W.get(x, y, z); if (b && b !== BLOCK.leaves && !(y === deckY && b === BLOCK.boat_deck)) return false; } return true; };
+/* is this deck cell locked? Only where the deck is really laid (jetty and platform water cells: the deck block is there, nothing of a player's on it) or, on a platform's bank row, the bank is as laid */
+export function deckLocked(W, x, z){
+  if (inRect(LAYOUT.jetty.deck, x, z)) return W.get(x, 0, z) === BLOCK.boat_deck && jettyFree(W, x, z);
+  const p = LAYOUT.platforms.find(p => p && inRect(p.deck, x, z)); if (!p) return false;
+  if (!isWater(x, z)) return columnNatural(W, x, z);
+  const y = platformTop(p) - 1; return W.get(x, y, z) === BLOCK.boat_deck && platformWetFree(W, x, z, y);
+}
+export function jettyCells(W){ const [x0, x1, z0, z1] = LAYOUT.jetty.deck, lk = W.lock, kept = []; W.lock = null;   /* protected cells: lift the lock while the deck is laid */
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++){ if (jettyFree(W, x, z)) W.set(x, 0, z, BLOCK.boat_deck); else kept.push([x, z]); } W.lock = lk; return kept; }
+export function buildJetty(game){
+  const W = game.world, J = LAYOUT.jetty, [x0, x1, z0, z1] = J.deck, ex0 = W.wx(x0) - .5, ex1 = W.wx(x1) + .5, ez0 = W.wx(z0) - .5, ez1 = W.wx(z1) + .5, top = 1;
+  jettyCells(W);
+  const boxes = [], piles = [], B = (...a) => boxes.push(a);
+  for (let i = 0; i < 10; i++){ const z = ez0 + .15 + i * .3, j = ex0 + (i % 2 ? 2.5 : 3.5);   /* 10 runs of boards along the shore, butt joints alternating over the inner crossheads */
+    [[ex0, j - .01], [j + .01, ex1]].forEach(([a, b], k) => B((a + b) / 2, top - .085, z, b - a, .17, .28, OAK[(i + k * 2) % 3])); }
+  const bx = [ex0 + .2, ex0 + 2.5, ex0 + 3.5, ex1 - .2]; bx.forEach(x => B(x, top - .355, (ez0 + ez1) / 2, .25, .37, ez1 - ez0 + .25, BEAM));   /* crossheads */
+  [ez0 + .03, ez1 - .03].forEach(z => B((ex0 + ex1) / 2, top - .65, z, ex1 - ex0 - .1, .22, .18, BEAM));   /* side ties */
+  [[bx[0] + .14, bx[1] - .14], [bx[2] + .14, bx[3] - .14]].forEach(([a, b]) => { const len = Math.hypot(b - a, .9), t = Math.atan2(b - a, .9); [t, -t].forEach(r => B((a + b) / 2, top - .95, ez1 - .05, .15, len, .12, BEAM, 0, -r)); });   /* X braces on the sea face */
+  [ex0 + .2, (ex0 + ex1) / 2, ex1 - .2].forEach(x => piles.push([x, ez1 - .2, -1.4], [x, ez0 + .35, -.2]));   /* 6 piles: the sea row down to the sea floor, the shore row into the sand */
+  const g = timber(boxes, piles, top - .5); g.name = 'beach jetty';
+  /* no rope rail (owner fix7, 2026-12-10): the teal-cap lantern on the south-west corner and the two fish signs on the side edges (signSpots) */
+  const lampAt = [ex0 + .12, ez1 - .12], V = V3;
+  const lamp = pierLantern(.32); lamp.scale.setScalar(1.6); lamp.position.set(lampAt[0], top, lampAt[1]); g.add(lamp);
+  const glass = lamp.getObjectByName('opal glass'); game.day?.lamp(V(lampAt[0], top + glass.position.y * 1.6 + .15, lampAt[1]), glass.material, 3.9);
+  const box4 = (x, z, h) => ({ x0: x - h, x1: x + h, z0: z - h, z1: z + h });
+  g.userData.keepOut = [box4(lampAt[0], lampAt[1], .35), ...signSpots(W, 0).map(s => box4(s.x, s.z, .2))];
+  g.userData.bounds = { x0: ex0 + .22, x1: ex1 - .22, z0: ez0, z1: ez1 - .2 };   /* home.js keeps people on the deck (the north edge is open) */
+  game.scene.add(g); return g;
+}
+/* the fish signs of one fishing stop (owner fix7, design A "carved mackerel", design/fishing/sign/sign.md), in world units: { x, y, z, yaw }.
+   Stop 0, the beach jetty: two signs, one on each side edge (row 102, the post on the deck rim outside the walkable bounds), each looking out over
+   the water beside it and turned a little toward the open sea to the south; the stall, cat and child cells (row 103) stay clear.
+   Stops 1-4, a platform: one sign on the lip of the water cell that is not the child's, at its outside corner, looking straight out over the water. */
+export function signSpots(W, i){
+  if (i === 0){ const [x0, x1, , ] = LAYOUT.jetty.deck, z = W.wx(LAYOUT.jetty.deck[2] + 1), y = 1;
+    return [{ x: W.wx(x0) - .5 + .14, y, z, yaw: -Math.PI / 2 + .45 }, { x: W.wx(x1) + .5 - .14, y, z, yaw: Math.PI / 2 - .45 }]; }
+  const p = LAYOUT.platforms[i]; if (!p) return [];
+  const [x0, x1, z0, z1] = p.deck, wet = []; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (isWater(x, z)) wet.push([x, z]);
+  const c = wet.find(([x, z]) => x !== p.stand[0] || z !== p.stand[1]); if (!c) return [];
+  const lx = (x0 + x1) / 2, lz = (z0 + z1) / 2, mx = wet.reduce((a, q) => a + q[0], 0) / wet.length, mz = wet.reduce((a, q) => a + q[1], 0) / wet.length;
+  const out = [Math.sign(mx - lx), Math.sign(mz - lz)], sd = [Math.sign(c[0] - p.stand[0]), Math.sign(c[1] - p.stand[1])];
+  return [{ x: W.wx(c[0]) + out[0] * .36 + sd[0] * .08, y: platformTop(p) + .05, z: W.wx(c[1]) + out[1] * .36 + sd[1] * .08, yaw: Math.atan2(out[0], out[1]) }];
+}
+/* a small fishing platform (2 x 2: the bank row and the water row), flush with the bank; the fish sign stands on it (home.js buildFishSpots) */
+export const platformTop = p => { const [x0, x1, z0, z1] = p.deck; let top = 1; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (!isWater(x, z)) top = Math.max(top, columnAt(x, z).top); return top; };   /* the bank as the island laid it (a tree's leaves overhead do not count) */
+export function platformCells(W, p){ const [x0, x1, z0, z1] = p.deck, top = platformTop(p), lk = W.lock; W.lock = null;
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (isWater(x, z) && platformWetFree(W, x, z, top - 1)){ for (let y = top; y < top + 3; y++) if (W.get(x, y, z) === BLOCK.leaves) W.set(x, y, z, 0); W.set(x, top - 1, z, BLOCK.boat_deck); }   /* headroom: only a tree's leaves are cleared */
+  W.lock = lk; return top; }
+export function buildPlatform(game, p){
+  const W = game.world, [x0, x1, z0, z1] = p.deck, top = platformCells(W, p), ex0 = W.wx(x0) - .5, ex1 = W.wx(x1) + .5, ez0 = W.wx(z0) - .5, ez1 = W.wx(z1) + .5;
+  const wet = []; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (isWater(x, z)) wet.push([x, z]);
+  const along = x0 === x1 || wet.every(c => c[0] === wet[0][0]) ? 'z' : 'x';   /* the water row runs along z (an east or west bank) or along x */
+  const boxes = [], piles = [], B = (...a) => boxes.push(a), y = top + .05;
+  for (let i = 0; i < 7; i++){ const t = i * 2 / 7 + 1 / 7 - 1; /* 7 boards across the bank line, each the platform's full reach out */
+    if (along === 'z') B((ex0 + ex1) / 2, y - .085, (ez0 + ez1) / 2 + t, 2, .17, .26, OAK[i % 3]); else B((ex0 + ex1) / 2 + t, y - .085, (ez0 + ez1) / 2, .26, .17, 2, OAK[i % 3]); }
+  const wc = wet.reduce((a, c) => [a[0] + W.wx(c[0]) / wet.length, a[1] + W.wx(c[1]) / wet.length], [0, 0]), out = along === 'z' ? [Math.sign(wc[0] - (ex0 + ex1) / 2), 0] : [0, Math.sign(wc[1] - (ez0 + ez1) / 2)];
+  const bed = Math.min(...wet.map(([x, z]) => W.top(x, z))), rim = .78;   /* the outer crosshead and two piles down to the bed */
+  if (along === 'z'){ B(wc[0] + out[0] * rim * .5 + out[0] * .05, y - .3, (ez0 + ez1) / 2, .24, .3, 2.2, BEAM); B((ex0 + ex1) / 2, y - .3, (ez0 + ez1) / 2, .24, .3, 2.2, BEAM); [ez0 + .2, ez1 - .2].forEach(z => piles.push([wc[0] + out[0] * .38, z, bed - .1])); }
+  else { B((ex0 + ex1) / 2, y - .3, wc[1] + out[1] * rim * .5 + out[1] * .05, 2.2, .3, .24, BEAM); B((ex0 + ex1) / 2, y - .3, (ez0 + ez1) / 2, 2.2, .3, .24, BEAM); [ex0 + .2, ex1 - .2].forEach(x => piles.push([x, wc[1] + out[1] * .38, bed - .1])); }
+  const g = timber(boxes, piles, y - .3); g.name = 'fishing platform';
+  piles.forEach(([x, z]) => cyl(g, .1, .14, C.bark, x, y + .07, z, 8));   /* pile tops poke through the boards: mooring posts */
   game.scene.add(g); return g;
 }
 // Zoomy Fox's plot: the banner that rises when his kart is built (2 west and 2 north of the kart cell). The ground art and props are in buildHostScenes.
@@ -331,7 +545,7 @@ function hareShell(x, w, h){
 }
 export function buildTrailArch(game){
   const W = game.world, wx = i => W.wx(i), [ax, az] = LAYOUT.rabbitTurtle.arch, g = new THREE.Group();
-  const a = wcol(game, ax, az - 1), b = wcol(game, ax, az + 2), barY = Math.max(a.y, b.y) + 2.7;
+  const [a, b] = archFeet([ax, az]).map(p => wcol(game, ...p)), barY = Math.max(a.y, b.y) + 2.7;
   [a, b].forEach(p => { const h = barY - p.y; cyl(g, .14, h, C.oak, p.x, p.y + h / 2, p.z, 10); cyl(g, .17, .08, C.oakL, p.x, p.y + .04, p.z, 10); });
   const len = Math.abs(b.z - a.z) + .8; box(g, .24, .26, len, C.sun, a.x, barY, (a.z + b.z) / 2);
   const sw = .95, sh = .6, sy = barY - .26 - .12 - sh / 2, sz = (a.z + b.z) / 2;
@@ -354,20 +568,104 @@ export function buildYard(game){
   // flags: bunting over the leg between two poles, and a flag on each mooring pile at the slip's end
   const flagRun = (a, b, n) => { rope(g, a, b, .22, C.cream, .016); for (let i = 1; i < n; i++){ const t = i / n, p = a.clone().lerp(b, t); p.y -= .22 * 4 * t * (1 - t); const m = new THREE.Mesh(new THREE.ConeGeometry(.11, .24, 3), mat(C.teal)); m.rotation.x = Math.PI; m.scale.z = .2; m.rotation.y = Math.PI / 2; m.position.set(p.x, p.y - .12, p.z); g.add(m); } };
   const p1 = wcol(game, fx + 1, fz - 1), p2 = wcol(game, fx + 1, fz + 2); [p1, p2].forEach(p => cyl(g, .06, 2, C.bark, p.x, p.y + 1, p.z, 8)); flagRun(V3(p1.x, p1.y + 1.95, p1.z), V3(p2.x, p2.y + 1.95, p2.z), 6);
-  [ez, ez + 1].forEach(z => { const x = ex + 1; cyl(g, .11, 1.5, C.bark, wx(x), 2.75, wx(z), 10); cyl(g, .13, .06, C.oakL, wx(x), 3.53, wx(z), 10); });
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(.5, .32), new THREE.MeshStandardMaterial({ color: C.teal, side: THREE.DoubleSide, roughness: .8 })); fl.position.set(wx(ex + 1) - .25, 3.4, wx(ez)); g.add(fl); cyl(g, .02, .5, C.cream, wx(ex + 1), 3.65, wx(ez), 6);
   game.scene.add(g); return g;
 }
 
-// five pale casting shelves (no cat yet): a thin cream tile on each cell of the pad, each at its own cell's top
-export function buildCatPads(game){
-  const W = game.world, g = new THREE.Group(), geo = new THREE.BoxGeometry(.94, .05, .94), m = clay('#F3E9D2'), edge = clay('#E4D3AE');
-  for (const [cx, cz] of LAYOUT.catPads) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-    const x = cx + dx, z = cz + dz, y = W.top(x, z); if (!y) continue;
-    const t = new THREE.Mesh(geo, dx || dz ? m : edge); t.position.set(W.wx(x), y + .027, W.wx(z)); t.receiveShadow = true; g.add(t);
+// The captain's camp on the sand south of the yard path (owner pick B 2026-12-18): his crate stage, two lanterns, a striped tent,
+// a sea chest, a brass telescope on the skull island, bunting, and KayKit crates, barrels, planks, rope and storm junk
+export function buildCaptainCamp(game){
+  const H = TUNING.harbour, P = H.camp, [fx, fz] = LAYOUT.yard.frame, g = new THREE.Group(), navy = '#2C3E66';
+  g.name = 'captain camp';
+  const at = (key, offsets = P) => {
+    const p = new THREE.Group(); p.name = key; p.position.copy(wcol(game, fx + offsets[key + 'Dx'], fz + offsets[key + 'Dz'])); g.add(p); return p;
+  };
+  const face = (p, target) => p.rotation.y = Math.atan2(target.x - p.position.x, target.z - p.position.z);
+  const knob = (p, x, y, z, c) => { const m = pierMesh(p, new THREE.IcosahedronGeometry(H.knobR), c); m.position.set(x, y, z); };
+  // Flat cloth and inlaid braces only need a front and a back, even up close.
+  const sheet = (p, c, a, b, d, e) => {
+    const geo = new THREE.BufferGeometry(), points = e ? [a,b,d,a,d,e] : [a,b,d];
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(points.flat(), 3)); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, clay(c, { side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; p.add(m);
+  };
+  const crate = (p, y, scale) => {
+    const q = new THREE.Group(), w = H.crateW, h = H.crateH, s = H.slat, r = w / 2 - s, t = s / 2;
+    q.position.y = y; q.scale.setScalar(scale); p.add(q);
+    box(q, w - s, h - 2*s, w - s, C.oakL, 0, h/2, 0);
+    for (const edge of [t, h-t]) box(q, w, s, w, C.bark, 0, edge, 0);
+    for (const sign of [-1,1]) for (const side of [-1,1]){
+      box(q, s, h - 2*s, s, C.bark, sign*(r+t), h/2, side*(r+t));
+      const panel = new THREE.Group(); q.add(panel); panel.rotation.y = Math.atan2(sign, side) + Math.PI/4;
+      for (const k of [-1,1]){
+        const z = r + t + (k+2)*t/4;
+        sheet(panel, C.bark, [-k*r,s,z], [-k*r,s+s,z], [k*r,h-s,z], [k*r,h-s-s,z]);
+      }
+    }
+  };
+  const dais = at('captain', H); crate(dais, 0, 1);
+  for (const key of ['westLamp','eastLamp']){
+    const p = at(key), lamp = pierLantern(H.lampStem, H.lampRibSides), glass = lamp.getObjectByName('opal glass');
+    lamp.scale.setScalar(H.lampScale); p.add(lamp);
+    game.day?.lamp(p.position.clone().add(V3(0, glass.position.y * H.lampScale + H.lampLift, 0)), glass.material, H.lampRange);
+  }
+  const tent = at('tent'), w = H.tentW/2, h = H.tentH, d = H.tentD/2, r = H.poleR, step = H.tentD/H.stripes;
+  face(tent, tent.position.clone().add(V3(-1, 0, .25)));   /* door (navy flaps) looks west, at kids coming up the x70 path */
+  bar(tent, V3(0,h,-d-r), V3(0,h,d+r), r, C.oak);
+  sheet(tent, C.cream, [-w,0,-d], [w,0,-d], [0,h,-d]);
+  for (const k of [-1,1]){
+    knob(tent, 0, h, k*(d+r), C.cream);
+    for (let i = 0; i < H.stripes; i++){
+      const z = i*step-d;
+      sheet(tent, i%2 ? C.cream : C.berry, [0,h,z], [k*w,0,z], [k*w,0,z+step], [0,h,z+step]);
+    }
+    const x = k*w*H.tieX, y = h*H.tieY, tie = [x,y,d];
+    sheet(tent, navy, [0,h,d], [k*w,0,d], tie, [0,h-H.knobR,d]);
+    sheet(tent, navy, tie, [k*w,0,d], [x,0,d]);
+    knob(tent, x, y, d, C.sun);
+  }
+  const chest = at('chest'), a = H.chestW, b = H.chestH, lid = H.lidR, band = H.band;
+  face(chest, dais.position);
+  const lidPiece = (x, width, radius, c) => {
+    const m = pierMesh(chest, new THREE.CylinderGeometry(radius, radius, width, H.facets, 1, false, 0, Math.PI), c);
+    m.rotation.z = Math.PI/2; m.position.set(x,b,0);
+  };
+  box(chest, a,b,lid*2, navy, 0,b/2,0); lidPiece(0,a,lid,navy);
+  for (const x of [band-a/2,a/2-band]){
+    box(chest, band,b,lid*2+r, C.sun, x,b/2,0); lidPiece(x,band,lid+r/2,C.sun);
+  }
+  box(chest, band*2,band*2,band, C.sun, 0,b,lid); box(chest, r,band,r, C.bark, 0,b,lid+band/2);
+  // KayKit pieces (owner 2026-12-18: real crates and wreckage, not a recipe sign)
+  const kit = (p, name, size) => propInto(p, name, { size });
+  kit(at('cargo'), 'kk-crates', H.cargoH); kit(at('barrel'), 'kk-barrels', H.barrelH);
+  H.wreck.forEach(([name, dx, dz, size, yaw], i) => { const p = new THREE.Group(); p.name = 'wreck ' + i; p.position.copy(wcol(game, fx + dx, fz + dz)); p.rotation.y = yaw; g.add(p); kit(p, name, size); });
+  // Sight along local +z to the actual horizon prop, even if the dock or tripod moves.
+  const scope = at('scope'), pivot = V3(0,H.tripodH,0), tube = new THREE.Group(), l = H.tubeL/2;
+  face(scope, game.scene.getObjectByName('skull island far away').position);
+  for (let i = 0; i < H.legs; i++){
+    const angle = i*2*Math.PI/H.legs;
+    bar(scope, V3(Math.sin(angle)*H.tripodR,r*H.tripodR/Math.hypot(H.tripodR,H.tripodH),Math.cos(angle)*H.tripodR), pivot, r, C.oak);
+  }
+  scope.add(tube); tube.position.copy(pivot); tube.rotation.x = Math.PI/2-H.pitch;
+  cyl(tube,H.tubeR-r,H.tubeL,C.sun,0,0,0,H.ringSides,H.tubeR);
+  cyl(tube,H.tubeR,band,C.oak,0,0,0,H.ringSides);
+  cyl(tube,H.tubeR+r/2,band,C.cream,0,l,0,H.ringSides);
+  cyl(tube,H.tubeR-r/2,r,C.teal,0,l+band/2,0,H.ringSides);
+  kit(at('boards'), 'kk-planks', H.boardsH); kit(at('coil'), 'kk-rope', H.coilH);   /* what the boat needs, piled beside its frame */
+  const [left,right] = ['westPole','eastPole'].map(key => {
+    const p = at(key); cyl(p,r,H.lineH,C.bark,0,H.lineH/2,0,H.facets); knob(p,0,H.lineH,0,C.sun);
+    return p.position.clone().add(V3(0,H.lineH,0));
+  });
+  rope(g,left,right,H.lineSag,C.cream,H.lineR);
+  const point = t => { const v = left.clone().lerp(right,t); v.y -= H.lineSag*(1-Math.abs(2*t-1)); return v; };
+  const half = H.flagW/(2*(left.distanceTo(right) || H.flagW)), colours = [navy,C.sun,C.teal];
+  for (let i = 0; i < H.flags; i++){
+    const t = (i+1)/(H.flags+1), tip = point(t); tip.y -= H.flagH;
+    sheet(g, colours[i%colours.length], point(t-half).toArray(), point(t+half).toArray(), tip.toArray());
   }
   game.scene.add(g); return g;
 }
+
+// (the five fishing stops used to lay a 3 x 3 of pale cream tiles here; owner 2026-12-18: "พื้นขาวๆ ตัดออก ทำเป็นหญ้าแทน". The stops keep their
+// protected 3 x 3 (LAYOUT.catPads) and their fish boards; the ground is just the island's own grass or sand now.)
 
 // Ores (owner 2026-11-27): buried stone (stone with a block on top) sometimes turns into iron, copper, silver or diamond ore.
 // Silver and diamond only lie deep. Also run once on islands saved before ores existed (home.js). Chances live in TUNING.ore.
@@ -397,4 +695,51 @@ export function skullProxy(game){
   [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.CircleGeometry(.9, 20), dark); e.scale.y = .7; e.position.set(s * 2.2, 1.9, 2.65); g.add(e); });
   const outline = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#FFF8EC', side: THREE.BackSide })); outline.scale.set(6.2, 2.95, 5.2); outline.position.z = -1.2; g.add(outline);
   g.traverse(o => { if (o.isMesh) o.raycast = () => {}; }); g.name = 'skull island far away'; game.scene.add(g); return g;
+}
+
+// The mine portal (owner pick D7A 2026-12-10, design/mine/img/entrance-a.jpg): a timber mine mouth set into a pile of dark boulders beside
+// Uncle Buffy's lot. Oak posts leaning in a little, a heavy lintel and a gable of planks, a board 'เหมือง / Mine', two warm lanterns on iron
+// brackets, a dark opening, a stone step, and a coal cart on the east side. Faces south (+z), towards the trail. Returns the group (y = ground).
+const PORTAL_LAMP = [.95, 1.25, .45];   /* where the sculpt's lantern glass hangs, from the arch's centre (x either side, height, forward) */
+export function buildMinePortal(game){
+  const W = game.world, [ax, az] = LAYOUT.mine.arch, x = Math.floor(ax), z = Math.floor(az);
+  const g = new THREE.Group(); g.position.set(W.wx(ax - .5) + .5, W.top(x, z), W.wx(z) + .2); g.name = 'Mine portal';
+  const rock = '#5E5650', rockL = '#6E655E', iron = '#4A4F55';
+  /* the built stand-in (t): boulders, mouth, step and timbers show until the sculpt of the owner's design (models/prop-portal.glb from
+     design/mine/img/portal-a.png) has loaded. The sculpt brings its own timber-lined doorway, and the basalt hill stands behind it, so none of
+     these stay on screen (owner 2026-12-16: no grey stand-in pieces showing around the gate) */
+  const t = new THREE.Group(); t.name = 'built stand-in'; g.add(t);
+  /* the hillside: big rounded boulders behind and beside the mouth */
+  [[-2.2, .7, -1.1, 1.1], [2.3, .75, -1.0, 1.15], [-1.1, 1.2, -1.6, 1.25], [1.2, 1.3, -1.7, 1.3], [0, 1.9, -1.9, 1.35], [-2.6, .35, .1, .6], [2.9, .3, .2, .55]].forEach(([bx, by, bz, r], i) => {
+    const b = new THREE.Mesh(new RoundedBoxGeometry(r * 1.6, r * 1.3, r * 1.4, 3, r * .35), mat(i % 2 ? rockL : rock)); b.position.set(bx, by, bz); b.rotation.y = i * .7; b.castShadow = b.receiveShadow = true; t.add(b); });
+  /* the dark mouth and the stone step */
+  /* the mouth stays dark even with the sculpt: its tunnel reaches into the basalt block behind, whose face would otherwise show through */
+  const mouth = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.15), new THREE.MeshBasicMaterial({ color: '#1A1410' })); mouth.position.set(0, 1.08, -.18); g.add(mouth);
+  box(t, 2.2, .14, .7, rockL, 0, .07, .2);
+  /* posts leaning in, cross braces, lintel and the gable planks */
+  [-1, 1].forEach(s => { const p = box(t, .32, 2.6, .34, C.oak, s * 1.12, 1.3, 0); p.rotation.z = s * .05; box(t, .44, .3, .44, rock, s * 1.14, .15, 0);
+    const br = box(t, .16, .9, .18, C.oakL, s * .82, 2.05, .06); br.rotation.z = s * .75; box(t, .2, .2, .08, iron, s * 1.12, 2.35, .19); });
+  box(t, 2.9, .34, .42, C.oakL, 0, 2.66, 0); box(t, 3.1, .12, .48, C.bark, 0, 2.86, 0);
+  [-1, 1].forEach(s => { const r = box(t, 2.0, .26, .5, C.oak, s * .78, 3.25, -.02); r.rotation.z = -s * .5; });
+  const b = board(['เหมือง', 'Mine'], 1.1, .62, { bg: C.oakL, fg: C.ink }); b.position.set(0, 3.12, .27); t.add(b);
+  box(t, 1.18, .7, .06, C.bark, 0, 3.12, .23);
+  /* two lanterns on iron brackets, glowing warm, and one small light between them */
+  const glow = new THREE.MeshStandardMaterial({ color: C.sun, emissive: '#FFB347', emissiveIntensity: 1.6, roughness: .5 });
+  [-1, 1].forEach(s => { box(t, .08, .08, .42, iron, s * 1.12, 1.95, .3); const l = new THREE.Group(); l.position.set(s * 1.12, 1.62, .5); t.add(l);
+    box(l, .26, .06, .26, iron, 0, .2, 0); box(l, .26, .06, .26, iron, 0, -.2, 0); const c = new THREE.Mesh(new THREE.BoxGeometry(.2, .34, .2), glow); l.add(c); });
+  const light = new THREE.PointLight('#FFB347', 1.4, 6, 1.6); light.position.set(0, 1.8, .9); g.add(light);
+  /* the coal cart on the east side, on two short rails */
+  const cartAt = new THREE.Group(); cartAt.position.set(2.15, 0, .75); cartAt.rotation.y = -.25; g.add(cartAt); const cart = new THREE.Group(); cartAt.add(cart);
+  [-.28, .28].forEach(rz => box(cartAt, 1.5, .06, .08, iron, 0, .03, rz));   /* the rails stay under the sculpted cart */
+  box(cart, 1.0, .5, .66, C.oak, 0, .55, 0); box(cart, 1.06, .08, .72, iron, 0, .82, 0); box(cart, 1.06, .08, .72, iron, 0, .32, 0);
+  [-.32, .32].forEach(wx => [-.36, .36].forEach(wz => { const w = cyl(cart, .17, .08, iron, wx, .2, wz, 14); w.rotation.x = Math.PI / 2; }));
+  [[-.2, .95, -.1], [.15, .98, .1], [.05, 1.08, -.05], [-.05, .93, .18], [.3, .93, -.15]].forEach(([cx, cy, cz], i) => { const c = new THREE.Mesh(new RoundedBoxGeometry(.24, .2, .22, 2, .05), mat('#2E2A27')); c.position.set(cx, cy, cz); c.rotation.set(i, i * .6, 0); cart.add(c); });
+  propInto(g, 'prop-portal', { axis: 'y', size: 3.6, stand: t, glow: .25 });
+  /* the sculpt's two hanging lanterns light up at night (owner 2026-12-16): a warm glow over each lantern's glass (black + additive = invisible by day)
+     and a lamp light; the island clock (game.day.lamp) turns both up as night falls */
+  g.updateMatrixWorld(true); [-1, 1].forEach(sd => { const m = new THREE.MeshStandardMaterial({ color: '#000', emissive: '#FFB347', emissiveIntensity: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const glass = new THREE.Mesh(new THREE.SphereGeometry(.17, 12, 8), m); glass.scale.set(1, 1.3, 1); glass.position.set(sd * PORTAL_LAMP[0], PORTAL_LAMP[1], PORTAL_LAMP[2]); g.add(glass);
+    if (game.day) game.day.lamp(glass.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0, .5)), m); });
+  propInto(cartAt, 'prop-cart', { axis: 'x', size: 1.2, stand: cart });
+  game.scene.add(g); return g;
 }

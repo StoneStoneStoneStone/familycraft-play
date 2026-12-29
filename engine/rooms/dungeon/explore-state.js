@@ -11,14 +11,15 @@ export function acceptsExploreSnapshot(previous, next, initial = false){
 }
 
 export class ExploreState {
-  constructor(run, tuning){
+  constructor(run, tuning, defaultBand = () => def.puzzle.defaultBand){
+    this.defaultBand = defaultBand;
     this.tuning = tuning;
     this.run = run;
     this.rev = 0;
     this.found = new Set();
     this.requests = new Map();
     this.codes = new Map(Object.entries(def.puzzle.bands).map(([band, level]) => [band, clueCode(band, level)]));
-    this.door = { open: false, solver: null, lease: 0, band: def.puzzle.defaultBand, tries: 0, assisted: 0 };
+    this.door = { open: false, solver: null, lease: 0, band: defaultBand(), tries: 0, assisted: 0 };
   }
   snapshot(){
     const { open, solver, band, tries, assisted } = this.door;
@@ -29,15 +30,21 @@ export class ExploreState {
         clues: def.clues.map((id, i) => this.found.has(id) ? code.clues[i] : null) }
     } };
   }
-  request(sender, message, allowed){
+  request(sender, message, allowed, pullLever){
     const { k, run, req, id, door, op, input } = message;
     if (run !== this.run || !Number.isSafeInteger(req) || req < 1 ||
-        (k === 'dExplore' ? !spots.has(id) : k !== 'dPuzzle' || door !== def.id || !operations.has(op))) return 'denied';
+        (k === 'dExplore' ? id !== 'lever' && !spots.has(id) : k !== 'dPuzzle' || door !== def.id || !operations.has(op))) return 'denied';
     if (op === 'submit' && (!Array.isArray(input) || input.length > def.clues.length ||
         [...input].some(id => typeof id !== 'string' || id.length > 8))) return 'denied';
     const key = sender + ':' + req;
     if (this.requests.has(key)) return this.requests.get(key).result;
-    const result = allowed() ? this.apply(sender, message) : 'denied';
+    let result = 'denied';
+    if (allowed()){
+      if (k === 'dExplore' && id === 'lever'){
+        pullLever();
+        result = 'pulled';
+      } else result = this.apply(sender, message);
+    }
     const { lease, band, assisted } = this.door;
     const reply = { result };
     if (result === 'opened') reply.lease = lease;
@@ -67,6 +74,7 @@ export class ExploreState {
     if (op === 'open'){
       if (d.solver === sender) return 'opened';
       if (d.solver !== null) return 'busy';
+      if (d.lease === 0) d.band = this.defaultBand();
       d.solver = sender;
       d.lease++;
       this.rev++;

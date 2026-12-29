@@ -12,6 +12,8 @@ import { profiles, ROLES, NAME_MAX, cleanName } from '../data/profiles.js';
 import { TUNING } from '../data/tuning.js';
 import { i18n } from '../core/i18n.js';
 
+import { SCHOOL_YEARS } from '../core/school-year.js';
+
 const W = {
   th: { who: 'ใครเล่นอยู่?', whoSub: 'แตะรูปของคุณเพื่อเริ่ม', kid: 'ลูก', addKid: 'เพิ่มลูก', pickKid: 'ลูกชายหรือลูกสาว?', back: 'กลับ', done: 'เสร็จแล้ว',
         catBody: 'ตัวละคร', catName: 'ชื่อ', catHat: 'หมวก', catGear: 'อุปกรณ์', catFash: 'แฟชั่น', all: 'ทั้งหมด', fTop: 'เสื้อ', fShoes: 'รองเท้า', gearInfo: 'ได้จากการชนะบอสและช่วย NPC มีพลังจริง', fashInfo: 'ซื้อด้วยเหรียญ ใส่สวย ไม่เพิ่มพลัง', soonItem: 'เร็ว ๆ นี้', from: 'ได้จาก', price: 'ราคา', coinsW: 'เหรียญ', buyNote: 'ซื้อได้ที่ร้านแต่งตัว', emptyChip: 'ของหมวดนี้กำลังมา เร็ว ๆ นี้', ok: 'ตกลง', catVoice: 'เสียง', drag: 'ลากเพื่อหมุน', tap: 'แตะเพื่อลอง', bare: 'ไม่ใส่หมวก', locked: 'ได้จากภารกิจ', isNew: 'ใหม่',
@@ -76,10 +78,10 @@ class Stage {
     if (!this.v) this.v = this.goalShot(); this.apply();
     const kid = this.def ? this.def.size : 1.45; this.blob.scale.set(kid * .5, kid * .45, 1);
   }
-  async show(baseId, hat){
+  async show(baseId, hat, top = null){
     const my = ++this.token, def = CHARACTERS.find(c => c.id === baseId) || CHARACTERS[0];
     this.root.classList.add('busy'); this.root.classList.remove('fail');
-    const m = await loadCharacter(def); if (my !== this.token) return false;
+    const m = await loadCharacter(def, top); if (my !== this.token) return false;
     this.root.classList.remove('busy');
     if (!m){ this.root.classList.add('fail'); return false; }
     if (this.model) this.turn.remove(this.model);
@@ -178,6 +180,69 @@ function shell(){
 }
 function modal(html){ const m = ROOT.querySelector('.dr-modal'), c = m.querySelector('.dr-card'); c.innerHTML = html; m.hidden = false; return { m, c, close: () => { m.hidden = true; c.innerHTML = ''; } }; }
 
+const YEAR_WORDS = {
+  th: ['เลือกชั้นเรียนของลูก', 'ให้ผู้ปกครองเลือก · ปรับได้ทุกเมื่อ', 'โปรไฟล์หลังบันทึก', 'ชั้นเรียนในอังกฤษ', 'อายุ', 'บันทึก', 'เกมจะปรับคำถามบอสและปริศนาตามชั้นเรียน', 'ชั้นเรียน'],
+  en: ['Choose your child’s school year', 'For parents · Change anytime', 'Profile preview', 'School year in England', 'Ages', 'Save', 'Boss quizzes and puzzles match their school year.', 'School year']
+};
+const yearLabel = year => year === 'R' ? 'Reception' : year ? 'Year ' + year.slice(1) : YEAR_WORDS[i18n.lang][7];
+
+function pickSchoolYear(profile, canBack = true){
+  return new Promise(resolve => {
+    let year = profile.year;
+    const M = modal('');
+    M.c.classList.add('school-year-card');
+    M.c.setAttribute('role', 'dialog');
+    M.c.setAttribute('aria-modal', 'true');
+    M.c.setAttribute('aria-labelledby', 'school-year-heading');
+    const finish = value => {
+      ROOT.removeEventListener('relang', draw);
+      M.c.classList.remove('school-year-card');
+      for (const attr of ['role', 'aria-modal', 'aria-labelledby']) M.c.removeAttribute(attr);
+      M.close();
+      resolve(value);
+    };
+    const draw = () => {
+      const [heading, guide, preview, curriculum, age, save, effect] = YEAR_WORDS[i18n.lang];
+      M.c.innerHTML = `<aside><b>${preview}</b><img src="${ROLES[profile.role].pic}" alt=""><strong>${yearLabel(year)}</strong>
+        <b>${esc(profiles.label(profile, i18n.lang))}</b><span>${curriculum}</span></aside>
+        <section><h2 id="school-year-heading">${heading}</h2><p>${guide}</p>
+        <div class="school-year-tiles">${SCHOOL_YEARS.map((value, i) => `<button type="button" data-year="${value}" aria-pressed="${year === value}" aria-label="${yearLabel(value)}, ${age} ${i + 4}–${i + 5}"><b>${value}</b><span>${age} ${i + 4}–${i + 5}</span></button>`).join('')}</div>
+        <footer><span>${effect}</span>${canBack ? `<button type="button" data-year-back>${t('back')}</button>` : ''}<button type="button" data-year-save ${year ? '' : 'disabled'}>${save}</button></footer></section>`;
+      for (const button of M.c.querySelectorAll('[data-year]')) button.onclick = () => {
+        year = button.dataset.year;
+        draw();
+        M.c.querySelector('[aria-pressed="true"]').focus();
+      };
+      const back = M.c.querySelector('[data-year-back]');
+      if (back) back.onclick = () => finish(null);
+      M.c.querySelector('[data-year-save]').onclick = () => finish(year);
+    };
+    ROOT.addEventListener('relang', draw);
+    draw();
+    M.c.querySelector('[aria-pressed="true"], [data-year]').focus();
+  });
+}
+
+export function mountSchoolYear(game){
+  game.profile = profiles.active();
+  game.ensureSchoolYear = () => {
+    const profile = game.profile;
+    if (!profile || !KIDS.includes(profile.role) || profile.year) return;
+    if (game.schoolYearPending) return game.schoolYearPending;
+    const R = shell(), hidden = R.hidden, dressing = game.dressing;
+    R.hidden = false;
+    game.dressing = true;
+    game.schoolYearPending = pickSchoolYear(profile, false).then(year => {
+      game.profile = { ...profile, year };
+      game.profile = profiles.put(game.profile, false) || game.profile;
+      R.hidden = hidden;
+      game.dressing = dressing;
+      game.schoolYearPending = null;
+    });
+    return game.schoolYearPending;
+  };
+}
+
 // ---------------------------------------------------------------- picker
 function frame({ pic, pics, label, cls = '', id, badge }){
   const img = pics ? `<span class="dr-duo">${pics.map(p => `<img src="${p}" alt="" draggable="false">`).join('')}</span>` : pic ? `<img src="${pic}" alt="" draggable="false">` : `<span class="dr-plus">${PLUS}</span>`;
@@ -201,6 +266,20 @@ export function choosePlayer(){
       if (!kids.length) out.push(frame({ pics: [ROLES.son.pic, ROLES.daughter.pic], label: t('kid'), id: 'new:kid', cls: 'invite' }));
       out.push(frame({ label: t('addKid'), id: 'new:kid', cls: 'add' }));
       const row = P.querySelector('.dr-row'); row.innerHTML = out.join('');
+      for (const p of kids){
+        const portrait = Array.from(row.querySelectorAll('.dr-pf')).find(button => button.dataset.id === p.id);
+        const group = el('<div class="school-year-profile"></div>');
+        portrait.before(group);
+        group.append(portrait);
+        const badge = el('<button type="button" class="school-year-badge"></button>');
+        badge.textContent = yearLabel(p.year);
+        badge.onclick = async () => {
+          const year = await pickSchoolYear(p);
+          if (year) profiles.put({ ...p, year }, false);
+          draw();
+        };
+        group.append(badge);
+      }
       row.querySelectorAll('.dr-pf').forEach(b => b.onclick = () => go(b.dataset.id));
       void has;
     };
@@ -209,6 +288,10 @@ export function choosePlayer(){
       if (id.startsWith('new:')){ let role = id.slice(4); if (role === 'kid') role = await pickKid(); if (!role) return; p = profiles.make(role); isNew = true; }
       else p = profiles.get(id);
       if (!p) return;
+      if (isNew && KIDS.includes(p.role)){
+        p.year = await pickSchoolYear(p);
+        if (!p.year) return;
+      }
       P.hidden = true; R.removeEventListener('relang', draw);
       const saved = await openRoom(p, { isNew, from: 'start' });
       if (saved){ R.hidden = true; done(saved); }
@@ -226,12 +309,12 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
   if (!STAGE) STAGE = new Stage(RM);
   STAGE.yaw = 0;   /* faces the middle of the screen, like the owner reference (2026-12-09) */ STAGE.goal = null; STAGE.act = null; STAGE.shot = 'body';   /* always opens on the whole body (owner 2026-12-09: the head-close opening looked cramped) */ STAGE.v = null;
   const draft = JSON.parse(JSON.stringify(profile)); let cat = isNew ? 'body' : 'fash', tried = null, chip = 'all', pick = null;
-  const mine = new Set([...store.get('fc-owned', []), ...(profile.wear.hat ? [profile.wear.hat] : [])]), hats = WARDROBE.filter(w => w.slot === 'hat'), unseen = new Set(profiles.unseen(profile.id));
+  const mine = new Set([...store.get('fc-owned', []), ...(profile.wear.hat ? [profile.wear.hat] : [])]), hats = WARDROBE.filter(w => w.slot === 'hat' || w.slot === 'top'), unseen = new Set(profiles.unseen(profile.id));
   if (!isNew) RM.classList.add('ready'); else RM.classList.remove('ready');
   const cats = [{ id: 'body', label: 'catBody' }, { id: 'gear', label: 'catGear' }, { id: 'fash', label: 'catFash', dot: () => unseen.size > 0 }];
   const curHat = () => tried !== null ? tried : (draft.wear.hat || null);
   let toastT = 0; const toast = s => { const n = RM.querySelector('.dr-toast'); n.textContent = s; n.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => n.classList.remove('on'), 1800); };
-  const loadLook = async () => { RM.querySelector('.dr-wait span').textContent = t('loading'); const ok = await STAGE.show(ROLES[draft.role].base(), curHat()); if (ok) STAGE.react(isNew ? 'wave' : 'cheer', isNew ? 2.2 : 1.4); else toast(t('loadErr')); };
+  const loadLook = async () => { RM.querySelector('.dr-wait span').textContent = t('loading'); const ok = await STAGE.show(ROLES[draft.role].base(), curHat(), draft.wear.top || null); if (ok) STAGE.react(isNew ? 'wave' : 'cheer', isNew ? 2.2 : 1.4); else toast(t('loadErr')); };
   return new Promise(done => {
     const head = () => { RM.querySelector('.dr-back span').textContent = t('back'); const w = RM.querySelector('.dr-who'); w.querySelector('img').src = ROLES[draft.role].pic; w.querySelector('b').textContent = profiles.label(draft, i18n.lang);
       RM.querySelector('.dr-tip').textContent = `${t('drag')} · ${t('tap')}`; RM.querySelectorAll('.dr-arw').forEach(b => b.setAttribute('aria-label', t(+b.dataset.d < 0 ? 'turnL' : 'turnR'))); };
@@ -259,10 +342,10 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
         const nm = w => w.bare ? t('bare') : esc(w[i18n.lang] || w.th);
         const tile = w => {
           if (w.bare) return `<button class="dr-tile fa${!cur ? ' on' : ''}" type="button" data-h=""><span class="pic">${BARE}</span><span class="nm">${t('bare')}</span>${!cur ? `<i class="tk">${TICK}</i>` : ''}</button>`;
-          if (fash){ const ok = mine.has(w.id), pr = w.price();
-            return `<button class="dr-tile fa${cur === w.id ? ' on' : ''}${ok ? '' : ' lock'}${pick === w.id ? ' pk' : ''}" type="button" data-h="${w.id}"><img class="pic" src="img/dress/items/${w.id}.png" alt="" draggable="false"><i class="kd"><img src="${UI('shirt')}" alt=""></i>`
+          if (fash){ const ok = mine.has(w.id) || !(w.price() > 0), pr = w.price(), on = w.slot === 'top' ? draft.wear.top === w.id : cur === w.id;
+            return `<button class="dr-tile fa${on ? ' on' : ''}${ok ? '' : ' lock'}${pick === w.id ? ' pk' : ''}" type="button" data-h="${w.id}"><img class="pic" src="img/dress/items/${w.id}.png" alt="" draggable="false"><i class="kd"><img src="${UI('shirt')}" alt=""></i>`
               + (ok ? `<span class="nm">${nm(w)}</span>` : (pr > 0 ? `<span class="pr"><img src="${UI('coin')}" alt="">${pr}</span>` : `<span class="nm">${t('locked')}</span>`) + `<i class="lk"><img src="${UI('lock')}" alt=""></i>`)
-              + (cur === w.id ? `<i class="tk">${TICK}</i>` : '') + (unseen.has(w.id) ? `<i class="dr-new">${t('isNew')}</i>` : '') + '</button>'; }
+              + (on ? `<i class="tk">${TICK}</i>` : '') + (unseen.has(w.id) ? `<i class="dr-new">${t('isNew')}</i>` : '') + '</button>'; }
           return `<button class="dr-tile ge lock${pick === w.id ? ' pk' : ''}" type="button" data-g="${w.id}"><img class="pic" src="img/dress/items/${w.id}.png" alt="" draggable="false"><i class="kd"><img src="${UI('shield')}" alt=""></i><span class="nm">${esc((sh => typeof sh === 'object' ? sh[i18n.lang] || sh.th : sh)(GEAR_FROM[w.set].short))}</span><i class="lk"><img src="${UI('lock')}" alt=""></i></button>`;
         };
         const p = pick && items.find(w => w.id === pick);
@@ -276,9 +359,12 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
         body.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { chip = b.dataset.ch; pick = null; panel(); });
         body.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { pick = b.dataset.g; panel(); });
         body.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { const id = b.dataset.h || null;
-          if (id && !mine.has(id)){ pick = id; panel(); return; }
+          const it = id && WARDROBE.find(w => w.id === id);
+          if (id && !mine.has(id) && !(it && !(it.price() > 0))){ pick = id; panel(); return; }
+          if (it && it.slot === 'top'){ const top = draft.wear.top === id ? null : id; draft.wear = { ...(draft.wear.hat ? { hat: draft.wear.hat } : {}), ...(top ? { top } : {}) }; pick = null; tried = null; panel();
+            loadLook().then(() => { STAGE.puff('body'); STAGE.react(...REACT.top); }); return; }
           if (id && unseen.has(id)){ unseen.delete(id); profiles.seen(profile.id, id); rail(); }
-          pick = null; draft.wear = id ? { hat: id } : {}; tried = null; STAGE.wear(id); STAGE.puff('head'); const r = id ? REACT.hat : ['cheer', tune().cheerSec ?? 1.4]; STAGE.react(r[0], r[1]); panel(); });
+          pick = null; draft.wear = { ...(id ? { hat: id } : {}), ...(draft.wear.top ? { top: draft.wear.top } : {}) }; tried = null; STAGE.wear(id); STAGE.puff('head'); const r = id ? REACT.hat : ['cheer', tune().cheerSec ?? 1.4]; STAGE.react(r[0], r[1]); panel(); });
       }
     };
     const nameStep = (okLabel = 'play') => new Promise(res => {
@@ -315,14 +401,16 @@ export function openRoom(profile, { isNew = false, from = 'game' } = {}){
 // while the start screen or the room is open (game.dressing), and the chosen look is put on the player once both are ready.
 export async function applyToGame(game, p){
   if (!game.player || !p) return;
+  game.profile = p;
   const base = ROLES[p.role].base(), i = CHARACTERS.findIndex(c => c.id === base);
-  if (i >= 0 && (!game.player.avatar || game.player.avatar.id !== base)) await game.setAvatar(i, false);
+  const outfitNow = game.player.model ? game.player.model.userData.outfit || null : null;
+  if (i >= 0 && (!game.player.avatar || game.player.avatar.id !== base || outfitNow !== (p.wear.top || null))) await game.setAvatar(i, false);
   else if (game.player.model) wear(game.player.model, game.player.model.userData.bones, p.wear.hat || null);
   game.hud && game.hud.who();
 }
 export function mountStart(game, ready){
   SND = game.sound || null; game.dressing = true;
-  choosePlayer().then(async p => { game.track && game.track('profile_play', { role: p.role }); await ready; game.dressing = false; await applyToGame(game, p); });
+  choosePlayer().then(async p => { game.track && game.track('profile_play', { role: p.role }); await ready; await applyToGame(game, p); game.dressing = false; if (game.room.id === 'dungeon') await game.ensureSchoolYear(); });
   game.openDress = async () => {
     if (game.dressing) return; let p = profiles.active();
     if (!p){ const av = game.player.avatar && game.player.avatar.id, role = Object.keys(ROLES).find(r => ROLES[r].base() === av) || 'son'; p = profiles.make(role); }

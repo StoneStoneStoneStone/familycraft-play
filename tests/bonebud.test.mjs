@@ -27,17 +27,16 @@ test('Bone Bud is one grounded Rig_Medium skinned mesh with orange emissive eyes
     return ((value / 255 + 0.055) / 1.055) ** 2.4;
   }
   eyes.emissiveFactor.forEach((channel, i) => {
-    assert.ok(Math.abs(channel - linear([255, 154, 46][i])) < 0.00001);
+    assert.ok(Math.abs(channel - linear([255, 201, 77][i])) < 0.00001);
   });
 });
 
-test('Bone Bud B preserves the texture on both the body and emissive eyes', () => {
+test('Bone Bud B preserves the body texture and keeps both materials non-metallic', () => {
   const model = readGlb('assets/free/dungeon/bonebud.glb');
   assert.deepEqual(model.materials.map(m => m.name).sort(), ['Bone Bud B', 'Orange eyes']);
-  for (const material of model.materials) {
-    assert.ok(model.textures[material.pbrMetallicRoughness.baseColorTexture.index]);
-  }
+  for (const material of model.materials) assert.equal(material.pbrMetallicRoughness.metallicFactor, 0);
   const body = model.materials.find(m => m.name === 'Bone Bud B');
+  assert.ok(model.textures[body.pbrMetallicRoughness.baseColorTexture.index]);
   assert.deepEqual(body.emissiveFactor ?? [0, 0, 0], [0, 0, 0]);
 });
 
@@ -91,4 +90,27 @@ test('Bone Bud B keeps the legacy rest axes and rigid limb and eye weights', () 
       else for (const side of ['l', 'r']) assert.ok(bones.has(`${name}.${side}`));
     }
   }
+});
+
+test('Bone Bud exports two smooth round eye cores with a gold emissive material', () => {
+  const model = readGlb('assets/free/dungeon/bonebud.glb');
+  const primitive = model.meshes[0].primitives.find(p => model.materials[p.material].name === 'Orange eyes');
+  const file = readFileSync('assets/free/dungeon/bonebud.glb');
+  const position = model.accessors[primitive.attributes.POSITION];
+  const view = model.bufferViews[position.bufferView];
+  const start = 28 + file.readUInt32LE(12) + (view.byteOffset ?? 0) + (position.byteOffset ?? 0);
+  const points = Array.from({ length: position.count }, (_, i) => {
+    const offset = start + i * (view.byteStride ?? 12);
+    return [0, 4, 8].map(delta => file.readFloatLE(offset + delta));
+  });
+  for (const side of [-1, 1]) {
+    const eye = points.filter(point => side * point[0] > 0);
+    const extents = [0, 1, 2].map(axis => {
+      const values = eye.map(point => point[axis]);
+      return Math.max(...values) - Math.min(...values);
+    });
+    assert.ok(extents.every(diameter => diameter > .05 && diameter < .10));
+    assert.ok(Math.max(...extents) - Math.min(...extents) < .002);
+  }
+  assert.equal(model.materials[primitive.material].pbrMetallicRoughness.baseColorTexture, undefined);
 });

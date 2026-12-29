@@ -143,7 +143,13 @@ function mouthLeaf(M){
 // v1 shows hats only (user, 2026-11-24): glasses and mouth items are kept in code but not worn yet.
 export const SETS = { explorer: M => [safariHat(M, 'sand')], explorer_fern: M => [safariHat(M, 'fern')], explorer_sky: M => [safariHat(M, 'sky')] };
 
+// straw hat (owner 2026-12-18): the hat pieces and a hat-on head (hair pressed under the brim) are part of each family model
+// (design/backpack-chest/scripts/game_export.py extras): hat_piece / hat_on show with the hat, hat_off / hat_hide without it.
+export function strawHat(model, on){ let has = false; model.traverse(o => { const u = o.userData; if (!u) return;
+  if (u.hat_piece || u.hat_on){ o.visible = on; has = true; } else if (u.hat_off || u.hat_hide) o.visible = !on; }); return has; }
+
 export function wear(model, B, setId){
+  const straw = strawHat(model, setId === 'straw'); if (setId === 'straw'){ model.userData.wearing = straw ? 'straw' : null; if (straw){ const M = measure(model, B); if (M){ for (const c of [...M.frame.children]) M.frame.remove(c); pressHair(M, null); } return; } setId = null; }
   const M = measure(model, B); if (!M) return;
   for (const c of [...M.frame.children]) M.frame.remove(c);
   const parts = setId && SETS[setId] ? SETS[setId](M) : [];

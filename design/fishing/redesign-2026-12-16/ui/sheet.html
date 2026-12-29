@@ -1,0 +1,70 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Mitr:wght@500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;background:#F5E6D3;font-family:Prompt,sans-serif;color:#3A1F08;padding:26px 34px;overflow:hidden}
+h1{font-family:Mitr,Prompt;font-size:34px;font-weight:600}
+h1 small{font-family:Prompt;font-size:19px;font-weight:500;color:#7a5536;margin-left:10px}
+.grid{display:grid;grid-template-columns:900px 1fr;gap:24px;margin-top:14px}
+.card{background:#fff8ee;border:3px solid #3A1F08;border-radius:18px;padding:12px 14px;box-shadow:0 5px 0 #3A1F08}
+.cap{font-size:20px;font-weight:600;margin:0 0 8px}
+.cap span{font-weight:400;font-size:16px;color:#7a5536;margin-left:6px}
+img.shot{width:100%;border-radius:10px;display:block;border:2px solid #3A1F08}
+.aims{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.aims figure{margin:0}.aims figcaption{font-size:18px;font-weight:600;margin-top:6px}
+.aims figcaption em{font-style:normal;font-weight:400;font-size:15px;color:#7a5536;display:block}
+.water{background:#1b7f8c;border-radius:12px;padding:16px 16px 12px;position:relative;height:262px;border:2px solid #3A1F08}
+.reel{position:absolute;left:16px;top:18px;width:560px}
+.reel .rail{width:100%;display:block}
+.reel .gate{position:absolute;top:22.5%;height:55%}
+.reel .star{position:absolute;top:33%;height:34%}
+.reel .peg{position:absolute;top:13%;height:74%}
+.beads{position:absolute;left:236px;top:112px}.beads img{height:28px;margin-right:6px}
+.r1{top:18px}.r2{top:150px}
+.fx{position:absolute;mix-blend-mode:screen}
+.parts{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px}
+.parts img{height:54px}
+.parts figure{margin:0;text-align:center;font-size:13px;color:#7a5536}
+.parts .dk{background:#1b7f8c;border-radius:8px;padding:4px 6px}
+.note{font-size:17px;line-height:1.5;margin-top:8px}
+</style></head><body>
+<h1>ตกปลาแบบ A · หน้าตา UI โดย GPT <small>Fishing A · UI art by GPT · 16 ธ.ค. 2026 · ไม่มีคำสั่งเป็นตัวหนังสือบนจอ</small></h1>
+<div class="grid">
+ <div>
+  <div class="card"><p class="cap">เกจตกปลา ตอนปลากินเบ็ด <span>Reel bar in game, waiting</span></p><img class="shot" src="reel-frame.png"></div>
+  <div class="card" style="margin-top:16px"><p class="cap">ประกอบจากชิ้นที่ตัดแล้ว (ใช้ในเกมจริง) <span>Built from the cut parts</span></p>
+   <div class="water">
+    <div class="reel r1"><img class="rail" src="parts/rail.png"><img class="gate" src="parts/gate.png" style="left:52%"><img class="star" src="parts/star.png" style="left:64.2%"><img class="peg" src="parts/peg.png" style="left:24%">
+     <div class="beads" style="left:236px;top:88px"><img src="parts/bead-gold.png"><img src="parts/bead-dark.png"></div></div>
+    <div class="reel" style="left:596px;top:18px;width:250px"><img class="rail" src="parts/rail.png"><img class="gate" src="parts/gate.png" style="left:40%"><img class="star" src="parts/star.png" style="left:52%"><img class="peg" src="parts/peg.png" style="left:56%"><img class="fx" src="parts/fx-hit-flash.png" style="left:38%;top:-55%;height:210%"></div>
+    <div class="reel" style="left:596px;top:120px;width:250px"><img class="rail" src="parts/rail.png"><img class="gate" src="parts/gate-miss.png" style="left:40%"><img class="star" src="parts/star.png" style="left:52%;filter:saturate(.4) brightness(.8)"><img class="peg" src="parts/peg-miss.png" style="left:68%"><img class="fx" src="parts/fx-snap.png" style="left:74%;top:5%;height:70%"></div>
+    <div style="position:absolute;left:620px;top:84px;font-size:14px;color:#fff">โดน / hit</div>
+    <div style="position:absolute;left:620px;top:186px;font-size:14px;color:#fff">พลาด สายขาด / miss</div>
+    <img class="fx" src="parts/fx-ring-near.png" style="left:40px;top:160px;height:70px">
+    <img class="fx" src="parts/fx-ring-far.png" style="left:220px;top:158px;height:76px">
+    <img class="fx" src="parts/fx-trail-dots.png" style="left:400px;top:182px;height:28px">
+   </div></div>
+ </div>
+ <div>
+  <div class="card"><p class="cap">เล็งจุดโยน: กดปุ่มเบ็ดค้าง วงทองเลื่อนออกไป <span>Aim: body and rod turn to the ring</span></p>
+   <div class="aims">
+    <figure><img class="shot" src="aim-near.png"><figcaption>ใกล้ · หันซ้าย<em>near, facing the ring</em></figcaption></figure>
+    <figure><img class="shot" src="aim-mid.png"><figcaption>กลาง · หันขึ้นซ้าย<em>middle, turned up-left</em></figcaption></figure>
+    <figure><img class="shot" src="aim-far.png"><figcaption>ไกล · วงซ้อนสองชั้น<em>far, double ripple</em></figcaption></figure>
+   </div>
+   <p class="note">ตัวละครหันทั้งตัวไปหาวง ปลายคันชี้ตรงวงเสมอ เส้นจุดสีฟ้าโค้งจากปลายคันลงวง ไม่มีป้าย "ปล่อยเพื่อโยน"</p></div>
+  <div class="card" style="margin-top:16px"><p class="cap">ชิ้นส่วน PNG โปร่งใส (ui/parts) <span>Transparent parts</span></p>
+   <div class="parts">
+    <figure><img src="parts/rail.png" style="height:46px"><br>ราง</figure>
+    <figure><img src="parts/gate.png" style="height:40px"><br>ช่องเขียว</figure>
+    <figure><img src="parts/gate-miss.png" style="height:40px"><br>ช่องพลาด</figure>
+    <figure><img src="parts/star.png"><br>ดาว</figure>
+    <figure><img src="parts/peg.png"><br>หมุด</figure>
+    <figure><img src="parts/peg-miss.png"><br>หมุดพลาด</figure>
+    <figure><img src="parts/bead-gold.png" style="height:36px"> <img src="parts/bead-dark.png" style="height:36px"><br>ลูกปัด</figure>
+    <figure class="dk"><img src="parts/fx-ring-near.png"><img src="parts/fx-ring-far.png"><br><span style="color:#fff">วงทอง ใกล้/ไกล (บวกแสง)</span></figure>
+    <figure class="dk"><img src="parts/fx-hit-flash.png"><img src="parts/fx-snap.png" style="height:40px"><img src="parts/fx-trail-dots.png" style="height:22px"><br><span style="color:#fff">แสงโดน · สายขาด · จุดชาร์จ</span></figure>
+   </div></div>
+  <div class="card" style="margin-top:16px"><p class="cap">สามสถานะของเกจ (GPT) <span>waiting · hit · miss</span></p><img class="shot" src="reel-states.png" style="height:200px;width:auto"></div>
+ </div>
+</div></body></html>

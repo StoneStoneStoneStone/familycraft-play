@@ -14,7 +14,9 @@ const errs = [];
 for (const s of SIZES) for (const room of ROOMS) for (const band of BANDS){
   const p = await b.newPage(); await p.setViewport({ width: s.width, height: s.height, deviceScaleFactor: 1, isMobile: s.n === 'phone', hasTouch: s.n === 'phone' });
   p.on('pageerror', e => errs.push(`${room}-${band}-${s.width}: ${e}`));
-  await p.goto(`${BASE}game.html?room=${room}&band=${band}&fresh`, { waitUntil: 'networkidle0', timeout: 90000 }); await W(4000);
+  if (room === 'code') await p.evaluateOnNewDocument(band => localStorage.setItem('fc-band',band),band);
+  const query = room === 'code' ? 'room=code&debug' : `room=${room}&band=${band}&fresh`;
+  await p.goto(`${BASE}game.html?${query}`, { waitUntil: 'networkidle0', timeout: 90000 }); await W(4000);
   await p.screenshot({ path: path.join(OUT, `${room}-${band}-${s.width}.jpg`), type: 'jpeg', quality: 82 }); await p.close();
 }
 // contact sheets: rows = rooms, columns = bands (desktop); rows = bands, columns = rooms (phone)

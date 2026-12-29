@@ -65,6 +65,12 @@ export const LAYOUT = {
   size: 104, height: 24, ver: 5, summit: [30, 30], map: MAP,
   spawn: [54, 102], spawnFace: Math.PI,
   pier: [52, 55, 96, 103], berth: [56, 59, 97, 101], boardwalk: [[54, 55, 90, 95]],
+  beachPlaza: [62, 79, 92, 100],   // island v5 beach plaza (v5 cells z 84-92), moved 8 rows south with v6
+  /* the sand round the plaza (owner 2026-12-16: "the beach doesn't carry on to the fishing spot"): the plaza was a square of sand set in the sea,
+     joined to the island only along its north-west edge, with a sea inlet between it and the east beach. These cells fill the inlet and round
+     its corners into a curved shore: east up to the boatyard beach, west toward the pier (clear of the trade boat's berth), and a row of sand
+     either side of the jetty's foot so the jetty runs out of the beach. */
+  beachShore: [[72, 79, 88, 91], [80, 80, 88, 97], [81, 81, 89, 95], [82, 82, 90, 93], [61, 61, 96, 98], [63, 67, 101, 101], [74, 78, 101, 101]],
   meadow: [44, 67, 64, 87], forest: [18, 31, 42, 59], pond: [64, 71, 52, 59],
   bridge: { span: [36, 39, 66, 67], approaches: [[34, 35, 66, 67], [40, 41, 66, 67]] },
   hosts: {
@@ -75,9 +81,19 @@ export const LAYOUT = {
     beaver: { plot: [30, 35, 63, 67], at: [33, 65], face: Math.PI / 2, floor: [33, 35, 65, 67], deck: [32, 35, 63, 65], deckTop: 4, hut: [34.25, 64.5] }
   },
   sites: { mole: [32, 35, 40, 43], pangolin: [74, 77, 60, 63], frog: [72, 75, 52, 55] },
-  rabbitTurtle: { plot: [23, 29, 44, 49], arch: [26, 50] },
+  rabbitTurtle: { plot: [23, 29, 44, 49], arch: [26, 50], ledge: [73, 75, 76, 78], oldLedge: [52, 54, 72, 74] },   // ledge: the rock TurBot's head landed on (owner 2026-12-16: one part up high, built up to; 2026-12-17: away from the code yard; 2026-12-18 option A: out of the open meadow to the east woods' edge beside the boatyard trail, a mossy stepped outcrop, design notes side-session rock-spot). oldLedge: where it stood on 17 Dec, cleared from saved islands
   yard: { slip: [75, 87, 81, 85], frame: [78, 82], dockEnd: [86, 82] },
-  catPads: [[50, 94], [38, 58], [62, 54], [34, 82], [85, 78]],   // each is the centre of a protected 3 x 3
+  catPads: [[72, 102], [38, 58], [62, 54], [34, 82], [85, 78]],   // each is the centre of a protected 3 x 3 (stop 1 moved off the arrival pier onto the beach jetty, owner 2026-12-10); v6 cells (v5 z + 8)
+  /* fishing stop 1 (owner 2026-12-10, option B, design/fishing/deck/deck.md): a timber jetty flush with the sand (deck top y 1), entered from the beach plaza
+     across its whole north edge. Along its south water edge: basket stall, Fishy Cat, fish-board post, child; rows z101-102 stay clear; the child casts east. */
+  jetty: { deck: [68, 73, 101, 103], stall: [69, 103], cat: [70, 103], post: [72, 103], stand: [73, 103], castRow: true },
+  /* fishing stops 2-5 (owner 2026-12-10): a small 2 x 2 timber platform at the water edge, one row on the bank and one over the water, flush with the bank.
+     The fish-board post stands on its land-side corner, the child on the water-side cell diagonal to it, facing open water. Index = fishing stop. v6 cells (v5 z + 8). */
+  platforms: [null,
+    { deck: [39, 40, 57, 58], post: [39, 57], stand: [40, 58] },    // creek: west bank, out over the creek
+    { deck: [65, 66, 59, 60], post: [66, 60], stand: [65, 59] },    // pond: south bank, out over the pond (the north bank is under a tree)
+    { deck: [31, 32, 81, 82], post: [32, 81], stand: [31, 82] },    // river mouth: east bank, out over the creek mouth
+    { deck: [87, 88, 77, 78], post: [87, 77], stand: [88, 78] }],   // outer beach: out over the sea
   // turn points [x, z]; every leg is 2 cells wide (x..x+1, z..z+1). Routes stay on land: the pier deck and the dock end are built over water later.
   routes: {
     arrival:  [[54, 95], [54, 90]],
@@ -97,6 +113,8 @@ export const LAYOUT = {
   // The volcano: a cone north of the lookout, a crater of lava on top and a lava stream down its south-east flank into a little pool; coal on the flanks.
   volcano: { peak: [32, 14], crater: 1.6, rim: 3, stream: [[33, 16], [33, 18], [36, 18], [36, 21], [38, 21], [38, 23]], pool: [38, 39, 23, 24],
              coal: [[26, 16], [27, 20], [39, 11], [41, 16]], lair: [28, 31, 17, 20] },
+  // the mine portal (owner pick D7A 2026-12-10, design/mine): a flat grass pad beside Uncle Buffy's lot (x40-45 z27-30) with the timber arch, and a short trail down to the Long Way at z34
+  mine: { pad: [46, 49, 28, 31], trail: [46, 49, 32, 33], clear: [42, 53, 25, 36], rock: [41, 54, 18, 28],   /* rock: the mountain round the gate cannot be dug or built on (owner 2026-12-16) */ arch: [47.5, 28], ring: [47.5, 29.2] },   /* owner 2026-12-16: a clear, wide way in: the trail is as wide as the pad, and no tree trunk stands in `clear` (canopies reach 2 cells) */   /* pad clear of the beach row z27; the arch stands on the level row z28 (top 4), its ring on the level row z29 (top 5) */
   // the corn field (owner 2026-12-09, kept simple): a fence round it with a gate north and south, the scarecrow training dummy in a clearing
   // in the middle (it stands where four cells meet: scarecrow is the cell north-west of that point), and north-south rows of corn all
   // round it, one row every 3 cells (two-cell aisles to walk and fight in). Free corn for anyone; the corn critters live in the aisles.
@@ -119,6 +137,9 @@ const SIZE = LAYOUT.size;
 const idx = (x, z) => z * SIZE + x;
 const inB = (x, z) => x >= 0 && z >= 0 && x < SIZE && z < SIZE;
 const inRect = (r, x, z) => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3];
+const inPlaza = (x, z) => inRect(LAYOUT.beachPlaza, x, z);
+const inShore = (x, z) => LAYOUT.beachShore.some(r => inRect(r, x, z));
+const inBoardwalk = (x, z) => LAYOUT.boardwalk.some(r => inRect(r, x, z));
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 // tile letter -> kind
@@ -130,11 +151,15 @@ const KIND_OF = {
 };
 const tileChar = (x, z) => (inB(x, z) ? MAP[z >> 2][x >> 2] : '~');
 
+const [pondStepX, pondStepZ] = [64, 54];   // v5 [64, 46], 8 rows south in v6
+
 // hand fills on top of the tile map: the beach behind Zoomy's start light became grass, and the sea in front became new sand (owner 2026-12-09)
 const FILLS = [[[16, 19, 60, 71], 'land'], [[12, 15, 60, 71], 'beach'],
   [[88, 95, 36, 51], 'land'], [[84, 95, 52, 53], 'land'], [[96, 99, 36, 55], 'beach'], [[84, 95, 54, 55], 'beach']];   // the corn field's coast moved out east, grass between it and the sand (owner 2026-12-09)
 function baseKind(x, z) {
   if (!inB(x, z) || inRect(LAYOUT.pier, x, z)) return 'sea';
+  if (inPlaza(x, z) || inShore(x, z)) return 'beach';
+  if (x === pondStepX && z === pondStepZ) return 'land';
   for (const [r, k] of FILLS) if (inRect(r, x, z)) return k;
   const k = KIND_OF[tileChar(x, z)] || 'sea';
   return k === 'field' && !inRect(LAYOUT.field.rect, x, z) ? 'land' : k;   // the old, bigger field's edge is grass now
@@ -171,25 +196,38 @@ Object.values(LAYOUT.routes).forEach(pts => {
 const wetRects = [];
 for (let tz = 0; tz < MAP.length; tz++) for (let tx = 0; tx < MAP[0].length; tx++) { const k = KIND_OF[MAP[tz][tx]]; if (k === 'creek' || k === 'pond') wetRects.push([tx * 4, tx * 4 + 3, tz * 4, tz * 4 + 3]); }
 const padRect = ([x, z]) => [x - 1, x + 1, z - 1, z + 1];
+export const archFeet = ([x, z]) => [[x, z - 1], [x, z + 2]];
+const DECKS = [LAYOUT.jetty.deck, ...LAYOUT.platforms.filter(Boolean).map(p => p.deck)];
+const within = (a, b) => a[0] >= b[0] && a[1] <= b[1] && a[2] >= b[2] && a[3] <= b[3];
 export const PROTECTED = [
   LAYOUT.pier, LAYOUT.berth, ...LAYOUT.boardwalk,
   ...routeRects,
   ...Object.values(LAYOUT.hosts).flatMap(h => [h.plot, h.floor]),
-  ...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot,
+  ...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot, LAYOUT.rabbitTurtle.ledge,
+  ...archFeet(LAYOUT.rabbitTurtle.arch).map(([x, z]) => [x, x, z, z]),
   LAYOUT.bridge.span, ...LAYOUT.bridge.approaches,
-  ...wetRects, LAYOUT.yard.slip, ...LAYOUT.catPads.map(padRect)
+  ...wetRects, LAYOUT.yard.slip, ...LAYOUT.catPads.map(padRect),
+  LAYOUT.mine.pad, LAYOUT.mine.trail, LAYOUT.mine.rock,
+  ...DECKS   // the fishing jetty and platforms: walkable, never dug or built over (like the pier deck)
 ];
-{ const busy = (x, z) => PROTECTED.some(r => inRect(r, x, z)), w = LAYOUT.shallow.widen, add = new Set();
+/* the upper creek widens one cell each side, but never next to a fishing deck: the platform keeps a dry bank to walk onto it */
+{ const nearDeck = (x, z) => DECKS.some(d => x >= d[0] - 1 && x <= d[1] + 1 && z >= d[2] - 1 && z <= d[3] + 1);
+  const busy = (x, z) => PROTECTED.some(r => inRect(r, x, z)) || nearDeck(x, z), w = LAYOUT.shallow.widen, add = new Set();
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
     if (baseKind(x, z) !== 'creek' || z >= LAYOUT.bridge.span[2] - 2) continue;
     for (let dz = -w; dz <= w; dz++) for (let dx = -w; dx <= w; dx++) { const nx = x + dx, nz = z + dz, k = baseKind(nx, nz);
       if ((k === 'land' || k === 'hill' || k === 'meadow') && !busy(nx, nz) && nz < LAYOUT.bridge.span[2] - 2) add.add(nx + ',' + nz); }
   }
   WIDE = add; }
+// the open sea is free to build in (owner 2026-12-08); paths and key places stay protected
 export const locked = (x, z) => WIDE.has(x + ',' + z) || PROTECTED.some(r => inRect(r, x, z)) || LAVA_LOCK(x, z) || inRect(LAYOUT.field.rect, x, z);   // the corn field cannot be dug or built on (its corn can still be picked and watered)
 // lava and the ring of cells around it cannot be dug or built on, so the stream never spills and its banks always lead out
 const LAVA_LOCK = (x, z) => { if (!LAVA_BUILT) return false; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (lavaAt(x + dx, z + dz)) return true; return false; };
 let LAVA_BUILT = false;
+/* the cells protected before the fishing jetty and platforms came (2026-12-10). In a game the deck cells are locked one by one instead
+   (home-island.js deckLocked): a player's build or hole from an older save stays theirs to dig, and the deck skips that cell (final review 2, I1) */
+const BEFORE_DECKS = PROTECTED.filter(r => !DECKS.includes(r) && !DECKS.some(d => within(r, d)));
+export const lockedBase = (x, z) => WIDE.has(x + ',' + z) || BEFORE_DECKS.some(r => inRect(r, x, z)) || LAVA_LOCK(x, z) || inRect(LAYOUT.field.rect, x, z);
 
 // ---- heights, built once ----
 const N = SIZE * SIZE;
@@ -202,12 +240,19 @@ const KIND = new Array(N);
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
     KIND[idx(x, z)] = cellKind(x, z); const k = baseKind(x, z);   // heights start from the v5 ground: a widened creek cell is cut to its bed later, so the smoothing around it stays as it was
     const d = Math.abs(x - sx) + Math.abs(z - sz);
-    raw[idx(x, z)] = k === 'beach' ? 3 : k === 'land' || k === 'meadow' ? 5 : k === 'hill' ? clamp(10 - Math.floor(d / 7), 6, 9)
+    raw[idx(x, z)] = k === 'land' || k === 'meadow' ? 5 : k === 'hill' ? clamp(10 - Math.floor(d / 7), 6, 9)
       : k === 'rock' ? clamp(17 - Math.floor(d / 3), 9, 17) : k === 'cliff' ? 8 : k === 'creek' ? 1 : k === 'pond' ? 2
       : k === 'volcano' ? cone(x, z) : k === 'field' ? 5 : 0;
   }
   const kind = (x, z) => (inB(x, z) ? KIND[idx(x, z)] : 'sea');
   const dryHigh = k => k === 'land' || k === 'hill' || k === 'rock' || k === 'cliff' || k === 'volcano';   // the kinds that get smoothed and feathered
+  const touches = (x, z, pred, r = 1) => { for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if ((dx || dz) && pred(kind(x + dx, z + dz))) return true; return false; };
+  const isSea = k => k === 'sea';
+  const isNaturalCoast = (x, z) => !['c', 'M'].includes(tileChar(x, z));
+  for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
+    const i = idx(x, z);
+    if (KIND[i] === 'beach') raw[i] = inPlaza(x, z) || touches(x, z, isSea) ? 1 : touches(x, z, isSea, 2) ? 2 : 3;
+  }
 
   // 2. smoothing: 7 x 7 box mean (outside the map and the sea count as 0), land only
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
@@ -215,26 +260,39 @@ const KIND = new Array(N);
     if (!dryHigh(k)) { TOP[i] = raw[i]; continue; }
     let s = 0;
     for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const nx = x + dx, nz = z + dz; if (inB(nx, nz)) s += raw[idx(nx, nz)]; }
-    TOP[i] = Math.max(k === 'cliff' ? 8 : 4, Math.round(s / 49));
+    TOP[i] = isNaturalCoast(x, z) && !locked(x, z) && touches(x, z, isSea) ? 1 : Math.max(k === 'cliff' ? 8 : 4, Math.round(s / 49));
     if (k === 'volcano') TOP[i] = Math.max(TOP[i], raw[i]);   // smoothing blends the cone into the old mountain but never flattens its peak
   }
 
-  // 3. coast feather: land touching a beach is at most 4; beaches touching the meadow rise to 4 (the meadow stays exactly 5)
-  const touches = (x, z, pred) => { for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && pred(kind(x + dx, z + dz))) return true; return false; };
-  const isBeach = k => k === 'beach';
+  // 3. feather the shore from the height of each beach cell
   const beachNearMeadow = (x, z) => KIND[idx(x, z)] === 'beach' && touches(x, z, k => k === 'meadow');
-  // land climbs at most 1 per cell away from a beach: top <= 3 + d, d = Chebyshev distance to the nearest beach (shores go 3 -> 4 -> 5 -> ...)
+  // Chebyshev distance to the nearest beach bounds the shore band.
   const dist = new Int16Array(N).fill(-1), queue = [];
   for (let i = 0; i < N; i++) if (KIND[i] === 'beach') { dist[i] = 0; queue.push(i); }
   for (let q = 0; q < queue.length; q++) {
     const i = queue[q], x = i % SIZE, z = (i / SIZE) | 0;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, nz = z + dz; if (inB(nx, nz) && dist[idx(nx, nz)] < 0) { dist[idx(nx, nz)] = dist[i] + 1; queue.push(idx(nx, nz)); } }
   }
-  // The cap is applied to the whole shore band (d <= 3) so the summit keeps its height; inside the band the slope is then relaxed to at most 1 per cell.
+  // Keep the pier connection one step above the low beach at the boardwalk end.
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
     const i = idx(x, z);
-    if (dryHigh(KIND[i]) && dist[i] > 0 && dist[i] <= 3) TOP[i] = Math.min(TOP[i], 3 + dist[i]);
+    if (inBoardwalk(x, z)) {
+      TOP[i] = 3;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, nz = z + dz;
+        if (kind(nx, nz) === 'beach' && !inBoardwalk(nx, nz)) TOP[i] = Math.min(TOP[i], raw[idx(nx, nz)] + 1);
+      }
+    }
     else if (beachNearMeadow(x, z) || (KIND[i] === 'beach' && touches(x, z, k => k === 'field'))) TOP[i] = 4;
+  }
+  {
+    const [x0, x1, z0] = LAYOUT.beachPlaza;
+    for (let z = z0; z <= z0 + 1; z++) for (let x = x0; x <= x1; x++) {
+      if (touches(x, z, isSea)) continue;
+      for (let dx = -1; dx <= 1; dx++) if (!isWater(x + dx, z - 1)) TOP[idx(x, z)] = Math.max(TOP[idx(x, z)], Math.min(3 - (z - z0), TOP[idx(x + dx, z - 1)] - 1));
+    }
+    // Ease the west corner into the existing beach while keeping the plaza apron flat.
+    for (let dz = -1; dz <= 1; dz++) TOP[idx(x0, z0 + 2)] = Math.max(TOP[idx(x0, z0 + 2)], TOP[idx(x0 - 1, z0 + 2 + dz)] - 1);
   }
   const dryBand = (x, z) => inB(x, z) && dist[idx(x, z)] <= 3 && KIND[idx(x, z)] !== 'sea' && KIND[idx(x, z)] !== 'creek' && KIND[idx(x, z)] !== 'pond';
   const relaxBand = () => {
@@ -257,14 +315,15 @@ const KIND = new Array(N);
   // 4. path grading: along each route p_i = min_j(h_j + floor(|i - j| / 3)) on the feathered heights, a cut profile that never rises faster
   // than 1 per 3 cells. Where routes share a cell the lowest p wins. The span cells are skipped (they stay water); indexes keep counting over them.
   const hp = new Map();   // centre-line cell index -> graded top
-  for (const pts of Object.values(LAYOUT.routes)) {
-    const w = walkRoute(pts), h = w.map(([x, z]) => (inSpan(x, z) ? null : TOP[idx(x, z)]));
+  for (const [name, pts] of Object.entries(LAYOUT.routes)) {
+    // Carry the yard grade through the shared pond trail entrance.
+    const w = walkRoute(pts), h = w.map(([x, z], i) => (inSpan(x, z) ? null : (name === 'pondLink' && i === 0 ? hp.get(idx(x, z)) : undefined) ?? TOP[idx(x, z)]));
     for (let i = 0; i < w.length; i++) {
       if (h[i] === null) continue;
       let best = h[i];
       for (let j = 0; j < w.length; j++) if (h[j] !== null) best = Math.min(best, h[j] + Math.floor(Math.abs(i - j) / 3));
       const c = idx(w[i][0], w[i][1]);
-      hp.set(c, Math.min(hp.has(c) ? hp.get(c) : 99, best));
+      hp.set(c, Math.min(hp.get(c) ?? 99, best));
     }
   }
   // the cross cell of each leg cell, and the 2 x 2 at every turn and route end, take the graded value of the centre cell that owns them
@@ -283,8 +342,8 @@ const KIND = new Array(N);
     const c = idx(nx, nz); PATH[c] = 1;
     claim.set(c, Math.min(claim.has(c) ? claim.get(c) : 99, hp.get(idx(cx, cz))));
   }
-  for (const [c, v] of claim) if (!hp.has(c)) TOP[c] = Math.min(TOP[c], v);   // a centre cell keeps its own value, so a side claim never shifts the profile
-  for (const [c, v] of hp) { TOP[c] = Math.min(TOP[c], v); PATH[c] = 1; }   // the centre line is exactly the cut profile
+  for (const [c, v] of claim) if (!hp.has(c) && KIND[c] !== 'beach' && !inBoardwalk(c % SIZE, (c / SIZE) | 0)) TOP[c] = Math.min(TOP[c], v);
+  for (const [c, v] of hp) { if (KIND[c] !== 'beach' && !inBoardwalk(c % SIZE, (c / SIZE) | 0)) TOP[c] = v; PATH[c] = 1; }
 
   // 5. no walls beside a path: a dry cell next to a path and more than 2 above it drops to path + 2
   const next = TOP.slice();
@@ -303,17 +362,26 @@ const KIND = new Array(N);
     if ((k === 'beach' || PATH[i]) && !hp.has(i) && touches(x, z, kk => kk === 'meadow')) TOP[i] = Math.max(TOP[i], 4);
   }
 
-  // construction sites and the rabbit/turtle plot are level: every dry cell of the rect takes the rect's rounded mean top (cut above, raise below)
+  // Level the plots without raising any shore band cell above its relaxed height.
   for (const r of [...Object.values(LAYOUT.sites), LAYOUT.rabbitTurtle.plot]) {
-    const ids = []; let sum = 0;
+    const ids = []; let sum = 0, cap = Infinity;
     for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) { const k = KIND[idx(x, z)]; if (k === 'sea' || k === 'creek' || k === 'pond') continue; ids.push(idx(x, z)); sum += TOP[idx(x, z)]; }
-    const t = Math.round(sum / ids.length); for (const i of ids) TOP[i] = t;
+    for (const i of ids) if (dist[i] <= 3) cap = Math.min(cap, TOP[i]);
+    const t = Math.min(cap, Math.round(sum / ids.length)); for (const i of ids) TOP[i] = t;
   }
+  relaxBand();
+
+  TOP[idx(pondStepX, pondStepZ)] = 3;   // one step from the pond bed to the trail at top 4
   // host decks are level at a fixed top, so the painted ground artwork lies flat over them
   for (const h of Object.values(LAYOUT.hosts)) { const r = h.deck; if (!r) continue;
     for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) { const k = KIND[idx(x, z)]; if (k !== 'sea' && k !== 'creek' && k !== 'pond') TOP[idx(x, z)] = k === 'beach' ? Math.min(h.deckTop, 4) : h.deckTop; }
     // beach stays 3-4 and the coast keeps 1-block steps: beach touching the deck rises to 4
     for (let z = r[2] - 1; z <= r[3] + 1; z++) for (let x = r[0] - 1; x <= r[1] + 1; x++) if (inB(x, z) && !inRect(r, x, z) && KIND[idx(x, z)] === 'beach') TOP[idx(x, z)] = Math.max(TOP[idx(x, z)], Math.min(h.deckTop, 4)); }
+
+  // fishing x v6 merge: the fishing coast feathers the shore band low, so the ground round a raised host deck ramps back up one block per cell (no 2-block steps)
+  for (let pass = 0; pass < 4; pass++) for (const h of Object.values(LAYOUT.hosts)) { const r = h.deck; if (!r) continue;
+    for (let z = r[2] - 4; z <= r[3] + 4; z++) for (let x = r[0] - 4; x <= r[1] + 4; x++) { if (!inB(x, z) || inRect(r, x, z)) continue; const i = idx(x, z), k = KIND[i]; if (k === 'sea' || k === 'creek' || k === 'pond' || k === 'beach') continue;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, nz = z + dz; if ((dx || dz) && inB(nx, nz) && !['sea', 'creek', 'pond'].includes(KIND[idx(nx, nz)])) TOP[i] = Math.max(TOP[i], TOP[idx(nx, nz)] - 1); } } }
 
   // the volcano (v6): a lava bowl inside a rim at the top, a lava stream stepping down the south-east flank into a small pool
   { const V = LAYOUT.volcano, [px, pz] = V.peak; let top = 0;
@@ -327,21 +395,52 @@ const KIND = new Array(N);
     for (let z = pz - 6; z <= pz + 14; z++) for (let x = px - 6; x <= px + 12; x++) { const i = idx(x, z); if (!LAVA[i]) continue;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = idx(x + dx, z + dz); if (!LAVA[j] && TOP[j] < TOP[i]) TOP[j] = TOP[i]; } }
     for (const [x, z] of V.coal) COAL[idx(x, z)] = 1; }
+  // the mine portal: the pad keeps the hill's gentle natural slope (the coast rule wants 1-block steps this close to the beach); its trail is path
+  { const r = LAYOUT.mine.trail; for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) PATH[idx(x, z)] = 1; }
+  // ...but never a 2-block step on the pad or trail (the new south-coast rule of 2026-12-16 made one at x48 z30-31): lower any cell more than 1 above a neighbour
+  { const [p0, p1, q0] = LAYOUT.mine.pad, q1 = LAYOUT.mine.trail[3], inR = (x, z) => x >= p0 && x <= p1 && z >= q0 && z <= q1;
+    for (let pass = 0; pass < 6; pass++) for (let z = q0; z <= q1; z++) for (let x = p0; x <= p1; x++){ const i = idx(x, z);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (inR(x + dx, z + dz)) TOP[i] = Math.min(TOP[i], TOP[idx(x + dx, z + dz)] + 1); } }
   // the upper creek is knee deep (bed 4, water 4.6) and steps down 3, 2 to the old bed just above Beaver's bridge
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) { if (KIND[idx(x, z)] !== 'creek') continue; const s0 = LAYOUT.bridge.span[2];
     TOP[idx(x, z)] = z < s0 - 4 ? LAYOUT.shallow.bed : z < s0 - 3 ? 3 : z < s0 - 2 ? 2 : 1; }
+  /* banks hold the water in (owner 2026-12-16: "water with no block round it is not real", the cat's creek platform sat under the water):
+     a dry cell beside creek or pond water stands at least one block above that bed, so its top is over the water surface. Banks are not dug (bankLocked).
+     The shore where the creek meets the sea keeps its low sand (the coast stays at most 1 over the sea). */
+  { const was = TOP.slice(), wetK = k => k === 'sea' || k === 'creek' || k === 'pond';
+    for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) { const i = idx(x, z), k = KIND[i]; if (wetK(k) || touches(x, z, kk => kk === 'sea')) continue;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, nz = z + dz; if (!inB(nx, nz)) continue; const j = idx(nx, nz);
+        if (KIND[j] === 'creek' || KIND[j] === 'pond') TOP[i] = Math.max(TOP[i], TOP[j] + 1); } }
+    // a cat stop's 3 x 3 of stones that a bank raised rises whole (no dip in the middle of the stones)
+    for (const r of LAYOUT.catPads.map(padRect)) { let hi = 0, hit = false; const each = f => { for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) if (!wetK(KIND[idx(x, z)])) f(idx(x, z)); };
+      each(i => { hi = Math.max(hi, TOP[i]); if (TOP[i] !== was[i]) hit = true; }); if (hit) each(i => { TOP[i] = hi; }); }
+    // no new pits: a dry cell that the raised banks left lower than three of its four dry neighbours comes up to the lowest of them
+    for (let pass = 0; pass < 2; pass++) for (let z = 1; z < SIZE - 1; z++) for (let x = 1; x < SIZE - 1; x++) { const i = idx(x, z); if (wetK(KIND[i])) continue;
+      let up = 0, up0 = 0, lo = 99; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = idx(x + dx, z + dz); if (wetK(KIND[j])) continue;
+        if (TOP[j] > TOP[i]) { up++; lo = Math.min(lo, TOP[j]); } if (was[j] > was[i]) up0++; }
+      if (up >= 3 && up0 < 3) TOP[i] = lo; } }
 
   // ripple sand: map tiles 4, and beach within 6 cells of the creek mouth (a creek cell that touches the sea)
   const mouth = [];
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (KIND[idx(x, z)] === 'creek' && touches(x, z, k => k === 'sea')) mouth.push([x, z]);
   for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) {
-    if (KIND[idx(x, z)] !== 'beach') continue;
+    if (KIND[idx(x, z)] !== 'beach' || inPlaza(x, z)) continue;
     if (tileChar(x, z) === '4' || mouth.some(([mx, mz]) => Math.max(Math.abs(mx - x), Math.abs(mz - z)) <= 6)) RIPPLE[idx(x, z)] = 1;
   }
 })();
 
 LAVA_BUILT = true;
 export const topAt = (x, z) => (inB(x, z) ? TOP[idx(x, z)] : 0);
+/* a bank: a dry cell beside creek or pond water (8 around). Its ground blocks are never dug or swapped (owner 2026-12-16: "blocks beside the water can't be hit,
+   so they are the bank"), so the water always has a block beside it and never hangs in the air. Above the ground it is free: trees there are cut, blocks built. */
+let BANK = null;
+export function bankAt(x, z){ if (!inB(x, z)) return false;
+  if (!BANK){ BANK = new Uint8Array(N); const wet = (x, z) => inB(x, z) && (KIND[idx(x, z)] === 'creek' || KIND[idx(x, z)] === 'pond');
+    for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++){ const k = KIND[idx(x, z)]; if (k === 'sea' || k === 'creek' || k === 'pond') continue;
+      for (let dz = -1; dz <= 1 && !BANK[idx(x, z)]; dz++) for (let dx = -1; dx <= 1; dx++) if (wet(x + dx, z + dz)){ BANK[idx(x, z)] = 1; break; } } }
+  return BANK[idx(x, z)] === 1; }
+/* y given: only the bank's own ground (below its laid top) is locked; no y: the whole column (tilling, watering) */
+export const bankLocked = (x, z, y) => bankAt(x, z) && (y == null || y < topAt(x, z));
 export const isPath = (x, z) => inB(x, z) && PATH[idx(x, z)] === 1;
 export const lavaAt = (x, z) => inB(x, z) && LAVA[idx(x, z)] === 1;
 export const coalAt = (x, z) => inB(x, z) && COAL[idx(x, z)] === 1;
@@ -373,7 +472,8 @@ export function zoneCells(kind) {
 export function columnAt(x, z) {
   const k = cellKind(x, z), top = topAt(x, z);
   let surface = 'grass';
-  if (k === 'creek' || k === 'pond') surface = 'pebble_bed';
+  if (inPlaza(x, z)) surface = 'sand';
+  else if (k === 'creek' || k === 'pond') surface = 'pebble_bed';
   else if (isPath(x, z)) surface = 'packed_trail';
   else if (lavaAt(x, z)) surface = 'lava';
   else if (coalAt(x, z)) surface = 'coal_ore';
@@ -385,16 +485,13 @@ export function columnAt(x, z) {
   else if (k === 'cliff') surface = 'basalt';
   else if (k === 'beach') surface = RIPPLE[idx(x, z)] ? 'ripple_sand' : 'chalk_sand';
   else if ((k === 'land' || k === 'hill') && inRect(LAYOUT.forest, x, z)) surface = 'moss_turf';
-  else if (k === 'land' && touchesCreek(x, z)) surface = 'ochre_clay';
+  // creek banks stay plain grass (owner 2026-12-17: the pale clay blocks beside the river looked wrong)
   return { top, surface, under: 'soil', soilDepth: 2, deep: 'stone' };   // under: 2 blocks of soil, then stone below
-}
-function touchesCreek(x, z) {
-  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && cellKind(x + dx, z + dz) === 'creek') return true;
-  return false;
 }
 
 // ---- trees: deterministic scatter on forest, hill and land cells; never on paths, protected cells, the meadow or beaches ----
 function mulberry32(a) { return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export const TREE_CANOPY_RADIUS = 2;   // the lower leaf layers can fill every corner
 // the v5 island (96 x 96) as v6 sees it: its kinds by its own cells, and the shift into v6 cells (z + dz). Used by the tree scatter and the save migration.
 const FILLS5 = FILLS.map(([[a, b, c, d], k]) => [[a, b, c - 8, d - 8], k]);
 export const V5 = { size: 96, height: 22, dz: 8,
@@ -404,6 +501,8 @@ export const V5 = { size: 96, height: 22, dz: 8,
     for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) { const k = cellKind(x, z), k5 = V5.kind(x, z - 8); if (z < 8 || x > 95 || k !== k5 || (k === 'creek' && topAt(x, z) !== 1)) raw[idx(x, z)] = 1; }
     for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) { if (!raw[idx(x, z)]) continue; for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) if (inB(x + dx, z + dz)) out[idx(x + dx, z + dz)] = 1; }
     return out; } };
+// no canopy over a fishing deck or the Fishy Cat's stall beside it (fishing x v6 merge, 2026-12-11): the check comes after the rolls, so every other tree keeps its cell
+const nearFishDeck = (x, z) => [LAYOUT.jetty.deck, ...LAYOUT.platforms.filter(Boolean).map(p => p.deck)].some(([x0, x1, z0, z1]) => x >= x0 - TREE_CANOPY_RADIUS - 2 && x <= x1 + TREE_CANOPY_RADIUS + 2 && z >= z0 - TREE_CANOPY_RADIUS - 2 && z <= z1 + TREE_CANOPY_RADIUS + 2);
 export function treeCells(seed = 7) {
   const r = mulberry32(seed), out = [], taken = new Set();
   const spawnAt = new Set(LAYOUT.treeSkip.map(([x, z]) => x + ',' + z));
@@ -418,11 +517,13 @@ export function treeCells(seed = 7) {
     if (FILLS.some(([fr]) => inRect(fr, x, z))) continue;   // hand-filled ground takes no random tree and draws nothing, so the rest of the island keeps its trees
     const roll = r(), hgt = 3 + Math.floor(r() * 3);   // always drawn, so the stream does not depend on the rules below
     const k = cellKind(x, z); if (k !== 'land' && k !== 'hill') continue;
-    if (isPath(x, z) || locked(x, z) || inRect(LAYOUT.meadow, x, z) || spawnAt.has(x + ',' + z)) continue;
+    if (isPath(x, z) || locked(x, z) || inRect(LAYOUT.meadow, x, z) || spawnAt.has(x + ',' + z) || nearFishDeck(x, z)) continue;
     const p = inRect(LAYOUT.forest, x, z) ? .5 : k === 'hill' ? .08 : .05;
     if (roll >= p) continue;
     let near = false;
     for (let dz = -1; dz <= 1 && !near; dz++) for (let dx = -1; dx <= 1; dx++) if (taken.has((x + dx) + ',' + (z + dz))) { near = true; break; }
+    if (near) continue;
+    for (let dz = -TREE_CANOPY_RADIUS; dz <= TREE_CANOPY_RADIUS && !near; dz++) for (let dx = -TREE_CANOPY_RADIUS; dx <= TREE_CANOPY_RADIUS; dx++) if (isPath(x + dx, z + dz)) { near = true; break; }
     if (near) continue;
     taken.add(x + ',' + z); out.push([x, z, hgt]);
   }
@@ -434,4 +535,35 @@ export function treeCells(seed = 7) {
     out.push([x, z, hgt]);
   }
   return out;
+}
+
+// the trees of the island: the layout's scatter minus any whose canopy (radius 2) would swallow the Trail Arch
+// (and the construction sites, whose fences and boards would otherwise sit under leaves). Moved here from home-island.js (fix6) so it stays pure.
+const CLEAR = [(([x, z]) => [x - 4, x + 4, z - 4, z + 5])(LAYOUT.rabbitTurtle.arch), ...Object.values(LAYOUT.sites).map(([x0, x1, z0, z1]) => [x0 - 3, x1 + 3, z0 - 3, z1 + 3]), LAYOUT.mine.clear];   /* and the mine's way in (owner 2026-12-16: nothing in front of the gate) */
+export const islandTrees = () => treeCells(7).filter(([x, z]) => !CLEAR.some(r => inRect(r, x, z)));
+// ---- Robobit and TurBot (unlock quest, spec 2026-12-02-coding-robots-design §4) ----
+// Every place is found from the layout's own anchors (arch, Beaver's bridge, the lookout trail, the mole site), so the spots follow a
+// re-drawn island: the robots stand in the rabbit/turtle plot beside the arch; TurBot's three parts lie on dry ground just off a path:
+// its shell on the creek bank by Beaver's bridge, its head at the foot of the north-west hills, its feet beside the mole site.
+const dryFlat = (x, z) => inB(x, z) && !isWater(x, z) && topAt(x, z) > 0 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => !inB(x + dx, z + dz) || Math.abs(topAt(x + dx, z + dz) - topAt(x, z)) <= 1);
+function nearestCell(x0, z0, ok, R = 8) {
+  for (let r = 0; r <= R; r++) { let best = null;
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; const x = x0 + dx, z = z0 + dz;
+      if (ok(x, z) && (!best || Math.hypot(dx, dz) < best[2])) best = [x, z, Math.hypot(dx, dz)]; }
+    if (best) return [best[0], best[1]]; }
+  return [x0, z0];
+}
+const nearWater = (x, z) => [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dz]) => isWater(x + dx, z + dz) && cellKind(x + dx, z + dz) !== 'sea');
+export function robotSpots() {
+  const [ax, az] = LAYOUT.rabbitTurtle.arch, P = LAYOUT.rabbitTurtle.plot, inPlot = (x, z) => inRect(P, x, z) && dryFlat(x, z) && !isPath(x, z);
+  const [bx0, , bz0] = LAYOUT.bridge.approaches[0], L = LAYOUT.rabbitTurtle.ledge, Q = LAYOUT.pond, F = LAYOUT.field.rect;
+  const off = (x, z) => dryFlat(x, z) && !isPath(x, z) && ![...Object.values(LAYOUT.sites), ...LAYOUT.bridge.approaches, LAYOUT.bridge.span, LAYOUT.rabbitTurtle.plot, ...Object.values(LAYOUT.hosts).map(h => [h.plot[0] - 2, h.plot[1] + 2, h.plot[2] - 2, h.plot[3] + 2])].some(r => inRect(r, x, z));   /* 2 cells clear of every islander's plot, so a part never hides in Beaver's workshop */
+  const shade = new Set(); for (const [tx, tz] of islandTrees()) for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) shade.add((tx + dx) + ',' + (tz + dz));   // a foot never hides under a canopy
+  return {
+    robobit: [P[0] + 5, P[2] + 3], turbot: [P[0] + 1, P[2] + 3],   // the tinker yard plan (design/npc-coder/scene/lp-yard-topdown.png): TurBot on B4, Robobit on F4
+    body: nearestCell(bx0, bz0, (x, z) => off(x, z) && nearWater(x, z)),   // easy: by the creek at Beaver's bridge
+    head: [(L[0] + L[1]) >> 1, (L[2] + L[3]) >> 1], high: 'head',             // a challenge: on top of the rock (robot-yard builds it), reached by stacking blocks
+    // the four feet, each alone (owner 2026-12-17): the pond's west bank, the corn field's edge, the south meadow, the creek's east bank
+    ...Object.fromEntries([[Q[0] - 2, Q[2] + 1, nearWater], [F[0] - 3, F[2] + 2], [56, 84], [47, 56, nearWater]].map(([x, z, w], i) => ['leg' + (i + 1), nearestCell(x, z, (a, b) => off(a, b) && !shade.has(a + ',' + b) && (!w || w(a, b)))]))
+  };
 }

@@ -23,4 +23,17 @@
 #tradeP .tfoot{text-align:center;font-weight:700;font-size:15px}
 #tradeP .list > .tbtn{align-self:center;min-width:180px;font-size:17px}
 #tradeP .close{margin-top:2px}
-@media (max-height:480px){#tradeP .talk{min-height:66px}#tradeP .bust{width:56px;height:74px}#tradeP .line{font-size:14px}#tradeP .ic{width:38px;height:38px}#tradeP .trow{padding:4px 8px}}
+/* landscape phones (crop harvest Task 3 fix: the buy list has 4 rows now, the fertiliser always on offer): a compact talk line and a two-column list,
+   so the otter, the tabs, every row and "Back to play" fit with no scrolling at 844x390 and 667x320; notes and the hand-in button span both columns */
+@media (max-height:480px){
+  #tradeP .card{width:min(96vw,720px);padding:8px 14px 10px;gap:6px}
+  #tradeP .talk{min-height:44px;gap:8px}#tradeP .bust{width:40px;height:52px;margin-top:0}
+  #tradeP .line{font-size:13px;line-height:1.3;padding:5px 10px;margin:0 0 3px}#tradeP .line::before{bottom:8px}
+  #tradeP .tab{font-size:15px;padding:4px 0}
+  #tradeP .list{display:grid;grid-template-columns:1fr 1fr;gap:6px}#tradeP .list > :not(.trow){grid-column:1 / -1}
+  #tradeP .trow{padding:4px 8px;gap:8px}#tradeP .ic{width:36px;height:36px}
+  #tradeP .nm b{font-size:15px;line-height:1.15}#tradeP .nm small{font-size:12px}
+  #tradeP .tbtn{font-size:14px;min-width:54px;padding:6px 8px}#tradeP .list > .tbtn{font-size:15px;padding:7px 10px}
+  #tradeP .tfoot{font-size:13px}
+  #tradeP .close{margin-top:0;padding:7px 8px;font-size:15px}
+}

@@ -10,6 +10,7 @@ import { BLOCK } from '../world/voxel.js';
 import { TUNING, gearWeaponDefaults } from '../data/tuning.js';
 import { cards } from '../data/cards.js';
 import { LEVELLED, LEGACY_TIER, levelOf, durAt, slotItem, keepsOnBreak } from './levels.js';
+import { ROD_POWER, FISH, JUNK } from '../rooms/fishing-rules.js';
 
 function cropFood(id, buff){
   return { get heal(){ return TUNING.crops.heal[id]; }, set heal(n){ TUNING.crops.heal[id] = n; }, buff };
@@ -34,6 +35,7 @@ export const ITEMS = {
   seeds_waterspinach: { icon: 'seeds_waterspinach', stack: 64, farm: 'plant', crop: 'waterspinach' },
   seeds_tomato: { icon: 'seeds_tomato', stack: 64, farm: 'plant', crop: 'tomato' },
   seeds_corn: { icon: 'seeds_corn', stack: 64, farm: 'plant', crop: 'corn' },
+  fertiliser: { icon: 'fertiliser', stack: 16, farm: 'fert' },   // special fertiliser (crop harvest Task 3): one sack = one plot for one growing round, a better chance of a giant carrot; sold on the trading boat
   carrot: { icon: 'carrot', food: cropFood('carrot', 'nightEyes'), stack: 32 },
   waterspinach: { icon: 'waterspinach', food: cropFood('waterspinach', 'swim'), stack: 32 },
   tomato: { icon: 'tomato', food: cropFood('tomato', 'guard'), stack: 32 },
@@ -42,6 +44,12 @@ export const ITEMS = {
   straw:   { icon: 'straw', stack: 64 },   // shaken out of the scarecrow in the corn field; craft it into hay bales
   hay:     { place: BLOCK.hay, stack: 64 },   // a hay bale block: build with it, tap it to sit, two side by side make a bed
   rope:    { icon: 'rope', stack: 64 },   // for Uncle Beaver's workshop roof; twisted from leaves
+  battery_small: { icon: 'battery_small', stack: 16 },   // a small toy cell: copper + paste + iron (Zoomy Fox's kart lamps 2026-12-16, the mine lift); recipe in TUNING.mine.battery.small
+  // lights to carry into the mine and set down (owner 2026-12-15); light: true = may be placed even where building is off (the mine)
+  torch:    { place: BLOCK.torch,    light: true, stack: 64 },
+  lantern:  { place: BLOCK.lantern,  light: true, stack: 16 },
+  campfire: { place: BLOCK.campfire, light: true, stack: 8 },
+  candle:   { place: BLOCK.candle,   light: true, stack: 32 },
   plan_beaver: { icon: 'plan', stack: 1, quest: true }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
 };
 // Crafting: what you put in -> what you get. Shown in the craft panel in this order.
@@ -56,6 +64,13 @@ export const RECIPES = [
   { out: 'hoe',     n: 1, need: { planks: 2 } },
   { out: 'can',     n: 1, need: { planks: 2 } },
   { out: 'rope',    n: 2, need: { leaves: 3 } },
+  // lights (recipes approved by the owner 2026-12-15)
+  { out: 'torch',    n: 4, need: { coal_ore: 1, planks: 1 } },
+  { out: 'lantern',  n: 1, need: { iron: 1, torch: 1 } },
+  { out: 'campfire', n: 1, need: { log: 3, coal_ore: 1 } },
+  { out: 'candle',   n: 1, need: { gel: 1, planks: 1 } },
+  // the mine lift's battery (owner 2026-12-17: 1 iron + 1 copper, lasts the day); its cost lives in TUNING.mine.battery.small, shared with Zoomy Fox's battery bench
+  { out: 'battery_small', n: 1, get need(){ return { ...(TUNING.mine.battery?.small || { iron: 1, copper: 1 }) }; } },
   { out: 'hay',     n: 1, get need(){ return { straw: Math.max(1, TUNING.zone.hayStraw | 0) }; } }   /* read when shown (tuning.js loads after this file) */   /* a hay bale from the scarecrow's straw (owner 2026-12-09) */
 ];
 // Swords by material (owner 2026-11-27): one chunky short-sword shape, recoloured per material; better material = harder hit, lasts longer.
@@ -85,6 +100,14 @@ SWORDS.forEach(([mat, id, dmg, dur]) => { ITEMS[id] = { icon: id, kind: 'sword',
 ITEMS.bone_bud_bone = { icon: 'bone_bud_bone', kind: 'mat', stack: 64 };
 // refined materials, made at Uncle Buffy's forge (SPEC 1), and the lucky kernel ore that raises a forge's chance (SPEC 2b)
 for (const id of ['cut_stone', 'ingot_iron', 'ingot_copper', 'ingot_silver', 'ingot_gold', 'cut_diamond', 'ore_lucky_kernel']) ITEMS[id] = { icon: id, kind: 'mat', stack: 64 };
+/* night hunters (owner 2026-12-16): skeletons drop bones; bone meal makes a crop grow one stage; a bone bundle unties into 3 bones */
+ITEMS.bone = { icon: 'bone', kind: 'mat', stack: 64 };
+ITEMS.bone_meal = { icon: 'bone_meal', stack: 64, farm: 'grow' };
+ITEMS.bone_bundle = { icon: 'bone_bundle', kind: 'mat', stack: 64, rare: true };
+RECIPES.push({ out: 'bone_meal', n: 2, need: { bone: 1 } }, { out: 'bone', n: 3, need: { bone_bundle: 1 } });
+// build pieces (night hunters Part 2, owner pick A 2026-12-17): placed like blocks, but a door is 2 tall and doors / gates open with a tap (player.js placePiece / toggle)
+for (const [id, k] of [['door', 'door'], ['window', 'window'], ['fence', 'fence'], ['gate', 'gate']]) ITEMS[id] = { icon: id, piece: k, place: BLOCK[k === 'door' ? 'door_lc0' : k === 'gate' ? 'gate_c0' : k === 'window' ? 'window_0' : 'fence'], stack: 16 };
+RECIPES.splice(RECIPES.findIndex(r => r.out === 'bed') + 1, 0, ...['door', 'window', 'fence', 'gate'].map(id => ({ out: id, get n(){ return TUNING.night[id + 'Get']; }, get need(){ return { planks: TUNING.night[id + 'Planks'] }; } })));
 ITEMS.sword_bone = { icon: 'sword_bone', kind: 'sword', mat: 'bone', keepOnBreak: true, melee: { dmg: gearWeaponDefaults('sword_bone'), reach: 1.5 }, stack: 1, dur: 140, get backBonus(){ return TUNING.items.swordBoneBackBonus; } };
 const boneSwordRecipe = { out: 'sword_bone', n: 1, need: { bone_bud_bone: 6, planks: 1 }, needsCard: 'bonebud' };
 RECIPES.push(boneSwordRecipe);
@@ -109,20 +132,41 @@ for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.k
   const id = 'can_' + mat; ITEMS[id] = { ...can, icon: id, line: 'can', mat, tier, dur }; }
 // Lv0 looks (raw clay, SPEC 5): visual-only ids, never in a bag
 for (const t of ['sword', 'pickaxe', 'axe', 'shovel', 'hoe', 'can']){ const b = ITEMS[t]; ITEMS[t + '_plain'] = { ...b, ...(b.melee && { melee: { ...b.melee } }), icon: t + '_plain', mat: 'plain' }; }
+// Sickles (crop harvest, owner 2026-12-16): one swing cuts a row of corn / water spinach (TUNING.harvest.sickleCells by tier). The line follows the
+// watering can exactly: the bare id 'sickle' is the WOOD sickle (every save gets one), the rest are sickle_<mat>; recipes right after the can tiers.
+const SICKLE_DUR = CAN_DUR, sickleRecipes = []; let canAt = RECIPES.findIndex(r => r.out === 'can') + 1;   /* sickles are not levelled yet: they keep their tier recipes, right after the can */
+for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const tier = Object.keys(MATS).indexOf(mat), id = mat === 'wood' ? 'sickle' : 'sickle_' + mat;
+  ITEMS[id] = { icon: id, tool: 'sickle', line: 'sickle', mat, tier, stack: 1, dur: Math.round(SICKLE_DUR * uses) };
+  const r = { out: id, n: 1, need: mat === 'wood' ? { planks: 3 } : { planks: 2, [mat]: 2 } }; sickleRecipes.push(r); RECIPES.splice(canAt++, 0, r); }
+/* an old admin recipes list (data/game-data.json, published online) was saved before sickles existed: put them back after the can tiers */
+export function restoreSickleRecipes(){ let at = RECIPES.reduce((a, r, i) => ITEMS[r.out]?.line === 'can' ? i + 1 : a, -1); if (at < 0) at = RECIPES.length;
+  for (const r of sickleRecipes){ const i = RECIPES.findIndex(x => x.out === r.out); if (i >= 0){ at = i + 1; continue; } RECIPES.splice(at++, 0, { ...r, need: { ...r.need } }); } }
+// how many cells one swing of this sickle cuts (0 = not a sickle); read at call time, as tuning.js loads after this file
+export const sickleCells = it => it && it.tool === 'sickle' ? Math.max(1, Math.round(TUNING.harvest?.sickleCells?.[it.tier ?? 0] ?? 1)) : 0;
+// Fishing (owner 2026-12-09): rods are crafted wood..diamond (power from ROD_POWER, bites per rod = TUNING.fishing.rodBites x tool-tier uses); bait is bought, never crafted.
+{ let at = RECIPES.findIndex(r => r.out === 'can');
+  for (const [mat, [, uses]] of Object.entries(TOOL_TIERS)){ const id = 'rod_' + mat;
+    ITEMS[id] = { icon: id, kind: 'rod', line: 'rod', mat, tier: Object.keys(MATS).indexOf(mat), power: ROD_POWER[mat], get dur(){ return this._dur ?? Math.round(TUNING.fishing.rodBites * uses); }, set dur(v){ this._dur = v; }, stack: 1 };   /* rodBites x uses unless code sets an explicit override; admin saves leave rods out (tuning.js snapshot/apply), so rodBites stays the one knob */   /* getter: tuning.js imports this file, so TUNING does not exist yet while it loads */
+    RECIPES.splice(at++, 0, { out: id, n: 1, need: mat === 'wood' ? { planks: 2, rope: 1 } : { planks: 1, rope: 1, [mat]: 2 } }); } }
+for (const { id } of FISH) ITEMS['fish_' + id] = { icon: 'fish_' + id, fish: id, stack: 16 };
+for (const { id } of JUNK) ITEMS['junk_' + id] = { icon: 'junk_' + id, junk: id, kind: 'junk', stack: 16 };   /* odd finds (2026-12-10): only sold to the Fishy Cat, 1 coin each */
+for (const k of ['worm', 'shrimp', 'glow']) ITEMS['bait_' + k] = { icon: 'bait_' + k, bait: k, stack: 32 };
 export const ALIAS = { can_wood: 'can', corn_seeds: 'seeds_corn' };   // ids that were renamed: saves made 2026-12-05..08 hold can_wood, which is now 'can'; the web island v6 build (2026-12-09) gave corn_seeds, merged into seeds_corn 2026-12-10
-export const toolTier = it => (it && (it.tool || it.kind === 'sword') && it.mat) || 'wood';   // material of a held tool or sword; anything else counts as wood
+// Watering-can water (owner 2026-12-16): how many pours a full can of this tier holds (0 = not a can); read at call time, as tuning.js loads after this file
+export const canCap = it => it && it.line === 'can' ? Math.max(1, Math.round(TUNING.can['cap' + it.mat[0].toUpperCase() + it.mat.slice(1)] ?? 5)) : 0;
+export const toolTier = it => (it && (it.tool || it.kind === 'sword' || it.kind === 'rod') && it.mat) || 'wood';   // material of a held tool, sword or rod; anything else counts as wood
 for (const [id, it] of Object.entries(ITEMS)){ it.id = id; if (it.place !== undefined) it.icon = 'block'; }
 export const HOTBAR = 8, BAG = 22;   // 8 shortcut slots (owner 2026-11-27); 30 slots in all, so older saves still fit
 
 export class Inventory {
   constructor(bus, start = []){
     this.bus = bus; this.slots = Array(HOTBAR + BAG).fill(null); this.sel = 0;
-    if (Array.isArray(start)) start.forEach((s, i) => { if (s && ALIAS[s.id]) s = { ...s, id: ALIAS[s.id] }; if (s && ITEMS[s.id]) this.slots[i] = this.fresh(s.id, s.n, levelOf(s), s.d, s.pity); });
+    if (Array.isArray(start)) start.forEach((s, i) => { if (s && ALIAS[s.id]) s = { ...s, id: ALIAS[s.id] }; if (s && ITEMS[s.id]) this.slots[i] = this.fresh(s.id, s.n, levelOf(s), s.d, s.pity, s.w); });
     else for (const [id, v] of Object.entries(start || {})) v && typeof v === 'object' ? this.add(id, v.n || 1, true, v.lv || 0) : this.add(id, v, true);   /* starter kits may give a level: { pickaxe: { n: 1, lv: 2 } } */
   }
   // a slot as saved: { id, n, d? (uses left), lv? (0 left out), pity? (forge misses by target level) }
-  fresh(id, n, lv = 0, d, pity){ const dur = LEVELLED.has(id) ? durAt(id, lv) : ITEMS[id].dur, s = { id, n };
-    if (dur) s.d = d ?? dur; if (lv) s.lv = lv; if (pity && Object.keys(pity).length) s.pity = { ...pity }; return s; }
+  fresh(id, n, lv = 0, d, pity, w){ const dur = LEVELLED.has(id) ? durAt(id, lv) : ITEMS[id].dur, s = { id, n }, cap = canCap(slotItem({ id, lv }));
+    if (dur) s.d = d ?? dur; if (cap) s.w = Math.min(cap, w ?? cap);   /* a can's water: full when new or when a save has none */ if (lv) s.lv = lv; if (pity && Object.keys(pity).length) s.pity = { ...pity }; return s; }
   get item(){ return slotItem(this.slots[this.sel]); }
   itemAt(i){ return slotItem(this.slots[i]); }
   count(id){ return this.slots.reduce((a, s) => a + (s && s.id === id ? s.n : 0), 0); }
@@ -146,5 +190,9 @@ export class Inventory {
   remove(id, n){ for (let i = this.slots.length - 1; i >= 0 && n; i--){ const s = this.slots[i]; if (s && s.id === id){ const k = Math.min(n, s.n); s.n -= k; n -= k; if (!s.n) this.slots[i] = null; } } }
   canCraft(r){ return (!r.needsCard || cards.has(r.needsCard)) && Object.entries(r.need).every(([id, n]) => this.count(id) >= n); }
   craft(r){ if (!this.canCraft(r)) return false; for (const [id, n] of Object.entries(r.need)) this.remove(id, n); this.add(r.out, r.n); return true; }   /* always Lv0 */
-  save(){ return this.slots.map(s => s && this.fresh(s.id, s.n, levelOf(s), s.d, s.pity)); }
+  save(){ return this.slots.map(s => s && this.fresh(s.id, s.n, levelOf(s), s.d, s.pity, s.w)); }
+  // the held can's water: pour uses n (never more than is left, returns how much), refill fills it (owner 2026-12-16)
+  water(i = this.sel){ const s = this.slots[i], it = s && slotItem(s), cap = canCap(it); return cap ? { w: s.w ?? cap, cap } : null; }
+  pour(n = 1){ const s = this.slots[this.sel], c = this.water(); if (!c) return 0; const k = Math.max(0, Math.min(n, c.w)); s.w = c.w - k; if (k) this.bus.emit('inv', { water: true, slot: this.sel }); return k; }
+  refill(){ const s = this.slots[this.sel], c = this.water(); if (!c) return false; s.w = c.cap; this.bus.emit('inv', { water: true, refill: true, slot: this.sel }); return true; }
 }

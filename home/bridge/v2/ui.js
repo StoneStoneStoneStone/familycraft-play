@@ -21,37 +21,38 @@
 // Drawn icons only (GPT cut-outs + inline SVG), no emoji. Labels are 16 css px or more.
 import { addStyle as addChipStyle, BAND_LABEL } from '/engine/rooms/quest/band-chip.js';
 import { tileBadge, ALBUM, ALBUM_LOCKED, objectiveText } from './page-logic.js';
+import { LOOK6 } from './look6.js';
 
 const ART = (n) => new URL(`../../art/bridgelab/cut/${n}.png`, import.meta.url).href;
 const V3 = (n) => new URL(`../../art/bridge-v3/${n}.webp`, import.meta.url).href;
 
-const JOB_PIC = (n) => new URL(`../../art/card-v5/job-${n}.webp`, import.meta.url).href;
+const JOB_PIC = (n) => new URL(`../../art/${LOOK6 ? 'card-v6' : 'card-v5'}/job-${n}.webp`, import.meta.url).href;
 const STAR_PIC = (n) => new URL(`../../art/stars-v5/star-${n}.webp`, import.meta.url).href;
 const OAK_TILE = new URL('../../art/ui-wood/oak-tile.webp', import.meta.url).href;
 
 const WORDS = {
   th: { job: 'งานที่', daily: 'งานประจำวัน', gap: 'กว้าง', cells: 'ช่อง', budget: 'งบ', coins: 'เหรียญ', start: 'เริ่มสร้าง', inbag: 'ของในถุง', retry: 'ลองอีกที!', replay: 'เล่นอีกครั้ง', g1: 'ถึงเส้นชัย', gBlocks: 'บล็อก', left: 'เหลือ',
     straw: 'ฟาง', wood: 'ไม้', stone: 'หิน', plank: 'คานยาว', rampS: 'ทางลาดชัน', rampL: 'ทางลาดยาว', rope: 'เชือก', eraser: 'ยางลบ: แตะบล็อกเพื่อเก็บคืน', eraserB: 'ยางลบ: แตะบล็อกเพื่อรับเหรียญคืน',
-    hammer: 'เสร็จแล้ว', lever: 'ทดสอบ', edit: 'แก้ไข', again: 'สร้างใหม่', hint: 'คำใบ้', undo: 'ย้อนกลับ', mute: 'ปิดเสียงลุงบีเวอร์', back: 'กลับ',
+    hammer: 'ตอกให้แน่น', lever: 'ทดสอบ', edit: 'แก้ไข', again: 'แก้สะพาน', hint: 'คำใบ้', undo: 'ย้อนกลับ', mute: 'ปิดเสียงลุงบีเวอร์', back: 'กลับ',
     next: 'งานต่อไป', island: 'กลับเกาะ', pass: 'ผ่านแล้ว!', wage: 'ค่าแรง', welldone: 'เก่งมาก!', ok: 'ลองเลย',
     chip: 'เลือกช่วงอายุ', age: 'อายุ', turn: 'หมุนจอเป็นแนวนอน', turnSub: 'เกมนี้เล่นแนวนอน จะเห็นสะพานได้กว้างกว่า',
     bag: 'บล็อกในถุง', mystery: 'บอลปริศนา', mysterySub: 'อาจเป็นลูกไหนก็ได้', boat: 'เรือเป็ดต้องลอดได้', rock: 'ก้อนหินในลำธาร', newItem: 'ของใหม่!',
     ball_beach: 'บอลชายหาด', ball_marble: 'ลูกแก้ว', ball_wood: 'บอลไม้', ball_stone: 'บอลหิน', ball_iron: 'บอลเหล็ก',
     r_bag: 'บล็อกหมดถุงแล้ว', r_stock: 'หมดแล้ว', r_budget: 'เหรียญไม่พอ', r_welded: 'กด แก้ไข ก่อนนะ', r_air: 'ทางลาดต้องมีที่วางใต้ปลายต่ำ', r_empty: 'วางบล็อกก่อนนะ', r_blocked: 'วางตรงนี้ไม่ได้',
-    r_loose: 'บล็อกที่มี ! ลอยอยู่ จะร่วงลงน้ำ', r_again: 'กด สร้างใหม่ ก่อนนะ', flip: 'แตะอีกครั้งเพื่อกลับด้าน', r_erase: 'แตะบล็อกที่วางแล้วเพื่อเก็บคืนถุง', r_tap2: 'แตะอีกครั้งเพื่อเก็บคืน', r_tap2B: 'แตะอีกครั้งเพื่อรับเหรียญคืน', r_eraseB: 'แตะบล็อกเพื่อรับเหรียญคืน', r_undo: 'ยังไม่มีอะไรให้ย้อน',
+    r_loose: 'บล็อกที่มี ! ลอยอยู่ จะร่วงลงน้ำ', r_again: 'กด แก้สะพาน ก่อนนะ', flip: 'แตะอีกครั้งเพื่อกลับด้าน', r_erase: 'แตะบล็อกที่วางแล้วเพื่อเก็บคืนถุง', r_tap2: 'แตะอีกครั้งเพื่อเก็บคืน', r_tap2B: 'แตะอีกครั้งเพื่อรับเหรียญคืน', r_eraseB: 'แตะบล็อกเพื่อรับเหรียญคืน', r_undo: 'ยังไม่มีอะไรให้ย้อน',
     goals: 'เป้าหมายดาว', stars: 'ดาว', album: 'สมุดสติกเกอร์', close: 'ปิด', found: 'เจอแล้ว', notyet: 'ยังไม่เจอ', later: 'เร็ว ๆ นี้', sticker: 'ได้สติกเกอร์ใหม่!',
     got: 'ได้', missed: 'ยังไม่ได้', capped: 'ดาวดวงที่ 3 รอรอบหน้า',
     tip_stone: 'แข็งกว่าไม้ รับบอลหนักได้', tip_rampS: 'ขึ้นฝั่งที่สูงกว่า', tip_rampL: 'ลาดยาว 2 ช่อง ขึ้นง่ายกว่า', tip_plank: 'ยาว 2 ช่องในชิ้นเดียว', tip_rope: 'ถูกมาก แต่ต้องผูกสองฝั่ง',
     c_snail: 'หอยทาก', c_frog: 'กบ', c_dragonfly: 'แมลงปอ' },
   en: { job: 'Job', daily: 'Daily job', gap: 'Gap', cells: 'cells', budget: 'Budget', coins: 'coins', start: 'Start building', inbag: 'In the bag', retry: 'Try again!', replay: 'Play again', g1: 'Reach the goal', gBlocks: 'blocks', left: 'left',
     straw: 'Straw', wood: 'Wood', stone: 'Stone', plank: 'Plank', rampS: 'Steep ramp', rampL: 'Long ramp', rope: 'Rope', eraser: 'Eraser: tap a block to take it back', eraserB: 'Eraser: tap a block to get its coins back',
-    hammer: 'Done', lever: 'Test', edit: 'Edit', again: 'Rebuild', hint: 'Hint', undo: 'Undo', mute: 'Mute Uncle Beaver', back: 'Back',
+    hammer: 'Hammer tight', lever: 'Test', edit: 'Edit', again: 'Fix bridge', hint: 'Hint', undo: 'Undo', mute: 'Mute Uncle Beaver', back: 'Back',
     next: 'Next job', island: 'Back to island', pass: 'It held!', wage: 'Pay', welldone: 'Well done!', ok: 'Try it',
     chip: 'Choose age band', age: 'age', turn: 'Turn your phone sideways', turnSub: 'This game plays in landscape so you can see the whole bridge',
     bag: 'Blocks in the bag', mystery: 'Mystery ball', mysterySub: 'It could be any of these', boat: 'The duck boat must pass', rock: 'Creek rock', newItem: 'New!',
     ball_beach: 'Beach ball', ball_marble: 'Marble', ball_wood: 'Wood ball', ball_stone: 'Stone ball', ball_iron: 'Iron ball',
     r_bag: 'The bag is empty', r_stock: 'none left', r_budget: 'Not enough coins', r_welded: 'Press Edit first', r_air: 'A ramp needs something under its low end', r_empty: 'Place some blocks first', r_blocked: "Can't go here",
-    r_loose: 'Blocks with ! are loose and will fall', r_again: 'Press Rebuild first', flip: 'Tap again to flip it', r_erase: 'Tap a placed block to put it back in the bag', r_tap2: 'Tap again to take it back', r_tap2B: 'Tap again to get its coins back', r_eraseB: 'Tap a block to get its coins back', r_undo: 'Nothing to undo yet',
+    r_loose: 'Blocks with ! are loose and will fall', r_again: 'Press Fix bridge first', flip: 'Tap again to flip it', r_erase: 'Tap a placed block to put it back in the bag', r_tap2: 'Tap again to take it back', r_tap2B: 'Tap again to get its coins back', r_eraseB: 'Tap a block to get its coins back', r_undo: 'Nothing to undo yet',
     goals: 'Star goals', stars: 'stars', album: 'Sticker album', close: 'Close', found: 'Found', notyet: 'Not found yet', later: 'Coming soon', sticker: 'New sticker!',
     got: 'Got it', missed: 'Not yet', capped: 'Star 3 next time',
     tip_stone: 'Stronger than wood, holds heavy balls', tip_rampS: 'Climbs onto a higher bank', tip_rampL: '2 cells long, a gentler climb', tip_plank: '2 cells in one piece', tip_rope: 'Very cheap, but tie both ends',
@@ -308,6 +309,22 @@ const V5_CSS = `
 #bui .btile.er{border-color:var(--oakD)}
 #bui #bHammer{border-color:var(--oakD);background:linear-gradient(#D8ECA1,#A9D77E 58%,#6BAF5D);box-shadow:inset 0 3px 0 rgba(243,255,208,.8),inset 0 -5px 0 rgba(40,90,35,.3),0 6px 0 #3F7F3A,0 9px 0 #3A1F08,0 12px 16px rgba(40,20,5,.28)}
 #bui #bEdit{background:var(--oak);border-color:var(--oakD)}
+#bui #bSide{width:auto;align-items:flex-end}
+#bui #bSide .row2{align-self:flex-end}
+#bui .bbig{width:auto;min-width:calc(var(--side) * 1.75);height:calc(var(--big) - 4px);flex-direction:row;justify-content:flex-start;gap:8px;padding:0 16px 0 7px;border-radius:16px;border:3px solid #3A1F08}
+#bui .bbig svg{box-sizing:border-box;flex:none;width:calc(var(--big) - 20px);height:calc(var(--big) - 20px);padding:4px;background:#FFF8EC;border:2.5px solid #3A1F08;border-radius:12px}
+#bui .bbig span{font:700 clamp(17px,2.4vh,22px)/1 var(--fc-font-head);color:#3A1F08;text-shadow:none}
+#bui #bHammer,#bui #bLever,#bui #bAgain{background:linear-gradient(#FFDA72,#FFC94D 55%,#F2AE25);box-shadow:inset 0 3px 0 rgba(255,246,200,.9),inset 0 -5px 0 rgba(150,90,0,.3),0 6px 0 #C77B09,0 9px 0 #3A1F08,0 12px 16px rgba(40,20,5,.28)}
+#bui #bEdit{height:calc(var(--big) - 16px);min-width:calc(var(--side) * 1.35);background:linear-gradient(#FFF8EC,#F5E6D3);border-color:#3A1F08;box-shadow:inset 0 3px 0 #fff,inset 0 -4px 0 rgba(145,71,27,.15),0 4px 0 #B57A4E,0 6px 0 #3A1F08,0 8px 10px rgba(40,20,5,.22)}
+#bui #bEdit svg{width:calc(var(--big) - 34px);height:calc(var(--big) - 34px);padding:2px;background:none;border:0}
+#bui #bEdit span{font-size:clamp(16px,2.1vh,19px)}
+#bui .bbig:active{transform:translateY(5px);box-shadow:inset 0 3px 0 rgba(0,0,0,.1),0 1px 0 #C77B09,0 3px 0 #3A1F08!important;transition:transform 70ms}
+#bui .bbig.go{animation:bGo 1s ease-in-out 2;transform-origin:100% 100%}
+@media (max-height:470px){#bui .bbig{min-width:0;width:calc(var(--side) + 18px);height:calc(var(--big) + 4px);flex-direction:column;justify-content:center;gap:2px;padding:3px 2px}#bui .bbig svg{width:calc(var(--big) - 32px);height:calc(var(--big) - 32px);padding:2px;border-radius:9px}#bui .bbig span{font-size:16px}#bui #bEdit{min-width:0;height:calc(var(--big) - 6px)}#bui #bEdit svg{width:22px;height:22px}}
+#bui .bmodal.bask .bcard{max-width:min(520px,calc(100vw - 40px));text-align:center}
+#bui .askp{display:flex;align-items:center;gap:8px;justify-content:center;margin:6px 4px 14px;font:600 18px/1.35 var(--fc-font-body)}
+#bui #bStars .ss b .par{opacity:.6}
+#bui .askrow{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 #bui .bmodal.bintro{z-index:27}
 #bui .bcard.bwo,#bui .bcard.bboard{border:3px solid var(--oakD);border-image:none;border-radius:24px;
  background:var(--oak);box-shadow:inset 0 3px 0 #ffe0adbf,inset 0 -4px 0 #3a1f0852,0 5px 0 #6e3f17}
@@ -395,19 +412,81 @@ body:has(#bui .bmodal) .c-ghost-hand{display:none}
 #bui #bToast{border:3px solid var(--oakD);background:var(--paperC) url("${KIT('paper-tile')}") 0 0/256px repeat;box-shadow:var(--ring)}
 `;
 
+
+// v6 look (default since 2026-12-15; ?look=v5 for the old one): GPT-drawn oak + cream kit, art/ui-v6 (cut from art/scene-v6/ui-wood*.png). Thai labels stay live text.
+const UI6 = (n) => new URL(`../../art/ui-v6/${n}.webp`, import.meta.url).href;
+const V6_CSS = `
+#bui #bBack,#bui #bMute,#bui #bHint,#bui #bUndo,#bui #bUndo.dis,#bui #bMute.off{border:0;border-radius:50%;box-shadow:none;background:center/contain no-repeat;filter:drop-shadow(0 3px 2px rgba(40,20,5,.3))}
+#bui #bBack{background-image:url("${UI6('r-exit')}")}#bui #bBack img,#bui #bMute svg,#bui #bHint svg,#bui #bUndo img{display:none}
+#bui #bMute{background-image:url("${UI6('r-sound')}")}#bui #bMute.off{background-image:url("${UI6('r-mute')}")}
+#bui #bHint{background-image:url("${UI6('r-hint')}")}#bui #bUndo{background-image:url("${UI6('r-undo')}")}
+#bui #bUndo.dis{filter:grayscale(.75) opacity(.6)}
+#bui #bBack:active,#bui #bMute:active,#bui #bHint:active,#bui #bUndo:active{transform:translateY(3px) scale(.97)}
+#bui #bHammer,#bui #bLever,#bui #bAgain,#bui #bEdit{border:0;border-radius:0;box-shadow:none!important;background:center/100% 100% no-repeat;
+ height:var(--big);width:calc(var(--big) * 3.29);min-width:0;padding:0 6% 3% calc(var(--big) * 1.02);justify-content:center;filter:drop-shadow(0 4px 3px rgba(40,20,5,.3))}
+#bui #bHammer{background-image:url("${UI6('big-hammer')}")}#bui #bLever{background-image:url("${UI6('big-lever')}")}
+#bui #bAgain{background-image:url("${UI6('big-again')}")}#bui #bEdit{background-image:url("${UI6('big-edit')}");height:calc(var(--big) * .8);width:calc(var(--big) * .8 * 3.29);padding-left:calc(var(--big) * .82)}
+#bui #bHammer svg,#bui #bLever svg,#bui #bAgain svg,#bui #bEdit svg{display:none}
+#bui #bHammer span,#bui #bLever span,#bui #bAgain span,#bui #bEdit span{font:800 clamp(17px,2.5vh,23px)/1 var(--fc-font-head);color:#4A2A0E;text-shadow:0 1px 0 rgba(255,246,200,.8)}
+#bui #bEdit span{font-size:clamp(15px,2.1vh,19px)}
+#bui .bbig:active{transform:translateY(4px);box-shadow:none!important}
+@media (max-height:470px){#bui #bHammer,#bui #bLever,#bui #bAgain{width:calc(var(--big) * 3.29);height:var(--big);flex-direction:row;padding:0 6% 6% calc(var(--big) * 1.02)}#bui #bEdit{flex-direction:row;padding:0 6% 6% calc(var(--big) * .82)}}
+#bui #bGoggles,#bui .bisl,#bui .balb{border:0;border-radius:50%;box-shadow:none;background:center/contain no-repeat;filter:drop-shadow(0 3px 2px rgba(40,20,5,.3))}
+#bui #bGoggles{background-image:url("${UI6('r-goggles')}")}#bui .bisl{background-image:url("${UI6('r-island')}")}#bui .balb{background-image:url("${UI6('r-book')}")}
+#bui #bGoggles svg,#bui .bisl svg,#bui .balb svg{display:none}
+#bui #bJob,#bui #bCount,#bui #bStars,#bui #bTray::before{border-color:#7A4520;box-shadow:inset 0 2px 0 rgba(255,224,173,.85),inset 0 -3px 0 rgba(90,52,20,.3),0 4px 0 #8A4E1E,0 7px 8px rgba(40,20,5,.28)}
+#bui #fcqChip.bchip{border:0;border-radius:0;box-shadow:none;background:center/100% 100% no-repeat url("${UI6('plate-s')}");padding:0 30px;min-width:calc(var(--bh) * 2.6);justify-content:center;filter:drop-shadow(0 3px 2px rgba(40,20,5,.3))}
+@media (max-width:700px){#bui #fcqChip.bchip{padding:0 22px;min-width:calc(var(--bh) * 2.3)}}
+#bui .btile,#bui .btile.er{border:0;border-radius:0;box-shadow:none;background:center/100% 100% no-repeat url("${UI6('slot')}");filter:drop-shadow(0 3px 2px rgba(40,20,5,.28))}
+#bui .btile.on{border:0;box-shadow:none;background-image:url("${UI6('slot-on')}");filter:drop-shadow(0 6px 6px rgba(200,140,10,.45))}
+#bui .btile .pic{transform:scale(.86)}#bui .btile .pic.flip{transform:scale(-.86,.86)}
+#bui .bshelf .bround.bisl,#bui .bshelf .bround.balb{flex:0 0 auto;width:56px;height:56px;border:0;box-shadow:none;background:center/contain no-repeat;filter:drop-shadow(0 3px 2px rgba(40,20,5,.3))}
+#bui .bshelf .bround.bisl{background-image:url("${UI6('r-island')}")}#bui .bshelf .bround.balb{background-image:url("${UI6('r-book')}")}
+#bui .bshelf .bround:active{transform:translateY(3px) scale(.97)}
+#bui #bHammer,#bui #bLever,#bui #bAgain{padding:0 4.5% 3% calc(var(--big) * .98)}#bui #bEdit{padding:0 4.5% 3% calc(var(--big) * .78)}
+#bui #bHammer span,#bui #bLever span,#bui #bAgain span{font-size:calc(var(--big) * .4);letter-spacing:-.01em;width:100%;text-align:center}
+#bui #bEdit span{font-size:calc(var(--big) * .34);width:100%;text-align:center}
+#bui.ben #bHammer span,#bui.ben #bAgain span{font-size:calc(var(--big) * .3);white-space:nowrap}
+#bui .bmodal .bgo[class*=" b6"]{--h6:clamp(46px,8.4vh,70px);position:relative;flex:0 0 auto;box-sizing:border-box;height:var(--h6);min-height:0;width:auto;min-width:calc(var(--h6) * 3.27);
+ background:none;box-shadow:none;border-radius:0;border-style:solid;border-color:transparent;border-width:0 calc(var(--h6) * .3) 0 calc(var(--h6) * 1.01);
+ border-image:url("${UI6('big-blank')}") 0 9% 0 31% fill / 0 calc(var(--h6) * .3) 0 calc(var(--h6) * 1.01) / 0 stretch;
+ padding:calc(var(--h6) * .07) calc(var(--h6) * .12) 0 0;justify-content:center;
+ font:800 calc(var(--h6) * .42)/1 var(--fc-font-head)!important;white-space:nowrap;color:#4A2A0E;filter:drop-shadow(0 3px 2px rgba(40,20,5,.3))}
+#bui.ben .bmodal .bgo[class*=" b6"]{font-size:calc(var(--h6) * .36)!important}
+#bui .bmodal .bgo[class*=" b6"] svg{display:none}#bui .bmodal .bgo[class*=" b6"] span{width:100%;text-align:center}
+#bui .bmodal .bgo[class*=" b6"]::before{content:'';position:absolute;left:calc(var(--h6) * -.91);top:calc(var(--h6) * .09);width:calc(var(--h6) * .76);height:calc(var(--h6) * .76);background:center/contain no-repeat}
+#bui .bmodal .bgo.b6play::before{background-image:url("${UI6('r-play')}")}#bui .bmodal .bgo.b6hint::before{background-image:url("${UI6('r-hint')}")}
+#bui .bmodal .bgo.b6pen{border-image-source:url("${UI6('big-edit')}");font-size:calc(var(--h6) * .36)!important}#bui .bmodal .bgo.b6pen::before{content:none}
+#bui .bmodal .bgo.b6plain{min-width:calc(var(--h6) * 2.6);border-width:0 calc(var(--h6) * .5);border-image:url("${UI6('banner')}") 0 18% fill / 0 calc(var(--h6) * .5) / 0 stretch;padding:calc(var(--h6) * .07) 0 0}
+#bui .bmodal .bgo.b6plain::before{content:none}
+#bui .bmodal .bgo[class*=" b6"]:active{transform:translateY(3px)}
+#bui .bboard .retry{background:linear-gradient(#FFDD6E,#F6B92E);border:2px solid #7A4520;color:#4A2A0E;box-shadow:0 3px 0 #7A4520}
+#bui .bshelf .bgo,#bui .bshelf .bgo.bcream{position:relative;flex:0 0 auto;height:56px;width:calc(56px * 3.27);border:0;border-image:none;background:center/100% 100% no-repeat url("${UI6('big-blank')}");
+ padding:0 5% 3% 54px;justify-content:center;filter:drop-shadow(0 3px 2px rgba(40,20,5,.3))}
+#bui .bshelf .bgo.breplay{background-image:url("${UI6('big-blank-cream')}");padding-left:60px}
+#bui .bshelf .bgo.breplay::before{content:'';position:absolute;left:0;top:0;width:56px;height:56px;background:0 0/calc(56px * 3.27) 56px no-repeat url("${UI6('big-again')}");clip-path:circle(24px at 27px 27px)}
+#bui .bshelf .bgo svg{display:none}
+#bui .bshelf .bgo:not(.breplay)::before{content:'';position:absolute;left:6px;top:5px;width:42px;height:42px;background:center/contain no-repeat url("${UI6('r-next')}")}
+#bui .bshelf .bgo span{font:800 22px/1 var(--fc-font-head);color:#4A2A0E;width:100%;text-align:center}
+#bui .bshelf .bgo:active{transform:translateY(3px)}
+`;
+
 export function createUI(root, o) {
   const C = o.band === 'c', en = o.lang === 'en';
   beamTray = C;
   const L0 = WORDS[o.lang] || WORDS.th, A = o.band === 'a', L = A ? L0 : { ...L0, eraser: L0.eraserB, r_erase: L0.r_eraseB, r_tap2: L0.r_tap2B }, job = o.job, goals = o.goals || [];
   if (C) Object.assign(L, en ? { road: 'Road plank', wood: 'Wood beam', iron: 'Iron beam', eraser: 'Remove selected beam', rope: 'Rope' } :
     { road: 'แผ่นถนน', wood: 'คานไม้', iron: 'คานเหล็ก', eraser: 'ลบคานที่เลือก', rope: 'เชือก' });
-  if (!document.getElementById('bui2Style')) { const s = document.createElement('style'); s.id = 'bui2Style'; s.textContent = CSS + V5_CSS; document.head.appendChild(s); }
+  if (!document.getElementById('bui2Style')) { const s = document.createElement('style'); s.id = 'bui2Style'; s.textContent = CSS + V5_CSS + (LOOK6 ? V6_CSS : ''); document.head.appendChild(s); }
   addChipStyle();
-  root.id = 'bui'; root.className = A ? 'band-a' : C ? 'band-c band-b' : 'band-b'; root.innerHTML = '';
+  root.id = 'bui'; root.className = (A ? 'band-a' : C ? 'band-c band-b' : 'band-b') + (en ? ' ben' : ''); root.innerHTML = '';
   const sound = name => o.sound?.(name);
   root.addEventListener('click', e => {
     const button = e.target.closest('button');
-    if (button && !button.disabled) sound('ui-pop');
+    if (!button || button.disabled) return;
+    if (button.id === 'bHint') sound('hint-pip');
+    else if (button.closest('#bTray')) sound('ui-tick');
+    else if (!button.dataset.quiet) sound('ui-tap');
   }, true);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const button = (id, cls, html, label, fn) => { const b = el('button', cls, html); b.type = 'button'; if (id) b.id = id; b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; };
@@ -435,11 +514,14 @@ export function createUI(root, o) {
     stars.innerHTML = goals.map((g, i) => {
       const got = starState.got ? !!starState.got[i] : 'todo';
       const cls = 'ss' + (got === true ? ' got' : got === false ? ' miss' : '') + (i === 1 && starState.over ? ' over' : '') + (i === 2 && starState.capped ? ' capped' : '');
-      return `<span class="${cls}" data-star="${g.star}"><i class="st">${icon('star', got)}</i>${goalPic(g.icon)}${i === 1 ? `<b>${parText(g)}</b>` : ''}</span>`;
+      return `<span class="${cls}" data-star="${g.star}"><i class="st">${icon('star', got)}</i>${goalPic(g.icon)}${i === 1 ? (starState.used != null && g.n != null ? `<b>${starState.used}<span class="par">/${g.n}</span></b>` : `<b>${parText(g)}</b>`) : ''}</span>`;
     }).join('');
     stars.setAttribute('aria-label', L.goals + ': ' + goals.map(g => goalText(g)).join(' · '));
   }
   paintStars();
+  // Tap the goals strip: Beaver's paper reads every goal out in words.
+  stars.style.pointerEvents = 'auto';
+  stars.addEventListener('click', () => say(goals.map((g, i) => `${i + 1}. ${goalText(g)}`).join('  '), 5200));
   let muted = !!o.muted;
   const mute = button('bMute', 'bbtn', '', L.mute, () => { muted = !muted; paintMute(); call('onMute', muted); });
   const paintMute = () => { mute.innerHTML = muted ? icon('soundOff') : icon('sound'); mute.classList.toggle('off', muted); mute.setAttribute('aria-pressed', String(muted)); };
@@ -461,7 +543,19 @@ export function createUI(root, o) {
       });
       menu.appendChild(it);
     }
+    // Grown-up setting: music and sound effects on/off (the round HUD button mutes only Beaver's voice).
+    let fxOff = false;
+    try { fxOff = localStorage.getItem('fc-bridge-sfx-off') === '1'; } catch (e) {}
+    const en = o.lang === 'en';
+    const fx = button(null, 'fcq' + (fxOff ? '' : ' on'), `${fxOff ? (en ? 'Music + sounds: off' : 'เพลงและเสียง: ปิด') : (en ? 'Music + sounds: on' : 'เพลงและเสียง: เปิด')}`, en ? 'Music and sounds' : 'เพลงและเสียง', () => {
+      closeMenu();
+      try { localStorage.setItem('fc-bridge-sfx-off', fxOff ? '0' : '1'); } catch (e) {}
+      if (fxOff) call('onSfx', false), setTimeout(() => sound('ui-switch'), 60); else { sound('ui-switch'); setTimeout(() => call('onSfx', true), 160); }
+    });
+    fx.dataset.quiet = '1';
+    menu.appendChild(fx);
     root.append(shade, menu);
+    sound('ui-open');
     const r = chip.getBoundingClientRect();
     menu.style.top = (r.bottom + 8) + 'px'; menu.style.left = Math.max(6, Math.min(innerWidth - menu.offsetWidth - 6, r.right - menu.offsetWidth)) + 'px';
   }
@@ -553,7 +647,7 @@ export function createUI(root, o) {
   }
   // a taken-back block flies from its cell (client x, y) into the bag / coin counter, which bumps
   function popBack(x, y, m) {
-    sound('dig-wood');
+    sound('take-back');
     const f = el('div', 'bfly'); f.style.backgroundImage = `url('${matSrc(m)}')`; f.style.left = x + 'px'; f.style.top = y + 'px';
     root.appendChild(f);
     const c = counter.getBoundingClientRect(), tx = c.left + 24 - x, ty = c.top + c.height / 2 - y;
@@ -573,9 +667,13 @@ export function createUI(root, o) {
     const m = el('div', 'bmodal'), pair = el('div', 'bpair'), c = el('div', 'bcard');
     pair.appendChild(c); m.appendChild(pair); return { m, c };
   }
+  // Everything behind an open card is inert, so Tab or a stray tap cannot reach the board underneath.
   function openCard(card) {
+    for (const n of root.children) if (n !== card && n.classList?.contains('bmodal')) n.inert = true;
+    const watch = new MutationObserver(() => { if (!card.isConnected) { watch.disconnect(); for (const n of root.children) if (n.classList?.contains('bmodal')) n.inert = false; } });
+    watch.observe(root, { childList: true });
     root.appendChild(card);
-    sound('ui-pop');
+    sound('page');
   }
   const albumBtn = () => button(null, 'bbtn bround balb', icon('book'), L.album, () => showAlbum());
   function stepStars(count, got = true) {
@@ -599,8 +697,20 @@ export function createUI(root, o) {
     const plate = o.daily ? L.daily : `${L.job} ${o.jobNo}`;
     c.innerHTML = `<span class="bplate">${plate}</span><div class="bnote"><h2 class="bobj">${objectiveText(job, ballShown, o.lang)}</h2>
       <div class="bjobpic"><img src="${JOB_PIC(picture)}" alt="" width="900" height="400"></div>${goalRow()}</div>`;
-    c.appendChild(button(null, 'bgo', L.start, L.start, () => { m.remove(); done && done(); }));
+    c.appendChild(button(null, 'bgo b6play', L.start, L.start, () => { m.remove(); done && done(); }));
     openCard(m);
+  }
+  // Before the answer sketch: say plainly that it turns star 3 off, and let the child choose.
+  function confirmSketch(yes) {
+    const { m, c } = modal();
+    m.classList.add('bask');
+    const en = o.lang === 'en';
+    c.innerHTML = `<div class="newh">${en ? 'Show the answer picture?' : 'ดูภาพเฉลยไหม?'}</div><p class="askp">${stepStars(1, false)}${en ? 'You can still pass, but star 3 will be off for this job.' : 'ยังผ่านด่านได้ แต่ดาวดวงที่ 3 ของด่านนี้จะหายไปนะ'}</p>`;
+    const row = el('div', 'askrow');
+    row.appendChild(button(null, 'bgo alt b6pen', en ? 'Try myself' : 'ลองเองก่อน', en ? 'Try myself' : 'ลองเองก่อน', () => { sound('ui-back'); m.remove(); }));
+    row.appendChild(button(null, 'bgo b6hint', en ? 'Show me' : 'ดูภาพเฉลย', en ? 'Show me' : 'ดูภาพเฉลย', () => { sound('ui-confirm'); m.remove(); yes(); }));
+    for (const b of row.querySelectorAll('button')) b.dataset.quiet = '1';
+    c.appendChild(row); openCard(m);
   }
   // "ของใหม่!": the materials this job unlocks (first time in the band)
   function showNew(items, done) {
@@ -608,7 +718,7 @@ export function createUI(root, o) {
     if (items.length > 2) c.classList.add('wide');
     c.innerHTML = `<div class="newh">${L.newItem}</div><div class="news">` + items.map(k => `<div class="info new">${matPic(k, 'R')}<span><b>${L[k]}${A ? '' : ` · ${coins((o.prices || {})[k] || 0)}`}</b><small>${L['tip_' + k] || ''}</small></span></div>`).join('') + '</div>' +
       (items.some(isRamp) ? `<div class="flipnote">${icon('arrowL')}${icon('arrowR')}<span>${L.flip}</span></div>` : '');
-    const go = button(null, 'bgo', icon('play') + `<span>${L.ok}</span>`, L.ok, () => { m.remove(); done && done(); });
+    const go = button(null, 'bgo b6play', icon('play') + `<span>${L.ok}</span>`, L.ok, () => { m.remove(); done && done(); });
     c.appendChild(go); openCard(m);
   }
   // pass card: each star got / missed with its reason (ctl.starReasons), +wage only when the island will pay (wageDue),
@@ -635,10 +745,13 @@ export function createUI(root, o) {
     shelf.appendChild(button(null, 'bbtn bround bisl', icon('island'), L.island, () => call('onBack')));
     shelf.appendChild(albumBtn());
     c.appendChild(shelf); openCard(m);
+    o.sound?.state?.('result', (msg.stars || 0) >= 3 ? 4.8 : 3);
+    let earned = 0;
     for (const star of c.querySelectorAll('.bbig-star')) {
-      const delay = parseFloat(star.style.getPropertyValue('--d')) * 1000;
-      setTimeout(() => { if (star.isConnected) sound('ting'); }, delay);
+      const delay = parseFloat(star.style.getPropertyValue('--d')) * 1000, cue = star.classList.contains('got') ? 'star-' + Math.min(3, ++earned) : null;   // earned stars ring up C5-E5-G5; missed slots stay quiet
+      if (cue) setTimeout(() => { if (star.isConnected) sound(cue); }, delay);
     }
+    if (paid) setTimeout(() => { if (c.isConnected) sound('coin'); }, 1250);
     // after the last big star lands: a fanfare + applause for three stars, a happy jingle for one or two
     setTimeout(() => { if (c.isConnected) sound((msg.stars || 0) >= 3 ? 'fanfare' : 'happy'); }, 1500);
     c.querySelectorAll('.retry').forEach(b => b.addEventListener('click', () => call('onReplay')));   // a missed star: play this job again
@@ -651,8 +764,8 @@ export function createUI(root, o) {
     const slots = ALBUM.map(id => { const got = found.includes(id); return `<span class="slot ${got ? 'got' : 'miss'}" data-id="${id}" aria-label="${L['c_' + id]}: ${got ? L.found : L.notyet}"><img alt="" aria-hidden="true" src="${V3('sticker-' + id)}">${got ? '' : '<span class="q">?</span>'}</span>`; }).join('')
       + ALBUM_LOCKED.map(id => `<span class="slot lock" data-id="${id}" aria-label="${L.later}"><img alt="" aria-hidden="true" src="${V3('locked-' + id)}"></span>`).join('');
     c.innerHTML = `<div class="bribbon">${L.album}</div><div class="bcount">${found.length} / ${ALBUM.length}</div><div class="balbum">${slots}</div>`;
-    c.appendChild(button(null, 'bgo alt', `<span>${L.close}</span>`, L.close, () => m.remove()));
-    m.addEventListener('pointerdown', e => { if (e.target === m) { sound('ui-pop'); m.remove(); } });
+    c.appendChild(button(null, 'bgo alt b6plain', `<span>${L.close}</span>`, L.close, () => m.remove()));
+    m.addEventListener('pointerdown', e => { if (e.target === m) { sound('dialog-close'); m.remove(); } });
     openCard(m);
   }
 
@@ -663,11 +776,21 @@ export function createUI(root, o) {
   function hudBoxes() {
     const out = {};
     for (const e of [root.querySelector('#bBack'), jobChip, counter, stars, mute, chip, tray, side]) if (vis(e)) out['#' + e.id] = box(e);
+    if (LOOK6 && vis(side)) {   // v6: the side column and the wide big button are separate blocks; the corner between them is open stage
+      const union = (es) => es.length ? es.map(box).reduce((a, b) => ({ l: Math.min(a.l, b.l), t: Math.min(a.t, b.t), r: Math.max(a.r, b.r), b: Math.max(a.b, b.b) })) : null;
+      const kids = [...side.children].filter(vis), col = union(kids.filter(e => !e.classList.contains('bbig'))), big = union(kids.filter(e => e.classList.contains('bbig')));
+      delete out['#bSide']; if (col) out['#bSide'] = col; if (big) out['#bBig'] = big;
+    }
     return out;
   }
   function safeRect() {
     const top = Math.max(...topBar().map(e => box(e).b));
     const trayTop = vis(tray) && tray.children.length ? box(tray).t - 3 : innerHeight;
+    if (LOOK6) {   // v6: the wide oak big button sits low like the tray, so it caps the bottom; the right edge follows the round-button column
+      const big = [...side.children].filter(e => e.classList.contains('bbig') && vis(e)), col = [...side.children].filter(e => !e.classList.contains('bbig') && vis(e));
+      const r = col.length ? Math.min(...col.map(e => box(e).l)) : box(side).l, bigTop = big.length ? Math.min(...big.map(e => box(e).t)) - 3 : innerHeight;
+      return { l: 4, t: top + 6, r: r - 4, b: Math.min(trayTop, bigTop, innerHeight) - 6 };
+    }
     const sideL = box(side).l;
     return { l: 4, t: top + 6, r: sideL - 4, b: Math.min(trayTop, innerHeight) - 6 };
   }
@@ -696,7 +819,7 @@ export function createUI(root, o) {
       goggles.setAttribute('aria-pressed', String(enabled));
     },
     select(m) { if (list.includes(m) || m === 'eraser') { selected = m; paintTray(); } },
-    toast, say, refuse, toastRect, clearToast, showIntro, showNew, showResult, showAlbum, safeRect, hudBoxes, layout, shakeCounter,
+    toast, say, refuse, toastRect, clearToast, showIntro, showNew, confirmSketch, showResult, showAlbum, safeRect, hudBoxes, layout, shakeCounter,
     modalOpen: () => !!root.querySelector('.bmodal'),
     setMuted(on) { muted = !!on; paintMute(); },
   };

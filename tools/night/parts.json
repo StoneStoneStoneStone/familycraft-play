@@ -1,0 +1,9 @@
+{"sounds":[
+ {"name":"wolf","sound":"wolf/howl","n":2},
+ {"name":"plank","sound":"whoosh/plank","n":2},
+ {"name":"knock_hollow","sound":"knock/hollow","n":4},
+ {"name":"dice","sound":"dice/throw","n":2},
+ {"name":"rustle","sound":"cloth/rustle","n":3},
+ {"name":"squeak_toy","sound":"toy/squeak","n":4},
+ {"name":"floor_creak","sound":"floor/creak","n":2}
+]}

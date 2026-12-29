@@ -14,7 +14,8 @@ const browser = {
   '../core/core.js': 'export const store = {}, angDiff = (a,b) => b-a;',
   './critter-models.js': 'export const critterModel = null, upgrade = null;',
   '../fx/materials.js': 'export const clay = null, shadowAll = null;',
-  './character.js': 'export const heldMesh = null;'
+  './character.js': 'export const heldMesh = null;',
+  './hunters.js': 'export const HunterMethods = {}, NIGHTBONE = { hp: 6, speed: 1, dmg: 1 }, nightNow = () => ({ name: "off" });'
 };
 const hooks = registerHooks({ resolve(spec, ctx, next){
   return Object.hasOwn(browser, spec) ? { url: 'data:text/javascript,' + encodeURIComponent(browser[spec]), shortCircuit: true } : next(spec, ctx);
@@ -62,7 +63,7 @@ check('crafting gives Lv0 and no tier recipe is left', () => {
   assert.deepEqual(r.need, { planks: 1 }); assert.ok(inv.craft(r)); const s = inv.slots.find(x => x && x.id === 'sword');
   assert.equal(s.lv, undefined); assert.equal(s.d, 40);
   for (const t of ['pickaxe', 'axe', 'shovel', 'hoe', 'can']) assert.deepEqual(RECIPES.find(x => x.out === t).need, { planks: 2 }, t);
-  assert.ok(!RECIPES.some(x => /_(wood|stone|iron|copper|silver|gold|diamond|plain)$/.test(x.out)), RECIPES.map(x => x.out).join());
+  assert.ok(!RECIPES.some(x => /^(sword|pickaxe|axe|shovel|hoe|can)_(wood|stone|iron|copper|silver|gold|diamond|plain)$/.test(x.out)), RECIPES.map(x => x.out).join());   /* rods and sickles (added on main after the levels) are not levelled yet: they keep their tier recipes */
 });
 check('saved recipes from the back office cannot bring tier recipes back', () => {
   apply({ recipes: [{ out: 'sword_gold', n: 1, need: { planks: 1 } }, { out: 'planks', n: 4, need: { log: 1 } }] });
