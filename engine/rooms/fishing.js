@@ -90,7 +90,7 @@ export class Fishing {
     return best && best.s;
   }
   rodSlot(){ const I = this.g.inv, s = I.slots[I.sel], it = s && ITEMS[s.id]; return it && it.kind === 'rod' ? s : null; }
-  panelOpen(){ const g = this.g; return !!(g.talking || (g.npcs && g.npcs.talking) || document.querySelector('#set.on, #craftP.on, #bagP.on, #fishBookP.on, #kradokP.on, #catchReveal.on')); }
+  panelOpen(){ const g = this.g; return !!(g.talking || (g.npcs && g.npcs.talking) || document.querySelector('#set.on, #craftP.on, #bagP.on, #fishBookP.on, #kradokP.on, #petBagP.on, #catchReveal.on')); }
   waterY(x, z){ const h = this.g.room.waterHeight && this.g.room.waterHeight(x, z); return h ?? SEA; }   /* the Sea Pier casts to z=96, outside the grid: sea level there */
 
   /* the main button with a rod: true when fishing handled the press */
