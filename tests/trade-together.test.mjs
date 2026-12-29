@@ -1,3 +1,4 @@
+import { useLocalRelay } from './use-local-relay.mjs';
 // Boss Otter's family order with two devices (home Wi-Fi relay in serve.mjs): a guest's hand-in counts on the host, each player gets the reward once.
 // Run: node tests/trade-together.test.mjs
 import puppeteer from '/Users/familyjourney/.claude/skills/style-atlas/scripts/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
@@ -5,6 +6,7 @@ const BASE = 'http://localhost:8787/';
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist'] });
 const errs = [], C = {}, W = ms => new Promise(r => setTimeout(r, ms));
 async function open(url){ const ctx = await b.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport({ width: 900, height: 560 });
+  await useLocalRelay(p);
   p.on('pageerror', e => errs.push(String(e))); p.on('response', r => { if (r.status() >= 400 && !/favicon|audio\/bgm/.test(r.url())) errs.push(r.status() + ' ' + r.url()); });
   await p.goto(url, { waitUntil: 'networkidle0', timeout: 90000 }); await p.waitForFunction(() => window.__g?.room?.shop?.n, { timeout: 90000 }); await W(1500); return p; }
 const run = (p, code) => p.evaluate(new Function('return (async()=>{const g=window.__g, S=g.room.shop, R=g.room.trade, I=g.inv, N=g.net; const put=(id,n)=>{const h=I.count(id); if(h>n) I.remove(id,h-n); else if(h<n) I.add(id,n-h,true);}; ' + code + '})()'));
