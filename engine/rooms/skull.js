@@ -6,6 +6,7 @@ import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
 import { store } from '../core/core.js';
 import { TUNING } from '../data/tuning.js';
+import { Voyage } from './voyage.js';
 import { SEA } from '../physics/body.js';
 import { HOME_SAVE } from './dungeon/rewards.js';
 import { leadTravel } from './dungeon/travel.js';
@@ -40,6 +41,7 @@ export default {
     const [bx, bz] = SKULL.boat; for (const [x, z] of boatCells(bx, bz)) W.set(x, 0, z, BLOCK.planks);
     this.boat = buildBoat(); this.boat.position.set(wx(bx), 1, wx(bz) + .5); game.scene.add(this.boat);
     this.boatRing = partyRing(game, { x: wx(bx), y: 1, z: wx(bz) + .5, radius: TUNING.boat.ring, label: 'ออกเรือก่อน / Sail first', onGo: () => leadTravel(game, 'home') });
+    new Voyage(game, { dock: { x: wx(bx), y: SEA, z: wx(bz) + 1 / 2 }, target: 'home' });
     /* the arch into the dungeon, backed by the brow; its ring lies just in front of the opening */
     const arrive = sessionStorage.getItem('fc-arrive'); sessionStorage.removeItem('fc-arrive');
     if (arrive === 'dungeon') sessionStorage.setItem(ARCH_BACK, '1');
@@ -103,9 +105,10 @@ export default {
     game.hud.say(game.t('skull_' + kind), 2000); m.removeFromParent(); this.finds = this.finds.filter(f => f !== m);
   },
   update(game, dt, t){
+    this.voyage?.update(dt, t);
     const { net } = game, P = game.player.body;
     if (net.host && net.on){ const peers = [...net.remotes.keys()].join(','); if (peers !== this.peers){ this.peers = peers; net.send({ k: 'dbest', sec: this.caveBest }); } }
-    this.boatRing.update(dt); this.archRing.update(dt);
+    if (game.player.mode !== 'boat'){ this.boatRing.update(dt); this.archRing.update(dt); }
     if (this.boat) this.boat.position.y = 1 + Math.sin(t * 1.3) * .03;
     for (const m of this.finds){ m.rotation.y = t * 1.6; m.position.y += Math.sin(t * 3) * .002;
       if (Math.hypot(m.position.x - P.x, m.position.z - P.z) < .9 && Math.abs(m.position.y - P.y - .7) < 1.4) this.take(game, m); }

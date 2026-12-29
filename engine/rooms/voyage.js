@@ -3,6 +3,9 @@ import { angDiff, clamp } from '../core/core.js';
 import { TUNING } from '../data/tuning.js';
 import { createTugHud } from '../ui/tug-hud.js';
 import { SEA } from '../physics/body.js';
+import { buildSeaGate } from '../world/sea-gate.js';
+import { boatCells } from '../world/boat.js';
+import { BLOCK } from '../world/voxel.js';
 import { buildPocketTug, tugColour } from '../world/pocket-tug.js';
 
 const H = TUNING.harbour;
@@ -36,7 +39,51 @@ function sweep(W, b, axis, delta){
 export class Voyage {
   constructor(game, { dock, target }){
     this.g = game; this.dock = { x: dock.x, y: dock.y, z: dock.z }; this.target = target; this.tug = null;
+    game.room.voyage?.dispose();
     this.contacts = new Set(); game.room.voyage = this;
+    this.gate = buildSeaGate(); this.gate.position.set(dock.x + H.gateDistance, SEA, dock.z); game.scene.add(this.gate);
+    const W = game.world, lock = this.oldLock = W.lock;
+    W.lock = this.lock = (x, z, y) => this.gateLocked(x, z) || !!lock?.(x, z, y);
+    this.update(0, 0);
+  }
+  gateLocked(x, z){
+    const W = this.g.world, p = this.gate.position, run = W.wx(x) - this.dock.x, d = p.x - W.wx(x);
+    if (x < 0 || z < 0 || x >= W.N || z >= W.N || run < 0 || d < -this.gate.userData.radius) return false;
+    // Follow the lanterns out to the widest pair, then narrow back to the launch channel at the dock.
+    const last = H.buoyCount - 1, far = H.buoyStart + last * H.buoySpacing;
+    const flare = d > far ? (H.buoyOffset + last * H.buoyFlare) * run / (p.x - this.dock.x - far)
+      : d < H.buoyStart ? H.towerOffset + (H.buoyOffset - H.towerOffset) * Math.max(0, d) / H.buoyStart
+      : H.buoyOffset + (d - H.buoyStart) / H.buoySpacing * H.buoyFlare;
+    return Math.abs(W.wx(z) - p.z) <= H.gateHalfWidth + flare + 1 / 2;
+  }
+  insideGate(p, mode){
+    const { position, userData } = this.gate;
+    return mode === 'boat' && !!p && Math.hypot(p.x - position.x, p.z - position.z) <= userData.radius;
+  }
+  update(dt, t){
+    const day = this.g.day, night = day.on ? day.night : 0;
+    this.gate.userData.setNight(night); this.gate.userData.update(t);
+    this.tug?.userData.setNight(night);
+    this.hud?.point(this.inbound ? this.dock : this.gate.position, this.inbound);
+  }
+  // Until the walking trip retires, stow its plank deck only while the berth is in use.
+  moored(show){
+    const { room, world: W } = this.g;
+    if (!room.boatRing || room.sail || (show ? !this.deck : !room.boat?.visible)) return;
+    if (room.boatRing.x !== this.dock.x || room.boatRing.z !== this.dock.z) return;
+    const [cx,,cz] = W.cellOf(this.dock.x, SEA, this.dock.z), lock = W.lock;
+    W.lock = null;
+    try {
+      if (show){
+        for (const [x, y, z] of this.deck) if (!W.get(x, y, z)) W.set(x, y, z, BLOCK.planks);
+        this.deck = null;
+      } else {
+        this.deck = [];
+        for (const [x, z] of boatCells(cx, cz - 1)) for (let y = 0; y < (room.boatY ?? 1); y++)
+          if (W.get(x, y, z) === BLOCK.planks && W.set(x, y, z, 0)) this.deck.push([x, y, z]);
+      }
+    } finally { W.lock = lock; }
+    room.boat.visible = room.boatRing.mesh.visible = show; room.boatRing.first.hidden = true;
   }
   freeBerth(){
     const { world, net, player } = this.g, r = H.hullRadius, peers = [...net.remotes.values()];
@@ -72,8 +119,8 @@ export class Voyage {
   board(inbound = false){
     const g = this.g, P = g.player, cam = g.cam;
     if (this.tug || g.room.voyage !== this || P.mode !== 'walk') return false;
-    const slot = this.freeBerth();
-    if (!slot){ g.hud.say('ท่าเรือเต็ม ลองอีกครั้ง / Dock busy, try again'); return false; }
+    this.moored(false); const slot = this.freeBerth();
+    if (!slot){ this.moored(true); g.hud.say('ท่าเรือเต็ม ลองอีกครั้ง / Dock busy, try again'); return false; }
     this.tug = buildPocketTug(tugColour(P.avatar?.id)); g.scene.add(this.tug);
     this.camera = { dist: cam.dist, yaw: cam.yaw }; cam.dist = H.camBack; cam.yaw = P.face;
     /* A held charge must vanish without a release strike or fishing cast. */
@@ -82,10 +129,9 @@ export class Voyage {
     P.root.visible = P.cursor.visible = P.shadow.visible = false; g.anim.disposeSlash();
     for (const m of Object.values(g.anim.held)) m.visible = false;
     P.mode = 'boat'; this.inbound = inbound; this.boost = 0;
-    this.gatePos = { x: this.dock.x + H.gateDistance, z: this.dock.z };
     this.hud = createTugHud(g); this.hud.show(true);
     Object.assign(P.body, { ...slot, y: SEA, peak: SEA, wet: false, ground: false, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0 });
-    this.drive(0, 0); return true;
+    this.drive(0, 0); this.update(0, 0); return true;
   }
   drive(dt, t){
     const g = this.g, P = g.player, b = P.body, m = g.input.move, mag = Math.min(1, Math.hypot(m.x, m.y));
@@ -103,8 +149,6 @@ export class Voyage {
     for (const [id, peer] of g.net.remotes) if (peer.s) this.bump(id, peer.s, dt);
     b.y = SEA; this.tug.position.set(b.x, SEA, b.z); this.tug.rotation.y = P.face - Math.PI / 2;
     this.tug.userData.update(t, Math.min(1, P.speed / (H.boatSpeed || 1)), this.boost);
-    this.hud.point(this.inbound ? this.dock : this.gate?.position || this.gatePos, this.inbound);
-    this.tug.userData.setNight(g.day.on ? g.day.night : 0);
   }
   ashore(){
     const b = this.g.player.body, { x, z } = this.dock;
@@ -113,7 +157,7 @@ export class Voyage {
   }
   leave(){
     const g = this.g, P = g.player, W = g.world, { x, z } = this.dock;
-    this.contacts.clear(); this.hud.dispose(); this.hud = null; this.boost = 0;
+    this.moored(true); this.contacts.clear(); this.hud.dispose(); this.hud = null; this.boost = 0;
     this.tug.userData.dispose(); this.tug = null; Object.assign(g.cam, this.camera);
     P.mode = 'walk'; P.speed = 0; P.root.visible = true;
     /* A berth is water. Put feet on the nearest dock cell, or recover at spawn if the dock is gone. */
@@ -127,6 +171,8 @@ export class Voyage {
   }
   dispose(){
     if (this.tug) this.leave();
+    this.gate.userData.dispose();
+    if (this.g.world.lock === this.lock) this.g.world.lock = this.oldLock;
     if (this.g.room.voyage === this) this.g.room.voyage = null;
   }
 }
