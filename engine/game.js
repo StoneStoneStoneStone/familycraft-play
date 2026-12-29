@@ -84,7 +84,7 @@ export class Game {
     this.telemetry = new Telemetry({ profile: store.get('fc-profile', 'child'), room: room.id });
     setCardTracker((type, data) => this.track(type, data));
     boot.progress(.5, 'island'); room.build(this, saved); if (saved) this.farm.load(saved.farm); this.lights?.dispose(); this.lights = new Lights(this, saved?.lights || room.lightFaces || {}); this.world.rebuild(); this.minimap = new Minimap(this); boot.progress(.62, 'hero');
-    if (saved && saved.player){ this.player.spawn(saved.player.x, saved.player.z); this.player.hp = saved.player.hp; this.player.sp = Math.min(this.player.maxSp, saved.player.sp ?? this.player.maxSp); this.player.face = saved.player.face || 0; }
+    if (saved && saved.player){ this.player.spawn(saved.player.x, saved.player.z); this.player.hp = saved.player.hp; this.player.sp = Math.min(this.player.maxSp, saved.player.sp ?? this.player.maxSp); this.player.face = saved.player.face || 0; this.cam.yaw = this.player.face; }   /* the camera starts behind you, looking where you were facing (it is not saved itself) */
     else { this.player.spawn(...room.spawn); if (room.spawnFace !== undefined) this.player.face = room.spawnFace; }
     if (room.id === 'home' && saved && !saved.cropSeedsGift){
       const { x, y, z } = this.player.body;
