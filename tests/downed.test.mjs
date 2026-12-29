@@ -39,6 +39,9 @@ t('spots', () => {
   assert.deepEqual(getUpSpot(room,p),[3,4]);
   assert.deepEqual(getUpSpot(room,{}),[0,1]);
   assert.deepEqual(getUpSpot({...room,id:'mine'},p),[0,1]);
+assert.deepEqual(getUpSpot({...room,warpSpawn:[7,8]},{}),[7,8]);
+assert.deepEqual(getUpSpot({...room,warpSpawn:[7,8]},p),[3,4]);
+assert.deepEqual(getUpSpot({...room,id:'mine',warpSpawn:[7,8]},{}),[0,1]);
   assert.deepEqual(nearestBank(10,10,(x,z)=>x===13 && z===14,T),[13,14]);
   assert.equal(nearestBank(10,10,x=>x===16,T),null); });
 t("helperLeft", () => {

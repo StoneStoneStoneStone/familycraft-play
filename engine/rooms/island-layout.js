@@ -83,6 +83,7 @@ export const LAYOUT = {
   sites: { mole: [32, 35, 40, 43], pangolin: [74, 77, 60, 63], frog: [72, 75, 52, 55] },
   rabbitTurtle: { plot: [23, 29, 44, 49], arch: [26, 50], ledge: [73, 75, 76, 78], oldLedge: [52, 54, 72, 74] },   // ledge: the rock TurBot's head landed on (owner 2026-12-16: one part up high, built up to; 2026-12-17: away from the code yard; 2026-12-18 option A: out of the open meadow to the east woods' edge beside the boatyard trail, a mossy stepped outcrop, design notes side-session rock-spot). oldLedge: where it stood on 17 Dec, cleared from saved islands
   yard: { slip: [75, 87, 81, 85], frame: [78, 82], dockEnd: [86, 82] },
+  warpCube: { at: [54, 59], plot: [52, 56, 57, 61], spawn: [54, 62.5], face: Math.PI },   /* the save/warp cube (owner 2026-12-10): on the grass beside the centre crossroads, north of the meadow; spawn = on the path looking north at it (new players start here). v6: 8 rows south like everything else */
   catPads: [[72, 102], [38, 58], [62, 54], [34, 82], [85, 78]],   // each is the centre of a protected 3 x 3 (stop 1 moved off the arrival pier onto the beach jetty, owner 2026-12-10); v6 cells (v5 z + 8)
   /* fishing stop 1 (owner 2026-12-10, option B, design/fishing/deck/deck.md): a timber jetty flush with the sand (deck top y 1), entered from the beach plaza
      across its whole north edge. Along its south water edge: basket stall, Fishy Cat, fish-board post, child; rows z101-102 stay clear; the child casts east. */
@@ -208,6 +209,7 @@ export const PROTECTED = [
   LAYOUT.bridge.span, ...LAYOUT.bridge.approaches,
   ...wetRects, LAYOUT.yard.slip, ...LAYOUT.catPads.map(padRect),
   LAYOUT.mine.pad, LAYOUT.mine.trail, LAYOUT.mine.rock,
+  LAYOUT.warpCube.plot,
   ...DECKS   // the fishing jetty and platforms: walkable, never dug or built over (like the pier deck)
 ];
 /* the upper creek widens one cell each side, but never next to a fishing deck: the platform keeps a dry bank to walk onto it */

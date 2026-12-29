@@ -30,8 +30,8 @@ export function stepDown(s, dt, { friends, helpers, getUp }, T){
 
 export function getUpSpot(room, player){
   if (room.id !== 'mine' && player.bed?.room === room.id) return [...player.bed.at];
-  // Future warp pad goes here, except in the mine.
-  return [...room.spawn]; }
+  // The warp pad (home sets room.warpSpawn), except in the mine; a bed saved later wins, a warp save clears the bed (home.js onSave).
+  return [...(room.id !== 'mine' && room.warpSpawn || room.spawn)]; }
 
 /* isDry checks bounds and safe ground. Ascending x then z settles equal distances. */
 export function nearestBank(cx, cz, isDry, T){

@@ -40,9 +40,11 @@ body.bat-open #coins,body.bat-open #clock,body.bat-open #set,body.bat-open #pcar
 @media (prefers-reduced-motion:reduce){.bat *{animation:none!important}}
 
 /* the message slip (owner 2026-12-17: no speech boxes over the art): top of the side card, same ink border as the dlg kit */
-.bat-msg{width:100%;box-sizing:border-box;min-height:58px;display:flex;flex-direction:column;justify-content:center;font:700 15px/1.2 var(--fc-font-head);text-align:center;background:#fff6d8;border:2px solid #b8936a;border-radius:12px;padding:6px 8px;color:var(--fc-ink)}
+.bat-msg{flex:none;width:100%;box-sizing:border-box;min-height:58px;display:flex;flex-direction:column;justify-content:center;font:700 15px/1.2 var(--fc-font-head);text-align:center;background:#fff6d8;border:2px solid #b8936a;border-radius:12px;padding:6px 8px;color:var(--fc-ink)}
 .bat-msg small{display:block;font:600 12.5px/1.22 var(--fc-font-body);color:#7a5a3a;margin-top:2px}
 .bat-msg.bad{background:#ffe7dc;border-color:#d98a6a}.bat-msg.good{background:#e6f7d8;border-color:#7fb86a}
 .bat-msg.new{animation:batMsg .28s ease-out}@keyframes batMsg{0%{transform:scale(.94);opacity:.4}100%{transform:none;opacity:1}}
 .bat-stage>.bg.shut{animation:batShut .45s ease-out}@keyframes batShut{0%{filter:brightness(1.35)}100%{filter:none}}
 @media (prefers-reduced-motion:reduce){.bat-msg.new,.bat-stage>.bg.shut{animation:none}}
+/* short landscape phones (owner 2026-12-18: the two-line hint slip pushed its English line out of the box): the slip never shrinks, so the side card tightens instead */
+@media (max-height:440px){.bat-side{gap:5px}.bat-btns{gap:5px}.bat-btn{min-height:37px}.bat-btn img{height:28px;width:28px}.bat-msg{min-height:0;padding:4px 8px}.bat-dots i{width:9px;height:9px}}

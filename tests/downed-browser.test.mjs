@@ -44,7 +44,7 @@ try {
       return [document.querySelector('#downSelf').textContent.trim(),
         !!document.querySelector('#downWait').getClientRects().length,
         g.downedUI.stars.get(P).children.length,g.cam.push]`),
-      ['Get up at the start',false,5,.08]);
+      ['Get up at the warp',false,5,.08]);
     await p.waitForFunction(()=>window.__g.anim.kayKey==='Sit_Floor_Idle');
     assert.deepEqual(await run(p,'return g.fallClips.slice(-3)'),['Hit_B','Sit_Floor_Down','Sit_Floor_Idle']);
     await p.click('#downSelf');

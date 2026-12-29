@@ -16,6 +16,7 @@ The two dungeon tracks (bgm-cave, bgm-bossfight) were picked and approved by the
 
 | Files | What | Source | Licence |
 |---|---|---|---|
+| warp-glass-0, warp-glass-1 | warp cube touch chime (glass tap); the hum and bells are synth tones in code (engine/world/warp-cube.js) | Kenney Impact Sounds impactGlass_light_001/002 (kenney.nl), ogg converted to 32 kHz mono wav | CC0 |
 | dig-*, break-*, rare-*, pickup-*, step-grass/wood/stone/sand-*, place-*, land-* | digging, breaking, pick-ups, footsteps, placing a block, landing | Kenney Impact Sounds and Kenney RPG Audio (kenney.nl) | CC0 (licence texts in audio/sfx/LICENSE-kenney-*.txt) |
 | slice-*, steel-*, chop-*, clang-*, knock-* | sword cut on contact, steel shimmer, wooden chop, a tool bouncing off ground it can't dig (added 2026-12-09, trimmed so the hit is at the start and levelled) | Kenney RPG Audio (knifeSlice, drawKnife, chop) and Kenney Impact Sounds (impactMetal_light, impactWood_light), kenney.nl | CC0 |
 | swing-*, spin-*, hit-soft-*, hit-bone-*, slam-*, ting-*, mob-hurt-*, mob-die-*, hurt-*, jump-*, eat-*, till-*, water-*, plant-*, harvest-*, levelup-*, ui-pop-* | sword and tool swings, hits, charge sounds, critter and player voices, farm sounds, level-up jingle, button pop (3 takes each) | Made to order with ElevenLabs Sound Effects (model eleven_text_to_sound_v3) on the owner's paid plan, 2026-12-04 | Owner's generations; ElevenLabs terms allow use inside a game, not resale as a sound library |
