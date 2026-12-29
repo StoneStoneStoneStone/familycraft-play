@@ -7,10 +7,11 @@ export const WALRUS = {
   id: 'walrus', th: 'กัปตันวอลรัส', en: 'Captain Walrus', file: 'models/npc-walrus.glb', ownAnim: true,
   get size(){ return TUNING.harbour.captainSize; },
   bust: 'img/npc/walrus/', ext: '.webp', mapFace: 'img/npc/walrus/talk.webp',
+  voice: 'music/voice/walrus/', voiceLangs: ['th'],   /* recorded Thai lines <face>-th.mp3 (ElevenLabs voice ToNCe, owner pick 2026-12-30); English keeps the typed blips */
   words: {
     th: { closer: 'เข้ามาใกล้อีกนิดนะ', later: 'ไว้ก่อน', next: 'ต่อไป', close: 'ปิด', help: 'ช่วย',
       nudge: 'ไปหากัปตันวอลรัสที่อู่เรือ',
-      fuss: 'โธ่เอ๊ย! พายุพังท่าเรือของฉันยับเลย! เรือของฉันก็ลอยหายไปแล้ว!',
+      fuss: 'โอ๊ยยยย! พายุพังท่าเรือของฉันยับเลย! เรือของฉันก็ลอยหายไปแล้ว!',
       worry: 'ไม่มีใครมาช่วยเลย ฉันออกเรือไม่ได้ คิดถึงการผจญภัยจัง!',
       point: 'เห็นเกาะโน้นไหม? ช่วยต่อเรือไปเกาะหัวกะโหลกกันเถอะ',
       cheer: 'ไชโย! เปิดเมนูประดิษฐ์ ใช้ท่อนไม้ทำไม้แผ่น ใช้ใบไม้ทำเชือก หรือซื้อเชือกจากเถ้าแก่นากก็ได้',
@@ -71,16 +72,16 @@ export class WalrusQuest {
   script(){
     const w = WALRUS.words[i18n.lang];
     // Help remembers the invitation. Anyone can finish the family boat, even before the captain loads.
-    if (this.g.room.boatBuilt) return [{ face: 'wink', text: w.wink }];
+    if (this.g.room.boatBuilt) return [{ face: 'wink', text: w.wink, voice: 'wink' }];
     if (this.s.accepted) return this.recipe('talk');
-    return [{ face: 'fuss', text: w.fuss }, { face: 'worry', text: w.worry },
-      { face: 'point', text: w.point, ok: w.help, later: w.later, onOk: () => {
+    return [{ face: 'fuss', text: w.fuss, voice: 'fuss' }, { face: 'worry', text: w.worry, voice: 'worry' },
+      { face: 'point', text: w.point, voice: 'point', ok: w.help, later: w.later, onOk: () => {
         this.s.accepted = true; this.remember(); return this.recipe('cheer');
       } }];
   }
   recipe(face){
     const w = WALRUS.words[i18n.lang], I = this.g.inv, T = TUNING.boat;
-    return [{ face, text: w[face], note: `${w.planks} ${I.count('planks')}/${T.planks} · ${w.rope} ${I.count('rope')}/${T.rope}` }];
+    return [{ face, text: w[face], voice: face, note: `${w.planks} ${I.count('planks')}/${T.planks} · ${w.rope} ${I.count('rope')}/${T.rope}` }];
   }
   onCard(index){
     if (!this.s.met){ this.s.met = true; this.remember(); }   // even “Not now” means they found him
