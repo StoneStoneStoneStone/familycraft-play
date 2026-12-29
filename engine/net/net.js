@@ -34,7 +34,7 @@ import { receiveReward } from '../ui/reward.js';
 //   fish  {e,id,x,z,fi,d}       fishing: e = cast|bite|catch|miss|reel, x/z the bobber (world), fi the animal id on a catch (f is the sender), d its difficulty; shown only
 //   bbuild {q,planks,rope}       guest reserved a kit | bbok {to,q,ok} host receipt
 //   boat  {builder,q}           the family boat and the one bag that paid for it
-//   sail  {}                    the host's boat set sail (guests on the deck ride along)
+
 import * as THREE from 'three';
 import { leadTravel, travel } from '../rooms/dungeon/travel.js';
 import { CHARACTERS, OLD_AVATAR, loadCharacter, Animator } from '../entity/character.js';
@@ -339,7 +339,8 @@ export class Net {
           if (this.shared && !this.restoreLocal) break;
           this.leave(); g.hud.say(g.t('together_bad_snapshot'), 5000); break;
         }
-        this.shared = true;
+        const joining = !this.shared; this.shared = true;
+        if (joining) g.room.afterSpawn?.(g);
         if (refreshMs(this)) this.resetFrames();
         clearTimeout(this.joinTimer); this.peer(m.f);
         if (this.status !== 'together') this.setStatus('together');
@@ -406,9 +407,6 @@ export class Net {
       case 'bbok':
       case 'boat':
         if (this.guest && m.f === this.hostId) g.room.settleBoatBuild?.(g, m);
-        break;
-      case 'sail':
-        if (!this.host && m.f === this.hostId) g.room.setSail?.(g, false);
         break;
       case 'boss':
         if (!this.host && m.f === this.hostId) g.room.boss?.receivePose({

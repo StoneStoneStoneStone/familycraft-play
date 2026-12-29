@@ -13,7 +13,6 @@ import { leadTravel } from './dungeon/travel.js';
 import { islandSign } from './home-island.js';
 import { partyRing } from './party-ring.js';
 import { SKULL, skullTop, skullKind } from './skull-layout.js';
-import { buildBoat, boatCells } from '../world/boat.js';
 
 const GOT = 'fc-skull-got', ARCH_BACK = 'skull-arch-return';
 const C = { stone: '#D8CDB6', stoneD: '#BFB29A', slate: '#2B3A55', cream: '#F5E6D3', teal: '#2FB39E', ink: '#3A1F08', sun: '#FFC94D', grass: '#6BAF5D' };
@@ -37,18 +36,19 @@ export default {
     }
     this.group = new THREE.Group(); game.scene.add(this.group);
     this.tufts(game); this.lagoons(game);
-    /* the family boat, moored east of the landing with its stern against the beach; its deck is plank blocks */
-    const [bx, bz] = SKULL.boat; for (const [x, z] of boatCells(bx, bz)) W.set(x, 0, z, BLOCK.planks);
-    this.boat = buildBoat(); this.boat.position.set(wx(bx), 1, wx(bz) + .5); game.scene.add(this.boat);
-    this.boatRing = partyRing(game, { x: wx(bx), y: 1, z: wx(bz) + .5, radius: TUNING.boat.ring, label: 'ออกเรือก่อน / Sail first', onGo: () => leadTravel(game, 'home') });
+    /* A short step down from the beach. Keep the rest of the old deck clear for turning. */
+    const [bx, bz] = SKULL.boat, [, edge] = SKULL.landingRect;
+    for (let x = edge + 1; x < bx - 1; x++) for (const z of [bz, bz + 1]) W.set(x, 0, z, BLOCK.planks);
+    this.step = { x: wx(edge + 1), z: wx(bz) + 1 / 2 };
     new Voyage(game, { dock: { x: wx(bx), y: SEA, z: wx(bz) + 1 / 2 }, target: 'home' });
     /* the arch into the dungeon, backed by the brow; its ring lies just in front of the opening */
-    const arrive = sessionStorage.getItem('fc-arrive'); sessionStorage.removeItem('fc-arrive');
+    const arrive = this.arrival = sessionStorage.getItem('fc-arrive'); sessionStorage.removeItem('fc-arrive');
     if (arrive === 'dungeon') sessionStorage.setItem(ARCH_BACK, '1');
     const [ax, az] = SKULL.arch, ay = W.top(ax, az + 1);
     this.arch = this.buildArch(wx(ax), ay, wx(az));
     this.archRing = partyRing(game, { x: wx(ax), y: ay, z: wx(az + 1), radius: TUNING.dungeonRoom.reach, returnedKey: ARCH_BACK, label: 'เข้าก่อน / Go in first', onGo: () => leadTravel(game, 'dungeon') });
     const progress = store.get(HOME_SAVE) || {}; this.caveBest = progress.bonebud_best || Number(localStorage.getItem('bonebud_best')) || 0;
+    game.day.set(progress.clock ?? TUNING.clock.startHour); game.day.d = Math.max(0, progress.day | 0);
     this.showBest(this.caveBest);
     /* one-time finds on the way up */
     const got = store.get(GOT, {}); this.finds = [];
@@ -58,8 +58,10 @@ export default {
     const at = arrive === 'dungeon' ? SKULL.forecourt : SKULL.landing;
     this.spawn = [wx(at[0]), wx(at[1])]; this.spawnFace = arrive === 'dungeon' ? 0 : Math.PI;
     Object.assign(game.cam, { yaw: this.spawnFace, pitch: .38 });
-    game.hud.say(game.t(arrive === 'dungeon' ? 'skull_back' : 'skull_hint'), 3500);
+    if (arrive !== 'home') game.hud.say(game.t(arrive === 'dungeon' ? 'skull_back' : 'skull_hint'), 3500);
   },
+  jetty(){ return this.step; },
+  afterSpawn(game){ this.voyage.arrive(this.arrival); this.arrival = null; },
   lagoons(game){   /* a clear blue sheet in each eye and the nose, at sea height, so they read as lagoons and not as dark holes */
     const W = game.world, geo = new THREE.PlaneGeometry(1, 1), m = new THREE.MeshStandardMaterial({ color: '#4CC9E6', roughness: .2, transparent: true, opacity: .78 });
     for (let x = 0; x < SKULL.size; x++) for (let z = 0; z < SKULL.size; z++){ if (skullKind(x, z) !== 'lagoon') continue;
@@ -108,8 +110,8 @@ export default {
     this.voyage?.update(dt, t);
     const { net } = game, P = game.player.body;
     if (net.host && net.on){ const peers = [...net.remotes.keys()].join(','); if (peers !== this.peers){ this.peers = peers; net.send({ k: 'dbest', sec: this.caveBest }); } }
-    if (game.player.mode !== 'boat'){ this.boatRing.update(dt); this.archRing.update(dt); }
-    if (this.boat) this.boat.position.y = 1 + Math.sin(t * 1.3) * .03;
+    if (game.player.mode !== 'walk') return;
+    this.archRing.update(dt);
     for (const m of this.finds){ m.rotation.y = t * 1.6; m.position.y += Math.sin(t * 3) * .002;
       if (Math.hypot(m.position.x - P.x, m.position.z - P.z) < .9 && Math.abs(m.position.y - P.y - .7) < 1.4) this.take(game, m); }
   }

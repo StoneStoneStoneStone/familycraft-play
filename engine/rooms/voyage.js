@@ -4,8 +4,7 @@ import { TUNING } from '../data/tuning.js';
 import { createTugHud } from '../ui/tug-hud.js';
 import { SEA } from '../physics/body.js';
 import { buildSeaGate } from '../world/sea-gate.js';
-import { boatCells } from '../world/boat.js';
-import { BLOCK } from '../world/voxel.js';
+import * as THREE from 'three';
 import { buildPocketTug, tugColour } from '../world/pocket-tug.js';
 
 const H = TUNING.harbour;
@@ -42,6 +41,19 @@ export class Voyage {
     game.room.voyage?.dispose();
     this.contacts = new Set(); game.room.voyage = this;
     this.gate = buildSeaGate(); this.gate.position.set(dock.x + H.gateDistance, SEA, dock.z); game.scene.add(this.gate);
+    // Keep the painted coral and cream courses readable through night fog, without another lamp.
+    this.walls = [];
+    for (const tower of this.gate.children) if (tower.name === 'lighthouse') for (const o of tower.children){
+      if (o.geometry?.type !== 'CylinderGeometry' || o.geometry.parameters.height !== H.drumH) continue;
+      const m = o.material; m.emissiveMap = m.map; m.emissive.set('#FFE0AB'); m.fog = false; this.walls.push(m);
+    }
+    const pad = this.pad = new THREE.Mesh(new THREE.RingGeometry(H.dockReach - H.berthRim, H.dockReach, H.poolSides),
+      new THREE.MeshStandardMaterial({ color: '#FFC94D', emissive: '#FFD873', emissiveIntensity: H.berthGlow }));
+    pad.name = 'berth'; pad.rotation.x = -Math.PI / 2; pad.position.set(dock.x, SEA + H.poolY, dock.z); game.scene.add(pad);
+    const btn = this.button = document.createElement('button'); btn.className = 'hud clay wide'; btn.type = 'button'; btn.hidden = true;
+    Object.assign(btn.style, { position: 'fixed', left: '50%', bottom: H.berthBottomPct + '%', transform: 'translateX(-50%)' });
+    btn.onclick = () => { if (this.tug) this.ashore(); else if (this.canBoard()) this.board(); };
+    document.body.append(btn);
     const W = game.world, lock = this.oldLock = W.lock;
     W.lock = this.lock = (x, z, y) => this.gateLocked(x, z) || !!lock?.(x, z, y);
     this.update(0, 0);
@@ -63,35 +75,36 @@ export class Voyage {
   update(dt, t){
     const day = this.g.day, night = day.on ? day.night : 0;
     this.gate.userData.setNight(night); this.gate.userData.update(t);
+    for (const m of this.walls) m.emissiveIntensity = night * H.towerWash;
     this.tug?.userData.setNight(night);
+    const hidden = !(this.canDock() || this.canBoard());
+    if (this.button.hidden !== hidden) this.button.hidden = hidden;
+    const label = this.tug ? 'ขึ้นฝั่ง / Go ashore' : 'ขึ้นเรือ / Board';
+    if (this.button.textContent !== label) this.button.textContent = label;
     this.hud?.point(this.inbound ? this.dock : this.gate.position, this.inbound);
   }
-  // Until the walking trip retires, stow its plank deck only while the berth is in use.
-  moored(show){
-    const { room, world: W } = this.g;
-    if (!room.boatRing || room.sail || (show ? !this.deck : !room.boat?.visible)) return;
-    if (room.boatRing.x !== this.dock.x || room.boatRing.z !== this.dock.z) return;
-    const [cx,,cz] = W.cellOf(this.dock.x, SEA, this.dock.z), lock = W.lock;
-    W.lock = null;
-    try {
-      if (show){
-        for (const [x, y, z] of this.deck) if (!W.get(x, y, z)) W.set(x, y, z, BLOCK.planks);
-        this.deck = null;
-      } else {
-        this.deck = [];
-        for (const [x, z] of boatCells(cx, cz - 1)) for (let y = 0; y < (room.boatY ?? 1); y++)
-          if (W.get(x, y, z) === BLOCK.planks && W.set(x, y, z, 0)) this.deck.push([x, y, z]);
-      }
-    } finally { W.lock = lock; }
-    room.boat.visible = room.boatRing.mesh.visible = show; room.boatRing.first.hidden = true;
+  nearDock(){
+    const b = this.g.player.body;
+    return Math.hypot(b.x - this.dock.x, b.z - this.dock.z) <= H.dockReach;
   }
-  freeBerth(){
+  canBoard(){
+    const g = this.g;
+    return g.room.id === 'skull' && g.player.mode === 'walk' && (!g.net.guest || g.net.shared) && this.nearDock();
+  }
+  canDock(){ return !!this.tug && this.g.player.mode === 'boat' && this.nearDock(); }
+  arrive(from){
+    if (from !== this.target || (this.g.room.id === 'home' && !this.g.room.boatBuilt)) return false;
+    return this.board(true);
+  }
+  freeBerth(inbound = false){
     const { world, net, player } = this.g, r = H.hullRadius, peers = [...net.remotes.values()];
-    // Try the dock first, then the nearest clear slot on a hull-diameter grid.
+    // Inbound boats start on the island side of the pool, facing the dock. Leave room for the Skull step.
+    const origin = inbound ? this.gate.position.x - H.arrivalOffset : this.dock.x + (this.g.room.id === 'skull' ? H.skullLaunchDx : 0);
     const rows = Math.floor(H.berthRows); let slot = null, best = Infinity;
     for (let i = -rows; i <= rows; i++) for (let j = -rows; j <= rows; j++){
-      const d = i * i + j * j, x = this.dock.x + i * r * 2, z = this.dock.z + j * r * 2;
+      const d = i * i + j * j, x = origin + i * r * 2, z = this.dock.z + j * r * 2;
       if (d >= best || Math.hypot(x, z) > H.seaLimit || world.boxHits(x - r, SEA, z - r, x + r, tugTop(), z + r)) continue;
+      if (inbound && (x <= world.H0 || this.insideGate({ x, z }, 'boat'))) continue;
       if (peers.some(({ s }) => s && Math.hypot(x - s.x, z - s.z) < r + radius(s, player.body))) continue;
       slot = { x, z }; best = d;
     }
@@ -119,10 +132,10 @@ export class Voyage {
   board(inbound = false){
     const g = this.g, P = g.player, cam = g.cam;
     if (this.tug || g.room.voyage !== this || P.mode !== 'walk') return false;
-    this.moored(false); const slot = this.freeBerth();
-    if (!slot){ this.moored(true); g.hud.say('ท่าเรือเต็ม ลองอีกครั้ง / Dock busy, try again'); return false; }
+    const slot = this.freeBerth(inbound);
+    if (!slot){ g.hud.say('ท่าเรือเต็ม ลองอีกครั้ง / Dock busy, try again'); return false; }
     this.tug = buildPocketTug(tugColour(P.avatar?.id)); g.scene.add(this.tug);
-    this.camera = { dist: cam.dist, yaw: cam.yaw }; cam.dist = H.camBack; cam.yaw = P.face;
+    this.camera = { dist: cam.dist, yaw: cam.yaw }; cam.dist = H.camBack; cam.yaw = P.face = (inbound ? -1 : 1) * Math.PI / 2;
     /* A held charge must vanish without a release strike or fishing cast. */
     P.stand(); P.stopDig(); P.guide.hide(); P.mining = P.running = false;
     P.action = P.chg = P.target = P.tapped = null; P.liftFollow(); P.swing = P.speed = P.wetT = 0;
@@ -151,26 +164,22 @@ export class Voyage {
     this.tug.userData.update(t, Math.min(1, P.speed / (H.boatSpeed || 1)), this.boost);
   }
   ashore(){
-    const b = this.g.player.body, { x, z } = this.dock;
-    if (!this.tug || Math.hypot(b.x - x, b.z - z) > H.dockReach) return false;
+    if (!this.canDock()) return false;
     this.leave(); return true;
   }
   leave(){
-    const g = this.g, P = g.player, W = g.world, { x, z } = this.dock;
-    this.moored(true); this.contacts.clear(); this.hud.dispose(); this.hud = null; this.boost = 0;
+    const g = this.g, P = g.player;
+    this.inbound = false; this.contacts.clear(); this.hud.dispose(); this.hud = null; this.boost = 0;
     this.tug.userData.dispose(); this.tug = null; Object.assign(g.cam, this.camera);
     P.mode = 'walk'; P.speed = 0; P.root.visible = true;
-    /* A berth is water. Put feet on the nearest dock cell, or recover at spawn if the dock is gone. */
-    let land = g.room.spawn, best = Infinity;
-    const [cx,,cz] = W.cellOf(x, SEA, z), n = Math.ceil(H.dockReach);
-    for (let i = cx - n; i <= cx + n; i++) for (let j = cz - n; j <= cz + n; j++){
-      const d = Math.hypot(W.wx(i) - x, W.wx(j) - z);
-      if (d <= H.dockReach && d < best && W.top(i, j) > SEA){ best = d; land = [W.wx(i), W.wx(j)]; }
-    }
-    P.spawn(...land); P.root.position.set(P.body.x, P.body.y, P.body.z);
+    // Home's jetty is above the tide. Skull's plank step joins the beach under the teeth.
+    const land = g.room.jetty(g);
+    P.spawn(land.x, land.z); P.root.position.set(P.body.x, P.body.y, P.body.z);
+    this.button.hidden = true;
   }
   dispose(){
     if (this.tug) this.leave();
+    this.button.remove(); this.pad.removeFromParent(); this.pad.geometry.dispose(); this.pad.material.dispose();
     this.gate.userData.dispose();
     if (this.g.world.lock === this.lock) this.g.world.lock = this.oldLock;
     if (this.g.room.voyage === this) this.g.room.voyage = null;

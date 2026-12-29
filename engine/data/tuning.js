@@ -204,6 +204,7 @@ export const TUNING = {
     buoyLensH: .34, buoyLensSides: 12, buoyLensY: .67, buoyPosts: 4, buoyYaw: .4,
     buoyPostR: .025, buoyPostH: .36, buoyCapR: .28, buoyCapH: .2, buoyCapY: .94,
     buoyRingR: .1, buoyRingTube: .03, buoyRingY: 1.1,
+    berthGlow: 1, berthRim: .16, berthBottomPct: 22, skullLaunchDx: .5, arrivalOffset: 7, towerWash: .55, winkEndSec: 1.4,
     seaLimit: 82, dockReach: 3, cabinLight: 14, cabinRange: 8, cabinDecay: 1.4, cabinLightY: 3.2,
     tugRough: .38, tugBump: .004, tugCorners: 3, tugSphereRatio: .75, tugLength: 3.1, tugBeam: .95,
     tugCurve: 2.6, tugRailY: .74, tugRise: .3, tugBow: .1, tugDraft: .5, keelRise: .82,

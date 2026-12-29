@@ -61,14 +61,14 @@ try {
   }
   async function ready(th){
     const c = await card('talk'); portrait(c, 'wink');
-    assert.ok((c.line + ' ' + c.note).includes(th ? 'เรือพร้อมแล้ว! ยืนบนเรือเพื่อออกเดินทาง' : 'The boat is ready! Stand on the boat to sail'));
-    assert.equal(c.later, null); assert.equal(await card('.next'), null);
+    assert.ok((c.line + ' ' + c.note).includes(th ? 'เรือพร้อมแล้ว!' : 'The boat is ready!'));
+    assert.ok(c.later, 'the built-boat card offers Board / Not now'); assert.equal(await card('.later'), null);
   }
   async function build(th){
     await put(12, 2);
     const r = await p.evaluate(() => {
       const g = window.__g, R = g.room, I = g.inv;
-      const counts = () => ({ planks: I.count('planks'), rope: I.count('rope'), boats: g.scene.children.filter(o => o.name === 'family boat').length });
+      const counts = () => ({ planks: I.count('planks'), rope: I.count('rope'), boats: g.scene.children.filter(o => o.name === 'family boat').length });   /* Task 9: no walk-on family boat any more; building unlocks personal tugs */
       const short = R.tryBuildBoat(g), afterShort = counts();
       I.add('rope', 1, true);
       const built = R.tryBuildBoat(g), afterBuild = counts(), boat = R.boat;
@@ -78,8 +78,8 @@ try {
       return { short, afterShort, built, afterBuild, repeat, afterRepeat: counts(), same: boat === R.boat && R.boatBuilt };
     });
     assert.equal(r.short, false); assert.deepEqual(r.afterShort, { planks: 12, rope: 2, boats: 0 });
-    assert.equal(r.built, true); assert.deepEqual(r.afterBuild, { planks: 0, rope: 0, boats: 1 });
-    assert.equal(r.repeat, false); assert.ok(r.same); assert.deepEqual(r.afterRepeat, { planks: 12, rope: 3, boats: 1 });
+    assert.equal(r.built, true); assert.deepEqual(r.afterBuild, { planks: 0, rope: 0, boats: 0 });
+    assert.equal(r.repeat, false); assert.ok(r.same); assert.deepEqual(r.afterRepeat, { planks: 12, rope: 3, boats: 0 });
     await ready(th);
   }
   for (const lang of ['th','en']){
@@ -105,7 +105,7 @@ try {
       localStorage.setItem('fc-save2-home', JSON.stringify(s));
     }, key);
     await load(reload, 'en'); await ready(false);
-    assert.equal(await p.evaluate(() => { const g = window.__g; g.save(); return g.room.boatBuilt && !!g.room.boat && JSON.parse(localStorage.getItem('fc-save2-home')).boat; }), true);
+    assert.equal(await p.evaluate(() => { const g = window.__g; g.save(); return g.room.boatBuilt && JSON.parse(localStorage.getItem('fc-save2-home')).boat; }), true);
   }
   const harbour = await p.evaluate(async () => (await import('./engine/data/tuning.js')).TUNING.harbour);
   const admin = readFileSync('admin.html', 'utf8'), fields = admin.match(/\bharbourFields\s*:\s*\{([^}]*)\}/)?.[1];

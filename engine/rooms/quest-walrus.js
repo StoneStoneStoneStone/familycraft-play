@@ -16,7 +16,7 @@ export const WALRUS = {
       point: 'เห็นเกาะโน้นไหม? ช่วยต่อเรือไปเกาะหัวกะโหลกกันเถอะ',
       cheer: 'ไชโย! เปิดเมนูประดิษฐ์ ใช้ท่อนไม้ทำไม้แผ่น ใช้ใบไม้ทำเชือก หรือซื้อเชือกจากเถ้าแก่นากก็ได้',
       talk: 'ของครบแล้วก็ไปยืนข้างโครงเรือ แล้วกดปุ่มต่อเรือนะ เราจะได้ออกไปผจญภัยด้วยกัน!',
-      planks: 'ไม้แผ่น', rope: 'เชือก', wink: 'เรือพร้อมแล้ว! ยืนบนเรือเพื่อออกเดินทาง' },
+      planks: 'ไม้แผ่น', rope: 'เชือก', wink: 'เรือพร้อมแล้ว!', board: 'ขึ้นเรือ' },
     en: { closer: 'Come a little closer!', later: 'Not now', next: 'Next', close: 'Close', help: 'Help',
       nudge: 'Meet Captain Walrus at the boatyard',
       fuss: 'That storm wrecked my harbour! And my ship floated away!',
@@ -24,7 +24,7 @@ export const WALRUS = {
       point: 'See that island? Let’s sail there together! Build the boat to go to Skull Island!',
       cheer: 'Hooray! In the Craft menu, turn logs into planks and leaves into rope. Boss Otter sells rope too!',
       talk: 'Got everything? Stand by the boat frame and tap Build the boat, then we’ll sail off together!',
-      planks: 'Planks', rope: 'Rope', wink: 'The boat is ready! Stand on the boat to sail' }
+      planks: 'Planks', rope: 'Rope', wink: 'The boat is ready!', board: 'Board' }
   }
 };
 
@@ -72,7 +72,10 @@ export class WalrusQuest {
   script(){
     const w = WALRUS.words[i18n.lang];
     // Help remembers the invitation. Anyone can finish the family boat, even before the captain loads.
-    if (this.g.room.boatBuilt) return [{ face: 'wink', text: w.wink, voice: 'wink' }];
+    if (this.g.room.boatBuilt) return [{ face: 'wink', text: w.wink, voice: 'wink', ok: w.board, later: w.later, onOk: () => {
+      const g = this.g;
+      if (g.room.boatBuilt && (!g.net.guest || g.net.shared)) g.room.voyage.board();
+    } }];
     if (this.s.accepted) return this.recipe('talk');
     return [{ face: 'fuss', text: w.fuss, voice: 'fuss' }, { face: 'worry', text: w.worry, voice: 'worry' },
       { face: 'point', text: w.point, voice: 'point', ok: w.help, later: w.later, onOk: () => {
@@ -92,5 +95,10 @@ export class WalrusQuest {
     if (!n.mixer || n.act?.getClip().name === name) return;
     n.act?.stop(); n.act = n.mixer.clipAction(n.clipList[name]).play();
   }
-  update(dt, t){ this.pose(); this.npc.mixer?.update(dt); }
+  update(dt, t){
+    this.pose(); this.npc.mixer?.update(dt);
+    // Keep the greeting up to the pause before the old deck instructions.
+    const N = this.g.npcs, a = N.audio;
+    if (N.talking === this.npc && a && !a.paused && N.cards[N.ci].voice === 'wink' && a.currentTime >= TUNING.harbour.winkEndSec) a.pause();
+  }
 }
