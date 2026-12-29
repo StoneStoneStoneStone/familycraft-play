@@ -30,15 +30,21 @@ export class ExploreState {
         clues: def.clues.map((id, i) => this.found.has(id) ? code.clues[i] : null) }
     } };
   }
-  request(sender, message, allowed){
+  request(sender, message, allowed, pullLever){
     const { k, run, req, id, door, op, input } = message;
     if (run !== this.run || !Number.isSafeInteger(req) || req < 1 ||
-        (k === 'dExplore' ? !spots.has(id) : k !== 'dPuzzle' || door !== def.id || !operations.has(op))) return 'denied';
+        (k === 'dExplore' ? id !== 'lever' && !spots.has(id) : k !== 'dPuzzle' || door !== def.id || !operations.has(op))) return 'denied';
     if (op === 'submit' && (!Array.isArray(input) || input.length > def.clues.length ||
         [...input].some(id => typeof id !== 'string' || id.length > 8))) return 'denied';
     const key = sender + ':' + req;
     if (this.requests.has(key)) return this.requests.get(key).result;
-    const result = allowed() ? this.apply(sender, message) : 'denied';
+    let result = 'denied';
+    if (allowed()){
+      if (k === 'dExplore' && id === 'lever'){
+        pullLever();
+        result = 'pulled';
+      } else result = this.apply(sender, message);
+    }
     const { lease, band, assisted } = this.door;
     const reply = { result };
     if (result === 'opened') reply.lease = lease;

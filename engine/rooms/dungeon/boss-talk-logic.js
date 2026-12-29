@@ -56,3 +56,15 @@ export function quizOutcome(springs, correct, maxHp, tuning){
 export function canSpeak({ state, next, now, remaining, lineSec }){
   return ['chase', 'dizzy', 'hold'].includes(state) && now >= next && remaining >= lineSec;
 }
+
+export const pictureQuiz = year => year === 'R' || year === 'Y1';
+
+export function lockChoices(buttons){
+  let locked = false;
+  return choose => {
+    if (locked) return;
+    locked = true;
+    for (const button of buttons) button.disabled = true;
+    choose();
+  };
+}

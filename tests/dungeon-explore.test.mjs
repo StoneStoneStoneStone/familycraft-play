@@ -89,3 +89,34 @@ test('year-based code and attempts survive a disconnected solver', () => {
   assert.equal(state.apply('host', { op: 'submit', lease: state.door.lease, input }), 'solved');
   assert.equal(state.snapshot().doors.chest.open, true);
 });
+
+test('lever action covers the full prompt range and validates guest requests once', async () => {
+  const { leverInReach, pullAction } = await import('../engine/rooms/dungeon/lever.js');
+  const lever = { x: 0, z: 0, on: false }, p = { x: 2.69, y: 2, z: 0 };
+  const allowed = () => leverInReach(lever, p, 1.35);
+  const state = new ExploreState('run', {});
+  let sent, pulls = 0;
+  const action = { send: m => { sent = m; }, room: { pullLever: () => pulls++ },
+    allowedLever: allowed, game: { player: { body: p } }, blocked: () => false };
+  assert.equal(pullAction(action), true);
+  assert.deepEqual(sent, { k: 'dExplore', id: 'lever' });
+  const request = req => state.request('guest', { ...sent, req, run: 'run' }, allowed, action.room.pullLever);
+  p.x = 2.71;
+  assert.equal(pullAction(action), false);
+  assert.equal(request(1), 'denied');
+  p.x = 2.69;
+  assert.equal(request(2), 'pulled');
+  assert.equal(request(2), 'pulled');
+  assert.equal(pulls, 1);
+  assert.equal(state.found.size, 0);
+  lever.on = true;
+  assert.equal(pullAction(action), false);
+});
+
+test('dungeon has no lever trail or key path dots', async () => {
+  const { readFile } = await import('node:fs/promises');
+  for (const file of ['dungeon.js', 'dungeon/key-spot.js']){
+    const source = await readFile(new URL('../engine/rooms/' + file, import.meta.url), 'utf8');
+    assert.equal(/keyLights|leverTrailTime|this\.path\b/.test(source), false, file);
+  }
+});

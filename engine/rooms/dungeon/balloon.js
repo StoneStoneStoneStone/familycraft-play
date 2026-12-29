@@ -1,6 +1,8 @@
 import { cue } from './audio.js';
 import * as THREE from 'three';
 import { TUNING } from '../../data/tuning.js';
+import { recoveryTarget, rescueStep } from './boss-ko-logic.js';
+import { showBossKO } from '../../ui/boss-ko.js';
 import { FLOOR } from './layout.js';
 
 const cream = new THREE.MeshBasicMaterial({ color: '#F5E6D3' });
@@ -74,16 +76,21 @@ function clearGhost(state, player){
 function showGhost(g, state, player){
   if (!state.ghosts.has(player)) state.ghosts.set(player, makeGhost(g));
   if (player.root) player.root.visible = false;
-  drawGhost(g, state.ghosts.get(player), position(player), state.time);
+  const visual = state.ghosts.get(player);
+  visual.ring.visible = !player.rescueClosed;
+  drawGhost(g, visual, position(player), state.time);
 }
 
 function up(g, player, id, how, door){
   const state = states.get(g);
   player.balloon = false;
+  player.rescueClosed = false;
   clearGhost(state, player);
   if (player === g.player){
+    state.ko?.card.remove();
+    state.ko = null;
     if (door) player.spawn(door.x, door.z);
-    player.hp = Math.ceil(player.maxHp / 2);
+    player.hp = how === 'retry' || how === 'spawn' ? player.maxHp : Math.ceil(player.maxHp / 2);
     player.root.visible = g.cam.mode !== 'first';
     g.hud.hearts(player.hp, player.maxHp);
     g.hud.hideHint();
@@ -125,13 +132,17 @@ const Balloons = {
     state.help = false;
     showGhost(g, state, player);
     g.hud.hearts(player.hp, player.maxHp);
-    g.hud.say(g.t('balloonDown'));
+    if (g.room.fight === 'on' && g.room.boss.inRoom?.(player.body)){
+      const ko = state.ko = { remaining: TUNING.bossKO.rescueWindowSec, compact: false };
+      ko.card = showBossKO(action => { ko.action ??= action; });
+    } else g.hud.say(g.t('balloonDown'));
     g.bus.emit('balloon_down', { id: localId(g) });
   },
-  receive(remote, on, x, z, game){
+  receive(remote, on, x, z, game, closed){
     if (remote && on !== !!remote.balloon && game) cue(game, on ? 'balloon' : 'revive');
     if (!remote) return;
     remote.balloon = on;
+    remote.rescueClosed = on && closed === true;
     remote.balloonPos = on ? { x, y: remote.s?.y ?? FLOOR, z } : null;
   },
   resetLocal(g, door){
@@ -144,21 +155,15 @@ const Balloons = {
     const { room, player } = g, state = states.get(g);
     state.time += dt;
     const friends = players.filter(p => p !== player);
-    const fighters = g.net.on ? players.filter(p => room.boss?.inRoom(position(p))) : players;
+    const fighters = g.net.on ? players.filter(p => room.boss?.inRoom?.(position(p))) : players;
     if (!g.net.guest && room.fight === 'on' && room.boss?.reset && this.allDown(g, fighters)){
-      const { x, z } = room.doors.bigDoor;
-      const door = { x, z };
-      const returning = g.net.on ? new Set(fighters.map(p => p === player ? localId(g) : p.id)) : undefined;
-      room.boss.reset(returning);
-      if (g.net.host) g.net.send({ k: 'breset', ...door });
-      for (const [id, remote] of g.net.remotes)
-        if (remote.balloon){
-          up(g, remote, id, 'solo', door);
-          remote.balloonPos = null;
-        }
-      if (player.balloon) up(g, player, localId(g), 'solo', door);
+      // Reset the shared encounter once. Each player still chooses their own return.
+      room.boss.reset();
+      room.boss.reentry = false;
+      room.boss.gate?.(true);
+      if (room.boss.ui) room.boss.ui.bar.hidden = true;
+      room.fight = 'wait';
       g.bus.emit('boss_reset');
-      return;
     }
     for (const p of state.ghosts.keys())
       if (!p.balloon || !players.includes(p)) clearGhost(state, p);
@@ -166,13 +171,15 @@ const Balloons = {
       if (p.balloon) showGhost(g, state, p);
 
     if (!player.balloon){
-      const help = friends.some(p => p.balloon && inRing(player.body, position(p)));
+      const help = friends.some(p => p.balloon && !p.rescueClosed && inRing(player.body, position(p)));
       if (help && !state.help) g.hud.say(g.t('balloonHelp'), TUNING.boss.reviveSec * 1000);
       state.help = help;
       return;
     }
 
-    const assisted = friends.some(p => !p.balloon && inRing(player.body, position(p)));
+    const ko = state.ko;
+    const helpers = ko ? friends.filter(p => room.fight === 'on' && room.boss.inRoom?.(position(p))) : friends;
+    const assisted = !player.rescueClosed && helpers.some(p => !p.balloon && inRing(player.body, position(p)));
     const previous = state.revive;
     state.revive = assisted ? state.revive + dt : 0;
     if (assisted){
@@ -180,6 +187,24 @@ const Balloons = {
       const beat = Math.floor(state.revive * ticks);
       if (!previous || beat > Math.floor(previous * ticks))
         g.sound.tone(380 + beat * 120, 450 + beat * 120, .12, 'sine', .1);
+    }
+    if (ko){
+      const rescued = assisted && state.revive >= TUNING.boss.reviveSec;
+      const next = rescueStep(ko, dt, helpers.some(p => !p.balloon), rescued, ko.action);
+      if (!next) return up(g, player, localId(g), 'revive');
+      const target = recoveryTarget(room, ko.action);
+      if (target){
+        if (ko.action === 'spawn'){
+          g.track('respawn', { cause: 'boss' });
+          g.hud.say(g.t('rest'));
+        }
+        return up(g, player, localId(g), ko.action, target);
+      }
+      player.rescueClosed = !next.remaining;
+      Object.assign(ko, next);
+      ko.action = null;
+      ko.card.update(ko);
+      return;
     }
     state.solo = friends.length === 0 ? state.solo + dt : 0;
     if (assisted && state.revive >= TUNING.boss.reviveSec)

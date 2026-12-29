@@ -58,7 +58,7 @@ try {
     const { TUNING } = await import('/engine/data/tuning.js');
     TUNING.pickup.magnet = 0;
   });
-  await host.evaluate(() => { __g.room.breakables.random = () => .6; });
+  await host.evaluate(() => { __g.room.breakables.random = () => .5; });
   await swing(host, 1, 0);
   await guest.waitForFunction(() => __g.room.breakables.props[1].hits === 1);
   // Publish the guest pose before the hit, as real swings do during their windup.

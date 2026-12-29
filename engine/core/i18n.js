@@ -30,3 +30,16 @@ export const i18n = {
   onChange(f){ listeners.push(f); },
   apply(root = document){ document.documentElement.lang = lang; root.querySelectorAll('[data-t]').forEach(e => { e.textContent = this.t(e.dataset.t); }); }
 };
+
+Object.assign(WORDS.th, {
+  koSolo: 'มึนนิดหน่อย!', koHelp: 'เพื่อนช่วยได้', koTime: 'เวลาที่เหลือให้เพื่อนช่วย',
+  koDoor: 'ลองใหม่ที่ประตูบอสได้เลย', koWait: 'รอเพื่อน', koRetry: 'ลองอีกครั้ง', koSpawn: 'กลับจุดเกิด',
+  budQuiz: 'ทายสิ!', budRight: 'เก่งมาก!', budMiss: 'เกือบแล้ว!', budPick: 'ที่เลือก',
+  budCorrect: 'ถูกต้อง', budPickedRight: 'เลือกถูกต้อง', budListen: 'ฟังซ้ำ', budName: 'โบนบัด'
+});
+Object.assign(WORDS.en, {
+  koSolo: 'A little dizzy!', koHelp: 'Help is near', koTime: 'Time for a friend to help',
+  koDoor: 'Try again at the boss door.', koWait: 'Wait for friend', koRetry: 'Try again', koSpawn: 'Back to spawn',
+  budQuiz: 'Quick quiz!', budRight: 'You got it!', budMiss: 'Almost!', budPick: 'Your pick',
+  budCorrect: 'Correct', budPickedRight: 'Your pick · Correct', budListen: 'Replay', budName: 'Bone Bud'
+});

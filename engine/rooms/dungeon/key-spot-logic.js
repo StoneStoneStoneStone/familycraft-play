@@ -43,3 +43,8 @@ export function revealPose(state){
     glide: phase(pressSec + splitSec + riseSec, glideSec)
   };
 }
+
+export function plateGlow(open, elapsed, time, period){
+  if (!open || elapsed !== null) return 0;
+  return period > 0 ? (2 + Math.sin(time * 2 * Math.PI / period)) / 3 : 1;
+}

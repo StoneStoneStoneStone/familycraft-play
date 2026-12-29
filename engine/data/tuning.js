@@ -16,7 +16,11 @@ export function gearMobDefaults(kind){
   return { hp, speed };
 }
 
+export const MAX_IDLE_REFRESH_MS = 1000;
 export const TUNING = {
+  realtime: { idleRefreshMs: MAX_IDLE_REFRESH_MS },   // Supabase only. Zero restores legacy sending.
+  victory: { cameraMs: 600, bannerDelayMs: 1200, bannerRiseMs: 240, bannerMs: 1400, chestDropMs: 420, lidMs: 300, lootMs: 500, cardBackMs: 900, flipMs: 600, victoryCheerMs: 1667 },
+  bossMotion: { coilMs: 1100, spinLeadMs: 200, drawMs: 1300, crouchMs: 600, landMs: 500, sitMs: 400, standMs: 433, recoilMs: 260, backHitMs: 380, blendMs: 120, recoilInMs: 60, recoilOutMs: 90, landBlendMs: 80, recoverMs: 150, poseBlendMs: 160 },
   dungeonLoot: { propHits: 2, emptyChance: .45, coinChance: .35, appleChance: .12, coinMin: 1, coinMax: 3, gelShare: .5, creamMix: .15, stoneMix: .20, woodGlow: .035, rimRange: 2.4, rimGlow: .12, propReach: 1.65, propHitHeight: 1.35, remoteReachPad: .5, wobbleSec: .24, wobbleSize: .16, chunkCount: 8, chunkSize: .65, chunkSec: .8, lootLift: .5 },
   gear: { handAtk: 1, damageFloor: 1, atkCap: 99, atkBarMax: 12, defCap: 10, defPerPoint: 1, dodgeCap: .20, speedCap: 1.25, staBonusCap: 50, lukCap: 10, critPerLuck: .01, critCap: .45, rarePerLuck: .01, rareCap: .10, doublePerLuck: .02, doubleCap: .20, hotbarSlots: 8, bagSlots: 22, bagBonusCap: 12, mobContactAtk: 1, guestMobDamageCap: 5, hurtCooldownSec: 1.1 },
   gearItems: { explorer: { sta: 5 }, explorer_fern: { luk: 1 }, explorer_sky: { critChance: .03 }, acorn_vest: { def: 1 }, duckling_shield: { def: 1 }, sprout_shorts: { dodge: .05 }, puddle_boots: { spd: .08 }, honey_pin: { luk: 2 }, oat_charm: { sta: 10 }, toast_pack: { bagExtra: 4 } },
@@ -97,7 +101,7 @@ export const TUNING = {
       hand: { punch: { durationSec: .3, impactSec: .12, sourceStartSec: 0, sourceContactSec: .192, sourceEndSec: .48 }, legacy: { contactPhase: .54, sourceStartSec: 0, sourceContactSec: 0, sourceEndSec: .7 }, pick: { durationSec: .3, impactSec: .17, sourceStartSec: 0, sourceContactSec: .167, sourceEndSec: 0 } },
       sickle: { reap: { durationSec: .5, impactSec: .26, sourceStartSec: 0, sourceContactSec: .24, sourceEndSec: 0 } },   /* crop harvest (2026-12-17): the hand pull (FC_Pick, hands rise at .167 s) and the sickle sweep (FC_Sickle, blade crosses the front at .240 s), measured on the Blender keys */
       air: { sourceContactSec: .28 } } },
-  swordFx: { trailMs: 200, trailLead: 1.2, trailAfterMs: 50, trailMinStep: .03, trailSweepCos: .5, trailGain: 1.25, trailOpacity: .8, size: 1.4, stopMs: 32, sparks: 5, sparksCrit: 8, sliceVol: .9, steelVol: .35, chopVol: .5 },   /* sword trail + hit (engine/fx/sword-fx.js, owner pick B 2026-12-09): how long the crescent trail lasts (ms), how far before contact it starts (x trailMs, so the wind-up is left out), how long after contact it keeps drawing (ms), smallest blade-tip move that adds to the trail (blocks; stops wobble zig-zags), how sideways the blade must sweep on screen to draw (cosine: 0 = only straight across, 1 = anything; stabs draw nothing), its strength, how see-through it is (0..1, lower = softer), size of the hit cut line/ring, freeze on a normal hit (ms; a crit uses crit.stopMs), spark streaks normal/crit. Sounds on contact (owner 2026-12-09 'ฟันโช๊ะๆ'): sliceVol the blade cut, steelVol the steel shimmer of metal swords, chopVol the wooden chop of wood/stone/bone swords. */
+  swordFx: { trailMs: 200, trailLead: 1.2, trailAfterMs: 50, trailMinStep: .03, trailSweepCos: .5, trailGain: 1.25, trailOpacity: .8, size: 1.4, stopMs: 32, sparks: 5, sparksCrit: 8, sliceVol: .9, mobCutVol: 1, critCutVol: 1.1, swingVol: .9, steelVol: .35, chopVol: .5 },   /* sword trail + hit (engine/fx/sword-fx.js, owner pick B 2026-12-09): how long the crescent trail lasts (ms), how far before contact it starts (x trailMs, so the wind-up is left out), how long after contact it keeps drawing (ms), smallest blade-tip move that adds to the trail (blocks; stops wobble zig-zags), how sideways the blade must sweep on screen to draw (cosine: 0 = only straight across, 1 = anything; stabs draw nothing), its strength, how see-through it is (0..1, lower = softer), size of the hit cut line/ring, freeze on a normal hit (ms; a crit uses crit.stopMs), spark streaks normal/crit. Sounds on contact (owner 2026-12-09 'ฟันโช๊ะๆ'): sliceVol the blade cut, steelVol the steel shimmer of metal swords, chopVol the wooden chop of wood/stone/bone swords. */
   blockedSfx: { clangVol: .9, thudVol: .8, blockVol: .5, sparks: 5, shake: .12, everyMs: 300 },   /* a dig that can't break what it hits (bedrock, paths, boat deck, locked ground; owner 2026-12-09): how loud the tool's clang is (metal tools), thudVol = the soft thud for hands, wood and stone tools (owner 2026-12-16), the block's own knock (metal tools only) under it, sparks, camera shake, and the shortest gap between two clangs (ms) */
   hitSfx: { bone: 1, soft: 1, squish: 1, shell: 1, leaf: 1, moss: 1, ice: 1, pitchVar: .07, critPitch: 1.12, critSting: 1, critThump: 1, bossPitch: .85 },   /* weapon-hit sounds by critter kind (engine/fx/fx.js HIT_BY_KIND): loudness of each (1 = normal), random pitch wobble (.07 = up to 7% either way), a critical plays its hit this much higher plus a sting and a thump (loudness), the boss's bone hit is this much lower */
   lava: { flow: .7, fallSpeed: 1.4, glow: 1.1, crust: .85, sink: .15, slope: .06 },   /* the liquid lava on the volcano (engine/world/lava.js, owner 2026-12-09, the Minecraft way): how fast it runs down the stream (blocks a second), how fast it pours down the steps, how much each cell leans toward the next drop (slope, blocks), how bright it glows, how much dark crust floats on it (0 = none), how far below the edge of its channel the surface sits */
@@ -105,7 +109,7 @@ export const TUNING = {
   wade: { speed: .75, swing: 1.15, tire: 1.3, splashVol: .9, stepVol: .7, plopVol: .6, plopRange: 10, fallsVol: .8, fallsRange: 10 },   /* in the water (owner 2026-12-16): walk speed x speed, a swing takes x swing as long, stamina costs x tire; loudness of the splash (jumping in), a step in the water, a critter landing in it (heard up to plopRange cells) and the falls (heard up to fallsRange cells) */
   /* (batteries live in mine: above: one small battery, battery_small = 1 iron + 1 copper, shared by Zoomy Fox's kart lamps and the mine lift) */
   sites: { show: false },   /* the roped building sites for islanders not here yet (mole, pangolin, frog): fence, cones, planks and a '?' board. Hidden until an islander's quest is built (owner 2026-12-16: 'อะไรที่ยังไม่ได้สร้างอะไรก็ไม่ต้องใส่ รก') */
-  creekFall: { speed: 1.4, opacity: .85, foam: .8 },   /* the little falls where the creek steps down (home-island.js buildFalls, owner 2026-12-09): how fast the streaks run down (texture lengths per second), how see-through the falling sheet is, how strong the foam where it lands */
+  creekFall: { style: 'a', speed: 1.4, opacity: .85, foam: .8 },   /* style (owner pick 2026-12-18): 'a' soft clay cascade (engine/fx/creek-falls.js), 'old' the flat sheets; */   /* the little falls where the creek steps down (home-island.js buildFalls, owner 2026-12-09): how fast the streaks run down (texture lengths per second), how see-through the falling sheet is, how strong the foam where it lands */
   audio: { musicVol: .45, sfxVol: 1, sfxBoost: .55, musicTop: .38 },   /* starting volume 0-1 of the music and of sound effects (with the sounds of the place) before a player moves the sliders in Settings; music sits under the effects (owner 2026-12-05); sfxBoost / musicTop = how loud effects and music are at a full slider (owner 2026-12-09: effects louder, music a little softer; were .35 and .5). A limiter keeps loud effects from crackling */
   rain: { chance: .35, firstDay: 2, drops: 1300, splashes: 90, speed: 1, slant: .18, sky: .6, sun: .55, fog: .3, sound: .5, fade: 4 },   /* rainy days (engine/world/weather.js + rain.js, owner 2026-12-17): a day rolls rain at this chance but never right after a rainy day (so about 1 day in 4-5); no rain before firstDay; rain waters every crop all day. drops = raindrops round the player, splashes = little rings on the ground, speed = how fast they fall, slant = wind lean, sky/sun/fog = how grey and dim it gets (0-1), sound = rain hiss loudness (0-1), fade = seconds to start/stop */
   ambience: { volume: .6, seaRange: 7, forestRange: 6 },   /* sounds of the place (engine/fx/ambience.js): loudness 0-1 (0 = off), how many cells away you still hear the sea, and the trees */
@@ -134,10 +138,30 @@ export const TUNING = {
   bossFx: { introSec: 3, runeRadius: 3.2, reactSec: .55, touchRange: .65, minionSpeed: 1.8, runeWidth: .4, boneGlow: .2, arenaFill: .45, teleOpacityMin: .45, teleOpacityMax: .6, telePulseRate: 22, teleEdgeWidth: .075, cameraRadius: 6.6, cameraHeight: 4.45, cameraSide: .52, cameraPush: 1.25, cameraAim: .23, cameraFollow: 8, cameraFov: 56, cameraLift: .52 },
   fishing: { aimReach: 6, aimFanDeg: 65, aimTapSec: .24, aimSweepSec: 1.35, aimEndSec: .32, aimFar: .67, tapWidth: .46, tapLoss: .055, tapRod: .025, tapCap: .56, tapSpeed: .44, tapAccel: .05, tapFirstSpeed: .36, tapTwoAt: 4, tapPreview: .35, tapTimeout: 5.8, repeatWeight: .25, sizeNearS: .55, sizeNearM: .35, sizeNearL: .1, sizeFarS: .2, sizeFarM: .45, sizeFarL: .35, castArc: .9, castTravel: .38, waitMin: 3, waitMax: 8, nibblesMax: 3, windowBase: .6, windowPerPower: .25, windowPerDiff: .2, windowMin: .35, windowEasyMin: .6, rodBites: 60, nightFrom: 19, nightTo: 5, baitChanceNone: .1, baitChanceWorm: .3, baitChanceShrimp: .55, baitChanceGlow: .8, baitPriceWorm: 1, baitPriceShrimp: 3, baitPriceGlow: 6, sellMackerel: 1, sellAnchovy: 1, sellSardine: 4, sellRasbora: 1, sellGourami: 4, sellGoldfish: 1, sellCarp: 4, sellArcherfish: 2, sellBarramundi: 4, sellPuffer: 6, sellSquid: 10, sellBarb: 1, sellPerch: 4, sellCatfish: 6, sellTilapia: 2, sellSnakehead: 4, sellEel: 6, sellMullet: 2, sellMudskipper: 4, sellMudcrab: 10, cheerRange: 12, castRange: 2.5, catMoveHour2: 13, catWalkSpeed: 1.6, shadowSizeSmall: .55, shadowSizeMedium: .8, shadowSizeLarge: 1, shadowIdleMin: 1, shadowIdleMax: 3, shadowIdleSpeed: .28, shadowApproachDistance: .9, shadowApproachTime: .9, shadowFadeIn: .2, shadowWiggleHz: 1.6, shadowWiggleDegrees: 8, shadowNibbleTime: .22, shadowNibbleDistance: .08, shadowBiteDimTime: .12, shadowEscapeSpeed: 2.8, shadowEscapeTime: .4, shadowEscapeFade: .2, shadowCatchFade: .24, shadowBankClearance: .12, shadowDayColor: '#21495C', shadowNightColor: '#173B4C', shadowDayIdleAlpha: .22, shadowDayActiveAlpha: .34, shadowNightIdleAlpha: .26, shadowNightActiveAlpha: .42, shadowEdgeSoftness: .08, junkChanceNone: .25, junkChanceWorm: .07, junkChanceShrimp: .04, junkChanceGlow: .02, junkFirstFishBites: 3, junkMinFishBitesBetween: 5, junkMinFishBitesBetweenNone: 1, junkWindowMin: .85, junkSellPrice: 1, meowVolume: .55, meowRange: 4, meowCooldown: 12, meowTalkVolume: .35, catOffPath: 6, catHop: .45, reelSound: 'A', reelVolume: .35, reelClickRate: 22, reelSpeedCatch: .85, reelSpeedEmpty: 1.3, reelSecCatch: .6, biteSound: 'C', biteVolume: .55 },   // fishing (owner 2026-12-09): cast arc height and travel seconds, seconds to wait for a bite and false nibbles before it, tap window = base + perPower x rod power - perDiff x difficulty (never below min; the easy any-time fish never below windowEasyMin), real bites one rod lasts (x tool tier uses), night hours (from-to), chance the harder animal bites per bait, bait prices in coins, coins each animal sells for, how far friends cheer a catch, how far a cast reaches in cells, the Fishy Cat's afternoon move hour (he also moves at dawn, the end of night nightTo, 05:00 by default, when the island day turns; an hour at night means no afternoon move) and his walking speed between stops in cells a second; fish shadows (design/fishing/shadows/motion.md, owner 2026-12-10: ONE fish shape in 3 sizes for every catch, no night rim): S/M/L length in cells, idle shadows per stop, idle swim speed, the approach to the bobber (distance, seconds, fade-in), tail wiggle, nibble nudge, bite dim, escape on a miss, fade on a catch, room kept from the bank, day/night colour and opacity, soft edge; odd finds (design/fishing/junk/junk.md, Option 1 'joke catch'): the chance a real bite is an odd find per bait (0.10 = 10%), the first real bites that are always animals, animal bites needed between two odd finds (with bait; without bait junkMinFishBitesBetweenNone, owner 2026-12-10: no bait = 25%, never two in a row), the shortest tap window for an odd find (s), coins one odd find sells for; Fishy Cat's meows (fix7, code-made in fx.js Sound.meow): loudness when a player walks up to him, how near in cells, seconds before he meows again at the same player, loudness of the soft meows with his talk lines; his walk (owner 2026-12-16): catOffPath = how much he dislikes leaving the brick paths (1 = no preference), catHop = how high he hops a one-block step (cells); fishing sounds (owner 2026-12-16, code-made in fx/voices.js, listen on sounds.html): which reel option (A metal ratchet, B wooden clicker, C fast spin) and its loudness, reel clicks a second at speed 1, reel speed with a fish on (heavier = slower; S fish x1.15, L x.85) and with an empty line, seconds the reel clicks on a catch; which bite cue (A plop + ding, B bloops + bell jingle, C plop + whistle) and its loudness
   npcVoice: { beaver: 'A', sing: 'A', otter: 'A', buffy: 'C', robobit: 'A', turbot: 'A', volume: .3, everyLetters: 4, maxPerLine: 8, recordedMax: 1 },   // islander voice blips as talk lines appear (owner 2026-12-16, fx/voices.js, listen on sounds.html): option per islander (beaver A hum / B bwom, sing = Zoomy Fox A chirp / B yip, otter A bossy blub / B bubbles, buffy A grunt / B hmph / C grunt + anvil tink), loudness, one blip every N letters, most blips per line, blips on a line that also has a recorded voice clip
-  boat: { planks: 12, rope: 3, speed: 5, offshore: 28, sail: 14, ring: 1.6, giveUp: 14 },   /* family boat (owner 2026-12-05): recipe, sailing speed in cells per second, how far out the skull island sits on the horizon, how many cells the boat sails before the skull island loads (less than offshore, so it never sails into the far silhouette), radius of the boarding ring on the deck, seconds before a trip that never started brings the boat back to the jetty */
+  leaves: { drop: .6 },   /* chance a broken leaf block gives a leaf (when no apple fell); 3 leaves twist into 2 rope */
+  boat: { planks: 12, rope: 3, buildRetrySec: 1, speed: 5, offshore: 28, sail: 14, ring: 1.6, giveUp: 14 },   /* family boat (owner 2026-12-05): recipe, sailing speed in cells per second, how far out the skull island sits on the horizon, how many cells the boat sails before the skull island loads (less than offshore, so it never sails into the far silhouette), radius of the boarding ring on the deck, seconds before a trip that never started brings the boat back to the jetty */
+  harbour: { captainDx: -4, captainDz: 2, captainSize: 1.6, captainYaw: -.64,   /* faces south-west, down the brick path kids walk up (x70) */
+    nudgeMs: 5000, pulseSec: 1.2, pulseGain: .18,
+    crateH: .5, crateW: .9, slat: .07, lampStem: .14, lampScale: 1.45,
+    lampLift: .15, lampRange: 3.9, lampRibSides: 3, tentW: 2.2, tentD: 1.8, tentH: 1.6, stripes: 5,
+    tieX: .54, tieY: .32, poleR: .055, knobR: .1, chestW: .87, chestH: .38,
+    lidR: .27, band: .085, barrelH: .8, cargoH: 1.05, boardsH: .42, coilH: .32,
+    wreck: [['kk-box', -1, -1, .7, .3], ['kk-pallet', 1, -1, .22, .6], ['kk-log', 2, -2, .36, 1.2], ['kk-plank', 3, -1, .12, -.5], ['kk-box', -2, -2, .55, -.4]],   /* KayKit storm junk north of the frame: [model, dx, dz, height, turn] */
+    tripodH: .92,
+    tripodR: .39, tubeL: 1.05, tubeR: .115, pitch: .18, lineH: 2.2,
+    lineSag: .22, lineR: .02, flags: 7, flagW: .59, flagH: .48, facets: 6,
+    ringSides: 8, legs: 3,
+    camp: {   /* cell offsets from the frame; the dais shares the captain's own offsets */
+      westLampDx: -6, westLampDz: 2, eastLampDx: -2, eastLampDz: 2, tentDx: -3, tentDz: 7,
+      chestDx: -5, chestDz: 5, cargoDx: -1, cargoDz: 8, barrelDx: -1, barrelDz: 6,
+      scopeDx: -1, scopeDz: 4, coilDx: -1, coilDz: 2, boardsDx: -1, boardsDz: 3,
+      westPoleDx: 0, westPoleDz: 4, eastPoleDx: 0, eastPoleDz: 9,
+    }
+  },
   dungeonRoom: { fillLight: 1.25, brazierLight: 24, reach: 1.35, loadingFogNear: 12, loadingFogFar: 30 },   // dungeon ambient light, brazier light and interaction radius
   dungeonExplore: { reach: 1.35, hintAfterTries: 2, assistAfterTries: 3 },
   dungeonKeySpot: { plateReach: .43, plateFootHeight: .24, plateDrop: .06, pressSec: .3, splitSec: .5, riseSec: .8, glideSec: 1.4,
+    leverSwingSec: .25, platePulseSec: 1.6, plateGlowOpacity: .72,
     splitDistance: .42, riseHeight: 1.38, broadsideYaw: -.55, seamGlow: .65, placeRate: .92, placeVolume: .35,
     seamStartHz: 330, seamEndHz: 600, seamToneSec: .26, seamVolume: .08 },
   dungeonFx: { fogNear: 3, fogFar: 16, mistCount: 10, mistOpacity: .09, emberCount: 4, emberSize: .062, mistDrift: .32, puffInterval: .18, puffLife: .5, puffMax: 40, puffSize: .15, puffRise: .25, puffTrail: .22, emberRise: .72, flameFlicker: .12, fireLight: 16, fireLightOut: .45, fireLightLift: .2, fireLightRange: 6, fireLightFade: .18, mobSoundGapMs: 125, warningMusic: .76, heavyFreezeMs: 50, bossFlashMs: 80, heavyShake: .35, heavyVibrateMs: 12, hurtVibrateMs: 20, vibrateGapMs: 250, caveVolume: .052, fireVolume: .034, windVolume: .022, dripVolume: .027, dripMinSec: 2, dripMaxSec: 6, ambientFadeSec: .25, introAmbient: .45, friendStepRange: 8, keyHeight: .6, keyBob: .08, keyBobSec: 1.6, keySpin: .7, keyFlySec: .4, keyArc: .45, keyBeltHeight: .62, keyHudPopMs: 230 },
@@ -149,14 +173,159 @@ export const TUNING = {
      low* = the "Low" quality (phones): largest filter radius, share of leaves and motes kept, shadow picture size in pixels */
   soft: { filter: .7, toon: .8, cloud: .6, air: .6, glow: .6, radius: 3, charRim: .5, charWarm: .4, charSat: .5, band: .55, hemiBoost: .1, sunBoost: 0, lowRadius: 2, lowAir: .55, lowShadow: 1024, grassN: 320, puffN: 120, bushN: 45, lowGrass: .4 }
 };
+TUNING.bossPunch = {
+  comboStep: .055,
+  pitchJitter: .025,   /* owner 2026-12-18: one tone sounded dull and samey; 5 different punch takes, a bit more pitch wobble (kept under half the combo step so combos still rise) */
+  clackVol: 1.8,
+  crackSec: .045,
+  crackHz: 3600,
+  crackVol: 1.25,
+  punchHz: 90,
+  punchEndHz: 60,
+  punchSec: .11,
+  punchVol: .95,
+  heavyVol: 1.45,
+  tingVol: .85,
+  rattleCount: 4,
+  rattleRate: .85,
+  rattleRise: .85,
+  rattleVol: .68,
+  windRate: .72,
+  windVol: .95,
+  swirlVol: 1.55,
+  swooshVol: .9,
+  returnRate: 1.28,
+  swirlDelay: .18,
+  stompRate: .72,
+  stompVol: 1.6,
+  boomHz: 115,
+  boomEndHz: 38,
+  boomSec: .5,
+  boomVol: 1.35,
+  rumbleSec: .65,
+  rumbleHz: 155,
+  rumbleVol: 2,
+  throwVol: 1.55,
+  whistleHz: 780,
+  whistleEndHz: 1610,
+  whistleSec: .33,
+  whistleVol: .35,
+  hurtTakeVol: 1.35,
+  thudHz: 155,
+  thudEndHz: 48,
+  thudSec: .21,
+  thudVol: 1.05,
+  lastVol: 1.65,
+  hitVol: .8,      /* owner 2026-12-17: arcade 'โช๊ะ' takes (audio/sfx/boss-hit-*), no wooden bone clack */
+  critVol: 2,
+  windTakeVol: 1.5,
+  stompTakeVol: 2,
+  playerHurtVol: 1.8,
+  hurtFlashMs: 250,
+  hurtKick: .32,
+  lastKick: .52,
+  duckGain: .5,
+  duckSec: .015,
+  rimPower: 2.4,
+  rimRange: 3,
+  rimHeight: 1.65,
+  rimBehind: 1,
+};
+TUNING.combatFx = {
+  chainMs: 900,
+  badgeCap: 3,
+  halfHp: .5,
+  lowHp: .2,
+  jokeMs: 2500,
+  jokeGapMs: 5000,
+  hitJokeGapMs: 7000,
+  clearancePx: 8,
+  mergeMs: 120,
+  maxNumbers: 2,
+  stopMs: 32,
+  heavyStopMs: 50,
+  creamFlashMs: 80,
+  recoilNormal: .08,
+  recoilHeavy: .16,
+  leanNormal: 5,
+  leanHeavy: 10,
+  recoilOutMs: 60,
+  reboundDeg: 2,
+  settleNormalMs: 260,
+  settleHeavyMs: 380,
+  punchScale: 1.35,
+  punchMs: 105,
+  riseVh: 9,
+  numberMs: 620,
+  critMs: 780,
+  fadeMs: 160,
+  chipCount: 4,
+  heavyChipCount: 8,
+  chipFanVh: 7,
+  heavyFanVh: 11,
+  chipMs: 380,
+  dustCount: 3,
+  heavyDustCount: 5,
+  dustScale: 1.6,
+  dustMs: 300,
+  sparkMs: 100,
+  burstVh: 19,
+  critBurstVh: 27,
+  burstMs: 180,
+  localShakePx: 3,
+  localShakeMs: 80,
+  trailHoldMs: 160,
+  trailCatchMs: 420,
+  shellStartPx: 4,
+  shellReturnPx: 2,
+  shellTurnMs: 45,
+  shellEndMs: 110,
+  eyeMs: 120,
+  smokeCount: 6,
+  smokeMs: 900,
+  smokeRiseVh: 12,
+  lowSmokeAlpha: .25,
+  roarMs: 650,
+  pushFraction: .06,
+  pushInMs: 180,
+  pushHoldMs: 120,
+  pushOutMs: 360,
+  shoulderDeg: 3,
+  breathMs: 720,
+  jointDeg: 8,
+  jointMs: 240,
+  breathCount: 3,
+  exhaleMs: 420,
+  bossPreview: 1,
+  spinBoundaryMs: 1600,
+  crackExpandMs: 140,
+  crackMs: 480,
+  stompDustCount: 10,
+  windTurnMs: 360,
+  boneSamples: 6,
+  boneSampleMs: 20,
+  boneTrailMs: 120,
+};
+
+Object.assign(TUNING.dungeonLoot, { emptyChance: .15, emptyCap: .2, coinChance: .45, ropeChance: .03, gelShare: .4 });
 TUNING.dungeonFx.keyHudSize = 36;
 Object.assign(TUNING.dungeonFx, { fireLight: 9, fireLightRange: 4.5 });
 TUNING.dungeonRoom.brazierLight = 9;
 TUNING.dungeonFx.floorWarn = 0;   // red floor warnings (monster rush strips, boss bone lane, red arena runes): 0 = hidden until the GPT art pass lands (owner 2026-12-09)
 TUNING.dungeonLight = { ambientScale: .42, hemiScale: .5, hemiSky: '#A7C0C5', hemiGround: '#574436', torchColor: '#FFB66B', torchIntensity: 12, torchDistance: 4.5, brazierIntensity: 6, heroFill: .8, heroFillToCamera: 1.2, heroFillDistance: 3, stoneTint: 1, stoneUpper: '#777069', stoneBody: '#625B53', stoneJoint: '#4A443E', floorJoint: '#4E5254', torchDecay: 2, torchFlicker: .05, fogColor: '#292E2D', goldColor: '#FFC94D', goldGlow: .22, runeColor: '#FFD47A', runeGlow: .55 };
 TUNING.dungeonUi = { signWidth: 360, signHeight: 56, chipWidth: 220, chipHeight: 52, chipTop: 116, hpWidth: 328, hpHeight: 12, hpTrailMs: 450, toastWidth: 312, toastHeight: 56, toastCenter: 396, toastMs: 2300, keyToastMs: 2000, keyWidth: 96, keyHeight: 48, keyGap: 8, introWidth: 432, introHeight: 112, spotWidth: 560, spotHeight: 240, spotArt: 144, codeWidth: 864, codeHeight: 368, rewardWidth: 568, rewardHeight: 344, rewardStage: 152, edgeInset: 16, emblem: 32, emblemGap: 12, chipEmblem: 28, keyEmblem: 28, introEmblem: 64, hpName: 22, introSubtitle: 18, socketSize: 22, socketBorder: 2, modalPadding: 20, spotHeader: 48, codeHeader: 56, codeInput: 64, actionHeight: 48, rewardHeader: 52 };
+Object.assign(TUNING.dungeonUi, {
+  questGap: 12, questSmallGap: 8, questPadding: 10, questSmallPadding: 7, questSmallInset: 9,
+  questFooterGap: 9, questSmallFooterGap: 6, questSocketGap: 4, questSmallSocketGap: 3,
+  chestAnchor: .5, doorAnchor: 1.5,
+  questNewMs: 2200, questDoneMs: 1800, questRiseMs: 160, questRise: 8, cluePopMs: 240, clueScale: 1.12,
+  bubbleGap: 12, questTap: 56, questFont: 25, questSmallFont: 20, questMedal: 60, questSmallMedal: 46,
+  questHand: 50, questSmallHand: 40, questLabel: 16, questSmallLabel: 14, questCount: 21, questSmallCount: 19,
+  questSocket: 27, questSmallSocket: 23, questSocketHeight: 29, questSmallSocketHeight: 26
+});
 TUNING.bossAura = { on: 1, auraSmokeCountMin: 18, auraSmokeCountMax: 24, auraEmberCountMin: 6, auraEmberCountMax: 8, auraSmokeStartMin: .10, auraSmokeStartMax: .16, auraSmokeEndMin: .22, auraSmokeEndMax: .32, auraSmokeColor: '#4A3830', auraSmokeAlphaMin: .12, auraSmokeAlphaMax: .28, auraSmokeRiseMin: .070, auraSmokeRiseMax: .105, auraRadiusMin: .22, auraRadiusMax: .35, auraEmitterMin: .020, auraEmitterMax: .055, auraSmokeLifeMin: 2.0, auraSmokeLifeMax: 3.0, auraWaist: .40, auraEmberSizeMin: .006, auraEmberSizeMax: .012, auraEmberAlphaMin: .60, auraEmberAlphaMax: .85, auraEmberRiseMin: .11, auraEmberRiseMax: .19, auraEmberLifeMin: .60, auraEmberLifeMax: 1.1, auraTurnMin: 10, auraTurnMax: 20, auraSpread: .025, auraArcCoverage: .74, auraHeightFade: .07, auraAttackAlpha: .40, auraDimSec: .18 };
-TUNING.bossTalk = { lineSec: 2.5, speechCooldown: 5, hitCooldown: 7, pendingSec: 1.5, springHp: .25, maxSprings: 2, coinBonus: 5 };
+TUNING.bossKO = { rescueWindowSec: 8 };
+TUNING.bossTalk = { lineSec: 2.5, voiceMaxSec: 8, afterVoiceSec: 1.5, speechCooldown: 5, hitCooldown: 7, pendingSec: 1.5, springHp: .25, maxSprings: 2, coinBonus: 5 };
 Object.assign(TUNING.bossTalk, { voicePitch: 1.3, voiceRate: .95, badgePopMs: 180 });
 Object.assign(TUNING.bossAura, { auraSmokeStartMin: .07, auraSmokeStartMax: .11, auraSmokeEndMin: .14, auraSmokeEndMax: .19, auraSmokeAlphaMin: .08, auraSmokeAlphaMax: .16, auraSmokeRiseMin: .025, auraSmokeRiseMax: .045, auraBodyGap: .15, auraWaist: .17, auraHeightFade: .04 });
 if (KINDS.bonelet){ KINDS.bonelet.hp = TUNING.boss.minionHp; KINDS.bonelet.speed = TUNING.bossFx.minionSpeed; }   /* boss minions read the boss numbers (kept here: things.js cannot read TUNING while loading) */
@@ -168,6 +337,7 @@ export const FIELDS = {
   critter:['hp', 'speed', 'sight', 'respawn', 'roam'],
   tuning: Object.fromEntries(Object.entries(TUNING).map(([k, v]) => [k, Object.keys(v)]))
 };
+export const signedHarbour = key => key === 'captainYaw' || key === 'pitch' || /D[xz]$/.test(key);
 const num = v => typeof v === 'number' && isFinite(v) && v >= 0 && v < 1e5, HEX = /^#[0-9a-fA-F]{6}$/, OPT = /^[A-Z]$/;
 
 // the current values, as plain data (what the editor shows and what gets saved)
@@ -191,8 +361,16 @@ export function apply(d){
   if (Array.isArray(d.recipes) && d.recipes.length){ const ok = d.recipes.filter(r => r && ITEMS[r.out] && num(r.n) && r.n >= 1 && r.need && Object.keys(r.need).length && Object.entries(r.need).every(([i, n]) => ITEMS[i] && num(n) && n >= 1));
     if (ok.length) RECIPES.splice(0, RECIPES.length, ...ok.map(r => ({ out: r.out, n: Math.round(r.n), need: Object.fromEntries(Object.entries(r.need).map(([i, n]) => [i, Math.round(n)])) }))); }
   restoreBoneSwordRecipe(); restoreSickleRecipes();   /* an old recipes list keeps the bone sword and the sickles (crop harvest 2026-12-16) */
-  // numbers copy over at any depth (TUNING.bridge.cap.wood ...); only keys TUNING already has, only finite non-negative numbers
-  const deep = (dst, src) => { for (const k of Object.keys(dst)){ const v = src && src[k]; if (dst[k] && typeof dst[k] === 'object') deep(dst[k], v); else if (typeof dst[k] === 'string' ? (OPT.test(dst[k]) ? OPT.test(v) : HEX.test(v)) : num(v)) dst[k] = v; } };   /* colours (fish shadows) copy as #rrggbb only; sound options (fishing.reelSound, npcVoice.beaver...) as one capital letter */
+  // numbers copy over at any depth (TUNING.bridge.cap.wood ...); only keys TUNING already has, only harbour angles and cell offsets can go negative
+  const deep = (dst, src) => {
+    for (const k of Object.keys(dst)){
+      const v = src?.[k];
+      if (dst[k] && typeof dst[k] === 'object') deep(dst[k], v);
+      else if ((dst === TUNING.harbour || dst === TUNING.harbour.camp) && signedHarbour(k)){
+        if (typeof v === 'number' && num(Math.abs(v)) && (!/D[xz]$/.test(k) || Number.isInteger(v))) dst[k] = v;
+      } else if (typeof dst[k] === 'string' ? (OPT.test(dst[k]) ? OPT.test(v) : HEX.test(v)) : num(v)) dst[k] = v;
+    }
+  };
   if (d.tuning) deep(TUNING, d.tuning);
   if (KINDS.bonelet){ KINDS.bonelet.hp = TUNING.boss.minionHp; KINDS.bonelet.speed = TUNING.bossFx.minionSpeed; }
 }
@@ -225,3 +403,7 @@ export async function loadData(){
   const row = await online; if (row){ apply(row.data); dataSource = 'online #' + row.id; }
   const t = store.get('fc-data-try', null); if (t) apply(t);
 }
+Object.assign(TUNING.bossAura, { smokeOn: 0 }); Object.assign(TUNING.bossFx, { lightShaft: 0, runeInFight: 0 });   /* owner 2026-12-16: muddy smoke dots over the boss and the grey light cone looked blurry/blocky; 1 = show again */
+TUNING.slashTrail = { samples:10, lifeMs:160, leadMs:100, followMs:85, legacyContactMs:200, width:.6, opacity:1, heavyScale:1.3, echoGap:.08, echoWidth:.12, inkWidth:.045, creamWidth:.23, brassWidth:.09, calmScale:.6, calmOpacity:.45, rayMs:120, rayLength:.32, rayWidth:.035, rayGap:.08 };
+TUNING.slashTrail = { ...TUNING.slashTrail, sweepDeg:150, tiltDeg:20, diagonalDeg:45, radius:1.25, chargedRadius:1.6, thickness:.32, parallelGap:.18, parallelWidth:.35, forward:.35, chest:.58, wipeMs:80, holdMs:40, fadeMs:130, expand:1.12, arcOpacity:.95, calmOpacity:.6, screenArea:.055, rayMs:140, rayLength:.62, rayWidth:.11, rayGap:.18, burstTravel:.28, starRadius:.24, starInset:.32, outline:.016 };
+TUNING.slashTrail = { ...TUNING.slashTrail, on:0, radiusHeights:1.8, chargedScale:1.3, maxRadius:.22, outlinePx:2.5, arcOpacity:1 }; delete TUNING.slashTrail.screenArea;

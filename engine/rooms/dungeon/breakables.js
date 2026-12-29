@@ -124,7 +124,7 @@ export class DungeonBreakables {
     const prop = this.props[index];
     if (!prop || !Number.isSafeInteger(hits) || hits <= prop.hits || hits > health()) return;
     prop.hits = hits;
-    if (effects) this.g.sound.play('place');
+    if (effects) this.g.sound.play(hits === health() ? 'breakWood' : 'place');
     if (hits < health()){
       if (effects) prop.wobble = knobs().wobbleSec;
       return;
@@ -135,7 +135,6 @@ export class DungeonBreakables {
       at.y += knobs().lootLift;
       const { chunkCount, chunkSize, chunkSec } = knobs();
       this.g.particles.woodChunks(at, chunkCount, chunkSize, chunkSec);
-      this.g.sound.play('pop');
     }
   }
   snapshot(){

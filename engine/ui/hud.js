@@ -6,7 +6,6 @@ import { cards } from '../data/cards.js';
 import { BLOCKS, blockMaterials } from '../world/voxel.js';
 import * as THREE from 'three';
 import { i18n } from '../core/i18n.js';
-import { vaultIcon } from '../rooms/dungeon/vault-ui.js';
 import { store } from '../core/core.js';
 import { profiles, profilesOn, ROLES } from '../data/profiles.js';
 import { setNightMode, nightNow } from '../entity/hunters.js';
@@ -259,12 +258,11 @@ export class Hud {
   }
   say(text, ms = 0, { icon, title, plain, fact } = {}){ if (!text){ if (performance.now() < (this.holdUntil || 0)) return; return this.hideHint(); }   /* empty = no sign, never a bare plank; but a goal refresh with no goal never cuts a timed message (rain sign, fun fact) short: it ends by itself */
     const h = $('hint'), parts = [];
-    delete h.dataset.vaultGoal;
-    if (document.body.classList.contains('vault-ui')){
-      const emblem = document.createElement('span');
-      emblem.className = 'vault-sign-icon';
-      emblem.innerHTML = vaultIcon('quest');
-      parts.push(emblem);
+    if (this.g.room?.journal){
+      this.g.room.journal.hint = text;
+      clearTimeout(this.sayT);
+      if (ms) this.sayT = setTimeout(() => this.clearMessage(), ms);
+      return;
     }
     if (icon){ const im = document.createElement('img'); im.className = 'hIcon'; im.src = icon; im.alt = ''; parts.push(im); }
     if (title){ const hd = document.createElement('span'); hd.className = 'hHead'; hd.textContent = title; parts.push(hd); }

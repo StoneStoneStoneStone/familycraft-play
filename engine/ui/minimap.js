@@ -146,7 +146,8 @@ export class Minimap {
       if (m.hunter){ const e = 6 * u; if (!big && m.target === me){ x = Math.max(e, Math.min(S - e, x)); y = Math.max(e, Math.min(S - e, y)); }   /* a skeleton hunting you waits at the map edge on its side, and beats (night hunters 2026-12-16) */
         c.beginPath(); c.arc(x, y, 3.8 * u * beat, 0, 7); c.fillStyle = '#E5484D'; c.fill(); c.lineWidth = 1.6 * u; c.strokeStyle = '#FFF8EC'; c.stroke(); continue; }
       c.beginPath(); c.arc(x, y, 2.6 * u, 0, 7); c.fillStyle = '#E5484D'; c.fill(); c.lineWidth = 1.2 * u; c.strokeStyle = '#3A1F08'; c.stroke(); }
-    for (const n of g.npcs ? g.npcs.list : []){ let [x, y] = tf(...this.cell(n.p.x, n.p.z)); const fr = (big ? 10 : 7) * u, e = fr + 2 * u;
+    for (const n of g.npcs ? g.npcs.list : []){ let [x, y] = tf(...this.cell(n.p.x, n.p.z));
+      const fr = (big ? 10 : 7) * u * (n.quest?.faceScale?.(g.clock.elapsedTime) ?? 1), e = fr + 2 * u;
       if (!big){ x = Math.max(e, Math.min(S - e, x)); y = Math.max(e, Math.min(S - e, y)); }   /* an islander off the corner map waits at its edge, on their side */ this.face(c, n.def, x, y, fr);
       if (big) labels.push([n.def[i18n.lang] || n.def.th, x, y, fr, '#FFF8EC']); }
     let i = 0; for (const r of g.net && g.net.remotes ? g.net.remotes.values() : []){ if (!r.s) continue; let [x, y] = tf(...this.cell(r.pos.x, r.pos.z)); const col = FAMILY[i++ % FAMILY.length], e = 8 * u;

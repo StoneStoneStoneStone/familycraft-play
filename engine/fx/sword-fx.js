@@ -53,7 +53,7 @@ export class SwordFx {
     for (let i = 0; i < n; i++){ const a = Math.random() * Math.PI * 2;
       this.add(LINE, c, { color: i % 2 ? rim : edge, life: .12 + Math.random() * .06, s0: (.38 + Math.random() * .1) * S * .8, s1: .05, asp: [1, .08], face: true,
         v: new THREE.Vector3(Math.cos(a) * 4.5, 1 + Math.random() * 3, Math.sin(a) * 3.5) }); }
-    g.sound.swordCut(mat || this.mat); }
+    g.sound.swordCut(mat || this.mat, crit ? 'crit' : 'mob'); }
   // a crescent only reads when the blade sweeps sideways on screen; a stab (tip moving along the blade) or a cut straight at the camera folds into thin lines, so those draw no trail
   sweeps(prev, tip, fist){ const cam = this.g.camera, A = cam.aspect, p = prev.clone().project(cam), t = tip.clone().project(cam), f = fist.clone().project(cam);
     const mx = (t.x - p.x) * A, my = t.y - p.y, bx = (t.x - f.x) * A, by = t.y - f.y, ml = Math.hypot(mx, my), bl = Math.hypot(bx, by);

@@ -1,14 +1,17 @@
+import { useLocalRelay } from './use-local-relay.mjs';
 // Two devices on one island, through the home Wi-Fi relay in serve.mjs. Run: node tests/together.test.mjs [shot.jpg]
 import puppeteer from '/Users/familyjourney/.claude/skills/style-atlas/scripts/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
 const BASE = process.env.BASE || 'http://localhost:8787/', SHOT = process.argv[2];
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--mute-audio', '--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu'] });
 const errs = [];
 async function open(url){ const ctx = await b.createBrowserContext(); const p = await ctx.newPage(); await p.setViewport({ width: 900, height: 560, deviceScaleFactor: 1 });
+  await useLocalRelay(p);
   p.on('pageerror', e => errs.push(String(e))); p.on('response', r => { if (r.status() >= 400 && !/favicon|audio\/bgm/.test(r.url())) errs.push(r.status() + ' ' + r.url()); });
   await p.goto(url, { waitUntil: 'networkidle0', timeout: 90000 }); await new Promise(r => setTimeout(r, 3500)); return p; }
 const W = ms => new Promise(r => setTimeout(r, ms));
 const run = (p, code) => p.evaluate(new Function('return (async()=>{const g=window.__g, P=g.player, B=P.body, W=g.world, I=g.inv, N=g.net, BL=Object.fromEntries((await import("./engine/world/voxel.js")).BLOCKS.map((b,i)=>[b.id,i])); const wait=ms=>new Promise(r=>setTimeout(r,ms)); const hold=id=>{ let s=I.slots.findIndex(s=>s&&s.id===id); if(s<0){ I.add(id,5,true); s=I.slots.findIndex(s=>s&&s.id===id); } if(s>=6){ I.swap(s,0); s=0; } I.select(s); }; const stand=(x,z)=>{ B.x=W.wx(x); B.z=W.wx(z); B.y=W.top(x,z)+.01; B.vy=0; P.face=0; }; ' + code + '})()'));
-const A = await open(BASE + 'game.html?debug&fresh&skin=c'), Bp = await open(BASE + 'game.html?debug&fresh&skin=c');
+const relayUrl = BASE + 'game.html?debug&fresh&skin=c&net=wifi';
+const A = await open(relayUrl), Bp = await open(relayUrl);
 const C = {};
 await run(A, `g.mobs.list.forEach(m=>{ g.mobs.kill(m); m.wait=1e9; })`);
 const code = await run(A, `await N.make(); return N.code`);
