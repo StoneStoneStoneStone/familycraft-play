@@ -48,10 +48,11 @@ function ring(g, dy, out, r, c, n = H.railSteps){
     pts.push(V(X * (H.tugLength / 2 + out), sheer(u) + dy, Z * (H.tugBeam + out))); }
   return mesh(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true, 'centripetal'), n * 2, r, H.railSides, true), c);
 }
-function porthole(g, x, y, z, ry, rim){
-  const p = new THREE.Group(); mesh(p, new THREE.TorusGeometry(H.portR, H.portTube, H.portSides, H.portSteps), rim); mesh(p, new THREE.CircleGeometry(H.glassR, H.glassSteps), C.glass, 0, 0, -H.glassInset);
+function porthole(g, x, y, z, ry, glass){
+  const p = new THREE.Group(); mesh(p, new THREE.TorusGeometry(H.portR, H.portTube, H.portSides, H.portSteps), C.brass);
+  const pane = mesh(p, new THREE.CircleGeometry(H.glassR, H.glassSteps), glass, 0, 0, -H.glassInset);
   mesh(p, new THREE.CircleGeometry(H.glintR, H.glintSteps), toy('#ffffff', { emissive: '#ffffff', emissiveIntensity: H.glintGlow }), -H.glintOffset, H.glintOffset, -H.glintInset);
-  p.position.set(x, y, z); p.rotation.y = ry; g.add(p);
+  p.position.set(x, y, z); p.rotation.y = ry; g.add(p); return pane;
 }
 function smoke(g, top, n = H.smokeCount, size = H.smokeR){
   const puffs = []; for (let i = 0; i < n; i++){ const m = new THREE.Mesh(new THREE.IcosahedronGeometry(size, H.smokeDetail), clay(C.smoke, { transparent: true, opacity: H.smokeAlpha, depthWrite: false, emissive: '#e8e2d8', emissiveIntensity: H.smokeGlow, roughness: H.smokeRough }).clone()); g.add(m); puffs.push(m); }
@@ -86,13 +87,15 @@ export function buildPocketTug(spot = paint.boy){
   for (let i = 0; i < H.seamCount; i++) rb(g, H.seamL, H.seamH, H.seamW, H.seamH / 2, C.woodD, 0, DY + H.seamH / 2, (i - (H.seamCount - 1) / 2) * H.seamGap, 1);
 
   /* cabin: tall, very round, cream; two big portholes + an orange door each side, one porthole in front; soft roof in the player's colour */
+  // All six panes share one glow per tug. Boarding must never change the room's light count.
+  const glass = toy(C.glass, { emissive: '#FFE6BE', emissiveIntensity: 0 }).clone();
   const hx = H.cabinX, hw = H.cabinL, hd = H.cabinW, hh = H.cabinH;
   rb(g, hw, hh, hd, H.cabinR, C.cream, hx, DY + hh / 2, 0, H.cabinSteps);
   [-1, 1].forEach(s => { const zf = s * (hd / 2 + H.portOut), ry = s > 0 ? 0 : Math.PI;
-    porthole(g, hx + H.portFront, DY + H.portY, zf, ry, C.brass); porthole(g, hx - H.portBack, DY + H.portY, zf, ry, C.brass);
+    porthole(g, hx + H.portFront, DY + H.portY, zf, ry, glass); porthole(g, hx - H.portBack, DY + H.portY, zf, ry, glass);
     rb(g, H.doorW, H.doorH, H.doorD, H.doorR, C.door, hx - H.doorBack, DY + H.doorY, s * (hd / 2 - H.doorInset)); ball(g, H.doorKnobR, C.brass, hx - H.doorKnobBack, DY + H.doorY, s * (hd / 2 + H.doorKnobOut), H.doorKnobSteps); });
-  porthole(g, hx + hw / 2 + H.portOut, DY + H.portY, 0, Math.PI / 2, C.brass);
-  porthole(g, hx - hw / 2 - H.portOut, DY + H.portY, 0, -Math.PI / 2, C.brass);   /* back window: the chase camera sees this face */
+  porthole(g, hx + hw / 2 + H.portOut, DY + H.portY, 0, Math.PI / 2, glass);
+  const lamp = porthole(g, hx - hw / 2 - H.portOut, DY + H.portY, 0, -Math.PI / 2, glass);   /* back window: the chase camera sees this face */
   const roofY = DY + hh;
   rb(g, hw + H.roofL, H.roofH, hd + H.roofW, H.roofR, spot, hx, roofY + H.roofLift, 0, H.cabinSteps);
   const dome = ball(g, H.domeR, spot, hx, roofY + H.domeLift, 0, H.domeSteps); dome.scale.set(hw + H.domeExtra, H.domeScale, hd + H.domeExtra);
@@ -104,8 +107,8 @@ export function buildPocketTug(spot = paint.boy){
   cyl(g, H.capR, H.stripeH, C.navy, fx, cap + H.stripeH / 2, 0);
   const lip = mesh(g, new THREE.TorusGeometry(H.lipR, H.lipTube, H.lipSteps, H.stackSides), C.navy, fx, mouth, 0); lip.rotation.x = Math.PI / 2;
   cyl(g, H.flueR, H.flueH, '#2a2a2a', fx, mouth + H.flueLift, 0, H.flueSteps);
-  const lamp = new THREE.PointLight('#FFE6BE', 0, H.cabinRange, H.cabinDecay); lamp.position.set(hx, H.cabinLightY, 0); g.add(lamp);
-  const setNight = night => { lamp.intensity = H.cabinLight * night; };
+  Object.defineProperty(lamp, 'intensity', { get: () => glass.emissiveIntensity });
+  const setNight = night => { glass.emissiveIntensity = H.cabinGlow * night; };
 
   const puff = smoke(g, V(fx, mouth + H.puffLift, 0));
   let hit = -Infinity;
@@ -116,8 +119,8 @@ export function buildPocketTug(spot = paint.boy){
     g.position.y = Math.sin(t * H.bobRate) * H.bobY; g.rotation.x = Math.sin(t * H.rollRate + H.rollPhase) * H.rollAngle;
     g.rotation.z = Math.sin(t * H.pitchRate) * H.pitchAngle + speed * H.speedPitch + boost * H.boostPitch; puff(t * (1 + speed), boost);
   };
-  /* Clay and its bump map are shared. Only the hull and fading puffs own their materials. */
-  const dispose = () => { root.removeFromParent(); g.traverse(o => { o.geometry?.dispose(); if (o === hull || o.material?.transparent) o.material.dispose(); }); lamp.dispose(); };
+  /* Clay and its bump map are shared. Only the hull, glass and fading puffs own their materials. */
+  const dispose = () => { root.removeFromParent(); g.traverse(o => { o.geometry?.dispose(); if (o === hull || o.material?.transparent) o.material.dispose(); }); glass.dispose(); };
   root.userData = { body: g, hull, lamp, bump, update, setNight, dispose };
   update(0); return root;
 }

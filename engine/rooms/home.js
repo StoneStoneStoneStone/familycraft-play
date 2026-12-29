@@ -124,7 +124,7 @@ export default {
     game.day.set(saved && saved.clock != null ? saved.clock : TUNING.clock.startHour); game.day.d = Math.max(0, (saved && saved.day) | 0);   /* the island day: picks the Fishy Cat's stall stop */
     if (saved && saved.world){ W.load(saved.world); if (!saved.field3) relayFieldArea(game, this.tree.bind(this)); if (!saved.beach2) relayBeachArea(game); if (!saved.banks1) relayBanks(game); scatter(game, 9); if (!saved.ores) addOres(W); if (!saved.mineRoad) this.mineRoad(W); if (!saved.slip3) this.oldSlip(W); this.liftOld(W, saved); }   // islands saved before ores get them once
     else { this.terrain(game); if (saved && saved.v5world){ const n = overlayV5(W.cells, W.N, W.H, saved.v5world); W.dirty = true; this.liftOld(W, saved); console.info('[island] carried', n, 'v5 columns into v6'); } }
-    this.removeLegacyDeck(game, saved);
+    this.deckRemoved = this.removeLegacyDeck(game, saved);
     W.lock = (x, z, y) => lockedBase(x, z) || (bankLocked(x, z, y) && W.solid(x, topAt(x, z) - 1, z) && (y != null || !W.solid(x, topAt(x, z), z))) ||   /* a bank locks while its ground is intact: an older save's own hole or block on it stays free to undo */ deckLocked(W, x, z) || this.ringLocked(W, x, z) || !!(this.kradok && this.kradok.routeLocked(x, z, y));   /* the Fishy Cat's walk between stops (kradok.js lockRoutes) */   /* the fishing decks lock cell by cell (home-island.js deckLocked); the ring round each fishing stop the same way (fix6, stop-ring.js) */   /* islanders' plots, the pier and the green cannot be dug or built on (owner, 2026-11-26) */
     const [bx, bz] = this.dock;
     new Voyage(game, { dock: { x: W.wx(bx), y: SEA, z: W.wx(bz) + 1 / 2 }, target: 'skull' });
@@ -242,17 +242,20 @@ export default {
     return x >= J[0] && x <= J[1] && z >= J[2] && z <= J[3] ? deckLocked(W, x, z) : columnNatural(W, x, z); },
   afterSpawn(game){ this.voyage.arrive(this.arrival); this.arrival = null; },
   removeLegacyDeck(game, saved){
-    if (!saved?.world || saved.deckRemoved || !(saved.boat ?? saved.boatBuilt)) return;
-    // Only complete Phase 1 stacks belong to the boat. Leave neighbouring builds and altered columns alone.
-    const W = game.world, [cx, cz] = this.dock, height = this.deckY(game);
+    if (!saved?.world || saved.deckRemoved || !(saved.boat ?? saved.boatBuilt)) return true;
+    const W = game.world, [cx, cz] = this.dock;
+    // The family may have raised or dug the shore since launch. Read each stack from the seabed.
+    let clear = true;
     for (const [x, z] of boatCells(cx, cz)){
-      let y = 0; while (y < height && W.get(x, y, z) === BLOCK.planks) y++;
-      if (y === height && !W.get(x, y, z)) while (y) W.set(x, --y, z, 0);
+      let y = 0; while (W.get(x, y, z) === BLOCK.planks) y++;
+      if (!y) continue;
+      if (W.get(x, y, z)){ clear = false; continue; }
+      while (y) if (!W.set(x, --y, z, 0)){ clear = false; break; }
     }
+    return clear;
   },
   deckCell(x, z){ const [cx, cz] = this.dock; return x >= cx - 2 && x <= cx + 2 && z >= cz && z <= cz + 1; },
   get dock(){ const [ex, ez] = LAYOUT.yard.dockEnd; return [ex, ez]; },   /* the middle of the deck: five cells long, its stern against the yard's shore (the old plank slip is gone, owner 2026-12-18) */
-  deckY(game){ const [ex, ez] = LAYOUT.yard.dockEnd; return game.world.top(ex - 3, ez) + 1; },   /* one step up from the shore cell at its stern */
   buildBoard(game){
     const W = game.world, [fx, fz] = LAYOUT.yard.frame, bx = fx - 1, bz = fz + 1;
     this.boardAt = { x: W.wx(bx), y: W.top(bx, bz), z: W.wx(bz) + .3 };
@@ -396,6 +399,6 @@ export default {
   },
   jetty(game){ const W = game.world, [ex, ez] = LAYOUT.yard.dockEnd; return { x: W.wx(ex - 4), z: W.wx(ez) }; },   /* centre feet on the high shore cell, clear of the step down */
   save(game){ const P = game.player;
-    return { deckRemoved: true, ...(P.mode === 'boat' && { player: { ...this.jetty(game), hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: -Math.PI / 2 } }), boat: !!this.boatBuilt, walrus: this.walrus?.save() ?? this.saved?.walrus, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
+    return { deckRemoved: this.deckRemoved, ...(P.mode === 'boat' && { player: { ...this.jetty(game), hp: P.hp, sp: Math.min(P.sp, TUNING.player.stamina), face: -Math.PI / 2 } }), boat: !!this.boatBuilt, walrus: this.walrus?.save() ?? this.saved?.walrus, bonebud_won: this.bonebudWon, bonebud_best: this.caveBest,
     dungeonChestOpened: this.dungeonChestOpened, dungeonLoot: this.dungeonLoot, clock: Math.round(game.day.h * 100) / 100, day: game.day.d, regrow: this.regrow ? this.regrow.save() : undefined, fruitTrees: this.fruitTrees ? this.fruitTrees.save() : undefined, fruitTreesV1: 1, oreRegrow: this.oreRegrow ? this.oreRegrow.save() : undefined, trunkExtra: this.trunkExtra(), ores: 1, slip3: 1, field3: 1, beach2: 1, minePad: 1, mineRoad: 1, banks1: 1, stars: [...this.got], fox: this.fox ? this.fox.save() : (this.saved && this.saved.fox), beaver: this.beaver ? this.beaver.save() : (this.saved && this.saved.beaver), robots: this.robots ? this.robots.save() : (this.saved && this.saved.robots), trade: this.trade ? this.trade.save() : (this.saved && this.saved.trade), fishing: this.fishing ? this.fishing.save() : (this.saved && this.saved.fishing) }; }
 };

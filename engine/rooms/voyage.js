@@ -82,7 +82,12 @@ export class Voyage {
     return afloat(p, mode) && Number.isFinite(p.x) && Number.isFinite(p.z) && Math.hypot(p.x - position.x, p.z - position.z) <= userData.radius;
   }
   update(dt, t){
-    this.gateRing?.update(dt);
+    // Arrivals face shore with the stern still in the pool. Clear the whole hull before a return trip.
+    if (this.inbound && !this.gateCleared){
+      const b = this.g.player.body, { position, userData } = this.gate;
+      this.gateCleared = Math.hypot(b.x - position.x, b.z - position.z) > userData.radius + H.hullRadius + H.gateClearMargin;
+    }
+    if (!this.inbound || this.gateCleared) this.gateRing?.update(dt);
     const day = this.g.day, night = day.on ? day.night : 0;
     this.gate.userData.setNight(night); this.gate.userData.update(t);
     for (const m of this.walls) m.emissiveIntensity = night * H.towerWash;
@@ -152,7 +157,7 @@ export class Voyage {
     P.action = P.chg = P.target = P.tapped = null; P.liftFollow(); P.swing = P.speed = P.wetT = 0;
     P.root.visible = P.cursor.visible = P.shadow.visible = false; g.anim.disposeSlash();
     for (const m of Object.values(g.anim.held)) m.visible = false;
-    P.mode = 'boat'; this.inbound = inbound; this.boost = 0;
+    P.mode = 'boat'; this.inbound = inbound; this.gateCleared = false; this.boost = 0;
     this.hud = createTugHud(g); this.hud.show(true);
     Object.assign(P.body, { ...slot, y: SEA, peak: SEA, wet: false, ground: false, vx: 0, vy: 0, vz: 0, kx: 0, kz: 0 });
     this.drive(0, 0); this.update(0, 0); return true;

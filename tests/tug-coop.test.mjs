@@ -166,7 +166,7 @@ try {
   await host.waitForFunction(() => probe.peer()?.s?.mode === 'boat' && probe.remote());
   assert.ok(await host.evaluate(() => {
     probe.last = probe.remote(); probe.lamp = probe.last.userData.lamp;
-    return probe.lamp?.isPointLight && !!__g.scene.getObjectById(probe.lamp.id);
+    return probe.lamp && !probe.lamp.isLight && !!__g.scene.getObjectById(probe.lamp.id);
   }));
   await Promise.all([guest.waitForNavigation({ timeout:90000 }),guest.evaluate(() => __g.net.leave())]);
   await host.waitForFunction(() => !__g.net.remotes.size);
