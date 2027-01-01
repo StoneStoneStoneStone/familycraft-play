@@ -51,8 +51,8 @@ export const KRADOK = {
   id: 'kradok', color: '#2FB39E', file: 'models/npc-kradok.glb', ready: true, standIn: kradokModel, size: 1.45, th: 'เหมียวฟิชชี่', en: 'Fishy Cat', bust: 'img/npc/kradok/', ext: '.webp', bustScale: .95, face: 'img/npc/kradok/face.png', mapIcon: 'img/ui/fishy-cat-face.svg', voice: 'music/voice/kradok/', voiceLangs: ['th'],   /* Thai recordings only (ElevenLabs, owner 2026-12-16): music/voice/kradok/<key>-th.mp3 */
   prop: 'basketStall', propR: .85, subjects: [], levels: [],
   lines: { th: () => [['greet', null, 'เมี้ยว~ หวัดดี ฉันเหมียวฟิชชี่ แมวตกปลา']], en: () => [['greet', null, "Meow~ Hi, I'm Fishy Cat, the fishing cat."]] },
-  words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้เหมียวฟิชชี่อีกนิดนะ', shop: 'ร้าน / Shop' },
-           en: { talk: 'Talk to', next: 'Next', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Fishy Cat', shop: 'Shop / ร้าน' } }
+  words: { th: { talk: 'คุยกับ', next: 'ต่อไป', later: 'ไว้ก่อน', close: 'ปิด', closer: 'เดินเข้าไปใกล้เหมียวฟิชชี่อีกนิดนะ', shop: 'ร้าน' },
+           en: { talk: 'Talk to', next: 'Next', later: 'Not now', close: 'Close', closer: 'Walk a little closer to Fishy Cat', shop: 'Shop' } }
 };
 export const KRADOK_PROPS = { basketStall };
 const KINDS = ['worm', 'shrimp', 'glow'];

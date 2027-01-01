@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { BLOCK } from '../world/voxel.js';
 import { clay } from '../fx/materials.js';
 import { store } from '../core/core.js';
+import { i18n } from '../core/i18n.js';
 import { TUNING } from '../data/tuning.js';
 import { Voyage } from './voyage.js';
 import { SEA } from '../physics/body.js';
@@ -90,7 +91,7 @@ export default {
   showBest(seconds){
     if (this.bestSign){ this.bestSign.removeFromParent(); this.bestSign.children.forEach(o => { o.geometry?.dispose(); o.material?.map?.dispose(); }); }
     const s = Math.floor(seconds), time = seconds > 0 ? [Math.floor(s / 60), s % 60].map(n => String(n).padStart(2, '0')).join(':') : '—';
-    const sign = this.bestSign = islandSign(['สถิติดีที่สุด / Best time', time], 2.35, .8, .65); sign.name = 'Cave best time'; sign.userData.time = time;
+    const sign = this.bestSign = islandSign([i18n.one('สถิติดีที่สุด / Best time'), time], 2.35, .8, .65); sign.name = 'Cave best time'; sign.userData.time = time;
     sign.position.set(this.arch.position.x + 2.4, this.arch.position.y, this.arch.position.z + 1.2); sign.rotation.y = -.35; this.group.add(sign);
   },
   receiveBest(seconds){ this.showBest(seconds); },

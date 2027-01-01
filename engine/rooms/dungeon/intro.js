@@ -26,7 +26,7 @@ export function bossUI(skip){
   intro.id = 'bossIntro';
   intro.type = 'button';
   intro.hidden = true;
-  intro.setAttribute('aria-label', 'ข้ามฉากเปิดตัว / Skip intro');
+  intro.setAttribute('aria-label', i18n.one('ข้ามฉากเปิดตัว / Skip intro'));
   intro.innerHTML = `<span class="boss-card vault-frame">${introShield}<strong>Bone Bud</strong><small data-t="bossSubtitle"></small></span>`;
   intro.addEventListener('click', skip);
   document.body.append(bar, intro);

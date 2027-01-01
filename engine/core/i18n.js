@@ -19,6 +19,8 @@ Object.assign(WORDS.th, { apple: 'แอปเปิล', sword_stone: 'ดา�
 Object.assign(WORDS.en, { apple: 'Apple', sword_stone: 'Stone sword' });
 Object.assign(WORDS.th, { can_empty: 'ฝักบัวหมดน้ำ! เดินไปหาน้ำ แล้วแตะเพื่อเติม', can_fill: 'เติมน้ำ', can_full: 'น้ำเต็มแล้ว!' });   /* watering-can water (owner 2026-12-16) */
 Object.assign(WORDS.en, { can_empty: 'Out of water! Walk to the water and tap to refill', can_fill: 'Fill', can_full: 'Full of water!' });
+Object.assign(WORDS.th, { vibL: 'สั่นเมื่อโดนโจมตี', headNameL: 'ชื่อเหนือหัว' });   /* Settings ticks, one language (owner 2027-01-01) */
+Object.assign(WORDS.en, { vibL: 'Combat vibration', headNameL: 'Name above head' });
 let lang = store.get('fc-lang', 'th'); if (lang !== 'th' && lang !== 'en') lang = 'th';
 const listeners = [];
 
@@ -26,6 +28,8 @@ export const i18n = {
   get lang(){ return lang; },
   add(dict){ for (const l of ['th', 'en']) Object.assign(WORDS[l], dict[l] || {}); },
   t(key, vars, language = lang){ let s = WORDS[language][key] ?? WORDS.th[key] ?? key; if (vars) for (const k in vars) s = s.replace('{' + k + '}', vars[k]); return s; },
+  /* one('ไทย / English') -> the half for the chosen language (one language on screen, owner 2027-01-01) */
+  one(text, language = lang){ const i = text.indexOf(' / '); if (i < 0) return text; const a = text.slice(0, i), b = text.slice(i + 3), th = /[\u0E00-\u0E7F]/.test(a) ? a : b, en = th === a ? b : a; return language === 'en' ? en : th; },
   set(l){ lang = l; store.set('fc-lang', l); this.apply(); listeners.forEach(f => f(l)); },
   onChange(f){ listeners.push(f); },
   apply(root = document){ document.documentElement.lang = lang; root.querySelectorAll('[data-t]').forEach(e => { e.textContent = this.t(e.dataset.t); }); }
