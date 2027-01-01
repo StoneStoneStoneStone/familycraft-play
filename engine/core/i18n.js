@@ -21,7 +21,9 @@ Object.assign(WORDS.th, { can_empty: 'ฝักบัวหมดน้ำ! เ�
 Object.assign(WORDS.en, { can_empty: 'Out of water! Walk to the water and tap to refill', can_fill: 'Fill', can_full: 'Full of water!' });
 Object.assign(WORDS.th, { vibL: 'สั่นเมื่อโดนโจมตี', headNameL: 'ชื่อเหนือหัว' });   /* Settings ticks, one language (owner 2027-01-01) */
 Object.assign(WORDS.en, { vibL: 'Combat vibration', headNameL: 'Name above head' });
-let lang = store.get('fc-lang', 'th'); if (lang !== 'th' && lang !== 'en') lang = 'th';
+/* no saved pick yet: follow the device language (Thai device -> Thai, anything else -> English); a pick in the start screen or Settings is saved in fc-lang and wins */
+export const deviceLang = (nav = typeof navigator !== 'undefined' ? navigator : null) => /^th\b/i.test(String((nav && (nav.language || (nav.languages || [])[0])) || '')) ? 'th' : 'en';
+let lang = store.get('fc-lang', null); if (lang !== 'th' && lang !== 'en') lang = deviceLang();
 const listeners = [];
 
 export const i18n = {
