@@ -35,11 +35,11 @@ export class PetBag {
   t(k, v){ return this.g.t(k, v); }
   label(){ this.btn.innerHTML = '<i class="it"><img src="' + src('pet-pack.png') + '" alt="" draggable="false"></i><span>' + this.t('pet_open') + '</span>'; }
   dispose(){ this.btn.remove(); this.el.remove(); removeEventListener('keydown', this.onKey); this.offInv && this.offInv(); }
-  open(){ if (!this.pet.near(TUNING.pet.openRange + .6)) return; this.g.hud.bag && this.g.hud.bag(false); this.pick = null; this.el.classList.add('on'); this.g.sound.play('pop'); this.draw(); if (this.g.guest) this.g.hud.say(this.t('pet_guest'), 3000); }
+  open(){ if (!this.pet.data.owned || !this.pet.near(TUNING.pet.openRange + .6)) return; this.g.hud.bag && this.g.hud.bag(false); this.pick = null; this.el.classList.add('on'); this.g.sound.play('pop'); this.draw(); if (this.g.guest) this.g.hud.say(this.t('pet_guest'), 3000); }
   close(){ this.el.classList.remove('on'); this.pick = null; }
   /* the button shows near the dog while nothing else is open; the window shuts when you walk away */
   update(){
-    const g = this.g, near = this.pet.near(TUNING.pet.openRange) && !!TUNING.pet.show;
+    const g = this.g, near = this.pet.data.owned && this.pet.near(TUNING.pet.openRange) && !!TUNING.pet.show;
     const show = near && !this.isOpen && !g.talking && !(g.npcs && g.npcs.talking) && !document.querySelector('#set.on, #craftP.on, #bagP.on, #fishBookP.on, #kradokP.on, #catchReveal.on');
     if (this.btn.hidden === show) this.btn.hidden = !show;
     if (this.isOpen && !this.pet.near(TUNING.pet.openRange + 1.5)) this.close();
@@ -63,7 +63,7 @@ export class PetBag {
   pat(){ const before = this.pet.slots(); if (!this.pet.pat()){ this.g.sound.play('no'); return; }
     this.g.sound.play('star'); this.g.hud.say(this.t(this.pet.slots() > before ? 'pet_grew' : 'pet_heart'), 2600); this.g.track && this.g.track('pet_pat', { hearts: this.pet.data.hearts }); this.draw(); }
   /* a pickup that did not fit the player's bag goes into the pack when the dog is near (spec: Terraria-style overflow) */
-  overflow(id, n){ if (!TUNING.pet.show || !this.pet.near(TUNING.pet.teleportDist)) return 0; const got = overflow(this.pet.data.slots, this.pet.slots(), id, n, stackOf);
+  overflow(id, n){ if (!TUNING.pet.show || !this.pet.data.owned || !this.pet.near(TUNING.pet.teleportDist)) return 0; const got = overflow(this.pet.data.slots, this.pet.slots(), id, n, stackOf);
     if (got > 0){ this.g.saveSoon(); if (!this.said || performance.now() - this.said > 8000){ this.said = performance.now(); this.g.hud.say(this.t('pet_took'), 2400); } this.isOpen && this.draw(); } return got; }
   slotHtml(s){ return this.g.hud.slotHtml(s); }
   draw(){

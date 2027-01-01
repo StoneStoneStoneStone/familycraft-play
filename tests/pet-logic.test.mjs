@@ -1,6 +1,6 @@
 // Pet dog rules (pure). Run: node tests/pet-logic.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { slotCount, followSpot, nextMode, pickIdle, moveSlot, overflow, pat, normalize, IDLES } from '../engine/entity/pet-logic.js';
+import { slotCount, followSpot, nextMode, pickIdle, moveSlot, overflow, pat, normalize, IDLES, trail, questStage } from '../engine/entity/pet-logic.js';
 const T = { followDist: 2, teleportDist: 12, stuckSec: 3, slots6: 6, slots9: 9, slots12: 12, heartsLv2: 5, heartsLv3: 15, runAt: 5, idleAfter: 2.5 };
 const stack = id => ({ log: 64, axe: 1, fish: 16 }[id] || 1);
 
@@ -61,4 +61,25 @@ test('normalizeOldSave', () => {
   const q = normalize({ slots: [{ id: 'log', n: 2 }], hearts: 7, patDay: 3 });
   assert.equal(q.slots.length, 12); assert.deepEqual(q.slots[0], { id: 'log', n: 2 }); assert.equal(q.hearts, 7);
   assert.equal(normalize({ slots: 'bad', hearts: -4 }).hearts, 0);
+});
+
+test('ownedFromSave', () => {
+  assert.equal(normalize(undefined).owned, false);                       // a new player meets the lost puppy
+  assert.equal(normalize({ slots: [], hearts: 0 }).owned, true);         // a save made while the dog was given at once keeps it
+  assert.equal(normalize({ owned: false, slots: [] }).owned, false);
+  assert.equal(normalize({ owned: true }).owned, true);
+});
+test('trailCells', () => {
+  const t = trail([54, 89], [60, 72], 2);
+  assert.ok(t.length >= 7 && t.length <= 10);
+  assert.deepEqual(t[0].slice(0, 2), [55, 87]);                          // starts one step in, not on the start cell
+  const last = t[t.length - 1]; assert.ok(Math.hypot(last[0] - 60, last[1] - 72) >= 1.5);   // stops short of the puppy
+  for (const c of t) assert.ok(Number.isInteger(c[0]) && Number.isInteger(c[1]) && Number.isFinite(c[2]));
+  assert.deepEqual(trail([5, 5], [5, 5], 2), []);
+});
+test('questStages', () => {
+  assert.equal(questStage({ owned: true }, true, 3), 'done');
+  assert.equal(questStage({ owned: false }, false, 3), 'find');
+  assert.equal(questStage({ owned: false }, true, 0), 'hungry');
+  assert.equal(questStage({ owned: false }, true, 1), 'feed');
 });

@@ -49,6 +49,7 @@ export const ITEMS = {
   lantern:  { place: BLOCK.lantern,  light: true, stack: 16 },
   campfire: { place: BLOCK.campfire, light: true, stack: 8 },
   candle:   { place: BLOCK.candle,   light: true, stack: 32 },
+  dog_biscuit: { icon: 'dog_biscuit', stack: 16 },   // baked from apples for the lost puppy (engine/entity/pet-quest.js)
   plan_beaver: { icon: 'plan', stack: 1, quest: true }   // Beaver's workshop plan: the reward for the first race win against Zoomy Fox
 };
 // Crafting: what you put in -> what you get. Shown in the craft panel in this order.
@@ -69,6 +70,7 @@ export const RECIPES = [
   { out: 'candle',   n: 1, need: { gel: 1, planks: 1 } },
   // the mine lift's battery (owner 2026-12-17: 1 iron + 1 copper, lasts the day); its cost lives in TUNING.mine.battery.small, shared with Zoomy Fox's battery bench
   { out: 'battery_small', n: 1, get need(){ return { ...(TUNING.mine.battery?.small || { iron: 1, copper: 1 }) }; } },
+  { out: 'dog_biscuit', get n(){ return Math.max(1, TUNING.pet?.biscuitOut | 0); }, get need(){ return { apple: Math.max(1, TUNING.pet?.biscuitApples | 0) }; } },   /* the lost puppy's biscuit (pet quest 2027-01-01) */
   { out: 'hay',     n: 1, get need(){ return { straw: Math.max(1, TUNING.zone.hayStraw | 0) }; } }   /* read when shown (tuning.js loads after this file) */   /* a hay bale from the scarecrow's straw (owner 2026-12-09) */
 ];
 // Swords by material (owner 2026-11-27): one chunky short-sword shape, recoloured per material; better material = harder hit, lasts longer.
