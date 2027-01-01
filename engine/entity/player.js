@@ -26,7 +26,7 @@ const REACH = 4.5, ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
 
 export class Player {
   constructor(game){
-    this.g = game; this.body = new Body({ r: .28, h: 1.2 }); this.face = 0; this.phase = 0; this.speed = 0; this.action = null;
+    this.g = game; this.mode = 'walk'; this.body = new Body({ r: .28, h: 1.2 }); this.face = 0; this.phase = 0; this.speed = 0; this.action = null;
     this.down = this.bed = null; this.hp = this.maxHp = TUNING.player.hp; this.sp = this.maxSp = maxStamina(TUNING.player.stamina, playerStats().sta); this.sitting = false; this.restT = 0; this.safe = 0; this.wetT = 0; this.buff = null; this.guardCarry = 0; this.lastSafe = null; this.stepT = 0;   /* lastSafe null: a fall in the water before any safe step goes back to the room's spawn */
     this.target = null; this.tapped = null; this.mining = false; this.mineT = 0; this.mineKey = ''; this.swingT = 0; this.swing = 0; this.swingTime = 0; this.swingN = 0;
     this.root = new THREE.Group(); game.scene.add(this.root); this.model = null; this.avatar = null;
@@ -528,7 +528,7 @@ export class Player {
       if (n <= 0) return;
     }
     if (n > 0) g.recovery?.release();
-    if (!g.rules.balloon && this.hp <= n){
+    if (this.mode !== 'boat' && !g.rules.balloon && this.hp <= n){
       g.track('hurt', { cause, amount:n, hp:0 });
       g.recovery.begin(cause);
       return true; // includes immediate recovery when there is no bank
@@ -556,6 +556,7 @@ export class Player {
   nope(slot){ this.g.sound.play('no'); this.g.hud.shake(slot); }
 
   update(dt, t, impactPaused = false){
+    if (this.mode === 'boat') return this.g.room.voyage.drive(dt, t);   /* no gravity, walking bounds or water rescue at sea */
     if (this.g.room.boss?.talk?.paused) return;
     const g = this.g, inp = g.input, b = this.body, first = g.cam.mode === 'first';
     if (this.down){

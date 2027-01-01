@@ -181,7 +181,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   // screen rectangle of an islander (feet to a little above the head), for taps
   hit(sx, sy){ const v = new THREE.Vector3(), cam = this.g.camera; for (const n of this.list){ if (n.hidden) continue; v.set(n.p.x, n.p.y, n.p.z).project(cam); if (v.z > 1) continue; const fx = (v.x * .5 + .5) * innerWidth, fy = (-v.y * .5 + .5) * innerHeight;
       v.set(n.p.x, n.p.y + n.def.size * 1.05, n.p.z).project(cam); const ty = (-v.y * .5 + .5) * innerHeight, h = fy - ty, w = h * .42; if (sx > fx - w && sx < fx + w && sy > ty - h * .1 && sy < fy + h * .05) return n; } return null; }
-  tryTalk(n){ if (this.g.talking && !this.talking) return;   /* a mini-game (battery bench, circuit) is open: no dialog on top of it */ const P = this.g.player.body, d = Math.hypot(P.x - n.p.x, P.z - n.p.z); if (d < TUNING.npc.talkRange + 1.2) this.talk(n); else { this.g.sound.play('pop'); this.g.hud.say(this.w(n, 'closer'), 2500); } }
+  tryTalk(n){ if (this.g.player.down || this.g.player.mode === 'boat' || this.g.talking && !this.talking) return;   /* a mini-game (battery bench, circuit) is open: no dialog on top of it */ const P = this.g.player.body, d = Math.hypot(P.x - n.p.x, P.z - n.p.z); if (d < TUNING.npc.talkRange + 1.2) this.talk(n); else { this.g.sound.play('pop'); this.g.hud.say(this.w(n, 'closer'), 2500); } }
   hide(n, off){ n.hidden = off; n.m.visible = !off; if (off){ n.tag.style.display = 'none'; if (this.talking === n) this.end(); } }
   /* every host calls out once as you walk into range (a plain sign at the top of the screen, owner pick B 2026-12-09),
      and only again after you have left the range and come back */
@@ -197,13 +197,14 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   hudRects(dt){ if ((this.hudT = (this.hudT || 0) - dt) > 0 && this.hudR) return this.hudR; this.hudT = .5;
     this.hudR = [...document.querySelectorAll('#pcard,#coins,#stars,#clock,#set,#gear,#togChip,.mm-mini,.mm-tucked')].filter(e => !e.hidden && getComputedStyle(e).display !== 'none').map(e => e.getBoundingClientRect()).filter(r => r.width && r.height); return this.hudR; }   /* fixed plates have no offsetParent */
   update(dt, t){
+    if (this.g.player.down && this.talking?.def.id === 'walrus') this.end();
     this.hudRects(dt);   // one re-measure per frame at most, shared by every tag
-    const P = this.g.player.body, v = new THREE.Vector3(); let near = null;
+    const P = this.g.player.body, unavailable = this.g.player.down || this.g.player.mode === 'boat', v = new THREE.Vector3(); let near = null;
     for (const n of this.list){ if (n.hidden) continue;
-      const dx = P.x - n.p.x, dz = P.z - n.p.z, d = Math.hypot(dx, dz), close = d < TUNING.npc.talkRange && Math.abs(P.y - n.p.y) < 2;
+      const dx = P.x - n.p.x, dz = P.z - n.p.z, d = unavailable ? Infinity : Math.hypot(dx, dz), close = d < TUNING.npc.talkRange && Math.abs(P.y - n.p.y) < 2;
       const want = d < TUNING.npc.noticeRange && !n.travel ? Math.atan2(dx, dz) : n.home;   /* n.travel: walking somewhere (the Fishy Cat between stops): he keeps facing his way */ let df = want - n.face; df = Math.atan2(Math.sin(df), Math.cos(df)); n.face += df * Math.min(1, dt * 6); n.m.rotation.y = n.face;
       if (d < .62 && d > 1e-4){ P.x = n.p.x + dx / d * .62; P.z = n.p.z + dz / d * .62; }
-      if (n.prop && n.prop.visible){ const kx = P.x - n.prop.position.x, kz = P.z - n.prop.position.z, kd = Math.hypot(kx, kz), R = n.def.propR || .8; if (kd < R && kd > 1e-4){ P.x = n.prop.position.x + kx / kd * R; P.z = n.prop.position.z + kz / kd * R; } }
+      if (!unavailable && n.prop && n.prop.visible){ const kx = P.x - n.prop.position.x, kz = P.z - n.prop.position.z, kd = Math.hypot(kx, kz), R = n.def.propR || .8; if (kd < R && kd > 1e-4){ P.x = n.prop.position.x + kx / kd * R; P.z = n.prop.position.z + kz / kd * R; } }
       n.t += dt; const wave = d < TUNING.npc.noticeRange && !this.talking && !n.travel && !n.def.still;
       this.greet(n, d);
       if (n.m.userData.standIn){ const b = n.m.children[0]; if (b) b.position.y = n.walking ? Math.abs(Math.sin(n.t * 9)) * .05 : Math.sin(n.t * 2) * .012; }   /* the stand-in has no bones: a hop while walking, a breath while standing */
@@ -234,7 +235,7 @@ if (PROPS[def.prop]){ const k = PROPS[def.prop](), c = prop || [x + 2, z]; k.pos
   // cards: [{ face, text, note?, ok?, later?, onOk?, onLater? }] from the islander's quest; without cards Talk runs the islander's own challenge
   say(n, cards){ if (!this.talking) this.talk(n, cards); }
   talk(n, cards){
-    const g = this.g; if (this.talking) return; this.cards = cards || (n.quest && n.quest.script()) || null; this.ci = 0; this.talking = n; g.talking = true; this.btn.hidden = true; this.side = 0; this.step = 0;
+    const g = this.g; if (this.talking || g.player.down || g.player.mode === 'boat') return; this.cards = cards || (n.quest && n.quest.script()) || null; this.ci = 0; this.talking = n; g.talking = true; this.btn.hidden = true; this.side = 0; this.step = 0;
     this.cam0 = g.camera.position.clone(); this.camP = g.camera.position.clone(); this.camAt = new THREE.Vector3(g.player.body.x, g.player.body.y + 1, g.player.body.z);
     this.pick = { s: 0, l: 0 }; document.body.classList.add('talking'); g.music && g.music.theme && g.music.theme(TALK_SONGS[n.def.id]);   // the islander's own song while you talk g.player.mineUp && g.player.mineUp(); g.sound.play('pop'); g.track('npc_talk', { npc: n.def.id });
     const d = this.dlg = el('div', 'npc-dlg', `<img class="bust" alt=""><div class="card"><b class="who"></b><p class="line"></p><small class="note"></small><div class="pick"></div><div class="row"><button class="later"></button><button class="next"></button></div></div>`);

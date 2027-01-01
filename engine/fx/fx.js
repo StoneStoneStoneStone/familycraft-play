@@ -19,6 +19,11 @@ export class Particles {
       m.castShadow = false; this.scene.add(m); this.live.push(m);
     }
   }
+  tugBump(x, y, z){
+    const H = TUNING.harbour, at = new THREE.Vector3(x, y, z);
+    this.burst(at, { color: '#dff6ff', n: H.bumpSpray });
+    at.y += H.tugRailY; this.burst(at, { color: '#ffc94d', n: H.bumpStars, shape: 'star' });
+  }
   // a tool hitting a block: small cube chips in two or three shades fly off the face, plus a soft dust puff that grows and fades
   chips(pos, n, color, kind){ const c = new THREE.Color(color), sh = [c.clone().offsetHSL(0, 0, .08), c, c.clone().offsetHSL(0, -.05, -.12)];
     if (!this.cube) this.cube = new THREE.BoxGeometry(.11, .11, .11);
@@ -246,6 +251,7 @@ export class Sound {
     if (rare) [1320, 1660, 1980, 2640].forEach((f, i) => this.tone(f, f, .1, 'triangle', .16, .08 + i * .06)); }
   play(name, o = {}){
     if (!this.on || !this.ctx) return; const H = TUNING.hitSfx, r = (o.rate || 1) * (1 + (Math.random() * 2 - 1) * H.pitchVar), at = (n, rate, vol, delay = 0) => this.sample(n, { rate: rate * r, vol, delay });   /* r: the hit pitch with a little random wobble so repeated hits never sound the same */
+    if (name === 'horn'){ const h = TUNING.harbour; return this.tone(h.hornHz, h.hornEndHz, h.hornSec, 'triangle', h.hornVol); }
     if (this.dungeon && name === 'hurt' && this.one('hurt', TUNING.bossPunch.hurtTakeVol)) return;
     if (this.dungeon && (name === 'mob-hurt' || name === 'mob-die')){
       const now = performance.now();

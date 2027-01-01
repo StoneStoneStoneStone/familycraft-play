@@ -81,7 +81,7 @@ export class Game {
     if (saved && room.migrate){ const m = room.migrate(saved); if (m !== saved){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); saved = m; } }   /* a room that can carry an old save forward (home v5 -> v6 keeps what the family built) */
     if (saved && (saved.rv || 1) !== (room.saveVer || 1)){ store.set(SAVE + room.id + '-old' + (saved.rv || 1), saved); const kept = { inv: saved.inv === undefined ? room.start : saved.inv }; for (const k of room.carry || []) if (saved[k] !== undefined) kept[k] = saved[k]; saved = kept; }   // the room was rebuilt bigger: keep the old save aside, start a fresh world, but carry the inventory and the room's carry keys (no world, player, drops, farm or clock, so the player spawns on the pier)
     this.inv = new Inventory(this.bus, saved ? saved.inv : room.start);
-    this.coins = this.coins || new Coins(this); this.day = this.day || new Clock(this); this.rain = this.rain || new Rain(this); this.day.show(room.id === 'home'); this.net = new Net(this); this.player = new Player(this); this.hud = new Hud(this);
+    this.coins = this.coins || new Coins(this); this.day = this.day || new Clock(this); this.rain = this.rain || new Rain(this); this.day.show(room.id === 'home' || room.id === 'skull'); this.net = new Net(this); this.player = new Player(this); this.hud = new Hud(this);
     this.inv.collectCoins = n => { this.coins.add(n, 'dungeon_loot'); return n; };
     this.telemetry = new Telemetry({ profile: store.get('fc-profile', 'child'), room: room.id });
     setCardTracker((type, data) => this.track(type, data));
@@ -109,10 +109,11 @@ export class Game {
     this.downedUI = new DownedUI(this);
     this.recovery.load(saved);
     this.hud.hearts(this.player.hp, this.player.maxHp);
-    const inp = this.input; inp.locked = () => !!this.player.down;
-    inp.on('jump', () => this.talking || this.held() || this.player.jump()); inp.on('use', () => this.talking || this.cardHeld() || this.pullBar.press() || this.player.use()); inp.on('mineDown', () => this.talking || this.cardHeld() || this.recovery.press() || this.pullBar.press() || this.player.mineDown()); inp.on('mineUp', () => this.player.mineUp());
-    inp.on('mainDown', () => { if (this.talking || this.cardHeld() || this.recovery.press() || this.pullBar.press()) return; this.hud.mainUses ? this.player.use() : this.player.mineDown(); }); inp.on('mainUp', () => this.player.mineUp());   // the on-screen main button: use what is held, or dig / hit
-    inp.on('tap', p => this.cardHeld() || this.player.tap(p.x, p.y)); inp.on('slot', i => this.inv.select(i)); inp.on('view', () => this.cardHeld() || this.toggleView()); inp.on('sit', () => this.cardHeld() || this.player.sit()); inp.on('craft', () => this.cardHeld() || this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); inp.on('bag', () => this.cardHeld() || this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
+    this.input.locked = () => !!this.player.down;
+    const onFoot = (key, fn) => this.input.on(key, arg => { if (this.player.mode === 'walk') fn(arg); });
+    onFoot('jump', () => this.talking || this.held() || this.player.jump()); onFoot('use', () => this.talking || this.cardHeld() || this.pullBar.press() || this.player.use()); onFoot('mineDown', () => this.talking || this.cardHeld() || this.recovery.press() || this.pullBar.press() || this.player.mineDown()); onFoot('mineUp', () => this.player.mineUp());
+    onFoot('mainDown', () => { if (this.talking || this.cardHeld() || this.recovery.press() || this.pullBar.press()) return; this.hud.mainUses ? this.player.use() : this.player.mineDown(); }); onFoot('mainUp', () => this.player.mineUp());   // the on-screen main button: use what is held, or dig / hit
+    onFoot('tap', p => this.cardHeld() || this.player.tap(p.x, p.y)); onFoot('slot', i => this.inv.select(i)); onFoot('view', () => this.cardHeld() || this.toggleView()); onFoot('sit', () => this.cardHeld() || this.player.sit()); onFoot('craft', () => this.cardHeld() || this.hud.craft(!document.getElementById('craftP').classList.contains('on'))); onFoot('bag', () => this.cardHeld() || this.hud.bag(!document.getElementById('bagP').classList.contains('on')));
     this.bus.on('block_place', () => this.saveSoon()); this.bus.on('block_break', () => this.saveSoon()); this.bus.on('inv', () => this.saveSoon());
     const shareBlock = e => { if (!e.remote && this.net.on) this.net.send({ k: 'blk', x: e.x, y: e.y, z: e.z, b: e.b && this.world.get(e.x, e.y, e.z) ? e.b : 0, ...(e.n && { n: e.n }) }); };   /* n: the side a placed light sits on */
     this.bus.on('block_place', shareBlock); this.bus.on('block_break', e => shareBlock({ ...e, b: 0 }));
@@ -130,6 +131,8 @@ export class Game {
       for (const r of this.net.remotes.values()) r.anim.disposeSlash();
     });
     await this.setAvatar(this.avatarIdx, false);
+    // Joining starts after enter(). Wait for the matching island before choosing water or shore.
+    if (!/[?&]join=[A-Za-z]{4}(?:&|$)/.test(location.search)) room.afterSpawn?.(this);
     this.track('room_enter', { room: room.id, mode: 'solo' }); this.roomTime = 0; i18n.apply();
     this.frame = this.loop.bind(this); this.frame(); boot.play();
   }
@@ -154,22 +157,22 @@ export class Game {
   discover(id, opts){ this.cardPopup?.discover(id, opts); }   /* a first find on this device: queue the lift + card (engine/ui/card-popup.js) */
   // crop harvest (2026-12-16): the host resolves every reap (each cell once, produce addressed to `by`); a guest only asks and waits for the host's farm/drop messages
   reap(req){ const n = this.net; if (n.guest){ n.send({ k: 'reap', kind: req.kind, cells: req.cells, ...(req.tree && { tree: req.tree }) }); return 0; } return resolveReap(this, { ...req, by: req.by || n.id }); }
-  holding(){ const s = this.inv.slots[this.inv.sel]; return s ? s.id : 'hand'; }
+  holding(){ if (this.player.mode === 'boat') return 'hand'; const s = this.inv.slots[this.inv.sel]; return s ? s.id : 'hand'; }
   applySnapshot(m){
     const W = this.world, rle = m.world, size = W.N * W.N * W.H;
     if (m.room !== this.room.id) return false;
-    const arrive = () => {
+    const ready = () => {
       this.recovery.arrive(m); // never collect local-world rows on a visit
-      if (!this.player.down) this.player.spawn(...this.room.spawn);
+      if (!this.player.down && this.player.mode !== 'boat') this.player.spawn(...this.room.spawn);
       this.hud.say(this.t('together_in'), 3000); return true;
     };
-    if (!this.room.applySnapshot) return arrive();   // rooms that share no world (skull island, dungeon) only need the right room
+    if (!this.room.applySnapshot) return ready();   // rooms that share no world (skull island, dungeon) only need the right room
     if (m.saveVer !== this.room.saveVer || m.N !== W.N || !Array.isArray(rle) || rle.length % 2 || rle.length > 2 * size) return false;
     let total = 0;
     for (let i = 0; i < rle.length; i += 2){ const b = rle[i], n = rle[i + 1];
       if (!Number.isInteger(b) || b < 0 || b >= BLOCKS.length || !Number.isSafeInteger(n) || n <= 0 || (total += n) > size) return false; }
     if (total !== size) return false;
-    this.room.applySnapshot(this, m); this.world.dirty = true; return arrive();
+    this.room.applySnapshot(this, m); this.world.dirty = true; return ready();
   }
   save(){
     if (!this.room.persist) return;

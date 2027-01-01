@@ -60,5 +60,24 @@ export function normalize(saved) {
     const v = s[k]; return v && typeof v.id === 'string' && v.n > 0 ? { ...v } : null;
   });
   const hearts = saved && saved.hearts > 0 ? Math.floor(saved.hearts) : 0;
-  return { slots, hearts, patDay: saved && Number.isFinite(saved.patDay) ? saved.patDay : -1 };
+  // owned: a save from before the lost-puppy quest (it has a pet but no `owned`) keeps its dog; a player with no pet saved meets the quest
+  const owned = saved ? saved.owned !== false : false;
+  return { slots, hearts, patDay: saved && Number.isFinite(saved.patDay) ? saved.patDay : -1, owned };
+}
+
+// The lost-puppy quest (spec Q2 = A): paw prints lead from `from` to the puppy at `to`, one every `step` cells.
+// Returns [cellX, cellZ, yaw] for each print: it starts one step in and stops short of the puppy.
+export function trail(from, to, step) {
+  const dx = to[0] - from[0], dz = to[1] - from[1], len = Math.hypot(dx, dz), out = [];
+  if (len < step * 2) return out;
+  const yaw = Math.atan2(dx, dz);
+  for (let d = step; d <= len - 1.5; d += step) out.push([Math.round(from[0] + dx / len * d), Math.round(from[1] + dz / len * d), yaw]);
+  return out;
+}
+
+// find = follow the prints; hungry = beside the puppy without a biscuit; feed = beside it with one; done = it is yours.
+export function questStage(pet, near, biscuits) {
+  if (pet.owned) return 'done';
+  if (!near) return 'find';
+  return biscuits > 0 ? 'feed' : 'hungry';
 }

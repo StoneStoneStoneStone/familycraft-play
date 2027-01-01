@@ -28,7 +28,7 @@ test('admin TUNE_TH has a Thai label for the pet group and every pet number', ()
   const block = admin.match(/^Object\.assign\(TUNE_TH, \{ pet:[^\n]*\}\);/m)?.[0];
   assert.ok(block, 'pet TUNE_TH Object.assign block not found');
   const keys = ['pet', ...Object.keys(TUNING.pet)];
-  assert.ok(keys.length > 15);
+  assert.ok(keys.length > 20);
   for (const key of keys) {
     assert.match(block, new RegExp(`\\b${key}\\s*:\\s*'[^']*[\\u0E00-\\u0E7F][^']*'`), `Missing Thai label for pet.${key}`);
   }
