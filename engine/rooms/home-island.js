@@ -639,7 +639,7 @@ export function buildCaptainCamp(game){
   H.wreck.forEach(([name, dx, dz, size, yaw], i) => { const p = new THREE.Group(); p.name = 'wreck ' + i; p.position.copy(wcol(game, fx + dx, fz + dz)); p.rotation.y = yaw; g.add(p); kit(p, name, size); });
   // Sight along local +z to the actual horizon prop, even if the dock or tripod moves.
   const scope = at('scope'), pivot = V3(0,H.tripodH,0), tube = new THREE.Group(), l = H.tubeL/2;
-  face(scope, game.scene.getObjectByName('skull island far away').position);
+  face(scope, (game.scene.getObjectByName('skull island far away') || game.scene.getObjectByName('seaGate'))?.position ?? scope.position.clone().add(V3(1, 0, 0)));   /* the far island, else the Sea Gate, else due east where both lie */
   for (let i = 0; i < H.legs; i++){
     const angle = i*2*Math.PI/H.legs;
     bar(scope, V3(Math.sin(angle)*H.tripodR,r*H.tripodR/Math.hypot(H.tripodR,H.tripodH),Math.cos(angle)*H.tripodR), pivot, r, C.oak);

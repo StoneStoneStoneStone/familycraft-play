@@ -73,14 +73,25 @@ async function reserve(p){
 }
 const replay = (p, m) => p.evaluate(m => probe.send(m), m);
 async function built(p){
-  await p.waitForFunction(() => __g.room.boatBuilt && __g.room.boatRing && __g.room.boat?.visible);
-  const r = await p.evaluate(() => {
-    const g = window.__g, R = g.room, mesh = R.boatRing.mesh;
+  await p.waitForFunction(() => __g.room.boatBuilt);
+  const r = await p.evaluate(async () => {
+    const { TUNING } = await import('./engine/data/tuning.js');
+    const g = window.__g, R = g.room, pads = new Set();
+    const { dock,gate } = R.voyage;
+    g.scene.traverseVisible(o => {
+      if (!/berth|dock[ -]?pad/i.test(o.name) && !/^(Ring|Circle)Geometry$/.test(o.geometry?.type)) return;
+      const q = o.getWorldPosition(gate.position.clone());
+      if (Math.hypot(q.x-dock.x,q.z-dock.z) > TUNING.harbour.dockReach) return;
+      // A pad may have both a lit centre and a rim. Count the scene object once.
+      while (o.parent && o.parent !== g.scene) o = o.parent;
+      pads.add(o);
+    });
     return { frame:R.yard.getObjectByName('boat frame').visible,
-      rings:g.scene.children.filter(o => o.geometry?.type === 'RingGeometry' && o.position.equals(mesh.position)).length,
-      travel:probe.travel, sailing:!!(R.sail || g.net.traveling) };
+      berths:pads.size,
+      deck:!!(R.boatRing || g.scene.getObjectByName('family boat')),
+      travel:probe.travel, sailing:!!(R.sail || g.net.traveling || R.voyage.tug) };
   });
-  assert.deepEqual(r, { frame:false, rings:1, travel:0, sailing:false });
+  assert.deepEqual(r, { frame:false, berths:1, deck:false, travel:0, sailing:false });
 }
 async function race(hostWins){
   const [host, a] = await start(), b = hostWins ? host : await join(host);
@@ -144,13 +155,11 @@ try {
   assert.equal(await guest.evaluate(() => new Set(probe.requests.map(m => m.q)).size), 1);
   assert.equal(await host.evaluate(() => probe.builds), 1);
   await guest.evaluate(() => {
-    const g = window.__g, ring = g.room.boatRing, go = ring.onGo;
-    // Even with everybody aboard, only the host may lead the trip.
-    ring.onGo = () => { probe.travel++; go(); };
-    const aboard = { x:ring.x, y:ring.y, z:ring.z };
-    Object.assign(g.player.body, aboard);
-    for (const remote of g.net.remotes.values()) remote.s = { ...remote.s, ...aboard };
-    ring.update(0); g.save();
+    // Even with the whole family at the berth, nobody leaves without tapping Board.
+    const g = window.__g, R = g.room, { x,z } = R.voyage.dock;
+    g.player.spawn(x,z);
+    for (const remote of g.net.remotes.values()) remote.s = { ...remote.s, x,z, y:g.player.body.y };
+    R.update(g,0,g.clock.elapsedTime); g.save();
   });
   await built(guest);
   assert.equal(await guest.evaluate(() => !!JSON.parse(localStorage.getItem('fc-save2-home'))?.boat), false);

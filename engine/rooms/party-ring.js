@@ -5,7 +5,7 @@ import { cue } from './dungeon/audio.js';
 import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
 
-export function partyRing(game, { x, y, z, radius, returnedKey = null, label = 'ไปก่อน / Go first', onGo, ring = true }){
+export function partyRing(game, { x, y, z, radius, returnedKey = null, label = 'ไปก่อน / Go first', onGo, ring = true, eligible = () => true }){
   let mesh = null;
   if (ring){
     mesh = new THREE.Mesh(new THREE.RingGeometry(radius - .12, radius, 48), new THREE.MeshBasicMaterial({ color: '#FFC94D', toneMapped: false }));
@@ -20,29 +20,39 @@ export function partyRing(game, { x, y, z, radius, returnedKey = null, label = '
     x, y, z, radius, first, mesh, elapsed: 0, onGo,   /* onGo is read from here each time, so a room or test can swap it */
     awaitParty: ['host', 'join'].some(role => /^[A-Za-z]{4}$/.test(query.get(role) || '')),
     returned: !!returnedKey && sessionStorage.getItem(returnedKey) === '1',
-    inside(p){ return !!p && Math.abs(p.y - R.y) < 1 && Math.hypot(p.x - R.x, p.z - R.z) <= R.radius; },
+    inside(p, mode){
+      return !!p && Number.isFinite(p.x) && Number.isFinite(p.z) && Math.abs(p.y - R.y) < 1 &&
+        Math.hypot(p.x - R.x, p.z - R.z) <= R.radius && eligible(p, mode);
+    },
+    canLead(){
+      const { net } = game;
+      return !R.returned && !net.guest && net.status !== 'connecting' && (!R.awaitParty || net.on) && !net.traveling && !net.leavingRoom;
+    },
     update(dt){
+      const { net, player } = game, local = R.inside(player.body, player.mode);
       if (returnedKey){
-        const inside = [game.player.body, ...Array.from(game.net.remotes.values(), r => r.s)]
-          .filter(p => R.inside(p));
-        if (!R.returned && R.inside(game.player.body)){
+        if (!R.returned && local){
+          let ready = 1;
+          for (const r of net.remotes.values()) if (R.inside(r.s, r.s?.mode)) ready++;
           if (!R.wasInside) cue(game, 'ring');
-          const added = inside.length - (R.readyCount ?? 0);
+          const added = ready - (R.readyCount ?? 0);
           for (let i = 0; i < added; i++) cue(game, 'ready', i + Number(!R.wasInside));
           R.wasInside = true;
-          R.readyCount = inside.length;
+          R.readyCount = ready;
         } else { R.wasInside = false; R.readyCount = 0; }
       }
-      const { net } = game, local = R.inside(game.player.body);
       if (!local && R.returned){ R.returned = false; if (returnedKey) sessionStorage.removeItem(returnedKey); }
-      if (!local || R.returned || net.guest || net.status === 'connecting' || (R.awaitParty && !net.on) || net.traveling || net.leavingRoom){
+      if (!local || !R.canLead()){
         R.elapsed = 0; first.hidden = true; return;
       }
-      if ([...net.remotes.values()].every(r => R.inside(r.s))) R.onGo();
+      if ([...net.remotes.values()].every(r => R.inside(r.s, r.s?.mode))) R.onGo();
       else { R.elapsed += dt; first.hidden = R.elapsed < TUNING.dungeon.goFirstSec; }
     },
     dispose(){ first.remove(); if (mesh){ mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); } }
   };
-  first.onclick = () => { if (!first.hidden) R.onGo(); };
+  first.onclick = () => {
+    // Steering and room membership can change between the last frame and the tap.
+    if (!first.hidden && R.canLead() && R.inside(game.player.body, game.player.mode)) R.onGo();
+  };
   return R;
 }
