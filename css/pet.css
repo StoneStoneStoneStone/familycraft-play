@@ -1,0 +1,24 @@
+/* The dog's pack window (engine/ui/pet-bag.js): mockup design/pet/out/frame-openA.png. Dialog kit: panel-v2, paper-tile, name-plate, btn-primary/secondary, shop-close, slot. */
+#petBagP{position:fixed;inset:0;z-index:8;display:none;place-items:center;background:rgba(30,15,4,.42);font-family:var(--fc-font-head);color:var(--fc-ink);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#petBagP.on{display:grid}
+#petBagP .pWrap{position:relative;display:flex;gap:14px;align-items:flex-start;padding-top:34px;--c:46px}
+#petBagP .pCard{position:relative;box-sizing:border-box;border:16px solid transparent;border-image:url(../img/ui/dlg/panel-v2.svg) 22 / 16px / 0 stretch;background:#FAEEDD url(../img/ui/dlg/paper-tile.svg) 0 0/200px 200px repeat;background-clip:padding-box;
+  filter:drop-shadow(0 4px 0 rgba(58,31,8,.35)) drop-shadow(0 10px 12px rgba(40,20,5,.3));padding:22px 10px 10px;display:flex;flex-direction:column;align-items:center;gap:8px}
+#petBagP .pPlate{position:absolute;left:50%;transform:translateX(-50%);top:-36px;height:38px;display:flex;align-items:center;padding:0 8px;border:solid transparent;border-width:0 18px;border-image:url(../img/ui/dlg/name-plate.svg) 0 24 fill / 0 18px / 0 stretch;font:700 18px/1 var(--fc-font-head);white-space:nowrap}
+#petBagP .pGrid{display:grid;gap:4px}#petBagP .pG6{grid-template-columns:repeat(6,var(--c))}#petBagP .pG4{grid-template-columns:repeat(4,var(--c))}
+#petBagP .pCell{position:relative;width:var(--c);height:var(--c);padding:0;border:0;background:url(../img/ui/slot.svg) center/100% 100% no-repeat;display:grid;place-items:center;font:inherit;color:inherit;cursor:pointer}
+#petBagP .pCell.hot{filter:brightness(1.12) saturate(1.1)}
+#petBagP .pCell.on{outline:3px solid var(--fc-sun);outline-offset:-2px;border-radius:9px;transform:scale(1.06)}
+#petBagP .pCell img.pic,#petBagP .pCell>svg,#petBagP .pCell>.cube{width:74%;height:74%;object-fit:contain}
+#petBagP .pCell b.n{position:absolute;right:2px;bottom:0;font:700 12px/1 var(--fc-font-head);color:#fff;-webkit-text-stroke:2.5px var(--fc-ink);paint-order:stroke fill}
+#petBagP .pCell i.dur{position:absolute;left:5px;right:5px;bottom:4px;height:4px;border-radius:2px;background:rgba(0,0,0,.45);overflow:hidden}#petBagP .pCell i.dur u{display:block;height:100%}
+#petBagP .pCell.lock{cursor:default;filter:grayscale(.85);opacity:.5}#petBagP .pCell.lock img{width:44%;height:44%}
+#petBagP .pTop{display:flex;align-items:center;gap:8px;align-self:stretch;font:600 14px/1 var(--fc-font-head)}
+#petBagP .pHearts{display:inline-flex;align-items:center;gap:3px}#petBagP .pHearts img{width:18px;height:18px}
+#petBagP .pRow{display:flex;gap:6px}
+#petBagP .pBtn{height:38px;min-width:96px;padding:0 4px 2px;border:solid transparent;border-width:0 18px;border-image:url(../img/ui/dlg/btn-secondary.svg) 0 29 fill / 0 18px / 0 stretch;background:none;font:700 15px/1 var(--fc-font-head);color:var(--fc-ink);white-space:nowrap;cursor:pointer}
+#petBagP .pBtn.p{border-image-source:url(../img/ui/dlg/btn-primary.svg);color:#fff;text-shadow:0 1.5px 0 #1d5a20}
+#petBagP .pBtn:active{transform:translateY(2px)}#petBagP .pBtn:disabled{filter:grayscale(.8);opacity:.6;cursor:default}
+#petBagP .pX{position:absolute;right:-14px;top:0;width:40px;height:40px;padding:0;border:0;background:none;cursor:pointer}#petBagP .pX img{width:100%;height:100%}
+.npc-talk.pet-open i.it img{width:86%;height:86%;object-fit:contain}
+@media (max-height:500px){ #petBagP .pWrap{--c:40px;gap:10px;padding-top:30px} #petBagP .pCard{padding:18px 8px 8px;gap:6px} #petBagP .pBtn{height:34px;font-size:14px;min-width:84px} #petBagP .pPlate{font-size:16px;height:34px;top:-32px} }
