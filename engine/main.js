@@ -25,6 +25,7 @@ i18n.apply();
 // ?back=<url> adds a "back to Family Journey" button (only familyjourney.io or this computer)
 const QS = new URLSearchParams(location.search), WHO = { strong: 'boy', stark: 'boy', dad: 'man', mom: 'woman', girl: 'girl4', daughter: 'girl4', son: 'boy' };
 const pl = (QS.get('player') || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
+if (QS.has('baglv')){ try{ localStorage.setItem('fc-bag-lv', JSON.stringify(Math.max(0, Math.min(6, parseInt(QS.get('baglv'), 10) || 0)))); }catch(e){} }
 const wr = (QS.get('wear') || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 16); if (QS.has('wear')){ try{ localStorage.setItem('fc-wear', JSON.stringify(wr || null)); }catch(e){} }
 if (pl){ try{ localStorage.setItem('fc-avatar', JSON.stringify(WHO[pl] || pl)); localStorage.setItem('fc-profile', JSON.stringify(pl)); }catch(e){} }
 const back = QS.get('back'); let backOk = false; try{ const u = new URL(back); backOk = (u.protocol === 'https:' && /(^|\.)familyjourney\.io$/.test(u.hostname)) || /^(localhost|127\.0\.0\.1)$/.test(u.hostname); }catch(e){}

@@ -19,7 +19,7 @@ import { clay } from './fx/materials.js';
 import { SoftLook } from './fx/softlook.js';
 import { SoftGrass } from './fx/softgrass.js';
 import { Inventory, ITEMS, HOTBAR } from './items/items.js';
-import { CHARACTERS, OLD_AVATAR, loadCharacter, Animator } from './entity/character.js';
+import { CHARACTERS, OLD_AVATAR, loadCharacter, bagLevel, Animator } from './entity/character.js';
 import { SwordFx } from './fx/sword-fx.js';
 import { DownedUI } from './ui/downed-ui.js';
 import { Recovery } from './entity/recovery.js';
@@ -138,7 +138,7 @@ export class Game {
   }
   async setAvatar(i, track = true){
     this.avatarIdx = (i + CHARACTERS.length) % CHARACTERS.length; const def = CHARACTERS[this.avatarIdx];
-    const m = await loadCharacter(def, store.get('fc-top', null)); if (!m) return this.setAvatar(i + 1, track);   /* fc-top: the outfit worn (leaf set), set by the dressing room */
+    const m = await loadCharacter(def, store.get('fc-top', null)); if (!m) return this.setAvatar(i + 1, track); bagLevel(m, store.get('fc-bag-lv', 0));   /* fc-bag-lv: the backpack's material level 0-6 (look only until the bag ladder lands; ?baglv=N to try) · fc-top: the outfit worn (leaf set), set by the dressing room */
     this.player.setModel(m, def); this.cam && this.cam.sleeve(def.sleeve); if (m) wear(m, m.userData.bones, store.get('fc-wear', null)); this.hud.who(); store.set('fc-avatar', def.id); if (track) this.track('avatar_change', { avatar: def.id });
   }
   nextAvatar(){ return this.setAvatar(this.avatarIdx + 1); }

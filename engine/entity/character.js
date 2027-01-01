@@ -45,6 +45,14 @@ function boxUV(g, s){ g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals
   for (let i = 0; i < p.count; i++){ const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)); let u, v;
     if (ay >= ax && ay >= az){ u = p.getX(i); v = p.getZ(i); } else if (ax >= az){ u = p.getZ(i); v = p.getY(i); } else { u = p.getX(i); v = p.getY(i); } uv[i * 2] = u * s; uv[i * 2 + 1] = v * s; }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g; }
+/* the backpack's painted look by material level (owner 2027-01-01: same bag, same size, only the texture changes): 0 straw, 1 wood,
+   2 stone, 3 iron, 4 copper, 5 silver, 6 gold. Level 0 rides in the model; the others are img/bag/bag-lv<n>-c.png (+ -orm.png), loaded
+   when first worn. The bag gets its own material so other characters made from the same model keep theirs. */
+const BAG_TEX = new Map();
+export function bagLevel(model, lv){ lv = Math.max(0, Math.min(6, lv | 0)); const parts = []; model.traverse(o => { if (o.isMesh && /^bagtex/.test(o.material.name || '')) parts.push(o); });
+  if (!parts.length || (model.userData.bagLv || 0) === lv) return; model.userData.bagLv = lv;
+  if (!BAG_TEX.has(lv)){ const L = new THREE.TextureLoader(), t = n => { const x = L.load(`img/bag/bag-lv${lv}-${n}.png`); x.flipY = false; return x; }, c = t('c'); c.colorSpace = THREE.SRGBColorSpace; BAG_TEX.set(lv, [c, t('orm')]); }
+  const [c, orm] = BAG_TEX.get(lv), m = parts[0].material.clone(); m.map = c; m.roughnessMap = m.metalnessMap = orm; m.needsUpdate = true; for (const o of parts) o.material = m; }
 const WEAR_FLAT = { 'racc_#6BAF5D': 0x6BAF5D, rpipe: 0xFFF4E4, band: 0x6BAF5D, leaf: 0x6BAF5D, strapw: 0xB9773F, rzip: 0x6E4424, rwood: 0x7A4A26 };
 function dressWear(o){ const m = o.material; if (!m || Array.isArray(m)) return;
   if (m.metalness > .5 && !m.metalnessMap) m.metalness = 0;   // a re-exported head can come out as full metal
