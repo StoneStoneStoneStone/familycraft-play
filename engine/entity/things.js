@@ -51,7 +51,7 @@ export class Drops {
         const step = d.to ? Math.min(sp * dt, dist) : sp * dt;   /* an addressed one stops at its owner (another player's device takes it; mine waits there if my bag is full) */
         d.body.x += dx / dist * step; d.body.z += dz / dist * step; d.m.scale.setScalar((d.base = d.base || d.m.scale.x) * (d.pull < .09 ? 1 + d.pull / .09 * .45 : Math.max(.45, 1.45 - (d.pull - .09) * 3.2)));
         if (sent){ d.body.y += (T.y + .4 - d.body.y) * Math.min(1, dt * 6); d.body.vy = Math.max(d.body.vy, 0); }   /* addressed: rise to the player's height so walls and steps do not stop it */
-        if (!other && dist < .55 && Math.abs(dy) < 1.9){ const got = this.g.inv.add(d.id, d.n, true);
+        if (!other && dist < .55 && Math.abs(dy) < 1.9){ let got = this.g.inv.add(d.id, d.n, true); if (got < d.n) got += this.g.room.petBag?.overflow(d.id, d.n - got) || 0;   /* a full bag: the pet dog's pack takes the rest (engine/ui/pet-bag.js) */
           if (got === d.n){ this.g.scene.remove(d.m); this.list.splice(k, 1); this.g.pickup(d.id, got, d.m.position); if (net?.on) net.send({ k: 'took', uid: d.uid }); continue; }
           if (got > 0){ d.n -= got; this.g.pickup(d.id, got, d.m.position); } }
         if (d.to && dist < .55){ d.held = (d.held || 0) + dt; if (d.held > 3){ d.to = null; d.pull = 0; } } }   /* addressed but not taken at its owner (a full bag): after the same 3 s it becomes a normal drop (Task 1 review) */
