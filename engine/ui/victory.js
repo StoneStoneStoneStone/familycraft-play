@@ -1,9 +1,10 @@
 import { TUNING } from '../data/tuning.js';
 import { victoryBeats } from '../rooms/dungeon/victory-logic.js';
 import { rewardName } from './reward.js';
+import { i18n } from '../core/i18n.js';
 
 const art = 'img/ui/victory/';
-const pair = (th,en) => `<span lang="th">${th}</span> <span lang="en">${en}</span>`;
+const pair = (th,en) => `<span lang="${i18n.lang}">${i18n.lang === 'en' ? en : th}</span>`;   /* one language on screen (owner 2027-01-01) */
 const drops = { bone_bud_bone: 'pickup-stone', apple: 'harvest', coins: 'pickup-metal' };
 
 export function openVictory(g, items, newCard, bonus, grant, finish){
@@ -12,18 +13,18 @@ export function openVictory(g, items, newCard, bonus, grant, finish){
   const panel = document.createElement('dialog');
   panel.id = 'victory';
   panel.dataset.beat = 'death';
-  panel.setAttribute('aria-label','ชนะแล้ว! Victory!');
+  panel.setAttribute('aria-label', i18n.lang === 'en' ? 'Victory!' : 'ชนะแล้ว!');
   panel.innerHTML = `
     <h1>${pair('ชนะแล้ว!', 'Victory!')}</h1>
     <div class="v-stage">
-      <img class="v-boss" src="img/npc/bonebud/defeat.webp" alt="โบนบัด / Bone Bud">
-      <div class="v-chest" hidden role="img" aria-label="หีบรางวัล / Reward chest">
+      <img class="v-boss" src="img/npc/bonebud/defeat.webp" alt="${i18n.one('โบนบัด / Bone Bud')}">
+      <div class="v-chest" hidden role="img" aria-label="${i18n.one('หีบรางวัล / Reward chest')}">
         <img src="${art}chest.webp" alt=""><img src="${art}chest.webp" alt="">
       </div>
       <div class="v-loot" aria-live="polite" hidden></div>
       ${newCard ? `<div class="v-card" hidden>
-        <img src="${art}card-back.webp" alt="หลังการ์ด / Card back">
-        <img src="${art}card-bonebud.webp" alt="การ์ดโบนบัด / Bone Bud card">
+        <img src="${art}card-back.webp" alt="${i18n.one('หลังการ์ด / Card back')}">
+        <img src="${art}card-bonebud.webp" alt="${i18n.one('การ์ดโบนบัด / Bone Bud card')}">
       </div>` : ''}
     </div>
     <div class="v-caption">Bone Bud</div>

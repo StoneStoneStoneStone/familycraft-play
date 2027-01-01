@@ -7,14 +7,11 @@ import { i18n } from '../core/i18n.js';
 const partyLoot = new WeakMap();
 const active = new WeakMap();
 const names = {
-  coins: 'เหรียญ / Coins',
-  card_bonebud: 'การ์ด Bone Bud / Bone Bud card'
+  coins: () => i18n.one('เหรียญ / Coins'),
+  card_bonebud: () => i18n.one('การ์ด Bone Bud / Bone Bud card')
 };
-export const rewardName = id => names[id] || (ITEMS[id] ? rewardItemName(id) : id);
+export const rewardName = id => names[id] ? names[id]() : ITEMS[id] ? i18n.t(id) : id;   /* one language (owner 2027-01-01) */
 
-function rewardItemName(id){
-  return [i18n.t(id, null, 'th'), i18n.t(id, null, 'en')].join(' / ');
-}
 
 const rewardWords = (th, en) => i18n.lang === 'en' ? en : th;
 function rewardLocale(text){

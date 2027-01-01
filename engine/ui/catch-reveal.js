@@ -27,13 +27,13 @@ export class CatchReveal {
     el.innerHTML = `<div class="crDim"></div><div class="crFlash"></div><div class="crBoard"><div class="crScene">
       ${img('crRays', 'reveal_rays.png')}${img('crStage', 'reveal_pedestal.png')}${img('crGlow', 'reveal_glow.png')}<div class="crIconBox"><img class="crIcon" alt="" draggable="false"></div></div>
       <p class="crType"><b lang="th"></b><span lang="en"></span></p>
-      <div class="crCoin" aria-label="ราคาขาย / Sell value">${COIN}<b></b><span class="crSellW"></span></div>
+      <div class="crCoin" aria-label="${i18n.one('ราคาขาย / Sell value')}">${COIN}<b></b><span class="crSellW"></span></div>
       <p class="crFull"><span lang="th">กระเป๋าเต็ม ปล่อยกลับน้ำไปแล้ว</span><span lang="en">Bag full, so it went back in the water</span></p>
       <div class="crPlaque"><p class="crNew"><b lang="th">ใหม่!</b><span lang="en">NEW!</span></p>
       <div class="crInfo"><h2 class="crTh" lang="th"></h2><p class="crEn" lang="en"></p></div>
       <div class="crMid"><div class="crJoke"><p class="crJokeTh" lang="th"></p><p class="crJokeEn" lang="en"></p></div>
       <div class="crPaper"><div class="crFact"><p class="crFactTh" lang="th"></p><p class="crFactEn" lang="en"></p></div></div></div>
-      <button class="crSpeak" type="button" aria-label="ฟังเสียง / Listen">${SPEAK}</button><button class="crGo" type="button" disabled><b lang="th">แตะเพื่อไปต่อ</b><span lang="en">Tap to continue</span></button></div></div>`;
+      <button class="crSpeak" type="button" aria-label="${i18n.one('ฟังเสียง / Listen')}">${SPEAK}</button><button class="crGo" type="button" disabled><b lang="th">แตะเพื่อไปต่อ</b><span lang="en">Tap to continue</span></button></div></div>`;
     document.body.append(el);
     this.board = el.querySelector('.crBoard'); this.icon = el.querySelector('.crIcon'); this.go = el.querySelector('.crGo');
     /* a fresh press: only a pointer that went down after the gate opened (a held press from the catch or the last reveal never counts) */

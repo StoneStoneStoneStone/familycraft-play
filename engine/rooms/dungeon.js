@@ -10,6 +10,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BLOCK } from '../world/voxel.js';
 import { TUNING } from '../data/tuning.js';
 import { store } from '../core/core.js';
+import { i18n } from '../core/i18n.js';
 import { ITEMS } from '../items/items.js';
 import { HOME_SAVE } from './dungeon/rewards.js';
 import { islandSign } from './home-island.js';
@@ -303,7 +304,7 @@ export default {
     this.exit.className = 'hud boss-exit';   /* was .wide (width:100%): the fixed button filled the screen (owner 2026-12-17); now the dlg-kit pill, css/npc.css */
     this.exit.type = 'button';
     this.exit.hidden = true;
-    this.exit.textContent = 'กลับเกาะกระดูก / Back to Skull Island';
+    this.exit.textContent = i18n.one('กลับเกาะกระดูก / Back to Skull Island');
     Object.assign(this.exit.style, { position: 'fixed', left: '50%', bottom: '22%', transform: 'translateX(-50%)' });
     this.exit.onclick = () => {
       if (game.player.balloon || !this.canExit(game.player.body)) return;

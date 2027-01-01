@@ -59,7 +59,7 @@ if (window.__g === game) window.__slashPeak = (kind = 'slash') => {
   const g = game, p = g.player, inv = g.inv;
   if (!inv.count('sword')) inv.add('sword', 1, true);
   const slot = inv.slots.findIndex(s => s?.id === 'sword');
-  if (slot < 0) throw Error('Free one inventory slot / กรุณาเว้นช่องเก็บของหนึ่งช่อง');
+  if (slot < 0) throw Error(i18n.one('Free one inventory slot / กรุณาเว้นช่องเก็บของหนึ่งช่อง'));
   if (slot) inv.swap(slot, 0);
   inv.select(0);
   p.cutN = kind === 'slash2' ? 1 : 0;

@@ -4,6 +4,7 @@
 import { cue } from './dungeon/audio.js';
 import * as THREE from 'three';
 import { TUNING } from '../data/tuning.js';
+import { i18n } from '../core/i18n.js';
 
 export function partyRing(game, { x, y, z, radius, returnedKey = null, label = 'ไปก่อน / Go first', onGo, ring = true, eligible = () => true }){
   let mesh = null;
@@ -12,7 +13,7 @@ export function partyRing(game, { x, y, z, radius, returnedKey = null, label = '
     mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, y + .025, z); game.scene.add(mesh);
   }
   const first = document.createElement('button');
-  first.className = 'hud clay wide'; first.type = 'button'; first.hidden = true; first.textContent = label;
+  first.className = 'hud clay wide'; first.type = 'button'; first.hidden = true; first.textContent = i18n.one(label); i18n.onChange(() => { first.textContent = i18n.one(label); });   /* one language, follows Settings */
   Object.assign(first.style, { position: 'fixed', left: '50%', bottom: '22%', transform: 'translateX(-50%)' });
   document.body.append(first);
   const query = new URLSearchParams(location.search);
